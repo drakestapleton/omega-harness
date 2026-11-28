@@ -48,6 +48,8 @@ Every SiteHub release must pass **both** the Omega verifier (`build/verify --sou
   - Any gradient heading using `background-clip: text; -webkit-text-fill-color: transparent` vanishes under Windows High Contrast Mode (`forced-colors: active`); always add `@media(forced-colors:active){...{background:none;-webkit-text-fill-color:CanvasText;color:CanvasText}}` and verify via Chrome CDP `Emulation.setEmulatedMedia`.
   - Global `body.site table th` (`(0,1,3)`) overrides `<th scope="row">` inside `<tbody>`; style custom body row headers with `body.site .<cls> tbody th` (`(0,2,3)`).
   - Keep copyable CLI command boxes (`<pre>`) single-column with `white-space: pre-wrap; overflow-wrap: anywhere` so long URLs never clip horizontally at `1280px`.
+- **Canonical product casing (`9-verify-rust` `names.rs` trap):** Always write lowercase `aienux` (never `"Aienux"`) in `aienos.com` copy, `public/licensing/index.html`, `om/site/pages.json`, `om/site/people-receipts.json`, `crates/site-builder/src/seo.rs`, and `crates/site-builder/src/components/owned.rs`; capitalized `"Aienux"` passes gates `1`–`8` and panics `9-verify-rust` (`rc=134`, `components/names.rs:262`).
+- **`/licensing/` 5-file sync & live-repo audit:** When updating `/licensing/`, verify actual root `LICENSE` files on `spark:~/git/*.git` instead of trusting stale page text, and update `public/licensing/index.html`, `om/site/pages.json`, `om/site/people-receipts.json`, `crates/site-builder/src/seo.rs`, and `crates/site-builder/src/components/owned.rs` together (never touch `public/funding.json` SPDX list without schema-validating it).
 
 ## 3. Pure-OM-2 Public Chat Gateway (`allen-chat.service` / `omega-aien-chat.service`)
 
