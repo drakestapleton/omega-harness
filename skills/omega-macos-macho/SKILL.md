@@ -54,6 +54,8 @@ When `~/workspace/omega-mv/seed/ng/ng.units` and locked `~/.local/bin/omc` (`tar
 - **Attach `pointingHandCursor` independently of underline style:** Never gate `NSCursor pointingHandCursor` on `underline != 0` when styling clickable `NSTextView` links.
 - **Demand-only `NSTimer` (`0 Hz` idle):** Start the `0.016s` poll timer only while an async socket is active, and `[tmr invalidate]` immediately once all active fetches finish (`0.0%` CPU when idle).
 - **Top-level `new` arrays only:** Declare local `new` arrays at the top level of a function, never inside `if` blocks (`omc error 9`).
+- **`target a64macos` on line 1 (before `om2`):** When piping `.om` code directly to `~/.local/bin/omc`, prepend `target a64macos` above `om2`; placing `target a64macos` on line 2 after `om2` fails with `error 16`.
+- **Multi-pane `NSTextView` clicks & small helpers (`error 12`):** In `libback` `textView:clickedOnLink:atIndex:`, parameter `c` is the clicked `NSTextView`—compare `c` to secondary pane `tv2` so split clicks navigate the companion tab without clobbering the active left pane (and trigger companion re-renders in `async_finish_tab`). Split multi-button builders and UI checks into `<= 8`-local helpers to stay under the 16-register pool (`error 12`).
 
 ## 3. Verification
 Include a headless `getenv` check mode (e.g., `MY_CHECK=1 ./bin/prog`) that verifies `dlopen` of `AppKit`/`Foundation`, `objc_getClass` resolution, guardrails, and `popen`, printing a clear `PASS` line and exiting `0`.
