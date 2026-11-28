@@ -64,3 +64,22 @@ Do not port or test `GB10B` (`0x1A`) paths on the Spark die (`BOOT_0=0x1bb000a1`
   handoff to Claude cannot run due to Claude usage limits, spawn a completely fresh (un-forked) independent
   Gemini verifier to execute the handoff from scratch and post its verdict to
   `HANDOFFS/<lane>/independent-gemini-verification.md` + `HANDOFFS/BOARD.md`.
+
+## Zero-Driver Pure-OM-2 Userspace VFIO (`vfio-pci` + ARM SMMUv3) Verified Runbook (2026-11-28)
+
+1. **IORT Override Boot (One-Shot GRUB only — zero UEFI/NVRAM/SPI touch):**
+   - Stock Ubuntu sets `remap_permitted=0` (`NON_RELAXABLE_DIRECT_RMR_PRESENT` → VFIO `-EINVAL`).
+   - Use `sudo -n grub-reboot "DGX OS GNU/Linux (Omega VFIO IORT Override)" && sudo -n reboot` and verify `omega-iort-audit` prints `VERDICT=NO_STRICT_RMR_FOUND`.
+2. **DMA, IOVA & GSP RPC Offsets:**
+   - Enable `PCI_COMMAND |= 0x06` via VFIO config region 7 (`coff + 4`) before SEC2 DMA.
+   - Keep SEC2/GSP/compute IOVAs strictly `< 4 GiB`: `IOVA_FLUSH=0xc0000000`, `IOVA_NOTIFY=0xc0010000`, `IOVA_ARENA=0xc1000000`, `IOVA_HEAP=0xd0000000`, `IOVA_COMP=0xe0000000` (`SZ_COMP=512 MiB` = `256 × 2 MiB` leaf PTs in `pd0_64g`, exact fit to `0x100000000`).
+   - Pre-create `truncate -s 536870912 /dev/shm/omega_vfio_pool && chmod 666 /dev/shm/omega_vfio_pool` after every reboot (missing file fails `step=20 rc=-2`).
+   - Message queue offsets: `MQ_WRITEPTR = 16`, `MQ_RXHDR = 32` in `cmdq` (`SWAP_RX`), NOT `statq+128`; `rm_rpc_call` must send `plen = rma[50]` (`placed`), NOT `rma[49]` (`rlen`).
+   - Valid work-submit token is `(runlist << 16) | chid | 0x40000000`; `agpu_rm_arg 4` refusal is specifically `1000008`.
+3. **Trap 18 Unbind & Re-Init Safety:**
+   - Before binding: `echo "" > /sys/bus/pci/devices/000f:01:00.0/reset_method` and `modprobe vfio-pci disable_idle_d3=1`.
+   - **Never unbind `vfio-pci` between runs** while booted in IORT override (unbind after an early failure or after `wfl0=0x0011dead` can trigger a PCIe bus reset). Always call `vf_step_gsp_unload` (RPC 47) on clean exit and error paths.
+4. **Blackwell `QMDv05_00` & SM121 `OMMA.SF.SP.168128`:**
+   - Per-thread GPR count lives in **`qmd1[35]` bits `8..15`** (`131072 | (gpr << 8) | 1`, e.g., `147457` for 64 GPRs), NOT `qmd1[20]` (`56`).
+   - Always emit the 12 `gbsetup` shader window words and give distinct kernels separate `bcod + idx * 4096` code pages to prevent SM I-Cache aliasing.
+   - Verified 128-bit `OMMA.SF.SP.168128` encoding (`954.34 TFLOP/s` live): `w0 = 29823 | (rd<<16) | (ra<<24)`, `w1 = 1879048192 | rb | (r_esa<<8) | (rsb<<20)`, `w2 = 343552 | rc`.

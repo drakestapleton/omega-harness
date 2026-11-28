@@ -22,7 +22,14 @@ description: "Build, train, and run pure seeded OM-2 autonomous droids using Ome
 | **Tier 1** | Non-English Omegese / `.om` code reasoning & fast local specialization | Spark CPU `:18098` `omega-llm-15.8m-om2.ck` (`champ_r17_p21_h2315347.ck`), `omega-code-v3.ck`, `P1_om2_rlvr_15m.sp`, `ollm omg` native AST token models + `< 30 KB` `OLLMSP02` W4 `spcryst` crystals (`~/.local/share/omega-droids/strands/`) | **NEVER `:18097` TinyStories** |
 | **Tier 2** | Human-facing English prose (external email drafts, PR writeups) only when GB10 GPU is free/warm | Spark `omega-router` (`:18090`) -> `q36-serve` (`:18091`, `qwen3.6-35b-a3b-w4-mtp`, 20-min idle auto-unload) | Unprompted cold GPU wakes during silent background cron |
 
-## 3. DNA Crystallization (`OLLMSP02` `spcryst`, `omega4096.bin` & `omg`)
+## 3. Canonical Formats & DNA Crystallization (`OLLMSP02` `spcryst`, `.omg`, `.omk`, `.omkp`, `.omds`)
+- **Format consolidation (never conflate these):**
+  - `.om` = human-readable Omega source (viewport).
+  - `.omg` (`OMGC`, `V=256`) = canonical De Bruijn AST token stream (`ollm omg pack/decode/samp`, `O(1)` bitmask).
+  - `.omk` (`OMK01`, `V=1024`) = hierarchical Re-Pair motif DAG (`16 B` header + `4 B`/motif table + 10-bit packed tokens, `basis_hash`-sealed, self-bootstrapped by `omega-helix/tools/omkc/omkc.om` + `omkc_direct.om`).
+  - `.omkp` (`OMKP`, `24 B` hdr) = droid wire frame over `.omk` (`Gate 62/63/64`); zero-header RDMA silicon fabric = `omega-helix/tools/omkc/telepathy.om`.
+  - `.omds` (`OMDS01`) = general dataset/trace container (git commits/diffs/JSONL) — **never call `.omds` `.omk`**.
+  - `.sp2` (`OLLMSP02`) = `< 30 KB` W4 crystallized droid strand (`spcryst`, 1-bit tamper refusal `rc=61`).
 - Never commit `.ck`, `.sp`, or `.sp2` binary checkpoints into git; store strands under `~/.local/share/omega-droids/strands/` and commit only text receipts + SHA-256 hashes.
 - **Exact `ollm` binary with `spcryst`/`spweval`/`bpeenc`/`omg`:**
   - Spark: `/home/drakestapleton/.local/opt/omega-helix/bin/ollm` (note: `~/work/ollm-helix-rlvr-20261121/bin/ollm` and `hop-omega-chat/ollm` do **not** implement `spcryst` or `omg`).

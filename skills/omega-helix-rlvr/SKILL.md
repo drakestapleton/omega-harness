@@ -42,3 +42,18 @@ Never violate these three Blackwell SM121 laws when mutating or scheduling SASS 
 ## 4. Verification Commands (Spark AArch64)
 - Full 4-wall RSI + 4-strand BFT + 29 Lean 4 theorems: `PATH="$HOME/.elan/bin:$PATH" sh seed/helix/rsi-loop1.sh --lean`
 - Full 5-stage Omega LLM closed-loop factory gate: `PATH="$HOME/.elan/bin:$PATH" sh seed/helix/ollm_factory/closed-loop-gate.sh --full`
+
+## 5. Canonical Formats (`.omk` vs `.omg` vs `.omds`), Exact `ollm` CLI & `omc` Portability
+
+- **Format separation (see `omega-helix/docs/FORMATS.md` — never conflate `.omk` with `.omds`):**
+  - `.om` = human-readable source viewport; `.omg` (`OMGC`, `V=256`) = canonical De Bruijn AST with `O(1)` bitmask; `.omk` (`OMK01`, `V=1024`) = 10-bit hierarchical Re-Pair motif DAG (`tools/omkc/omkc.om`, `omkc_direct.om`, `basis_hash`-sealed); `.omkp` (`OMKP`, `24 B` hdr) = droid wire frame (`Gate 62/63/64`); `.omds` (`OMDS01`) = general dataset/trace container; `.sp2` (`OLLMSP02`) = `< 30 KB` W4 droid crystal.
+  - Base `.omk` / `omkc_direct` / `telepathy.om` invariants are kernel-verified in Lean 4 (`v4.35.0`, `0 sorry`, `0 native_decide`, standard axioms + 4 broken-model negative controls) at `omega-helix/docs/proofs/OmkBaseProofs.lean`.
+- **Exact `ollm` CLI traps:**
+  - `ollm omg samp <ck> <seed> <max_toks> <temp_x1000> <out.om>` (`<out.om>` is the **last** argument!).
+  - `ollm bpefit <in> <merges_out> <V>` (merges path before vocab size).
+  - `ollm eval <ck> <held> <W> [merges]` (`V > 256` requires `<merges>` as 5th arg).
+  - `ollm vtrain` / `veval` caps `npmax <= 6` on `OLLMCK03`.
+- **Portable `omc` compilation (`a64macos` & Linux AArch64):**
+  - `omc` reads stdin and writes stdout (`omc < in.om > out.bin && chmod +x out.bin`; ad-hoc `codesign -s - -f` on macOS).
+  - Use portable Linux `fopen` write flag `577` (`O_WRONLY|O_CREAT|O_TRUNC`, mode `420`) — `omc`'s `a64macos` runtime translates `577` automatically (raw macOS `1537` fails with exit `70`).
+  - Avoid `continue`, `if not ...`, and >4-way nested `or` chains in `om2` (use `else`, `if eq ... false`, and sequential `if` guards to avoid `error 12`).
