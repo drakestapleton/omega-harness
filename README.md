@@ -5,7 +5,7 @@ Agent skills for working in Omega, the `.om` language of AienOS, and in the AIEN
 Skills can't make agents flawless. What these do is turn the mistakes agents keep repeating into checks they must run before they claim anything: stale syntax, guessed compiler limits, compiling without running, labeling host-only runs as qualified, and choosing the wrong repository.
 
 <!-- gen:skills -->
-28 skills, each `skills/<name>/SKILL.md`; the use column is the skill's own frontmatter `description`:
+29 skills, each `skills/<name>/SKILL.md`; the use column is the skill's own frontmatter `description`:
 
 | Skill | Use |
 |---|---|
@@ -20,6 +20,7 @@ Skills can't make agents flawless. What these do is turn the mistakes agents kee
 | `skills/omega-droids/SKILL.md` | Build, train, and run pure seeded OM-2 autonomous droids using Omegese non-English comms, OLLMSP02 crystallization, and Spark safe-draft workflows. |
 | `skills/omega-encoding/SKILL.md` | Write, review, and explain seeded Omega (.om) syntax, types, traps, bounds, host I/O, wire layouts, and compiler errors at the current PIN. |
 | `skills/omega-gpu-om/SKILL.md` | Write or migrate Blackwell GB10 GPU planners, QMD packers, and SM121 SASS codegen in pure seeded OM-2, never proposing legacy C shims. |
+| `skills/omega-handbook/SKILL.md` | Complete formal human-readable Omega handbook covering architecture, 4-strand seed bootstrap, OM-1/OM-2/OM-3, omc/ng/ΩIR, memory/effects, Zero-CUDA GPU, Helix/Hive Shield, SI stack, and gates. |
 | `skills/omega-harness/SKILL.md` | Operate in Omega and AIEN repositories with PIN checks, .om-first implementation, Wolfram/Lean gates, reproducible execution, and safe effects. |
 | `skills/omega-helix-dev/SKILL.md` | Build, verify, benchmark, and release the pure-Omega omega-helix repository across macOS ARM64, DGX Spark GB10, Linux x86_64, and CI. |
 | `skills/omega-helix-rlvr/SKILL.md` | Run and extend the pure seeded-Omega Proof-Carrying Evolutionary Helix and closed-loop RLVR + OLLMSP01 specialist training factory on GB10. |
