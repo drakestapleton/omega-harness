@@ -5,8 +5,10 @@ description: >-
   web and edge stack on Raspberry Pi 5 (hub, 192.168.1.192): omega-edge.target,
   omega-sni, omega-edge-v3-pi, omega-http80, /mnt/omega-sd storage, acme.sh
   reloads, Forge anti-bot lane isolation, pure-OM-2 TLS 1.3 perf (Rung 0-3),
-  and omega-tunnel LAN links. Use whenever touching Pi 5 websites, edge TLS,
-  forged/playground/strand-hub on hub, or pure-OM-2 HTTP/TLS performance.
+  adversarial TLS/SNI/HTTP smuggling hardening, upstream reverse-proxy
+  resilience, isolated multi-host soaks, and omega-tunnel LAN links. Use
+  whenever touching Pi 5 websites, omega-edge, edge TLS, forged/playground/
+  strand-hub on hub, or pure-OM-2 HTTP/TLS performance and hardening.
 ---
 
 # Raspberry Pi 5 100% Pure-Omega Standalone Edge (`pi5-omega-edge`)
@@ -52,6 +54,8 @@ All **12 pure seeded-OM-2 systemd units** (`~26.8 MiB` total baseline RSS; `ngin
 - **15-character Linux `comm` truncation:** `pkill -x omega-edge-v3-opt` fails silently because `/proc/<pid>/comm` truncates names to 15 chars (`omega-edge-v3-o`). Never use `pkill -f` over SSH either; control via `systemctl` or saved master `$PID` (paired with a `getppid` watchdog inside workers so workers exit within `<= 250 ms` of master exit).
 - **UFW port `80/tcp`:** Ensure `ufw` allows `80/tcp` from `Anywhere` (not only `192.168.1.0/24`) alongside `443/tcp` so HTTP→HTTPS redirects and ACME checks work externally.
 - **Standalone offline notes:** `galaxy-live` and `research-agent` pause live Spark GPU telemetry while Spark boots bare-metal AienOS; static pages continue serving HTTP `200` on Pi 5, and `omega-aien-chat` serves grounded standalone chat + flying-balls SSE cleanly.
+- **Direct LAN SSH fallback:** If Tailscale SSH alias `hub` (`100.64.0.3`) times out, connect over physical Ethernet (`drake@192.168.1.192`).
+- **`verify_security.sh` on Pi 5 Cortex-A76:** `om/ecdsa_sign_test.om` issues unconditional `dit 1` (`SIGILL` exit `132` on ARMv8.2); run `ECDSA_TEST=/nonexistent scripts/verify_security.sh` on Pi 5 (`28/28 PASS`).
 
 ## 3. Edge Security & Live-Fire Anti-Bot Guardrails
 
@@ -75,3 +79,21 @@ All **12 pure seeded-OM-2 systemd units** (`~26.8 MiB` total baseline RSS; `ngin
 ## 5. Pure-OM-2 Physical LAN Tunnel (`omega-tunnel` `OMTN01`)
 
 When DGX Spark runs Linux alongside Pi 5, replace Tailscale (`100.64.*`) and SSH reverse tunnels with `omega-tunnel` (`~/work/omega-tunnel/`, `135.6 KiB` static ELF, `228–320 kB` RAM) directly over physical Ethernet LAN (`192.168.1.192` ↔ `192.168.1.108:19430`, `~0.64 ms` RTT, `~391 Mbps` peak): mutual Ed25519 auth + ephemeral X25519 + monotonic-nonce `AEAD_CHACHA20_POLY1305` + `memfd`+`flock` anti-replay + strict peer & port allowlists.
+
+## 6. Adversarial Hardening, Upstream Resilience & Safe Multi-Host Soak
+
+### Pure-OM-2 Edge & Reverse-Proxy Invariants (`omega-edge/om/*.om`)
+- **Coalesced TLS preread across `wk_handoff_proxy`:** Preserve buffered bytes from `g_c_rx[bid]` in `g_ts_prebuf` and drain via `ts_drain_preread` before calling `recv()` in the forked proxy child.
+- **Rate-limiter FD ownership (`g_ev_rl_fd`):** In non-`--bench` mode, close the parent worker's `g_ev_rl_fd` copy after `fork()` (`wk_close_parent_rl`) and set `g_ev_rl_done` so RL is not queried twice and no FD leaks per proxy request (verify 10× non-`--bench` proxied requests keep `/proc/<worker>/fd` `before == after`).
+- **Partial TLS 1.3 record & empty AppData slowloris:** Arm `g_c_phase_t0` on the first read in `WK_ST_HTTP_RD` (`wk_handle_read`), not only after a complete AppData record, so trickled partial TLS records or empty AppData frames still evict at `WK_HDR_TMO_NS` (`5 s`).
+- **Trap-4 (`exit 104`) & RFC 8446 bounds:** Keep every untrusted parser/sender loop strictly below its `while ... bound N` limit (SNI/ALPN/key_share/extension lists, `ev_px_send_body` `it < 65000`), reject oversized forwarded request headers (`> 2048 B` single / `> 8192 B` combined) and upstream response headers (`> 8192 B`) cleanly with HTTP `400`/`502`, and enforce `> 16384 B` inner plaintext `record_overflow` in `ts_decrypt_rec`. Split complex checks into small helper words when `omc` hits its 16-register ceiling (Error 12).
+- **Upstream proxy resilience (`"upstream connect error or disconnect/reset before headers"`):**
+  - Use `pollfds`-based `ev_px_connect_wait` (`POLLERR|POLLHUP|POLLNVAL` + `EALREADY` `-114`) + `ev_px_probe_tcp` instead of bare `waitio(fd, 4, ctmo)`.
+  - Retry up to 3 attempts (`50 ms`/`150 ms` backoff) on idempotent bodyless `GET`/`HEAD` connect/send/pre-header reset, and on `POST` **only** on pre-send connect failure (`591`).
+  - Parse upstream `Content-Length` in buffered mode (`ev_rsp_parse_cl`) and reject mid-body truncation (`tot - uhend < up_cl`) with HTTP `502`.
+  - Cap concurrent proxy children (`WK_MAX_PROXY_ACT = 32`) with a 2-fail worker circuit breaker + `250 ms` active TCP probe (`uh_sweep_probes`) for fast `503` shedding while dead and automatic `<= 250 ms` recovery to `200` on upstream restart.
+
+### Safe Isolated Multi-Host Soak Procedure
+1. **Never touch live `omega-edge.target`** (`:80`, `:443`, `:4446..4449`, `/usr/local/bin/omega-edge-v3-pi`) during hardening runs. Stage binaries in `hub:~/work/omega-edge-hardening/` on isolated ports (`18643`, `18448`, `18648`, `18680`, `18681`) with `--bind-any --max-conns/--max-sess --forge-port --forge-rtmo` and a temporary LAN-only UFW rule (`192.168.1.0/24` -> `18640:18655/tcp`).
+2. **Drive multi-host traffic + telemetry:** Run `omega-edge/scripts/edge_adversarial_suite.py` (Lane 1 grammar/saturation, Lane 2 resilience + `SIGKILL` chaos, 300 s soak) from MacBook + Spark while capturing 1 s `/proc` telemetry via `omega-edge/scripts/pi5_soak_monitor.py` (verify `crashes == 0`, `vm_data_delta_kb == 0`, `fd_delta_end == 0`).
+3. **Mandatory teardown:** Stop staging PIDs, delete staging `/tmp` artifacts and the temporary UFW rule (`ufw status` confirms removal), and verify live `https://interplane.io/` still returns HTTP `200`.
