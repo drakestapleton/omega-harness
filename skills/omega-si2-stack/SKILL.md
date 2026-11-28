@@ -1,12 +1,6 @@
 ---
 name: omega-si2-stack
-description: >-
-  Build, verify, and extend the pure seeded-OM-2 Sovereign Intelligence 2.0 stack
-  in omega-mv: ΩIR v2 purity/contracts and @ng sem-id (seed/ng/), OMEGA-MEMO
-  (seed/ng/memo/), Reversible & Counterfactual Replay (seed/ng/replay/ + ngrun),
-  Physics-Typed Computing (seed/ng/physics/ + PhysicsDispatch.lean),
-  omega-metabd (apps/omega-metabd/), and omega-mesh (apps/omega-mesh/). Use when
-  modifying, verifying, or integrating any SI 2.0 subsystem or updating its receipts.
+description: "Build and verify the pure OM-2 Sovereign Intelligence 2.0 stack: ΩIR v2 purity contracts, OMEGA-MEMO, counterfactual replay, physics, and mesh."
 ---
 
 # Sovereign Intelligence 2.0 Pure-OM-2 Stack Runbook

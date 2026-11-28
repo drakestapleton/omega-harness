@@ -1,11 +1,6 @@
 ---
 name: aienos-web-deploy
-description: >-
-  Build, verify, and deploy changes to www.aienos.com (pure-Omega SiteHub static
-  pipeline, /aien/ chat UI, homepage Ask Aien drawer, and the pure-OM-2
-  allen-chat.service gateway on DGX Spark). Use when editing aienos.com pages,
-  om/site/*.om, om/allen-page/*.om, om/chat-gateway/aien_chat.om, or publishing
-  releases via SiteHub.
+description: "Build, verify, and deploy pure-Omega static pages, Ask Aien drawer, and chat gateway updates for aienos.com. Use when editing or shipping aienos.com."
 ---
 
 # Building, Verifying, and Deploying `www.aienos.com`

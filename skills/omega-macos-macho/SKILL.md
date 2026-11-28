@@ -1,9 +1,6 @@
 ---
 name: omega-macos-macho
-description: >-
-  Cross-compile pure Omega (.om) programs to native Apple Silicon macOS ARM64 Mach-O
-  binaries using Omega NG (@ng a64 macho, target macos, libfn/libptr/libcall, AppKit/Foundation,
-  and ad-hoc codesign). Use when building macOS workers, CLIs, or native AppKit HUDs in pure .om.
+description: "Cross-compile pure Omega (.om) programs to native Apple Silicon ARM64 Mach-O binaries using Omega NG, AppKit/Foundation, and ad-hoc codesign."
 ---
 
 # Pure Omega on macOS ARM64 (`@ng a64 macho`)

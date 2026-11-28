@@ -1,6 +1,6 @@
 ---
 name: spark-q38-stress
-description: Replay the physical Spark GB10 Qwen four-layer, eight-stream stress test and paged-attention suite, then compare throughput, latency and correctness with a named earlier run.
+description: "Replay the physical Spark GB10 Qwen four-layer, eight-stream stress test and paged-attention suite and compare metrics against prior runs."
 ---
 
 # Repeat the Spark Q38 stress suite

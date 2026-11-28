@@ -1,10 +1,6 @@
 ---
 name: omega-helix-dev
-description: >-
-  Build, verify, benchmark, and release the standalone pure-Omega `omega-helix` repository across
-  macOS Apple Silicon, DGX Spark Linux AArch64 (GB10), Linux x86_64, and GitHub Actions CI. Use
-  whenever editing `omega-helix` sources, scripts, tests, CI workflows, GPU H2H benchmarks, or
-  cutting signed releases.
+description: "Build, verify, benchmark, and release the pure-Omega omega-helix repository across macOS ARM64, DGX Spark GB10, Linux x86_64, and CI."
 ---
 
 # Omega Helix Cross-Platform Dev, CI, GB10 H2H & Release Runbook

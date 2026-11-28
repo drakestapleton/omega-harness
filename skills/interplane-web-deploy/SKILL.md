@@ -1,11 +1,6 @@
 ---
 name: interplane-web-deploy
-description: >-
-  Build, verify, and deploy changes across all pages of interplane.io — both the
-  static site (interplane.io repo + hub + Spark edge-mirror.sh) and the dynamic
-  forge, galaxy, and research pages (interplane-forge repo on Spark). Use when
-  editing interplane.io site-wide markup, Open Graph/Twitter cards, assets, or
-  deploying forged, galaxy-live, or research pages.
+description: "Build, verify, and deploy static and dynamic forge, galaxy, and research pages for interplane.io. Use when editing or shipping interplane.io."
 ---
 
 # Deploying Changes Across All of `interplane.io`

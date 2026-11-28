@@ -1,14 +1,6 @@
 ---
 name: pi5-omega-edge
-description: >-
-  Operate, debug, benchmark, and upgrade the 100% pure seeded-Omega standalone
-  web and edge stack on Raspberry Pi 5 (hub, 192.168.1.192): omega-edge.target,
-  omega-sni, omega-edge-v3-pi, omega-http80, /mnt/omega-sd storage, acme.sh
-  reloads, Forge anti-bot lane isolation, pure-OM-2 TLS 1.3 perf (Rung 0-3),
-  adversarial TLS/SNI/HTTP smuggling hardening, upstream reverse-proxy
-  resilience, isolated multi-host soaks, and omega-tunnel LAN links. Use
-  whenever touching Pi 5 websites, omega-edge, edge TLS, forged/playground/
-  strand-hub on hub, or pure-OM-2 HTTP/TLS performance and hardening.
+description: "Operate, benchmark, and harden the pure OM-2 web, TLS 1.3, and SNI edge proxy stack on Raspberry Pi 5 hub. Use before touching Pi 5 edge services."
 ---
 
 # Raspberry Pi 5 100% Pure-Omega Standalone Edge (`pi5-omega-edge`)

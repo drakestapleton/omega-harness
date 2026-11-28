@@ -1,11 +1,6 @@
 ---
 name: omega-ng-simd-parallel
-description: >-
-  Design, compile, and benchmark high-throughput Pure-Omega (.om) compute kernels
-  using Omega NG (@ng opt + @ng a64) 128-bit AArch64 NEON SIMD workers and
-  heterogeneous 20-core Grace X925/A725 fork+cpuset+pipe coordinators on DGX Spark.
-  Use whenever porting or optimizing compute-bound kernels in Pure-Omega instead of
-  shipping single-core scalar omc ports.
+description: "Compile and benchmark parallel pure-Omega compute kernels using Omega NG 128-bit AArch64 NEON SIMD and 20-core Grace workers on DGX Spark."
 ---
 
 # Pure-Omega Parallel Volume-Push: Omega NG NEON SIMD + Grace 20-Core Runbook

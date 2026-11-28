@@ -1,6 +1,6 @@
 ---
 name: wolfram-math
-description: Mandatory mathematics through Wolfram. Use for any computation, derivation, identity, unit conversion, numeric constant, formula check or quantitative claim, and to set up or repair the Wolfram tools so an agent never computes by hand.
+description: "Route every computation, derivation, unit conversion, numeric constant, and formula check through Wolfram MCP tools rather than computing by hand."
 ---
 
 # Mathematics goes through Wolfram. Mandatory.

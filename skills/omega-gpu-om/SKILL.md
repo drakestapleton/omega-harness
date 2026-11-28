@@ -1,10 +1,6 @@
 ---
 name: omega-gpu-om
-description: >-
-  Migrate or write Blackwell GPU planners, schedulers, QMD packers, and SM121
-  codegen/SASS emitters (PTQ1_0, NVFP4, W4, Full-APU) in pure seeded OM-2 under
-  om/gpu/, bound through om/units.sh or om/gpu/engine/. Use when touching
-  omega-mv GPU codegen, om/gpu/**/*.om, omega_bw_om_ir.h, or src/omega_om_units.c.
+description: "Write or migrate Blackwell GB10 GPU planners, QMD packers, and SM121 SASS codegen in pure seeded OM-2, never proposing legacy C shims."
 ---
 
 # Pure OM-2 Blackwell GPU Migration & Verification

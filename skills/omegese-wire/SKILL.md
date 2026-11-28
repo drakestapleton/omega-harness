@@ -1,6 +1,6 @@
 ---
 name: omegese-wire
-description: "Omegese Wire protocols and wake hygiene: Trinary Doctrine (tools/trit), signed 3-digit layered codebook (tools/codebook), R45 Omegese (aien-train/docs/omegese45), bot-wire wake hygiene, and PROPOSED open tracks (R45 inst 041-099 and Gen 3 error-resistant codebook). Use when implementing, verifying, or routing agent wake signals, codebook frames, or R45 wire messages."
+description: "Implement and route Omegese Wire frames, Trinary Doctrine trits, signed 3-digit codebook messages, R45 Omegese, and bot-wire wake hygiene."
 ---
 
 # Omegese Wire

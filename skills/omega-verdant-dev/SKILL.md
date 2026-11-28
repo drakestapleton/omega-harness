@@ -1,11 +1,6 @@
 ---
 name: omega-verdant-dev
-description: >-
-  Build, verify, serve, and audit the standalone 100% pure seeded-Omega (OM-2)
-  omega-verdant stack (3D raster, VTK/vTensor, vRAM, AQM, Verdant codecs,
-  pure-OM HTTP/SSE Studio server, macOS AppKit HUD, WASM v128 SIMD128, Grace
-  20-core NEON, GB10 SM121, and SI 2.0). Use when modifying or verifying
-  ~/workspace/omega-verdant.
+description: "Build, verify, serve, and audit the pure seeded-OM-2 omega-verdant stack across vTensor, AQM, Studio HTTP/SSE, macOS HUD, WASM SIMD, and GB10."
 ---
 
 # omega-verdant Pure-Omega Runbook

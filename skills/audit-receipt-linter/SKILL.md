@@ -1,6 +1,6 @@
 ---
 name: audit-receipt-linter
-description: "Enforce the 2026-11-28 audit standards across every Omega /swarm: RLWE/BFV/FHE 128-bit HES parameter floors, ZK-STARK extension-field and Johnson/conjectured soundness bounds, Lean 4 0-sorry/0-native_decide/standard-axiom/broken-model controls, GPU MICROKERNEL_SASS_PASS vs FULL_WORKLOAD_GPU_PASS & XID_DELTA=0 discipline, and pre-publish HTTP 200 URL verification via omega-receipt-lint."
+description: "Enforce 2026-11-28 audit floors (RLWE HES, ZK-STARK, Lean 4), GPU scope labels, XID telemetry, and HTTP 200 URL checks via omega-receipt-lint."
 ---
 
 # Audit Receipt & Pre-Publish Honesty Linter (2026-11-28 Standards)
