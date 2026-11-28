@@ -1,10 +1,6 @@
 ---
 name: spark-h2h-benchmark
-description: >-
-  Set up, run, verify, and package fair side-by-side LLM inference benchmarks
-  comparing the pure seeded-Omega stack against external engines (e.g., TandemLLM)
-  on DGX Spark GB10 using bench_h2h_llm, atlas-vault, spark-window, and SHA256SUMS
-  artifact bundles.
+description: "Run, verify, and package fair side-by-side LLM inference benchmarks comparing pure seeded Omega against external engines on DGX Spark GB10."
 ---
 
 # Spark Side-by-Side Head-to-Head LLM Benchmarking

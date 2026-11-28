@@ -1,13 +1,6 @@
 ---
 name: spark-baremetal-efi
-description: >-
-  Build, verify, debug, and safely USB-stage the pure seeded-Omega bare-metal
-  Aienux UEFI image (SPARK.EFI) and its MacBook controller (omega-link /
-  spark-ctl) for Drake's DGX Spark (GB10 SoC). Covers verified GB10 MMIO/ACPI
-  IORT/USB/HDA hardware addresses, HDMI panic hold, Spark CPU build & 13/13
-  QEMU gates, safe AIENOSRECOV USB staging, and bare-metal OM-2/silicon traps.
-  Use whenever editing aienux/spark/*, aienux/usb/*, aienux/audio/*,
-  aienux/disk/nvme_sovereign.om, seed/build/sparkefi.om, or omega-link spark-ctl.
+description: "Build, verify, and safely USB-stage pure OM-2 bare-metal Aienux SPARK.EFI images and MacBook controllers for DGX Spark without touching UEFI NVRAM."
 ---
 
 # DGX Spark Bare-Metal Aienux (`SPARK.EFI`) Runbook

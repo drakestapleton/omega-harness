@@ -1,10 +1,6 @@
 ---
 name: omega-c-to-om-migration
-description: >-
-  Runbook for migrating legacy C modules, tools, and tests in omega-mv to pure
-  seeded OM-2 from a MacBook using Spark's AArch64 omc. Use when porting C
-  subsystems to .om, fixing omc errors during migration, cutting over mk/*.mk
-  targets, or retiring superseded C/H files.
+description: "Migrate legacy C modules, tools, and tests in omega-mv to pure seeded OM-2 using Spark AArch64 omc, qualifying .om replacements before retiring C."
 ---
 
 # Omega C → OM-2 Wave Migration Runbook

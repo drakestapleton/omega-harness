@@ -1,10 +1,6 @@
 ---
 name: spark-model-serving
-description: >-
-  Operate, debug, and extend the pure seeded-Omega multi-model serving stack on
-  DGX Spark: omega-router (:18090), q36-serve & inkling2-serve (:18091), CPU
-  ollm serve (:18098), Open WebUI (:3080), and MacBook SSH tunnel + q36-chat.
-  Use when deploying, switching, or troubleshooting interactive LLM serving on Spark.
+description: "Operate and troubleshoot the pure OM-2 multi-model serving router, 35B/CPU servers, Open WebUI, and MacBook SSH tunnels on DGX Spark."
 ---
 
 # Spark Pure-OM-2 Multi-Model Serving & Open WebUI Runbook

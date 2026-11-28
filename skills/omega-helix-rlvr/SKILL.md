@@ -1,11 +1,6 @@
 ---
 name: omega-helix-rlvr
-description: >-
-  Run and extend the pure seeded-Omega Proof-Carrying Evolutionary Helix
-  (4-strand BFT braid, Four-Wall Loop-1 RSI gate, SM121 Evolutionary JIT) and
-  the Omega LLM closed-loop RLVR + OLLMSP01 Merkle specialist training factory
-  on DGX Spark GB10. Use when touching seed/helix/, seed/helix/ollm_factory/,
-  ollm-helix-gb10, q36-helix-*, or training Omega LLM with RLVR/specialists.
+description: "Run and extend the pure seeded-Omega Proof-Carrying Evolutionary Helix and closed-loop RLVR + OLLMSP01 specialist training factory on GB10."
 ---
 
 # Omega Helix SM121 JIT & Omega LLM Closed-Loop RLVR Runbook

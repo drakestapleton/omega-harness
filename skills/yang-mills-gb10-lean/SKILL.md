@@ -1,11 +1,6 @@
 ---
 name: yang-mills-gb10-lean
-description: >-
-  Run and extend the pure seeded-OM-2 Zero-CUDA GB10 lattice gauge suite,
-  outward-rounded zero-Monte-Carlo interval verifiers, and Mathlib-linked Lean 4
-  mass-gap bridges in workspace/yang (connected to omega-mv and OpenAI-YM-20261028).
-  Use when touching workspace/yang, ufbi_check*, ufbi_interval_rg_cert,
-  OpenAiYmBridge.lean, DobrushinShlosman.lean, or WilsonPolymerBridge.lean.
+description: "Run and extend the pure OM-2 Zero-CUDA GB10 lattice gauge suite, interval verifiers, and Mathlib-linked Lean 4 mass-gap proofs."
 ---
 
 # Yang–Mills GB10 Pure-OM-2 & Lean 4 Bridge Runbook (`workspace/yang`)
