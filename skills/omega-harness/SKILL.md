@@ -16,6 +16,7 @@ These skills are operating guidance for coding agents. They are not a compiler a
 Companion skills in this package:
 
 - `omega-encoding`: the language the seeded compiler actually accepts, with verified examples.
+- `omega-handbook`: complete formal human-readable reference handbook covering Omega's architecture, 4-strand seed bootstrap, OM-1/OM-2/OM-3, `omc`/`ng`/`ΩIR`, memory/effects, Zero-CUDA GPU, Helix/Hive Shield, SI layers, and verification gates.
 - `writing-omega`: the portable guide for writing a first correct `.om` program, backed by the tested
   programs in `examples/` and `examples/gate.sh`, which accepts only the compiler pinned in this
   repository's `PIN` file (section 6: the pin and everything derived from it are generated). The older
