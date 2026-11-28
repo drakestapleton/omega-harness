@@ -79,3 +79,9 @@ omega lint-urls <file|url...> [--json]
 ```
 
 Exit codes: `0` pass, `1` hard-block finding or non-200 URL, `2` usage/I/O error. `--json` emits valid JSON on both success and failure.
+
+## 4. Linter & Harness Pitfalls
+
+- **Public `rules/rules.txt` lint (`tools/rules.om`):** Never include lowercase `spark`, `~/`, `$HOME`, `/home/`, `/Users/`, `/root/`, `/srv/`, `/var/`, `/etc/`, `127.0.0.1`, `omega-pearl`, `aien-crypto`, `linear.app/`, or `DRA-` in `rules/rules.txt`; verify edits with `omc < tools/rules.om` followed by `rules lint rules/rules.txt` (0 findings).
+- **Testing `omega-receipt-lint urls` against a local mock server:** Never invoke the child CLI via `spawnSync` when the `node:http` mock server lives in the same `node:test` process — `spawnSync` blocks the parent event loop until request timeout. Use async `execFile` (`node:util` `promisify(execFile)`) instead.
+- **Template URLs in Markdown:** Keep `<...>` inside URL-extraction tokens before filtering template placeholders (e.g. `https://interplane.io/projects/<repo>/repo.git`), or regexes that stop at `<` truncate them into bogus partial URLs.
