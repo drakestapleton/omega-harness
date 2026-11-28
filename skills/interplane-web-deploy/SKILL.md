@@ -37,6 +37,7 @@ description: >-
    ./target/site verify dist dist-hop
    sh scripts/tests/check-claims.sh --hop content/hop.release.txt dist dist-hop
    ```
+- **Always rebase dirty `feat/*` edits onto `spark/main` first:** Before committing to `main`, run `git fetch spark && git log --oneline HEAD..spark/main` so parallel landings (e.g., `/omega/security/`, pioneer portraits) are never overwritten. Fast-forward `main` to `spark/main`, cherry-pick only the needed changes (strictly excluding untracked `.claude/`), visually inspect any new self-hosted images via `read_file`, and re-run `build-native.sh`, `site build/verify`, `check-claims.sh`, and `check-site.sh` on the rebased tree before pushing `spark main`.
 3. Commit and push `main` to `spark:git/interplane.io.git`.
 4. Export the committed tree on Spark (`git archive`), build & verify, sync to
    `hub:/var/www/interplane.io/` (`--exclude=.well-known`, preferring `rsync -rc` checksum mode over `-rt` so edited pages with matching timestamps or sizes are never skipped), and **run the Spark

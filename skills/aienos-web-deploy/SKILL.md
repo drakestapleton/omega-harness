@@ -75,6 +75,7 @@ Every SiteHub release must pass **both** the Omega verifier (`build/verify --sou
 ## 4. SiteHub Publish & Live HTTPS Verification
 
 1. **Pre-deploy local visual gate (for layout, theme, or animation changes):** Run `~/workspace/omega-harness/scripts/sandbox-visual-gate.sh <dist-dir>` and inspect desktop (`1280px`/`1106px`) and mobile (`390px`) renders before publishing live. Never replace `/` with an experimental canvas or theme without Drake's explicit visual approval; experimental worlds belong on standalone routes (e.g. `/acropolis/`).
+- **Check `spark/main` divergence before committing dirty branches:** Always run `git fetch spark && git log --oneline HEAD..spark/main` and byte-compare dirty files against `spark/main` (`diff -u <(git show spark/main:<file>) <file>`) before committing. Drop files already byte-identical on `spark/main` (e.g., `/progress/` collector updates or `verify-omc.sh`), preserve newer `spark/main` routes (`pages.json` `/security/`, HiDPI orb fixes), fast-forward `main` to `spark/main`, and apply only the remaining delta on top before pushing `spark main` and running `deploy.sh <40-char-sha>`.
 2. Commit locally on `main` and push to Interplane (`git push spark main`). Verify `origin/main` matches `HEAD` and `https://interplane.io/drakestapleton/aienos.com` returns HTTP `200`.
    *(Note: `github` remote `drakestapleton/aienos.com` currently rejects pushes due to GitHub Push Protection on legacy test fixtures in `crates/hive-feed/src/privacy.rs`; Interplane is the canonical source.)*
 3. Publish via SiteHub on Spark:

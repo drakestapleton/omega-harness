@@ -42,6 +42,8 @@ description: >-
 - Compose on Spark with `printf 'om2\n'` at top followed by `omega-mv` `sha512.om`, `ed25519.om` (do not strip `om2`), `ed_sign.om`, and `sign_ddc.om`.
 - Keep the 32-byte hex seed strictly outside git (`~/.config/omega-helix/release-*.key`, `chmod 600`); commit only the 64-hex public key (`evidence/<tag>/release-pubkey.ed25519.hex`).
 - Dual-verify every signed `SHA256SUMS.txt` with both pure-Omega `edverify` (strict mode 0) and Python `cryptography` `Ed25519PublicKey.verify()`.
+- **Release README banner & superseded PR sweep:** When cutting a release, update `README.md`'s hero banner (`assets/twitter-v<X>.jpg`, `< 1 MB`, `1280px` wide) and version badge in the same release train so the repo front page matches the release tag, and sweep open draft/WIP PRs to close any whose changes already shipped on `main` (linking the shipped release/commit receipt).
+- **Interplane compiler pin & git-only URL rules:** The Linux `aarch64` compiler checksum filename on Interplane is `omega-3086ed3ca106.sha256` (not `*-linux-aarch64.sha256`). For git-only Interplane mirrors whose HTML page is `404`, verify HTTP `200` via `/drakestapleton/omega-helix.git/info/refs?service=git-upload-pack` rather than bare `/drakestapleton/omega-helix`.
 
 ## 6. Four Byte-Traceability Invariants (Do Not Regress in GB10 / Phase 1 Kernels)
 1. **No unordered cross-CTA FP atomics (`native/gpu/gm.om`):** Audit emitted SM121 SASS with `gm_audit_no_fp_atomics` (fail closed on `ATOM`/`ATOMG` FP opcodes) and use fixed-order reduction trees or exact associative `i64` Q30 fixed-point accumulation (`gm_reduce_i64_fixed`).
