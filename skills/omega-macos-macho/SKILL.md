@@ -42,3 +42,8 @@ description: >-
 
 ## 3. Verification
 Include a headless `getenv` check mode (e.g., `MY_CHECK=1 ./bin/prog`) that verifies `dlopen` of `AppKit`/`Foundation`, `objc_getClass` resolution, guardrails, and `popen`, printing a clear `PASS` line and exiting `0`.
+
+## 4. macOS Telemetry & Network Agent Pitfalls
+- **Real APFS disk usage:** Never measure macOS disk utilization with `df -k /` (reads only the small sealed OS snapshot and masks a `98.8%` full SSD as `72%`). Query `df -k /System/Volumes/Data` and compute `(total - avail) / total`.
+- **`kern.boottime` parsing:** `sysctl -n kern.boottime` emits `{ sec = 1795618997, usec = 280234 } ...` — a greedy `sed 's/.*sec = ...'` matches `usec =` and produces ~57-year epoch uptime. Extract field 4 explicitly (`awk '{gsub(/,/,"",$4); print $4}'`) and sanity-check `boottime < now`.
+- **Direct `libSystem` I/O & fast failover:** Read env vars and key files directly via `dlsym` (`getenv`, `fopen`/`fread`/`fclose`) instead of spawning `sh -c` `popen`, and set `TCP_CONNECTIONTIMEOUT`, `SO_SNDTIMEO`/`SO_RCVTIMEO`, and `SO_NOSIGPIPE` via `setsockopt` so unreachable primary LAN IPs fail over to Tailscale in `~3–4 s` instead of hanging `75+ s`.
