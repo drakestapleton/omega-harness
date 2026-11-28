@@ -48,6 +48,8 @@ When `~/workspace/omega-mv/seed/ng/ng.units` and locked `~/.local/bin/omc` (`tar
 - **No `\r` in `text "..."` literals** (`error 22`): Only `\n \t \\ \"` are valid escapes. Emit HTTP CRLFs explicitly with `uchar 13` and `uchar 10`.
 - **Darwin `sockaddr_in` layout (16 bytes)**: byte 0 = `sin_len` (`16`), byte 1 = `AF_INET` (`2`), bytes 2..3 = big-endian port, bytes 4..7 = IPv4 octets.
 - **Statement vs value**: Functions called as bare statements must return `void`; keep live locals well under 16 registers (`error 12`).
+- **`libback` 5-slot callback cap & single-dispatcher AppKit pattern:** Seeded `omc` supports at most 5 `libback` callback trampolines per binary. For multi-control AppKit UIs (tabs, toolbar buttons, menus, shortcuts), bind all controls to one consolidated `onAction:` `libback` slot and dispatch on `[sender tag]`, reserving the remaining 4 slots for delegates/timers (e.g., link click, 60 Hz `NSTimer` tick, window close, app terminate).
+- **Helper parameter limit & declaration order:** Keep helper functions at `<= 6` parameters (exceeding 7 trips `omc` param limits) and define shared UI styling helpers before their callers.
 
 ## 3. Verification
 Include a headless `getenv` check mode (e.g., `MY_CHECK=1 ./bin/prog`) that verifies `dlopen` of `AppKit`/`Foundation`, `objc_getClass` resolution, guardrails, and `popen`, printing a clear `PASS` line and exiting `0`.
