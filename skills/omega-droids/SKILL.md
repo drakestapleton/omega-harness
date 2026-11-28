@@ -27,14 +27,20 @@ description: >-
 | **Tier 1** | Non-English Omegese / `.om` code reasoning & fast local specialization | Spark CPU `:18098` `omega-llm-15.8m-om2.ck` (`champ_r17_p21_h2315347.ck`), `omega-code-v3.ck`, `P1_om2_rlvr_15m.sp`, `ollm omg` native AST token models + `< 30 KB` `OLLMSP02` W4 `spcryst` crystals (`~/.local/share/omega-droids/strands/`) | **NEVER `:18097` TinyStories** |
 | **Tier 2** | Human-facing English prose (external email drafts, PR writeups) only when GB10 GPU is free/warm | Spark `omega-router` (`:18090`) -> `q36-serve` (`:18091`, `qwen3.6-35b-a3b-w4-mtp`, 20-min idle auto-unload) | Unprompted cold GPU wakes during silent background cron |
 
-## 3. DNA Crystallization (`OLLMSP02` `spcryst` & `omg`)
+## 3. DNA Crystallization (`OLLMSP02` `spcryst`, `omega4096.bin` & `omg`)
 - Never commit `.ck`, `.sp`, or `.sp2` binary checkpoints into git; store strands under `~/.local/share/omega-droids/strands/` and commit only text receipts + SHA-256 hashes.
-- For pure Omega code models (`omg`), encode `.om` files directly via `ollm omg pack <in.om> <out.tok>` (zero English BPE needed).
-- For `V > 256` BPE checkpoints, always encode text first with `ollm bpeenc <merges.bin> <V> <in.txt> <out.tok>` (raw odd-byte UTF-8 fails `odopen` with `rc=21`).
+- **Exact `ollm` binary with `spcryst`/`spweval`/`bpeenc`/`omg`:**
+  - Spark: `/home/drakestapleton/.local/opt/omega-helix/bin/ollm` (note: `~/work/ollm-helix-rlvr-20261121/bin/ollm` and `hop-omega-chat/ollm` do **not** implement `spcryst` or `omg`).
+  - MacBook: `/Users/drakestapleton/.local/opt/omega-helix/bin/ollm-macos`.
+- **Match tokenizer to checkpoint vocabulary (`V=4096` vs `V=256`):**
+  - `omega-llm-15.8m-om2.ck` (`OLLMCK03`, `V=4096, T=256, D=384`) and `omega-code-v3.ck` (`OLLMCK02`, `V=4096`): encode pure `.om` sources with `ollm bpeenc /home/drakestapleton/work/ollm-loop-20261121/data/omega4096.bin 4096 <in.om> <out.tok>` (raw odd-byte text fails `odopen` with `rc=21`; `omg pack` exits `rc=30` on full `.om` files because `omg` targets the `V=256` subset).
+  - `V=256` `omg` AST checkpoints only: encode with `ollm omg pack <in.om> <out.tok>`.
 - Prefer `OLLMSP02` Spiral-2048 W4 `spcryst` over `spforge` on 8L+ checkpoints (`spforge` exits `16` on large `V=4096` caches; `spcryst` produces ~18 KB W4 crystals with cryptographic 1-bit tamper refusal `rc=61`):
   ```sh
-  ollm spcryst <base.ck> <domain.tok> <out.sp2> 64 1000 1024 1 4
-  ollm spweval <base.ck> <domain.tok> 1 8 <out.sp2>
+  OLLM=/home/drakestapleton/.local/opt/omega-helix/bin/ollm
+  $OLLM bpeenc ~/work/ollm-loop-20261121/data/omega4096.bin 4096 <in.om> /tmp/domain.tok
+  $OLLM spcryst ~/.local/opt/ollm/omega-llm-15.8m-om2.ck /tmp/domain.tok ~/.local/share/omega-droids/strands/<name>.sp2 64 1000 1024 1 4
+  $OLLM spweval ~/.local/opt/ollm/omega-llm-15.8m-om2.ck /tmp/domain.tok 1 8 ~/.local/share/omega-droids/strands/<name>.sp2
   ```
 
 ## 4. Verified `omc` & Sandbox Traps
@@ -46,8 +52,13 @@ description: >-
 - **Mac `68a590c3` vs Spark `85b84c6d` `target x86linux`:** Mac's Nov 18 pinned `omc` (`68a590c3`) rejects `execpure` and dynamic `global ... *` (`enlarge`) under `target x86linux` (`error 25`); Spark's `85b84c6d` compiles both.
 - **Portable Linux `getdnts`:** Open directories with `fopen path 0 len 0 0` (`O_RDONLY = 0`, identical across AArch64 and x86-64 Linux; `O_DIRECTORY` differs between AArch64 `16384` and x86-64 `65536`).
 
-## 5. Services & Verification
+## 5. Services, Live Endpoints & Verification
 - **Spark `systemd --user`:** `omega-router.service` (`:18090`), `omega-fleet.service` (`:18500`), `spark-mail.service` (`:18092`). Confirm `nvidia-smi` stays idle (`0%`) unless Tier 2 was explicitly requested.
+- **Safe `omega-fleet` rebuilds (avoid `ETXTBSY`):** Stop `omega-fleet.service` on Spark before `make spark-build` / `spark-test`, then start it and verify `systemctl --user is-active omega-fleet.service`.
+- **Live `fleetd` HTTP API (`:18500`):**
+  - Canonical state/cascade JSON: `GET /api/v1/graph` (unmatched paths like `/api/droids` or `/api/v1/state` fall back to SPA `index.html`).
+  - Actions: `POST /api/v1/droids/patrol`, `POST /api/v1/droids/mail-triage`, `POST /api/v1/droids/crystallize`.
+- **Loopback `:18098` vs LAN `:18098`:** `omega-router` and `fleetd` probe `127.0.0.1:18098` for CPU `omega-llm-15.8m-om2.ck` (`cpu_up: 0` until a loopback CPU server binds there; `open-humanity`'s `beacon` binds `192.168.1.108:18098` only).
 - **Mac `launchd`:** `~/Library/LaunchAgents/dev.aien.omega-droid-patrol.plist` -> `~/.local/bin/omega-droid-patrol`.
 - **Gates:**
   - `omega-resir`: `sh verify_spark.sh` (`SPARK_RESIR_GATE PASS`), `./bin/resir_bot selftest`, `shasum -a 256 -c receipts/SHA256SUMS.txt`.
