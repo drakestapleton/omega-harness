@@ -48,6 +48,13 @@ When `~/workspace/omega-mv/seed/ng/ng.units` and locked `~/.local/bin/omc` (`tar
 - **`libback` 5-slot callback cap & single-dispatcher AppKit pattern:** Seeded `omc` supports at most 5 `libback` callback trampolines per binary. For multi-control AppKit UIs (tabs, toolbar buttons, menus, shortcuts), bind all controls to one consolidated `onAction:` `libback` slot and dispatch on `[sender tag]`, reserving the remaining 4 slots for delegates/timers (e.g., link click, 60 Hz `NSTimer` tick, window close, app terminate).
 - **Helper parameter limit & declaration order:** Keep helper functions at `<= 6` parameters (exceeding 7 trips `omc` param limits) and define shared UI styling helpers before their callers.
 
+### 2b. AppKit Mouse, Titlebar, Cursor & Timer Traps (2026-11-28)
+- **Hoist all `libcall` helpers before `d0..d3` loads:** Never evaluate `usl`/`ucl`/`nsstr`/`mkcolor` inside `umsg*` arguments after `p64 ulong 64`, `urect`, or `usize2` — `libcall` writes return FP registers (`d0 = 0.0`) back into shared `g_rg[64..95]`, causing `CFRunLoopTimer interval 0` `SIGTRAP` crashes or zeroed `NSRect`/`NSSize` arguments.
+- **Keep interactive controls clear of the macOS titlebar drag band:** Under `NSWindowStyleMaskFullSizeContentView` (`32783`) + `setTitlebarAppearsTransparent:YES`, place clickable `NSTextField` and `NSButton` controls strictly below the top `28–38px` titlebar/traffic-light drag strip (`y <= height - 42`) so mouse clicks never fight window dragging.
+- **Attach `pointingHandCursor` independently of underline style:** Never gate `NSCursor pointingHandCursor` on `underline != 0` when styling clickable `NSTextView` links.
+- **Demand-only `NSTimer` (`0 Hz` idle):** Start the `0.016s` poll timer only while an async socket is active, and `[tmr invalidate]` immediately once all active fetches finish (`0.0%` CPU when idle).
+- **Top-level `new` arrays only:** Declare local `new` arrays at the top level of a function, never inside `if` blocks (`omc error 9`).
+
 ## 3. Verification
 Include a headless `getenv` check mode (e.g., `MY_CHECK=1 ./bin/prog`) that verifies `dlopen` of `AppKit`/`Foundation`, `objc_getClass` resolution, guardrails, and `popen`, printing a clear `PASS` line and exiting `0`.
 
