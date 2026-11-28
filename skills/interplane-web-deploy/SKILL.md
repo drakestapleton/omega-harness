@@ -66,6 +66,14 @@ description: >-
 - **Mobile `390px` overflow, `.doc-nav` flex whitespace & flat SVG bounds:** Wrap wide tables in `.table-wrap` (`overflow-x: auto`) and keep `min-width: 0` + `overflow-wrap: anywhere` on inline `<code>` hashes so full SHA-256 digests cause `0px` horizontal overflow on `390px` phones. Avoid text inside flex `.doc-nav a` links that triggers `<span translate="no">` splits (e.g., `TLS 1.3` collapsing spaces). Register new `/public/<name>.{png,svg}` assets as flat routes in `content/routes.txt` (zero SMIL `<animate*>`) and inspect desktop + mobile screenshots for right-edge SVG text clipping.
 - **Strand Exchange (`/strands/` & `/strands/clip`):** Served by pure seeded-OM-2 `omega-strand-hub.service` (`:18491` on Pi 5, backed by `/mnt/omega-sd/om-strand-hub`).
 
+### Portrait & Wikimedia Commons Asset Verification Gate
+- **Match site visual craft on tribute/gallery walls:** When building or expanding pioneer, tribute, or showcase sections on `interplane.io`, match `/celebration/`'s standard (chronological eras with `.cel-era-nav` jump pills, balanced 3-column `.pioneer-grid` rows, self-hosted `360px`-wide PNGs in `public/`, and explicit `<p class="pioneer-credit">` attributions) rather than shipping plain text-only plaques.
+- **Verify Wikimedia Commons provenance before downloading:** Never trust raw Commons filenames or undisambiguated Wikipedia titles. Query `commons.wikimedia.org/w/api.php` with `prop=imageinfo|categories|globalusage|revisions` (`iiprop=url|size|extmetadata`, `rvprop=content`) and verify:
+  1. `ImageDescription`, `categories`, and `en.wikipedia.org` `globalusage` match the exact intended person (watch for homonyms like `Craig_Gentry` MLB player vs. cryptographer, misnamed Commons files like `FabriceBellardPortrait.jpg` depicting Simon Plouffe, or struck-out group captions).
+  2. License is genuinely free (`Public domain`, `CC0`, `CC BY`, `CC BY-SA`, `Apache-2.0`, `FAL`) and photographer/license are recorded accurately in `<p class="pioneer-credit">`.
+- **Mandatory visual inspection before commit/deploy:** Render labeled contact sheets (e.g., 5x3 grids with filename + intended subject beneath each tile) or open individual PNGs with `read_file` and visually confirm **every single image** depicts the right person/subject with clean framing before committing or syncing to `hub`.
+- **Honest fallbacks when no free portrait exists:** Never substitute a homonym, misnamed file, or gag/literal-breed photo (e.g., a pet rabbit for AFL). Either pair with a verified co-author portrait (naming the depicted person in `alt` and `<p class="pioneer-credit">`) or use a clearly captioned authentic system/project visual (e.g., Multics login screen, `afl-fuzz` terminal, QEMU ARM guest, emblem, or proof visualization).
+
 ## Part 2b: `aienos.com` Static Site (SiteHub)
 Deploy committed `main` on Spark:
 ```sh
@@ -120,4 +128,4 @@ on any malformed line or duplicate project ID in `~/interplane-store-owner/catal
 ### Mandatory Live 404 Link Audit
 After deploying page or data changes, verify zero `404` links on all modified pages:
 - Unescape HTML entities (`html.unescape`) before splitting `#fragments` so `&#35;` anchors are not truncated into false `404`s.
-- Check `/drakestapleton/*` forge links against Spark `http://127.0.0.1:18480` (with `Host: interplane.io`) rather than hammering public HTTPS, which triggers nginx `429` rate limits.
+- Check HTML `/drakestapleton/<repo>` forge links against Spark `http://127.0.0.1:18480` (with `Host: interplane.io`) rather than hammering public HTTPS, which triggers rate limits. Note that `/drakestapleton/<repo>.git/info/refs?service=git-upload-pack` is served by Pi 5 (`omega-edge-interplane`) rather than Spark `:18480`, so verify `.git/info/refs` routes sparingly against `https://interplane.io` directly.
