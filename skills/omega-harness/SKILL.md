@@ -424,6 +424,16 @@ How to do it:
    stale (`rad issue open`), and say so in your report. Silence is not an option.
 5. Your final report says which guides you changed, or that no guide was affected and why.
 
+### 6a. Authoring & Verifying Skills on macOS (2026-11-28)
+- **Single-line double-quoted descriptions only:** Write `description: "..."` (`<= 165` chars) on one line in every `SKILL.md`; `tools/guides.om` does not unwrap YAML folded `>-` / `|` blocks and renders them literally in `<!-- gen:skills -->` tables.
+- **Progressive disclosure with `references/`:** Keep operational `SKILL.md` guides focused by moving verbose pin histories and historical dossiers into `references/*.md`. Run `git add skills/*/references/` before `git ls-files | guides gen|check`, and keep an ISO `YYYY-MM-DD` date on any heading whose sub-section cites historical pins or counts (a heading's date resets at the next `##`/`###` heading).
+- **Local macOS `guides.om` verification:** Prepend `target a64macos` on line 1 when checking locally with `~/.local/bin/omc`:
+  ```sh
+  { printf 'target a64macos\n'; cat tools/guides.om; } | ~/.local/bin/omc > /tmp/guides-mac && chmod +x /tmp/guides-mac && codesign -s - -f /tmp/guides-mac && git ls-files | /tmp/guides-mac check
+  ```
+  Note: `tools/rules.om` hits `error 12` under `target a64macos` and still requires Linux AArch64 `omc` (`tools/check.sh`).
+- **CLI smoke check:** Run `(cd cli && npm test)` after adding, renaming, or editing skills before landing on Interplane and syncing GitHub.
+
 ## Sources
 
 - Shared public rules: https://www.aienos.com/agents/RULES.md
