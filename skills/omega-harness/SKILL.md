@@ -434,6 +434,11 @@ How to do it:
   Note: `tools/rules.om` hits `error 12` under `target a64macos` and still requires Linux AArch64 `omc` (`tools/check.sh`).
 - **CLI smoke check:** Run `(cd cli && npm test)` after adding, renaming, or editing skills before landing on Interplane and syncing GitHub.
 
+### 6b. Antigravity CLI (agy) 4x Custom-Agent Quota Guardrail (2026-11-28)
+- **Avoid the 4x custom-agent multiplier (`google-antigravity/antigravity-cli#1890`):** Starting in `agy 1.5.17`, custom agents (`agy --agent`, `agy acp --agent`, `.agents/agents/*`, plugin-bundled agents, and their subagents) draw **4x** Gemini 5-hour and weekly quota per token, while the default agent and built-in agents stay at 1x.
+- **Standing rule:** Never invoke `agy` or `agy acp` with `--agent`, and never create custom agent definitions under `.agents/agents/*` or `~/.gemini/*/agents/*`. Put persistent rules in `AGENTS.md` / `GEMINI.md` and domain workflows in on-demand `skills/<name>/SKILL.md`.
+- **ACP `systemPrompt.append` observation (`agy 1.5.19`, `2026-11-28`):** A 0-prompt `agy acp` `session/new` without `_meta` logs `Creating new cascade trajectory (agentScript=false)`, whereas sending `_meta.antigravity.systemPrompt.append` logs `agentScript=true`. Live per-token quota multiplier measurement for `systemPrompt.append` alone remains `NOT_RUN` (baseline `agy -p "/usage"` moved across all 15 samples under concurrent sessions); measure in an isolated quiet window before assuming 1x or 4x.
+
 ## Sources
 
 - Shared public rules: https://www.aienos.com/agents/RULES.md
