@@ -28,6 +28,15 @@ description: >-
    file bin/prog   # expects: Mach-O 64-bit executable arm64
    ```
 
+## 1b. Local Offline MacBook Build Pipeline (Zero Spark SSH)
+When `~/workspace/omega-mv/seed/ng/ng.units` and locked `~/.local/bin/omc` (`target a64macos`) are present locally on Apple Silicon:
+1. Build `ng` once locally:
+   ```sh
+   { printf 'target a64macos\n'; while read -r _ p; do cat ~/workspace/omega-mv/"$p"; done < ~/workspace/omega-mv/seed/ng/ng.units; } | ~/.local/bin/omc > /tmp/ng-macos
+   chmod +x /tmp/ng-macos && codesign -s - -f /tmp/ng-macos
+   ```
+2. Run the same 3-stage pipeline (`@ng front-ir` -> `@ng opt` -> `@ng a64 macho`) directly on macOS and ad-hoc sign with `codesign --force --sign -`.
+
 ## 2. `target macos` Rules & Pitfalls
 - **Header**: Start with `target macos` on line 1 and `om2` on line 2.
 - **`dlopen` / `dlsym` via `libfn`**:
