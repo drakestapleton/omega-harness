@@ -1,13 +1,6 @@
 ---
 name: omega-multi-target-ir
-description: >-
-  Build, extend, and verify pure seeded-Omega (OM-2) multi-target IR compilers
-  driven by external plain-text hardware tables (chips.tsv), targeting Apple
-  Silicon Mach-O, Linux ARM64/x86-64/RV64GC ELFs, Universal WebAssembly
-  (irwasm.om), Vulkan 1.3 SPIR-V (vkspirv.om), Intel Xe2/Xe3 128-bit EU
-  (gpu/intel/xe/isa.om), and Blackwell SM121 SASS (bw_enc_sm121.om +
-  monk_check.om). Use whenever building portable pure-Omega IR compilers,
-  adding chips to chips.tsv, or compiling through omc OSC IR v1.
+description: "Build and verify table-driven pure OM-2 multi-target IR compilers targeting Apple Silicon, Linux ELF, WebAssembly, Vulkan SPIR-V, Xe, and SM121."
 ---
 
 # Pure-Omega Multi-Target IR & Universal Hardware Table Runbook

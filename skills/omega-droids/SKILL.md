@@ -1,11 +1,6 @@
 ---
 name: omega-droids
-description: >-
-  Build, configure, train, and operate 100% pure seeded-Omega (OM-2) autonomous droids
-  across omega-resir (resir_bot.om, resir_bot_linux.om) and omega-fleet (fleetd, droid_ops.om,
-  fleet-mac.om). Use when designing droid cascades, replacing TinyStories with Omegese/omg
-  non-English models, running OLLMSP02 spcryst DNA crystallization, wiring spark-mail safe
-  drafts, or debugging execpure/omc cross-target traps.
+description: "Build, train, and run pure seeded OM-2 autonomous droids using Omegese non-English comms, OLLMSP02 crystallization, and Spark safe-draft workflows."
 ---
 
 # Pure-Omega Autonomous Droids Runbook
