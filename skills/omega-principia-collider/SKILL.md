@@ -1,0 +1,33 @@
+---
+name: omega-principia-collider
+description: Automatically turn verified Pure-Omega engineering inventions that bypass conventional C/OS/GPU/prose dogma into OMSC01 proof-carrying papers, dual-publish to Zenodo + alphaXiv, and update the Owl Library of Wisdom.
+---
+
+# Omega Principia Auto-Collider Skill (`omega-principia-collider`)
+
+## When to Trigger
+Activate automatically whenever a task produces a **verified, non-trivial Pure Seeded Omega (`OM-2`) engineering invention** that solves a hard systems, cryptographic, silicon, or scientific problem by engineering around conventional C/`libc`/Linux/CUDA/OpenSSL/prose dogma (for example: zero-C TLS 1.3 edge, driverless SMMUv3/VFIO BAR0 unlock, non-English Omegese droids, trillion-graph register colliders).
+
+Do **not** trigger for routine bugfixes, copy edits, renames, or unverified prototypes.
+
+## Mandatory 6-Step `OMSC01` Publication Pipeline
+Work inside `/Users/drakestapleton/workspace/omega-principia` (symlinked at `/Users/drakestapleton/workspace/zenodo`):
+
+1. **Wolfram Symbolic & Numeric Verification:**
+   - Check every formula, ratio, checksum, and bound via Wolfram MCP (`WolframLanguageEvaluator`).
+   - Persist verbatim receipts in `receipts/wolfram_<stem>_checks.md`.
+2. **Pure-`OM-2` Witness Engine & 3-Node Bit-Exact Capsule:**
+   - Write `src/omsci_<stem>.om` (100% pure seeded `OM-2`, zero C/Python/`libc`) sealing a 672-byte `OMSC01` capsule `paper/<stem>.omp` with Goldilocks $\mathbb{F}_p$ `omh08_x0` + 10-stage digest chain and runtime negative controls (`rc=61..66`).
+   - Verify bit-identical `.omp` SHA-256 across **Apple Silicon MacBook**, **DGX Spark GB10**, and **Raspberry Pi 5 `hub`**.
+3. **Formal Lean 4.36.0 Proof (`0 sorry`, `0 native_decide`):**
+   - Write `proofs/<Stem>.lean` and verify on Spark (`~/.elan/bin/lean`) with `0 sorry`, `0 native_decide`, standard core axioms `[propext, Classical.choice, Quot.sound]`, and **`>= 3` broken-model negative controls (`neg_ctrl_*`)**.
+4. **Fail-Closed Outer Translator (`S9 PUBLISH`):**
+   - Write `src/omsci_<stem>_publish.om` emitting `paper/<stem>.tex`, `paper/<stem>.zenodo.json`, and `paper/<stem>.cff` **only** after verifying the 672-byte `.omp` capsule (`rc=61` on 1-bit tamper).
+   - Enforce **strict sole-author first-person singular voice (`I`/`my`/`me`, zero `we`/`our`/`us`/`ourselves`)** for M. Drake Stapleton (`ORCID 0009-0002-6890-7111`) with transparent `AI Tooling Disclosure` (never AI co-authors), and **`OVERFULL_HBOX: 0`** in `tectonic`.
+   - Wire into `gate.sh` and `SHA256SUMS.txt` and pass `sh gate.sh`.
+5. **Live Zenodo DOI + alphaXiv Dual-Publish:**
+   - Run `sh publish_bundle.sh <stem> <Stem>.lean <alphaxiv-slug>` (automatically enabled under Global Rule 18 once all gates pass) and confirm HTTP 200 on the live Zenodo record and alphaXiv abstract.
+6. **Sync the Owl *Library of Wisdom* & Mirrors:**
+   - Add the new paper to `src/omsci_library_gen.om`, `sync_library.sh`, `README.md`, and `RECEIPT.md` (`audit_metadata` YAML + `broken_model_controls`).
+   - Run `sh gate.sh` and `node ~/workspace/omega-harness/cli/dist/receipt-lint-cli.js all README.md RECEIPT.md` (`0` errors, `100%` HTTP 200).
+   - Land `omega-principia` to Interplane (`spark:git/omega-principia.git`) first, then GitHub (`drakestapleton/omega-principia`), and refresh `/library/` on `www.aienos.com` and `interplane.io` + `/papers/` snapshot.
