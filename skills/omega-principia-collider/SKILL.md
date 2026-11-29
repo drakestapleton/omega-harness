@@ -1,6 +1,6 @@
 ---
 name: omega-principia-collider
-description: Automatically turn verified Pure-Omega engineering inventions that bypass conventional C/OS/GPU/prose dogma into OMSC01 proof-carrying papers, dual-publish to Zenodo + alphaXiv, and update the Owl Library of Wisdom.
+description: Automatically turn verified Pure-Omega engineering inventions that bypass conventional C/OS/GPU/prose dogma into OMSC01 proof-carrying papers, dual-publish to Zenodo + alphaXiv, and update the Owl Library of Liberty.
 ---
 
 # Omega Principia Auto-Collider Skill (`omega-principia-collider`)
@@ -27,7 +27,7 @@ Work inside `/Users/drakestapleton/workspace/omega-principia` (symlinked at `/Us
    - Wire into `gate.sh` and `SHA256SUMS.txt` and pass `sh gate.sh`.
 5. **Live Zenodo DOI + alphaXiv Dual-Publish:**
    - Run `sh publish_bundle.sh <stem> <Stem>.lean <alphaxiv-slug>` (automatically enabled under Global Rule 18 once all gates pass) and confirm HTTP 200 on the live Zenodo record and alphaXiv abstract.
-6. **Sync the Owl *Library of Wisdom* & Mirrors:**
+6. **Sync the Owl *Library of Liberty* & Mirrors:**
    - Add the new paper to `src/omsci_library_gen.om`, `sync_library.sh`, `README.md`, and `RECEIPT.md` (`audit_metadata` YAML + `broken_model_controls`).
    - Run `sh gate.sh` and `node ~/workspace/omega-harness/cli/dist/receipt-lint-cli.js all README.md RECEIPT.md` (`0` errors, `100%` HTTP 200).
    - Land `omega-principia` to Interplane (`spark:git/omega-principia.git`) first, then GitHub (`drakestapleton/omega-principia`), and refresh `/library/` on `www.aienos.com` and `interplane.io` + `/papers/` snapshot.
