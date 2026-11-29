@@ -65,3 +65,7 @@ description: "Build, train, and run pure seeded OM-2 autonomous droids using Ome
 - **Gates:**
   - `omega-resir`: `sh verify_spark.sh` (`SPARK_RESIR_GATE PASS`), `./bin/resir_bot selftest`, `shasum -a 256 -c receipts/SHA256SUMS.txt`.
   - `omega-fleet`: `make spark-test && make bridges-test && make spark-bench && make mac-test`.
+
+## 6. Verdant Studio & Prism Observer Interop (`afflom/verdant-studio`)
+- **Upstream sync points:** Track `https://github.com/afflom/verdant-studio` (`docs/owner-decisions.md`, `model/ids.toml`, `studio/src/Studio/Engine.lex.tex`) and its hourly `track.yml` pin updates (`UOR-Foundation/lexlean`, `UOR-Foundation/prismpm`). Never open hand-edited PRs against `afflom/verdant-studio` (`uor/template-contract/2` API-only `operate` workflow).
+- **Zero-copy `.sp2` routing onto Verdant Prisms:** Pass only 32-byte `OLLMSP02` W4 strand digests + routing weights `(sci_physics, sci_math, sci_verify)` across `VerdantUI` (`omega-observer/verdant-prism/omega-droids-prism.holo`) into `omega-verdant/om/codecs/verdant_codecs.om` (`VOMC OP 11..14`). Keep heavy Lean 4 kernel proofs (`OmkBaseProofs.lean`, `OmhSoundness.lean`) pinned in `omega-droids`/`omega-verdant` with `R5` refusal vectors (`STATUS 11..15`, `exit 61..64`).
