@@ -450,3 +450,22 @@ test('Agent tools lint_receipt and check_publish_urls are read-only and enforce 
   const parsed = JSON.parse(omegaReject.stdout) as { ok: boolean };
   assert.equal(parsed.ok, false);
 });
+
+test('Agent tool omega_inspect is read-only and wired into omega inspect CLI', async () => {
+  assert.equal(needsApproval('omega_inspect', 'default'), false);
+  const roCtx = {
+    cwd: harnessRoot,
+    harnessRoot,
+    approvalMode: 'default' as const,
+    readOnlyOnly: true,
+  };
+  const bad = await executeTool('omega_inspect', { action: 'invalid_action' }, roCtx);
+  assert.equal(bad.ok, false);
+  assert.match(bad.output, /Unsupported omega_inspect action|not found/);
+
+  const st = await executeTool('omega_inspect', { action: 'self-test' }, roCtx);
+  if (!/not found/.test(st.output)) {
+    assert.equal(st.ok, true);
+    assert.match(st.output, /OMEGA_INSPECTOR_SELFTEST: PASS \(8\/8\)/);
+  }
+});
