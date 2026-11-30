@@ -1,6 +1,6 @@
 ---
 name: omega-droids
-description: "Build, train, and run pure seeded OM-2 autonomous droids using Omegese non-English comms, OLLMSP02 crystallization, and Spark safe-draft workflows."
+description: "Build and run pure seeded OM-2 droids, encode and replay Helix OMG rules, and verify OLLMSP02 strand sampling, crystallization, and Spark safe drafts."
 ---
 
 # Pure-Omega Autonomous Droids Runbook
@@ -44,6 +44,21 @@ description: "Build, train, and run pure seeded OM-2 autonomous droids using Ome
   $OLLM spcryst ~/.local/opt/ollm/omega-llm-15.8m-om2.ck /tmp/domain.tok ~/.local/share/omega-droids/strands/<name>.sp2 64 1000 1024 1 4
   $OLLM spweval ~/.local/opt/ollm/omega-llm-15.8m-om2.ck /tmp/domain.tok 1 8 ~/.local/share/omega-droids/strands/<name>.sp2
   ```
+
+### Encode and replay a Council rule
+
+Use this workflow when a Council response contains OMG program bytes or a Collider adapter rejects a proposed rule. Select the V=256 Helix binary used for the experiment. Run the [codec check](scripts/check-omg-codec.sh) with `OLLM` set to its executable path. It packs a six-input rule, decodes it, packs it again, compares both encodings with golden bytes, then exercises two rejection cases. It runs locally without model weights.
+
+| Input or task | Helix command | What to check |
+|---|---|---|
+| Omega source in the supported subset | `ollm omg pack rule.om rule.omg` | Save the token file. The command writes its receipt to stdout. |
+| Complete token file | `ollm omg decode rule.omg recovered.om` | Check exit status, re-pack and compare bytes. Names can change during decoding. Compile and run the recovered rule against a known answer for the intended experiment. |
+| Grammar-guided generation from a V=256 checkpoint | `ollm omg samp BASE.ck SEED MAX_TOK TEMP_MILLI out.om` | The sampler masks invalid tokens and decodes a whole unit. It accepts a checkpoint alone. |
+| Role-specific sampling | `ollm spwsamp BASE.ck prompt.tok MAX_TOK TOP_K TEMP_MILLI role.sp2 > response.raw` | This path loads the strand and emits a continuation. It has no OMG grammar mask. Archive the raw response before interpreting it. |
+
+For a saved V=256 strand response, remove exactly the one final line feed added by the CLI. A generated token can itself be a line feed. Keep the exact binary prompt, the declared return type and the framing used in the run. For the Collider's single-return fixture, take the sampled expression through its first function END, then append the registered neutral main and unit terminator for decoding. Count a missing END as incomplete. A nested or multi-statement grammar needs its own boundary rule.
+
+Record the Helix revision, executable digest, checkpoint and strand digests when used, prompt and response bytes, sampling settings, decoder status, and task outcome. For the Collider, evaluate the rule on a known poset and check the verifier's pick against the offered zero-based positions. A decoded pick of one fails for a one-item list. Credit a live Council round only after two executable rules disagree, the verifier selects an eligible puzzle, and the oracle evaluates it.
 
 ## 4. Verified `omc` & Sandbox Traps
 - **`execpure` stdin hang:** Always redirect child `fd 0` (closed stdin pipe or `/dev/null`) before calling `execpure`/`execprog`; otherwise a child reading stdin blocks indefinitely on inherited SSH stdin.

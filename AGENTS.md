@@ -22,7 +22,7 @@ The skills live under `skills/<name>/SKILL.md` in the Agent Skills layout (front
 `description`, then the body):
 
 <!-- gen:skills -->
-29 skills, each `skills/<name>/SKILL.md`; the use column is the skill's own frontmatter `description`:
+31 skills, each `skills/<name>/SKILL.md`; the use column is the skill's own frontmatter `description`:
 
 | Skill | Use |
 |---|---|
@@ -34,7 +34,7 @@ The skills live under `skills/<name>/SKILL.md` in the Agent Skills layout (front
 | `skills/nvidia-gb10/SKILL.md` | Load before touching the Spark GB10 GPU: chip lock, spark-window timing, shared model service, memory guards, and bare-metal/VFIO safety. |
 | `skills/omega-c-to-om-migration/SKILL.md` | Migrate legacy C modules, tools, and tests in omega-mv to pure seeded OM-2 using Spark AArch64 omc, qualifying .om replacements before retiring C. |
 | `skills/omega-communication/SKILL.md` | Format Omega status claims, receipts, PR attributions, handoffs, and corrections precisely using narrow evidence labels and negative controls. |
-| `skills/omega-droids/SKILL.md` | Build, train, and run pure seeded OM-2 autonomous droids using Omegese non-English comms, OLLMSP02 crystallization, and Spark safe-draft workflows. |
+| `skills/omega-droids/SKILL.md` | Build and run pure seeded OM-2 droids, encode and replay Helix OMG rules, and verify OLLMSP02 strand sampling, crystallization, and Spark safe drafts. |
 | `skills/omega-encoding/SKILL.md` | Write, review, and explain seeded Omega (.om) syntax, types, traps, bounds, host I/O, wire layouts, and compiler errors at the current PIN. |
 | `skills/omega-gpu-om/SKILL.md` | Write or migrate Blackwell GB10 GPU planners, QMD packers, and SM121 SASS codegen in pure seeded OM-2, never proposing legacy C shims. |
 | `skills/omega-handbook/SKILL.md` | Complete formal human-readable Omega handbook covering architecture, 4-strand seed bootstrap, OM-1/OM-2/OM-3, omc/ng/ΩIR, memory/effects, Zero-CUDA GPU, Helix/Hive Shield, SI stack, and gates. |
@@ -45,6 +45,7 @@ The skills live under `skills/<name>/SKILL.md` in the Agent Skills layout (front
 | `skills/omega-macos-macho/SKILL.md` | Cross-compile pure Omega (.om) programs to native Apple Silicon ARM64 Mach-O binaries using Omega NG, AppKit/Foundation, and ad-hoc codesign. |
 | `skills/omega-multi-target-ir/SKILL.md` | Build and verify table-driven pure OM-2 multi-target IR compilers targeting Apple Silicon, Linux ELF, WebAssembly, Vulkan SPIR-V, Xe, and SM121. |
 | `skills/omega-ng-simd-parallel/SKILL.md` | Compile and benchmark parallel pure-Omega compute kernels using Omega NG 128-bit AArch64 NEON SIMD and 20-core Grace workers on DGX Spark. |
+| `skills/omega-principia-collider/SKILL.md` | Automatically turn verified Pure-Omega engineering inventions that bypass conventional C/OS/GPU/prose dogma into OMSC01 proof-carrying papers, dual-publish to Zenodo + alphaXiv, and update the Owl Library of Liberty. |
 | `skills/omega-si2-stack/SKILL.md` | Build and verify the pure OM-2 Sovereign Intelligence 2.0 stack: ΩIR v2 purity contracts, OMEGA-MEMO, counterfactual replay, physics, and mesh. |
 | `skills/omega-verdant-dev/SKILL.md` | Build, verify, serve, and audit the pure seeded-OM-2 omega-verdant stack across vTensor, AQM, Studio HTTP/SSE, macOS HUD, WASM SIMD, and GB10. |
 | `skills/omegese-wire/SKILL.md` | Implement and route Omegese Wire frames, Trinary Doctrine trits, signed 3-digit codebook messages, R45 Omegese, and bot-wire wake hygiene. |
