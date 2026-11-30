@@ -63,6 +63,7 @@ export const READ_ONLY_TOOLS = new Set([
   'omc_compile',
   'lint_receipt',
   'check_publish_urls',
+  'omega_inspect',
 ]);
 
 export const EDIT_TOOLS = new Set(['write_file', 'edit_file', 'delete_file']);
@@ -427,6 +428,23 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
       },
     },
   },
+  {
+    name: 'omega_inspect',
+    description:
+      'Run the pure seeded OM-2 omega-inspector binary in read-only mode: scan .om files for Zeon retry traps / unbounded while / register hazards, inspect OMTR01/.omch6/OMINSP01/JSONL/HTTP/TSV/CNF inputs, compute minimax poset bisect plans, verify 672-byte OMSC01 capsules, or run --self-test.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        action: {
+          type: Type.STRING,
+          description: 'Subcommand: scan | inspect | bisect | verify-capsule | self-test (default: auto by extension)',
+        },
+        path: { type: Type.STRING, description: 'Path to file to scan, inspect, bisect, or verify (omitted for self-test)' },
+        strict: { type: Type.BOOLEAN, description: 'Enable --strict exit semantics (default: false)' },
+        capsule_out: { type: Type.STRING, description: 'Optional path to write a 672-byte OMSC01 .omp capsule' },
+      },
+    },
+  },
 ];
 
 export const VALID_TOOL_NAMES = new Set(TOOL_DECLARATIONS.map((d) => d.name || ''));
@@ -437,6 +455,29 @@ function resolvePath(cwd: string, p?: string): string {
     return path.join(process.env.HOME || '', p.slice(2));
   }
   return path.isAbsolute(p) ? p : path.resolve(cwd, p);
+}
+
+export function resolveOmegaInspectorBin(): string | undefined {
+  const candidates = [
+    process.env.OMEGA_INSPECTOR,
+    path.join(process.env.HOME || '', '.local', 'bin', 'omega-inspector'),
+    '/opt/homebrew/bin/omega-inspector',
+    '/usr/local/bin/omega-inspector',
+  ].filter((c): c is string => Boolean(c));
+  for (const c of candidates) {
+    try {
+      fs.accessSync(c, fs.constants.X_OK);
+      return c;
+    } catch {
+      // continue
+    }
+  }
+  const which = spawnSync('which', ['omega-inspector'], { encoding: 'utf8', timeout: 2000 });
+  if (which.status === 0) {
+    const found = (which.stdout || '').trim();
+    if (found) return found;
+  }
+  return undefined;
 }
 
 function makePreview(text: string, maxLines = 4, maxChars = 260): string {
@@ -1097,6 +1138,72 @@ export async function executeTool(
           ok: report.ok,
           output,
           preview: `URL_CHECK ${report.ok ? 'PASS' : 'FAIL'} (${report.passed}/${report.totalUrls} HTTP 200)`,
+        };
+      }
+
+      case 'omega_inspect': {
+        const bin = resolveOmegaInspectorBin();
+        if (!bin) {
+          return {
+            ok: false,
+            output:
+              'omega-inspector binary not found. Install via ~/.local/bin/omega-inspector or: brew tap drakestapleton/omega https://interplane.io/drakestapleton/homebrew-omega.git && brew install omega-inspector',
+            preview: 'omega-inspector not found',
+          };
+        }
+        const rawAction = String(args.action || '').trim();
+        const target = args.path ? resolvePath(ctx.cwd, String(args.path)) : undefined;
+        let action = rawAction;
+        if (!action) {
+          if (!target) {
+            action = 'self-test';
+          } else if (target.endsWith('.om')) {
+            action = 'scan';
+          } else if (target.endsWith('.omp')) {
+            action = 'verify-capsule';
+          } else {
+            action = 'inspect';
+          }
+        }
+        const allowed = new Set(['scan', 'inspect', 'bisect', 'verify-capsule', 'self-test']);
+        if (!allowed.has(action)) {
+          return {
+            ok: false,
+            output: `Unsupported omega_inspect action: ${action}`,
+            preview: `Invalid action: ${action}`,
+          };
+        }
+        const cliArgs: string[] = [];
+        if (action === 'self-test') {
+          cliArgs.push('--self-test');
+        } else {
+          if (!target || !fs.existsSync(target)) {
+            return {
+              ok: false,
+              output: `Path not found: ${target || '(missing)'}`,
+              preview: `Missing: ${target || '(missing)'}`,
+            };
+          }
+          cliArgs.push(action, target);
+          if (action !== 'verify-capsule') {
+            cliArgs.push('--json');
+          }
+          if (args.strict === true && action !== 'verify-capsule') {
+            cliArgs.push('--strict');
+          }
+          if (args.capsule_out && (action === 'inspect' || action === 'bisect')) {
+            cliArgs.push('--capsule-out', resolvePath(ctx.cwd, String(args.capsule_out)));
+          }
+        }
+        const res = spawnSync(bin, cliArgs, { encoding: 'utf8', timeout: 15000 });
+        const stdout = (res.stdout || '').trim();
+        const stderr = (res.stderr || '').trim();
+        const output = [stdout, stderr].filter(Boolean).join('\n') || `(exit ${res.status ?? 'null'})`;
+        const ok = res.status === 0;
+        return {
+          ok,
+          output,
+          preview: `omega-inspector ${action} ${ok ? 'PASS' : `rc=${res.status ?? 'err'}`}`,
         };
       }
 
