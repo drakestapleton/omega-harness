@@ -16,9 +16,9 @@ Work inside `/Users/drakestapleton/workspace/omega-principia` (symlinked at `/Us
 1. **Wolfram Symbolic & Numeric Verification:**
    - Check every formula, ratio, checksum, and bound via Wolfram MCP (`WolframLanguageEvaluator`).
    - Persist verbatim receipts in `receipts/wolfram_<stem>_checks.md`.
-2. **Pure-`OM-2` Witness Engine & 3-Node Bit-Exact Capsule:**
+2. **Pure-`OM-2` Witness Engine & 5-Node Bit-Exact Capsule:**
    - Write `src/omsci_<stem>.om` (100% pure seeded `OM-2`, zero C/Python/`libc`) sealing a 672-byte `OMSC01` capsule `paper/<stem>.omp` with Goldilocks $\mathbb{F}_p$ `omh08_x0` + 10-stage digest chain and runtime negative controls (`rc=61..66`).
-   - Verify bit-identical `.omp` SHA-256 across **Apple Silicon MacBook**, **DGX Spark GB10**, and **Raspberry Pi 5 `hub`**.
+   - Verify bit-identical `.omp` SHA-256 across **5 independent physical nodes (`ARM64` + `x86_64`)** via `sh verify_node.sh`: Apple Silicon MacBook (`a64macos`), DGX Spark Grace (`aarch64`), Raspberry Pi 5 `hub` (`aarch64`), GitHub Actions `ubuntu-latest` (`x86linux`), and GitLab CI `x86_64` (`x86linux`).
 3. **Formal Lean 4.36.0 Proof (`0 sorry`, `0 native_decide`):**
    - Write `proofs/<Stem>.lean` and verify on Spark (`~/.elan/bin/lean`) with `0 sorry`, `0 native_decide`, standard core axioms `[propext, Classical.choice, Quot.sound]`, and **`>= 3` broken-model negative controls (`neg_ctrl_*`)**.
 4. **Fail-Closed Outer Translator (`S9 PUBLISH`):**
@@ -27,7 +27,7 @@ Work inside `/Users/drakestapleton/workspace/omega-principia` (symlinked at `/Us
    - Wire into `gate.sh` and `SHA256SUMS.txt` and pass `sh gate.sh`.
 5. **Live Zenodo DOI + alphaXiv Dual-Publish:**
    - Run `sh publish_bundle.sh <stem> <Stem>.lean <alphaxiv-slug>` (automatically enabled under Global Rule 18 once all gates pass) and confirm HTTP 200 on the live Zenodo record and alphaXiv abstract.
-6. **Sync the Owl *Library of Liberty* & Mirrors:**
+6. **Auto-Sync the Owl *Library of Liberty* & Live Public Sites:**
    - Add the new paper to `src/omsci_library_gen.om`, `sync_library.sh`, `README.md`, and `RECEIPT.md` (`audit_metadata` YAML + `broken_model_controls`).
    - Run `sh gate.sh` and `node ~/workspace/omega-harness/cli/dist/receipt-lint-cli.js all README.md RECEIPT.md` (`0` errors, `100%` HTTP 200).
-   - Land `omega-principia` to Interplane (`spark:git/omega-principia.git`) first, then GitHub (`drakestapleton/omega-principia`), and refresh `/library/` on `www.aienos.com` and `interplane.io` + `/papers/` snapshot.
+   - Land `omega-principia` to Interplane (`spark:git/omega-principia.git`) first, then GitHub (`drakestapleton/omega-principia` — triggers `omp-witness-x86.yml`). Spark's `post-update` hook + 30-min `omega-library-autosync.timer` automatically run `~/.local/bin/omega-library-autosync` (`scripts/sync_library_sites.sh`) to verify live Zenodo DOIs, refresh ORCID `/papers/`, sync Forge `omega-principia`, and republish `/library/` + front-page live counts on both `interplane.io` and `www.aienos.com`.
