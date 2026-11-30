@@ -192,6 +192,7 @@ Automatic actors you will meet:
 - **Coherence:** Host-polled completion markers, GPFIFO/USERD, and pushbuffers MUST use `nvrm_alloc_gpu_uncached` (cached polling hangs ~1.06 s or drops submissions), while chip-only intermediates must stay cached (~207 vs 153 GB/s).
 - **Residency & recovery:** Never hot-swap or FLR `000f:01:00.0` (SoC reboot trap), never touch quarantined `aien_gpu.ko` (`RCCA-SPARK-DMA-UAF-20261126`), wait ~10 s or check free RAM between GPU exits, use fail-closed `sudo -n dmesg` for `XID_DELTA=0`, and size `SIGKILL` recovery kernels (`15M` iters) to avoid races or `NV_ERR_TIMEOUT`.
 - **VFIO / bare-metal `SPARK.EFI`:** Linux `7.0.0-1019-nvidia` ACPI IORT RMR flags reject `VFIO_DEVICE_BIND_IOMMUFD` (`-EINVAL`) unless using initrd IORT override or bare-metal `SPARK.EFI`.
+- **VFIO GSP lifecycle & teardown (`ollm-gb10-vfio` / `omega-vfio-compute`):** Never `pkill`/`kill` a running `ollm-gb10-vfio` process while it holds `/dev/vfio/20` — unclean VFIO close before `gsp_unload_ok` triggers a Spark SoC reset. Always size `--until` step targets to finish naturally inside the `spark-window` lease so `gsp_unload_ok` runs, stop daemonized `omega-vfio-compute` only via `/tmp/omega_vfio_stop`, and keep strictly **1 VFIO GSP lifecycle per boot** (a second VFIO/SEC2 open on the same boot resets the SoC).
 - Full 28 numbered traps and unresolved record conflicts: [references/known-traps-and-conflicts.md](references/known-traps-and-conflicts.md).
 
 ## 8. What we do not use
