@@ -24,6 +24,7 @@ Skills can't make agents flawless. What these do is turn the mistakes agents kee
 | `skills/omega-harness/SKILL.md` | Operate in Omega and AIEN repositories with PIN checks, .om-first implementation, Wolfram/Lean gates, reproducible execution, and safe effects. |
 | `skills/omega-helix-dev/SKILL.md` | Build, verify, benchmark, and release the pure-Omega omega-helix repository across macOS ARM64, DGX Spark GB10, Linux x86_64, and CI. |
 | `skills/omega-helix-rlvr/SKILL.md` | Run and extend the pure seeded-Omega Proof-Carrying Evolutionary Helix and closed-loop RLVR + OLLMSP01 specialist training factory on GB10. |
+| `skills/omega-inspector/SKILL.md` | Run pure seeded OM-2 causal trace auditing, minimax poset bisection, static .om hazard scanning, 672-byte OMSC01 capsule verification, and local HUD inspection via omega-inspector. |
 | `skills/omega-macos-macho/SKILL.md` | Cross-compile pure Omega (.om) programs to native Apple Silicon ARM64 Mach-O binaries using Omega NG, AppKit/Foundation, and ad-hoc codesign. |
 | `skills/omega-multi-target-ir/SKILL.md` | Build and verify table-driven pure OM-2 multi-target IR compilers targeting Apple Silicon, Linux ELF, WebAssembly, Vulkan SPIR-V, Xe, and SM121. |
 | `skills/omega-ng-simd-parallel/SKILL.md` | Compile and benchmark parallel pure-Omega compute kernels using Omega NG 128-bit AArch64 NEON SIMD and 20-core Grace workers on DGX Spark. |

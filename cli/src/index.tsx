@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { spawnSync } from 'node:child_process';
 import React from 'react';
 import { render } from 'ink';
 import chalk from 'chalk';
@@ -17,7 +18,7 @@ import {
 } from './harness.js';
 import { probeInkling } from './inkling.js';
 import { rebuildSparkInkling, stackDown, stackUp } from './stack.js';
-import { TOOL_DECLARATIONS } from './tools.js';
+import { TOOL_DECLARATIONS, resolveOmegaInspectorBin } from './tools.js';
 import {
   checkUrlsHttp200,
   formatLintReport,
@@ -78,6 +79,17 @@ function parseArgs(argv: string[]): ParsedArgs {
   }
 
   let startIdx = 0;
+  if (argv[0] === 'inspect') {
+    const bin = resolveOmegaInspectorBin();
+    if (!bin) {
+      console.error(
+        'omega-inspector binary not found. Install via ~/.local/bin/omega-inspector or: brew tap drakestapleton/omega https://interplane.io/drakestapleton/homebrew-omega.git && brew install omega-inspector'
+      );
+      process.exit(2);
+    }
+    const res = spawnSync(bin, argv.slice(1), { stdio: 'inherit' });
+    process.exit(res.status ?? 1);
+  }
   if (argv[0] === 'up' || argv[0] === 'down' || argv[0] === 'rebuild') {
     out.stackCommand = argv[0];
     startIdx = 1;

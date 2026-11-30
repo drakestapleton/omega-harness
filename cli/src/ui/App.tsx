@@ -33,7 +33,7 @@ import {
   type ToolEvent,
 } from '../agent.js';
 import { probeInkling, type InklingHealth } from '../inkling.js';
-import { TOOL_DECLARATIONS } from '../tools.js';
+import { TOOL_DECLARATIONS, executeTool } from '../tools.js';
 import { formatMemories } from '../state.js';
 import { SLASH_COMMANDS, matchSlashCommands } from '../commands.js';
 import { Markdown } from './Markdown.js';
@@ -575,6 +575,25 @@ export const App: React.FC<AppProps> = ({
             .filter(Boolean)
             .join('\n');
           pushItem({ kind: res.exitCode === 0 ? 'system' : 'error', text: out });
+          return;
+        }
+
+        case '/inspect': {
+          const inspRes = await executeTool(
+            'omega_inspect',
+            arg ? { path: arg } : { action: 'self-test' },
+            {
+              cwd,
+              harnessRoot: config.harnessRoot,
+              omcPath: config.omcPath,
+              approvalMode: config.approvalMode,
+              readOnlyOnly: true,
+            }
+          );
+          pushItem({
+            kind: inspRes.ok ? 'system' : 'error',
+            text: `${inspRes.ok ? '✓' : '✗'} ${inspRes.preview}\n${inspRes.output}`,
+          });
           return;
         }
 

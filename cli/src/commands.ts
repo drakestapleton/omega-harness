@@ -20,6 +20,7 @@ export const SLASH_COMMANDS: SlashCommandDef[] = [
   { name: '/pin', usage: '/pin', description: 'Show omega-harness PIN and local omc status' },
   { name: '/compile', usage: '/compile <file.om>', description: 'Compile an .om file locally with omc' },
   { name: '/run', usage: '/run <file.om>', description: 'Compile and run an .om file locally' },
+  { name: '/inspect', usage: '/inspect [file]', description: 'Scan .om, verify .omp capsule, or audit logs via omega-inspector' },
   { name: '/compact', usage: '/compact', description: 'Compact conversation history to free context' },
   { name: '/resume', usage: '/resume [name]', description: 'Resume saved conversation session (default: latest)' },
   { name: '/clear', usage: '/clear', description: 'Clear conversation history and transcript' },
