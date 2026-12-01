@@ -5,7 +5,7 @@ description: "Portable quick guide to valid .om syntax, generated word/trap/erro
 
 # Writing Omega programs
 
-This guide is for any agent or person writing `.om` on any machine. It needs only a clone of
+This guide is for any agent or person writing **Omega** (`.om`), the language of intelligence, on any machine. It needs only a clone of
 omega-mv (`git clone https://interplane.io/projects/omega-mv/repo.git`; browse it at
 https://interplane.io/drakestapleton/omega-mv) and of this repository. The worked
 examples are rerun by [`examples/gate.sh`](../../examples/gate.sh), which accepts only the pinned
