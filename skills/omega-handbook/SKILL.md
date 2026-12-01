@@ -5,7 +5,7 @@ description: "Complete formal human-readable Omega handbook covering architectur
 
 # Omega Formal Handbook (Agent Reference)
 
-Use this skill whenever you need a complete, human-readable mental model of how Omega (`omega-mv`) and the Sovereign Intelligence (SI) stack are structured, how subsystems fit together, or how to explain Omega accurately to a human reader.
+Use this skill whenever you need a complete, human-readable mental model of **Omega — the language of intelligence** (`omega-mv`, one shared tongue across humans, agents, proofs, and silicon) and how the AienOS and Sovereign Intelligence (SI) stack is structured, how subsystems fit together, or how to explain Omega accurately to a human reader.
 
 > **Normative precedence:** This handbook is an informative reference bundled from `omega-mv/docs/handbook/` (snapshot `7516fc55e`, 2026-11-28). For exact syntax, compiler limits, and pinned hashes at the current harness `PIN`, `skills/omega-encoding/SKILL.md`, `skills/writing-omega/SKILL.md`, `PIN`, and the normative specs inside `omega-mv` remain authoritative.
 
