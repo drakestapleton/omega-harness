@@ -1,0 +1,426 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Pure POSIX sh verification runner for omega-harness/om (build, purity, inspector, unit, mock E2E, negative controls).
+set -eu
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+OM_ROOT="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
+REPO_ROOT="$(CDPATH= cd -- "$OM_ROOT/.." && pwd)"
+BIN_DIR="$OM_ROOT/bin"
+SRC_DIR="$OM_ROOT/src"
+
+PASS_CNT=0
+TMP_DIR="$(mktemp -d /tmp/om_test_run.XXXXXX)"
+MR_PID=""
+
+cleanup() {
+  if [ -n "$MR_PID" ]; then
+    kill "$MR_PID" >/dev/null 2>&1 || true
+    wait "$MR_PID" >/dev/null 2>&1 || true
+  fi
+  rm -rf "$TMP_DIR"
+}
+trap cleanup EXIT INT TERM
+
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
+
+pass() {
+  PASS_CNT=$((PASS_CNT + 1))
+  echo "PASS: $*"
+}
+
+assert_contains() {
+  hay="$1"
+  pat="$2"
+  label="$3"
+  if ! printf '%s' "$hay" | grep -F -q -- "$pat"; then
+    echo "--- OUTPUT ($label) ---" >&2
+    printf '%s\n' "$hay" >&2
+    fail "$label: missing expected substring: $pat"
+  fi
+}
+
+assert_file_contains() {
+  file="$1"
+  pat="$2"
+  label="$3"
+  if ! grep -F -q -- "$pat" "$file"; then
+    echo "--- FILE ($file) ---" >&2
+    cat "$file" >&2
+    fail "$label: missing expected substring: $pat"
+  fi
+}
+
+check_binary_purity() {
+  bin="$1"
+  name="$(basename "$bin")"
+  [ -x "$bin" ] || fail "missing executable $bin"
+  finfo="$(file "$bin")"
+  assert_contains "$finfo" "Mach-O 64-bit executable arm64" "file($name)"
+  deps="$(otool -L "$bin" | tail -n +2 | sed 's/^[[:space:]]*//' | awk '{print $1}')"
+  [ "$deps" = "/usr/lib/libSystem.B.dylib" ] || fail "otool -L($name) non-pure deps: $deps"
+  pass "purity $name (arm64 Mach-O, libSystem.B.dylib only)"
+}
+
+start_mock_router() {
+  log_file="$1"
+  port_file="$TMP_DIR/mr.port"
+  rm -f "$port_file" "$log_file"
+  "$BIN_DIR/mock-router" --port 0 --port-file "$port_file" --log-file "$log_file" >"$TMP_DIR/mr.stdout" 2>"$TMP_DIR/mr.stderr" &
+  MR_PID=$!
+  i=0
+  while [ ! -s "$port_file" ] && [ "$i" -lt 60 ]; do
+    sleep 0.05
+    i=$((i + 1))
+  done
+  [ -s "$port_file" ] || fail "mock-router did not write port file"
+  MR_PORT="$(tr -d ' \r\n' < "$port_file")"
+  [ -n "$MR_PORT" ] || fail "empty mock-router port"
+}
+
+stop_mock_router() {
+  if [ -n "$MR_PID" ]; then
+    kill "$MR_PID" >/dev/null 2>&1 || true
+    wait "$MR_PID" >/dev/null 2>&1 || true
+    MR_PID=""
+  fi
+}
+
+echo "=== 1. Build Pure-Omega Targets ==="
+sh "$OM_ROOT/build.sh" unit-tests
+sh "$OM_ROOT/build.sh" mock-router
+if [ -f "$SRC_DIR/cli_defs.om" ] && [ -f "$SRC_DIR/tools.om" ] && [ -f "$SRC_DIR/principia.om" ] && [ -f "$SRC_DIR/cli.om" ]; then
+  sh "$OM_ROOT/build.sh" q36-chat
+fi
+pass "build pure-om targets"
+
+echo "=== 2. Source & Binary Purity Checks ==="
+bad_src="$(find "$OM_ROOT" -type f \( -name '*.py' -o -name '*.js' -o -name '*.ts' -o -name '*.c' -o -name '*.h' \))"
+[ -z "$bad_src" ] || fail "forbidden non-.om source files under om/: $bad_src"
+pass "zero .py/.js/.ts/.c/.h files in om/"
+check_binary_purity "$BIN_DIR/unit-tests"
+check_binary_purity "$BIN_DIR/mock-router"
+if [ -x "$BIN_DIR/q36-chat" ]; then
+  check_binary_purity "$BIN_DIR/q36-chat"
+fi
+
+echo "=== 3. Omega Inspector Strict Gate ==="
+INSP_BIN="${OMEGA_INSPECTOR:-$HOME/.local/bin/omega-inspector}"
+[ -x "$INSP_BIN" ] || fail "omega-inspector not found at $INSP_BIN"
+sh "$REPO_ROOT/scripts/check-omega-inspector.sh" --self-test >/dev/null
+pass "omega-inspector --self-test"
+OMEGA_INSPECTOR_STRICT=1 sh "$REPO_ROOT/scripts/check-omega-inspector.sh" "$SRC_DIR"/*.om "$SCRIPT_DIR"/*.om
+pass "omega-inspector --strict clean across all om/ .om files"
+
+echo "=== 4. Pure-.om Unit Tests ==="
+ut_out="$("$BIN_DIR/unit-tests")"
+printf '%s\n' "$ut_out"
+assert_contains "$ut_out" "UNIT_TESTS_PASS" "unit-tests"
+pass "unit-tests"
+
+echo "=== 5. Mock Router Standalone Loopback & Fixture Negative Controls ==="
+LOG_FILE="$TMP_DIR/mr_standalone.jsonl"
+start_mock_router "$LOG_FILE"
+health_out="$(curl -sS "http://127.0.0.1:$MR_PORT/health")"
+assert_contains "$health_out" '"engine":"mock-router"' "GET /health"
+models_out="$(curl -sS "http://127.0.0.1:$MR_PORT/v1/models")"
+assert_contains "$models_out" 'qwen3.6-35b-a3b-swarm-8' "GET /v1/models"
+cjson_out="$(curl -sS "http://127.0.0.1:$MR_PORT/chunked-json")"
+assert_contains "$cjson_out" '"chunked":"ok"' "GET /chunked-json"
+csse_out="$(curl -sS -N "http://127.0.0.1:$MR_PORT/chunked-sse")"
+assert_contains "$csse_out" 'CHUNKED_SSE_OK' "GET /chunked-sse"
+stop_mock_router
+pass "mock-router standalone HTTP + chunked + SSE loopback"
+
+# Direct negative control: hazard .om fixture (unbounded while + nested new -> rc=5)
+printf 'fn main to int\nwhile true\n  if true\n    z = new uchar 4 0\n  end\nend\nret 0\nend\n' > "$TMP_DIR/bad_hazard.om"
+set +e
+haz_out="$("$INSP_BIN" scan "$TMP_DIR/bad_hazard.om" --strict --json 2>&1)"
+haz_rc=$?
+set -e
+[ "$haz_rc" -eq 5 ] || fail "expected rc=5 on hazard .om, got $haz_rc ($haz_out)"
+assert_contains "$haz_out" '"unbounded_while":1' "hazard scan unbounded_while"
+pass "negative control: omega-inspector scan hazard .om (rc=5)"
+
+# Direct negative control: OMSC01 1-bit tamper -> rc=61
+printf 'step1\nstep2\n' > "$TMP_DIR/trace.txt"
+"$INSP_BIN" bisect "$TMP_DIR/trace.txt" --capsule-out "$TMP_DIR/valid.omp" --json >/dev/null
+"$INSP_BIN" verify-capsule "$TMP_DIR/valid.omp" >/dev/null
+orig_b="$(dd if="$TMP_DIR/valid.omp" bs=1 skip=600 count=1 2>/dev/null | od -An -tu1 | tr -d ' \n')"
+flip_b="$((orig_b ^ 1))"
+{
+  dd if="$TMP_DIR/valid.omp" bs=1 count=600 2>/dev/null
+  printf "\\$(printf '%03o' "$flip_b")"
+  dd if="$TMP_DIR/valid.omp" bs=1 skip=601 2>/dev/null
+} > "$TMP_DIR/tampered.omp"
+set +e
+tamp_out="$("$INSP_BIN" verify-capsule "$TMP_DIR/tampered.omp" 2>&1)"
+tamp_rc=$?
+set -e
+[ "$tamp_rc" -eq 61 ] || fail "expected rc=61 on 1-bit tampered .omp, got $tamp_rc ($tamp_out)"
+pass "negative control: omega-inspector verify-capsule 1-bit tamper (rc=61)"
+
+if [ ! -x "$BIN_DIR/q36-chat" ]; then
+  echo "NOTE: om/bin/q36-chat not present yet; skipping M2 q36-chat E2E suite (passes passed=$PASS_CNT)"
+  echo "RUN_SH_M1_M3_PASS ($PASS_CNT checks)"
+  exit 0
+fi
+
+echo "=== 6. Full Deterministic q36-chat E2E & Negative-Control Suite ==="
+Q36_BIN="$BIN_DIR/q36-chat"
+E2E_LOG="$TMP_DIR/mr_e2e.jsonl"
+SANDBOX="$TMP_DIR/sandbox"
+mkdir -p "$SANDBOX"
+
+start_mock_router "$E2E_LOG"
+BASE_URL="http://127.0.0.1:$MR_PORT"
+
+# 6.1 --status and --models
+st_out="$("$Q36_BIN" --no-tunnel --url "$BASE_URL" --status </dev/null)"
+if ! printf '%s' "$st_out" | grep -E -i -q 'mock-router|ok'; then
+  fail "q36-chat --status unexpected output: $st_out"
+fi
+mod_out="$("$Q36_BIN" --no-tunnel --url "$BASE_URL" --models </dev/null)"
+assert_contains "$mod_out" "qwen3.6-35b-a3b-w4-mtp" "q36-chat --models"
+assert_contains "$mod_out" "qwen3.6-35b-a3b-swarm-4" "q36-chat --models swarm-4"
+assert_contains "$mod_out" "qwen3.6-35b-a3b-swarm-8" "q36-chat --models swarm-8"
+pass "q36-chat --status and --models"
+
+# 6.2 --no-think streaming turn + wire checks ("model" first, enable_thinking:false, tools <= 12 KiB)
+nt_out="$("$Q36_BIN" --no-tunnel --url "$BASE_URL" --no-think -p "hello no think" </dev/null)"
+assert_contains "$nt_out" "NO_THINK_ANSWER_OK" "q36-chat --no-think"
+line1="$(sed -n '1p' "$E2E_LOG")"
+case "$line1" in
+  '{"model":"qwen3.6-35b-a3b-w4-mtp"'*) ;;
+  *) fail "request JSON did not put \"model\" first: $line1" ;;
+esac
+assert_contains "$line1" '"enable_thinking":false' "wire enable_thinking:false"
+# Check compact tools payload <= 12288 bytes
+tools_part="${line1#*\"tools\":}"
+if [ "$tools_part" != "$line1" ]; then
+  tools_part="${tools_part%\}}"
+  tools_len="$(printf '%s' "$tools_part" | wc -c | tr -d ' ')"
+  [ "$tools_len" -le 12288 ] || fail "tools payload exceeded 12 KiB ($tools_len bytes)"
+fi
+pass "q36-chat --no-think wire order & compact tools (<= 12 KiB)"
+
+# 6.3 --think streaming turn
+thk_out="$("$Q36_BIN" --no-tunnel --url "$BASE_URL" --think -p "hello think" </dev/null)"
+line2="$(sed -n '2p' "$E2E_LOG")"
+assert_contains "$line2" '"enable_thinking":true' "wire enable_thinking:true"
+assert_contains "$thk_out" "Mock reasoning step 1" "q36-chat --think reasoning"
+assert_contains "$thk_out" "THINK_ANSWER_OK" "q36-chat --think answer"
+pass "q36-chat --think reasoning/answer separation"
+
+# 6.4 Multi-turn REPL history + /model switching + /think toggle
+repl_out="$(printf 'hello turn1\n/think on\nhello turn2\n/model swarm-4\ndebate topic 4\n/model swarm-8\ndebate topic 8\n/quit\n' | "$Q36_BIN" --no-tunnel --url "$BASE_URL")"
+assert_contains "$repl_out" "THINK_ANSWER_OK HISTORY_OK" "REPL multi-turn history"
+assert_contains "$repl_out" "Round 1 (B=4)" "REPL swarm-4 round 1"
+assert_contains "$repl_out" "Coordinator: Converged B=4" "REPL swarm-4 coordinator"
+assert_contains "$repl_out" "Round 1 (B=8)" "REPL swarm-8 round 1"
+assert_contains "$repl_out" "Coordinator: Converged B=8" "REPL swarm-8 coordinator"
+line4="$(sed -n '4p' "$E2E_LOG")"
+assert_contains "$line4" "hello turn1" "REPL turn 2 preserves turn 1"
+assert_contains "$line4" "hello turn2" "REPL turn 2 has turn 2"
+assert_contains "$line4" '"enable_thinking":true' "REPL /think on"
+line5="$(sed -n '5p' "$E2E_LOG")"
+assert_contains "$line5" '"model":"qwen3.6-35b-a3b-swarm-4"' "REPL /model swarm-4"
+line6="$(sed -n '6p' "$E2E_LOG")"
+assert_contains "$line6" '"model":"qwen3.6-35b-a3b-swarm-8"' "REPL /model swarm-8"
+pass "REPL multi-turn history, /think toggle, /model swarm-4 & swarm-8"
+
+# 6.5 Chunked SSE streaming
+csse_cli_out="$("$Q36_BIN" --no-tunnel --url "$BASE_URL" --no-think -p "CHUNKED_SSE" </dev/null)"
+assert_contains "$csse_cli_out" "CHUNKED_SSE_OK" "q36-chat chunked SSE"
+pass "q36-chat chunked SSE decoding"
+
+# 6.6 Multi-step native tools/tool_calls coding round-trip (--yolo)
+tr_out="$(cd "$SANDBOX" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "TOOL_ROUNDTRIP" </dev/null)"
+[ -f "$SANDBOX/hello_mock.om" ] || fail "TOOL_ROUNDTRIP did not create hello_mock.om"
+assert_contains "$tr_out" "TOOL_ROUNDTRIP_DONE" "TOOL_ROUNDTRIP final answer"
+assert_file_contains "$E2E_LOG" '"content":null,"tool_calls"' "assistant tool_calls history"
+assert_file_contains "$E2E_LOG" '"role":"tool"' "role:tool round-trip"
+pass "multi-step tools/tool_calls coding round-trip (write_file + run_shell)"
+
+# 6.7 Multi-step math/Inspector/Lean & Collider round-trips (--math --yolo)
+mr_out="$(cd "$SANDBOX" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --math --yolo -p "MATH_ROUNDTRIP" </dev/null)"
+[ -f "$SANDBOX/math_witness.om" ] || fail "MATH_ROUNDTRIP did not create math_witness.om"
+[ -f "$SANDBOX/math_thm.lean" ] || fail "MATH_ROUNDTRIP did not create math_thm.lean"
+assert_contains "$mr_out" "MATH_ROUNDTRIP_DONE" "MATH_ROUNDTRIP final answer"
+col_out="$(cd "$SANDBOX" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --math --yolo -p "COLLIDER_ROUNDTRIP" </dev/null)"
+assert_contains "$col_out" "COLLIDER_ROUNDTRIP_DONE" "COLLIDER_ROUNDTRIP final answer"
+pass "multi-step --math round-trip (write_file + omega_inspector_scan + lean_verify + collider_run)"
+
+# 6.8 Negative controls via q36-chat
+printf 'theorem bad_s : 1 = 1 := by sorry\n' > "$SANDBOX/bad_sorry.lean"
+printf 'theorem bad_n : 1 + 1 = 2 := by native_decide\n' > "$SANDBOX/bad_native.lean"
+cp "$TMP_DIR/bad_hazard.om" "$SANDBOX/bad_hazard.om"
+
+# Check lean_verify refuses sorry even if lean exits 0
+ns_out="$(cd "$SANDBOX" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "NEG_LEAN_SORRY" </dev/null)"
+assert_contains "$ns_out" "NEG_LEAN_SORRY_DONE" "NEG_LEAN_SORRY completed"
+tail_ns="$(grep -F '"role":"tool"' "$E2E_LOG" | tail -n 1 | sed 's/.*"role":"tool"//')"
+assert_contains "$tail_ns" '\"ok\":false' "lean_verify sorry ok:false"
+assert_contains "$tail_ns" '\"sorry\":1' "lean_verify sorry count=1"
+
+nn_out="$(cd "$SANDBOX" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "NEG_LEAN_NATIVE" </dev/null)"
+assert_contains "$nn_out" "NEG_LEAN_NATIVE_DONE" "NEG_LEAN_NATIVE completed"
+tail_nn="$(grep -F '"role":"tool"' "$E2E_LOG" | tail -n 1 | sed 's/.*"role":"tool"//')"
+assert_contains "$tail_nn" '\"ok\":false' "lean_verify native_decide ok:false"
+assert_contains "$tail_nn" '\"native_decide\":1' "lean_verify native_decide count=1"
+
+ni_out="$(cd "$SANDBOX" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "NEG_INSP_SCAN" </dev/null)"
+assert_contains "$ni_out" "NEG_INSP_SCAN_DONE" "NEG_INSP_SCAN completed"
+tail_ni="$(grep -F '"role":"tool"' "$E2E_LOG" | tail -n 1 | sed 's/.*"role":"tool"//')"
+assert_contains "$tail_ni" '\"ok\":false' "omega_inspector_scan hazard ok:false"
+assert_contains "$tail_ni" '\"rc\":5' "omega_inspector_scan hazard rc=5"
+
+# principia_publish defaults to --dry-run and refuses live minting without --publish-live
+np_out="$(cd "$SANDBOX" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "NEG_PUBLISH_LIVE" </dev/null)"
+assert_contains "$np_out" "NEG_PUBLISH_LIVE_DONE" "NEG_PUBLISH_LIVE completed"
+tail_np="$(grep -F '"role":"tool"' "$E2E_LOG" | tail -n 1 | sed 's/.*"role":"tool"//')"
+assert_contains "$tail_np" '\"dry_run\":true' "principia_publish enforces dry_run:true without --publish-live"
+
+# Missing --yolo in -p mode refuses mutating write_file
+deny_out="$(cd "$SANDBOX" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" -p "MUTATE_DENY_TEST" </dev/null)"
+[ ! -f "$SANDBOX/should_not_exist.txt" ] || fail "missing --yolo allowed write_file mutation!"
+assert_contains "$deny_out" "MUTATION_REFUSED_HANDLED" "MUTATE_DENY_TEST handled"
+
+# Unreachable port with --no-tunnel exits nonzero immediately
+set +e
+"$Q36_BIN" --no-tunnel --url "http://127.0.0.1:19999" --status </dev/null >/dev/null 2>&1
+unreach_rc=$?
+set -e
+[ "$unreach_rc" -ne 0 ] || fail "expected nonzero exit on unreachable port with --no-tunnel"
+pass "q36-chat negative controls (sorry, native_decide, hazard, dry-run publish, no-yolo, unreachable)"
+
+stop_mock_router
+
+echo "=== 7. Gate 2 Security & Protocol Regression Suite ==="
+REG_LOG="$TMP_DIR/mr_reg.jsonl"
+REG_WS="$TMP_DIR/reg_ws"
+OUTSIDE_DIR="$TMP_DIR/outside_secret"
+mkdir -p "$REG_WS" "$OUTSIDE_DIR"
+start_mock_router "$REG_LOG"
+BASE_URL="http://127.0.0.1:$MR_PORT"
+
+# 7.1 --sandbox symlink escape blocked on read_file, write_file, list_dir, glob_files, grep_search
+printf 'OUTSIDE_SECRET_DATA\n' > "$OUTSIDE_DIR/secret.txt"
+ln -sf "$OUTSIDE_DIR/secret.txt" "$REG_WS/sym_secret.txt"
+ln -sf "$OUTSIDE_DIR" "$REG_WS/sym_dir"
+sym_out="$(cd "$REG_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --sandbox --yolo -p "REG_SYM_ESCAPE" </dev/null)"
+assert_contains "$sym_out" "REG_SYM_ESCAPE_DONE" "REG_SYM_ESCAPE completed"
+[ ! -f "$OUTSIDE_DIR/pwn.txt" ] || fail "symlink escape created $OUTSIDE_DIR/pwn.txt"
+if printf '%s' "$sym_out" | grep -F -q "OUTSIDE_SECRET_DATA"; then
+  fail "symlink escape leaked OUTSIDE_SECRET_DATA to stdout"
+fi
+sym_tools="$(grep -F '"role":"tool"' "$REG_LOG" | tail -n 1)"
+if printf '%s' "$sym_tools" | grep -F -q "OUTSIDE_SECRET_DATA"; then
+  fail "symlink escape leaked OUTSIDE_SECRET_DATA in tool result"
+fi
+pass "regression: --sandbox symlink escape blocked across all file tools"
+
+# 7.2 lean_verify: axiom evil, @[ implemented_by ], unsafe\ndef fail; comment-only sorry passes
+printf 'axiom evil : False\ntheorem boom : 1 = 2 := False.elim evil\n' > "$REG_WS/bad_axiom.lean"
+printf 'def fImpl : Nat := 1\n@[ implemented_by fImpl ]\ndef f : Nat := 0\n' > "$REG_WS/bad_impl.lean"
+printf 'unsafe\ndef u (n : Nat) : Nat := n\n' > "$REG_WS/bad_unsafe.lean"
+printf -- '-- note: zero sorry\n/- no sorry here -/\ntheorem ok_cmt : 1 + 1 = 2 := rfl\n' > "$REG_WS/ok_comment_sorry.lean"
+
+lax_out="$(cd "$REG_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "REG_LEAN_AX" </dev/null)"
+assert_contains "$lax_out" "REG_LEAN_AX_DONE" "REG_LEAN_AX completed"
+tail_lax="$(grep -F '"role":"tool"' "$REG_LOG" | tail -n 1 | sed 's/.*"role":"tool"//')"
+assert_contains "$tail_lax" '\"ok\":false' "lean_verify axiom evil ok:false"
+
+limpl_out="$(cd "$REG_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "REG_LEAN_IMPL" </dev/null)"
+assert_contains "$limpl_out" "REG_LEAN_IMPL_DONE" "REG_LEAN_IMPL completed"
+tail_limpl="$(grep -F '"role":"tool"' "$REG_LOG" | tail -n 1 | sed 's/.*"role":"tool"//')"
+assert_contains "$tail_limpl" '\"ok\":false' "lean_verify @[ implemented_by ] ok:false"
+
+luns_out="$(cd "$REG_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "REG_LEAN_UNSAFE" </dev/null)"
+assert_contains "$luns_out" "REG_LEAN_UNSAFE_DONE" "REG_LEAN_UNSAFE completed"
+tail_luns="$(grep -F '"role":"tool"' "$REG_LOG" | tail -n 1 | sed 's/.*"role":"tool"//')"
+assert_contains "$tail_luns" '\"ok\":false' "lean_verify unsafe\\ndef ok:false"
+
+lcmt_out="$(cd "$REG_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "REG_LEAN_CMT_OK" </dev/null)"
+assert_contains "$lcmt_out" "REG_LEAN_CMT_OK_DONE" "REG_LEAN_CMT_OK completed"
+tail_lcmt="$(grep -F '"role":"tool"' "$REG_LOG" | tail -n 1 | sed 's/.*"role":"tool"//')"
+assert_contains "$tail_lcmt" '\"ok\":true' "lean_verify comment-only sorry ok:true"
+assert_contains "$tail_lcmt" '\"sorry\":0' "lean_verify comment-only sorry count=0"
+pass "regression: lean_verify axiom/implemented_by/unsafe blocked & comment sorry passes"
+
+# 7.3 collider_run: JSON-escaped \u002d\u002dattest without --yolo refused; * and # rejected
+cesc_out="$(cd "$REG_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" -p "REG_COLL_ESC" </dev/null)"
+assert_contains "$cesc_out" "REG_COLL_ESC_DONE" "REG_COLL_ESC completed"
+tail_cesc="$(grep -F '"role":"tool"' "$REG_LOG" | tail -n 1 | sed 's/.*"role":"tool"//')"
+assert_contains "$tail_cesc" 'ERROR: mutating tool refused' "collider_run \\u002d\\u002dattest refused without --yolo"
+
+cstar_out="$(cd "$REG_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "REG_COLL_STAR" </dev/null)"
+assert_contains "$cstar_out" "REG_COLL_STAR_DONE" "REG_COLL_STAR completed"
+tail_cstar="$(grep -F '"role":"tool"' "$REG_LOG" | tail -n 1 | sed 's/.*"role":"tool"//')"
+assert_contains "$tail_cstar" 'ERROR: invalid characters in args' "collider_run * invalid characters"
+
+chash_out="$(cd "$REG_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "REG_COLL_HASH" </dev/null)"
+assert_contains "$chash_out" "REG_COLL_HASH_DONE" "REG_COLL_HASH completed"
+tail_chash="$(grep -F '"role":"tool"' "$REG_LOG" | tail -n 1 | sed 's/.*"role":"tool"//')"
+assert_contains "$tail_chash" 'ERROR: invalid characters in args' "collider_run # invalid characters"
+pass "regression: collider_run escaped --attest refusal & */# arg sanitization"
+
+# 7.4 Prompt/stdin overflow (> 64 KiB -p and > 500 KiB piped stdin) exits 1 with no request sent
+pre_ovf_lines="$(wc -l < "$REG_LOG" | tr -d ' ')"
+big_p="$(awk 'BEGIN{for(i=0;i<70000;i++)printf "A"}')"
+set +e
+ovf_p_out="$("$Q36_BIN" --no-tunnel --url "$BASE_URL" -p "$big_p" </dev/null 2>&1)"
+ovf_p_rc=$?
+set -e
+[ "$ovf_p_rc" -ne 0 ] || fail "expected nonzero exit on >64 KiB -p prompt, got 0"
+assert_contains "$ovf_p_out" "ERROR" ">64 KiB -p prompt error diagnostic"
+
+set +e
+ovf_in_out="$(awk 'BEGIN{for(i=0;i<530000;i++)printf "B"}' | "$Q36_BIN" --no-tunnel --url "$BASE_URL" 2>&1)"
+ovf_in_rc=$?
+set -e
+[ "$ovf_in_rc" -ne 0 ] || fail "expected nonzero exit on >500 KiB piped stdin, got 0"
+assert_contains "$ovf_in_out" "ERROR" ">500 KiB piped stdin error diagnostic"
+
+post_ovf_lines="$(wc -l < "$REG_LOG" | tr -d ' ')"
+[ "$pre_ovf_lines" = "$post_ovf_lines" ] || fail "overflow prompt sent request to mock-router ($pre_ovf_lines -> $post_ovf_lines)"
+pass "regression: >64 KiB -p & >500 KiB piped stdin fail nonzero with diagnostic (no silent truncation)"
+
+# 7.5 omc_compile on broken .om file captures error 3 output and reference.tsv reason
+printf 'fn main to int\nx = nonexistent_var\nret 0\nend\n' > "$REG_WS/bad_err.om"
+omcb_out="$(cd "$REG_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "REG_OMC_BAD" </dev/null)"
+assert_contains "$omcb_out" "REG_OMC_BAD_DONE" "REG_OMC_BAD completed"
+tail_omcb="$(grep -F '"role":"tool"' "$REG_LOG" | tail -n 1 | sed 's/.*"role":"tool"//')"
+assert_contains "$tail_omcb" '\"ok\":false' "omc_compile broken .om ok:false"
+assert_contains "$tail_omcb" 'error 3' "omc_compile captures compiler error 3 output"
+if printf '%s' "$tail_omcb" | grep -F -q '\"reason\":\"\"'; then
+  fail "omc_compile returned empty reason on error 3: $tail_omcb"
+fi
+pass "regression: omc_compile captures compiler diagnostic + reference.tsv reason"
+
+# 7.6 Non-streaming application/json with 2 tool_calls executes BOTH tool calls
+printf 'MULTI_A_CONTENT\n' > "$REG_WS/multi_a.txt"
+nsmtc_out="$(cd "$REG_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "REG_NONSTREAM_MULTI_TC" </dev/null)"
+assert_contains "$nsmtc_out" "REG_NONSTREAM_MULTI_TC_DONE" "REG_NONSTREAM_MULTI_TC executed both tool_calls"
+tail_mtc="$(grep -F '"role":"tool"' "$REG_LOG" | tail -n 1)"
+assert_contains "$tail_mtc" 'multi_a.txt' "multi tool_calls includes list_dir result"
+assert_contains "$tail_mtc" 'MULTI_A_CONTENT' "multi tool_calls includes read_file result"
+pass "regression: non-streaming multi-element message.tool_calls executes all calls"
+
+# 7.7 principia_publish with publish_live="true" without CLI --publish-live refuses with publish-auth reason
+printf 'theorem ok_pub : 1 = 1 := rfl\n' > "$REG_WS/math_thm.lean"
+np2_out="$(cd "$REG_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "NEG_PUBLISH_LIVE" </dev/null)"
+assert_contains "$np2_out" "NEG_PUBLISH_LIVE_DONE" "NEG_PUBLISH_LIVE regression completed"
+tail_np2="$(grep -F '"role":"tool"' "$REG_LOG" | tail -n 1 | sed 's/.*"role":"tool"//')"
+assert_contains "$tail_np2" '\"ok\":false' "principia_publish ok:false"
+assert_contains "$tail_np2" '\"dry_run\":true' "principia_publish dry_run:true"
+if printf '%s' "$tail_np2" | grep -F -q 'path outside workspace sandbox'; then
+  fail "principia_publish emitted misleading sandbox reason: $tail_np2"
+fi
+pass "regression: principia_publish refuses live minting with explicit publish-auth reason"
+
+stop_mock_router
+echo "ALL_TESTS_PASS ($PASS_CNT checks)"

@@ -1,0 +1,2372 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note om/src/tools.om -- Core local coding tools, path safety, omc, and harness integration.
+
+fn t_to_lower c uchar to uchar
+  if ge c uchar 65
+    if le c uchar 90
+      ret add c uchar 32
+    end
+  end
+  ret c
+end
+
+fn t_write_fd fd int buf view uchar * n ulong to void
+  if gt n len buf
+    n = len buf
+  end
+  sent = ulong 0
+  while lt sent n bound 1048576
+    rem_b = sub n sent
+    w = write fd buf sent rem_b
+    if le w long 0
+      break
+    end
+    sent = add sent bitcast ulong w
+  end
+end
+
+fn t_print s view uchar * to void
+  t_write_fd int 1 s len s
+end
+
+fn t_eprint s view uchar * to void
+  t_write_fd int 2 s len s
+end
+
+fn t_eq_slice a view uchar * alen ulong b view uchar * blen ulong to bool
+  if ne alen blen
+    ret false
+  end
+  if or gt alen len a gt blen len b
+    ret false
+  end
+  for i ulong alen bound 65536
+    ca = get a i
+    cb = get b i
+    if ne ca cb
+      ret false
+    end
+  end
+  ret true
+end
+
+fn t_starts_with buf view uchar * blen ulong pat view uchar * to bool
+  pn = len pat
+  if gt pn blen
+    ret false
+  end
+  if gt blen len buf
+    ret false
+  end
+  for i ulong pn bound 4096
+    ca = get buf i
+    cb = get pat i
+    if ne ca cb
+      ret false
+    end
+  end
+  ret true
+end
+
+fn t_match_at buf view uchar * pos ulong pat view uchar * to bool
+  pn = len pat
+  for i ulong pn bound 4096
+    ca = get buf add pos i
+    cb = get pat i
+    if ne ca cb
+      ret false
+    end
+  end
+  ret true
+end
+
+fn t_contains buf view uchar * blen ulong pat view uchar * to long
+  pn = len pat
+  if eq pn ulong 0
+    ret long 0
+  end
+  if gt pn blen
+    ret long -1
+  end
+  if gt blen len buf
+    ret long -1
+  end
+  lim = add sub blen pn ulong 1
+  for i ulong lim bound 262144
+    if t_match_at buf i pat
+      ret long i
+    end
+  end
+  ret long -1
+end
+
+fn t_res_reset ok_val ulong to void
+  put g_tool_res_len ulong 0 ulong 0
+  put g_tool_ok ulong 0 ok_val
+end
+
+fn t_res_byte c uchar to void
+  p = get g_tool_res_len ulong 0
+  if lt p CLI_TOOL_RES_CAP
+    put g_tool_res p c
+    put g_tool_res_len ulong 0 add p ulong 1
+  end
+end
+
+fn t_res_slice s view uchar * n ulong to void
+  if gt n len s
+    n = len s
+  end
+  for i ulong n bound 262144
+    t_res_byte get s i
+  end
+end
+
+fn t_res_text s view uchar * to void
+  t_res_slice s len s
+end
+
+fn t_res_ulong v ulong to void
+  if eq v ulong 0
+    t_res_byte uchar 48
+    ret
+  end
+  dlen = ulong 0
+  n = v
+  while gt n ulong 0 bound 24
+    put g_cfg_num_buf dlen uchar add rem n ulong 10 ulong 48
+    n = div n ulong 10
+    dlen = add dlen ulong 1
+  end
+  for i ulong dlen bound 24
+    t_res_byte get g_cfg_num_buf sub sub dlen ulong 1 i
+  end
+end
+
+fn t_res_long v long to void
+  if lt v long 0
+    t_res_byte uchar 45
+    t_res_ulong sub ulong 0 bitcast ulong v
+    ret
+  end
+  t_res_ulong bitcast ulong v
+end
+
+fn t_res_bool b bool to void
+  if b
+    t_res_text t_s_true
+  else
+    t_res_text t_s_false
+  end
+end
+
+fn t_res_json_hex c uchar to void
+  t_res_byte uchar 92
+  t_res_byte uchar 117
+  t_res_byte uchar 48
+  t_res_byte uchar 48
+  hi = and shr ulong c ulong 4 ulong 15
+  lo = and ulong c ulong 15
+  t_res_byte get t_json_hex hi
+  t_res_byte get t_json_hex lo
+end
+
+fn t_res_json_byte c uchar to void
+  if eq c uchar 34
+    t_res_byte uchar 92
+    t_res_byte uchar 34
+    ret
+  end
+  if eq c uchar 92
+    t_res_byte uchar 92
+    t_res_byte uchar 92
+    ret
+  end
+  if eq c uchar 10
+    t_res_byte uchar 92
+    t_res_byte uchar 110
+    ret
+  end
+  if eq c uchar 13
+    t_res_byte uchar 92
+    t_res_byte uchar 114
+    ret
+  end
+  if eq c uchar 9
+    t_res_byte uchar 92
+    t_res_byte uchar 116
+    ret
+  end
+  if lt c uchar 32
+    t_res_json_hex c
+    ret
+  end
+  t_res_byte c
+end
+
+fn t_res_json_slice s view uchar * n ulong to void
+  if gt n len s
+    n = len s
+  end
+  for i ulong n bound 65536
+    t_res_json_byte get s i
+  end
+end
+
+fn t_res_json_shell max_out ulong to void
+  n = get g_shell_len ulong 0
+  if gt n max_out
+    n = max_out
+  end
+  for i ulong n bound 65536
+    t_res_json_byte get g_shell_buf i
+  end
+end
+
+fn t_res_print_stdout z ulong to void
+  n = get g_tool_res_len ulong 0
+  if gt n CLI_TOOL_RES_CAP
+    n = CLI_TOOL_RES_CAP
+  end
+  sent = ulong 0
+  while lt sent n bound 262144
+    rem_b = sub n sent
+    w = write 1 g_tool_res sent rem_b
+    if le w long 0
+      break
+    end
+    sent = add sent bitcast ulong w
+  end
+end
+
+fn t_res_set_err msg view uchar * to bool
+  t_res_reset ulong 0
+  t_res_text msg
+  ret false
+end
+
+fn t_cmd_reset z ulong to void
+  put g_cmd_len ulong 0 ulong 0
+end
+
+fn t_cmd_byte c uchar to void
+  p = get g_cmd_len ulong 0
+  if lt p sub OS_CMD_CAP ulong 1
+    put g_cmd_buf p c
+    put g_cmd_len ulong 0 add p ulong 1
+  end
+end
+
+fn t_cmd_slice s view uchar * n ulong to void
+  if gt n len s
+    n = len s
+  end
+  for i ulong n bound 65536
+    t_cmd_byte get s i
+  end
+end
+
+fn t_cmd_text s view uchar * to void
+  t_cmd_slice s len s
+end
+
+fn t_cmd_sh_quote s view uchar * n ulong to void
+  if gt n len s
+    n = len s
+  end
+  t_cmd_byte uchar 39
+  for i ulong n bound 65536
+    c = get s i
+    if eq c uchar 39
+      t_cmd_byte uchar 39
+      t_cmd_byte uchar 92
+      t_cmd_byte uchar 39
+      t_cmd_byte uchar 39
+    else
+      t_cmd_byte c
+    end
+  end
+  t_cmd_byte uchar 39
+end
+
+fn t_cmd_sh_quote_path z ulong to void
+  n = get g_path_len ulong 0
+  t_cmd_byte uchar 39
+  for i ulong n bound 4096
+    c = get g_path_buf i
+    if eq c uchar 39
+      t_cmd_byte uchar 39
+      t_cmd_byte uchar 92
+      t_cmd_byte uchar 39
+      t_cmd_byte uchar 39
+    else
+      t_cmd_byte c
+    end
+  end
+  t_cmd_byte uchar 39
+end
+
+fn t_cmd_sh_quote_wpath z ulong to void
+  n = get g_work_path_len ulong 0
+  t_cmd_byte uchar 39
+  for i ulong n bound 4096
+    c = get g_work_path i
+    if eq c uchar 39
+      t_cmd_byte uchar 39
+      t_cmd_byte uchar 92
+      t_cmd_byte uchar 39
+      t_cmd_byte uchar 39
+    else
+      t_cmd_byte c
+    end
+  end
+  t_cmd_byte uchar 39
+end
+
+fn t_has_bad_sh_meta s view uchar * n ulong to bool
+  if gt n len s
+    n = len s
+  end
+  for i ulong n bound 65536
+    c = get s i
+    if eq c uchar 0
+      ret true
+    end
+    if or eq c uchar 59 eq c uchar 124
+      ret true
+    end
+    if or eq c uchar 38 eq c uchar 96
+      ret true
+    end
+    if or eq c uchar 36 eq c uchar 40
+      ret true
+    end
+    if or eq c uchar 41 eq c uchar 60
+      ret true
+    end
+    if or eq c uchar 62 eq c uchar 10
+      ret true
+    end
+    if eq c uchar 13
+      ret true
+    end
+  end
+  ret false
+end
+
+fn t_copy_json_val_to_wpath to ulong
+  n = get g_json_val_len ulong 0
+  if ge n OS_PATH_CAP
+    n = sub OS_PATH_CAP ulong 1
+  end
+  for i ulong n bound 4096
+    put g_work_path i get g_json_val i
+  end
+  put g_work_path n uchar 0
+  put g_work_path_len ulong 0 n
+  ret n
+end
+
+fn t_copy_json_val_to_wpath2 to ulong
+  n = get g_json_val_len ulong 0
+  if ge n OS_PATH_CAP
+    n = sub OS_PATH_CAP ulong 1
+  end
+  for i ulong n bound 4096
+    put g_work_path2 i get g_json_val i
+  end
+  put g_work_path2 n uchar 0
+  put g_work_path2_len ulong 0 n
+  ret n
+end
+
+fn t_copy_json_val_to_work to ulong
+  n = get g_json_val_len ulong 0
+  if gt n CLI_WORK_CAP
+    n = CLI_WORK_CAP
+  end
+  for i ulong n bound 262144
+    put g_tool_work i get g_json_val i
+  end
+  put g_tool_work_len ulong 0 n
+  ret n
+end
+
+fn t_copy_json_val_to_work2 to ulong
+  n = get g_json_val_len ulong 0
+  if gt n CLI_WORK_CAP
+    n = CLI_WORK_CAP
+  end
+  for i ulong n bound 262144
+    put g_tool_work2 i get g_json_val i
+  end
+  put g_tool_work2_len ulong 0 n
+  ret n
+end
+
+fn t_append_work_byte dst_kind ulong c uchar to void
+  if eq dst_kind ulong 0
+    p = get g_work_path_len ulong 0
+    if lt p sub OS_PATH_CAP ulong 1
+      put g_work_path p c
+      put g_work_path_len ulong 0 add p ulong 1
+    end
+    ret
+  end
+  p2 = get g_work_path2_len ulong 0
+  if lt p2 sub OS_PATH_CAP ulong 1
+    put g_work_path2 p2 c
+    put g_work_path2_len ulong 0 add p2 ulong 1
+  end
+end
+
+fn t_path_has_nul raw view uchar * rlen ulong to bool
+  for i ulong rlen bound 4096
+    if eq get raw i uchar 0
+      ret true
+    end
+  end
+  ret false
+end
+
+fn t_build_raw_abs raw view uchar * rlen ulong to bool
+  put g_work_path_len ulong 0 ulong 0
+  is_tilde = false
+  if eq get raw ulong 0 uchar 126
+    if eq rlen ulong 1
+      is_tilde = true
+    else
+      if eq get raw ulong 1 uchar 47
+        is_tilde = true
+      end
+    end
+  end
+  if is_tilde
+    hn = get g_cfg_home_dir_len ulong 0
+    if eq hn ulong 0
+      ret false
+    end
+    for i ulong hn bound 1024
+      t_append_work_byte ulong 0 get g_cfg_home_dir i
+    end
+    for j ulong sub rlen ulong 1 bound 4096
+      t_append_work_byte ulong 0 get raw add ulong 1 j
+    end
+    ret true
+  end
+  if ne get raw ulong 0 uchar 47
+    cn = get g_cwd_len ulong 0
+    if eq cn ulong 0
+      cl = os_getcwd
+      cn = get g_cwd_len ulong 0
+    end
+    for i ulong cn bound 4096
+      t_append_work_byte ulong 0 get g_cwd_buf i
+    end
+    t_append_work_byte ulong 0 uchar 47
+  end
+  for j ulong rlen bound 4096
+    t_append_work_byte ulong 0 get raw j
+  end
+  ret true
+end
+
+fn t_norm_is_dot off ulong slen ulong to bool
+  if ne slen ulong 1
+    ret false
+  end
+  ret eq get g_work_path off uchar 46
+end
+
+fn t_norm_is_dotdot off ulong slen ulong to bool
+  if ne slen ulong 2
+    ret false
+  end
+  c0 = get g_work_path off
+  c1 = get g_work_path add off ulong 1
+  if eq c0 uchar 46
+    ret eq c1 uchar 46
+  end
+  ret false
+end
+
+fn t_norm_emit_segs cnt ulong to void
+  if eq cnt ulong 0
+    put g_path_buf ulong 0 uchar 47
+    put g_path_buf ulong 1 uchar 0
+    put g_path_len ulong 0 ulong 1
+    ret
+  end
+  pos = ulong 0
+  for i ulong cnt bound 256
+    if lt pos sub OS_PATH_CAP ulong 1
+      put g_path_buf pos uchar 47
+      pos = add pos ulong 1
+    end
+    so = get g_norm_seg_start i
+    sl = get g_norm_seg_len i
+    for k ulong sl bound 4096
+      if lt pos sub OS_PATH_CAP ulong 1
+        put g_path_buf pos get g_work_path add so k
+        pos = add pos ulong 1
+      end
+    end
+  end
+  put g_path_buf pos uchar 0
+  put g_path_len ulong 0 pos
+end
+
+fn t_normalize_wpath_to_path to bool
+  n = get g_work_path_len ulong 0
+  cnt = ulong 0
+  i = ulong 0
+  while lt i n bound 4096
+    while lt i n bound 4096
+      if ne get g_work_path i uchar 47
+        break
+      end
+      i = add i ulong 1
+    end
+    if ge i n
+      break
+    end
+    start = i
+    while lt i n bound 4096
+      if eq get g_work_path i uchar 47
+        break
+      end
+      i = add i ulong 1
+    end
+    slen = sub i start
+    if t_norm_is_dot start slen
+      continue
+    end
+    if t_norm_is_dotdot start slen
+      if gt cnt ulong 0
+        cnt = sub cnt ulong 1
+      end
+      continue
+    end
+    if ge cnt ulong 255
+      ret false
+    end
+    put g_norm_seg_start cnt start
+    put g_norm_seg_len cnt slen
+    cnt = add cnt ulong 1
+  end
+  t_norm_emit_segs cnt
+  ret true
+end
+
+fn t_ensure_ws_real z ulong to void
+  if ne get g_ws_real_len ulong 0 ulong 0
+    ret
+  end
+  wn = get g_ws_root_len ulong 0
+  if eq wn ulong 0
+    ret
+  end
+  pn = get g_path_len ulong 0
+  for a ulong pn bound 4096
+    put g_real_check a get g_path_buf a
+  end
+  put g_real_check_len ulong 0 pn
+  for b ulong wn bound 4096
+    put g_path_buf b get g_ws_root b
+  end
+  put g_path_buf wn uchar 0
+  put g_path_len ulong 0 wn
+  rl = os_realpath_g
+  if ge rl long 0
+    rn = bitcast ulong rl
+    for c ulong rn bound 4096
+      put g_ws_real c get g_realpath_buf c
+    end
+    put g_ws_real rn uchar 0
+    put g_ws_real_len ulong 0 rn
+  else
+    for d ulong wn bound 4096
+      put g_ws_real d get g_ws_root d
+    end
+    put g_ws_real wn uchar 0
+    put g_ws_real_len ulong 0 wn
+  end
+  for e ulong pn bound 4096
+    put g_path_buf e get g_real_check e
+  end
+  put g_path_buf pn uchar 0
+  put g_path_len ulong 0 pn
+end
+
+fn t_realpath_in_ws_buf z ulong to bool
+  if eq get g_cfg_sandbox ulong 0 ulong 0
+    ret true
+  end
+  t_ensure_ws_real ulong 0
+  wn = get g_ws_real_len ulong 0
+  rn = get g_realpath_len ulong 0
+  if eq wn ulong 0
+    ret true
+  end
+  if eq wn ulong 1
+    if eq get g_ws_real ulong 0 uchar 47
+      ret true
+    end
+  end
+  if lt rn wn
+    ret false
+  end
+  for i ulong wn bound 4096
+    ca = get g_realpath_buf i
+    cb = get g_ws_real i
+    if ne ca cb
+      ret false
+    end
+  end
+  if eq rn wn
+    ret true
+  end
+  ret eq get g_realpath_buf wn uchar 47
+end
+
+fn t_save_path_real_check z ulong to void
+  pn = get g_path_len ulong 0
+  for i ulong pn bound 4096
+    put g_real_check i get g_path_buf i
+  end
+  put g_real_check pn uchar 0
+  put g_real_check_len ulong 0 pn
+end
+
+fn t_restore_path_real_check z ulong to void
+  pn = get g_real_check_len ulong 0
+  for i ulong pn bound 4096
+    put g_path_buf i get g_real_check i
+  end
+  put g_path_buf pn uchar 0
+  put g_path_len ulong 0 pn
+end
+
+fn t_strip_path_parent z ulong to bool
+  pn = get g_path_len ulong 0
+  if le pn ulong 1
+    ret false
+  end
+  last_sl = long -1
+  for i ulong pn bound 4096
+    if eq get g_path_buf i uchar 47
+      last_sl = long i
+    end
+  end
+  if lt last_sl long 0
+    ret false
+  end
+  np = bitcast ulong last_sl
+  if eq np ulong 0
+    np = ulong 1
+  end
+  put g_path_buf np uchar 0
+  put g_path_len ulong 0 np
+  ret true
+end
+
+fn t_check_realpath_exact z ulong to bool
+  if eq get g_cfg_sandbox ulong 0 ulong 0
+    ret true
+  end
+  if lt os_realpath_g long 0
+    ret false
+  end
+  ret t_realpath_in_ws_buf ulong 0
+end
+
+fn t_check_realpath_sandbox z ulong to bool
+  if eq get g_cfg_sandbox ulong 0 ulong 0
+    ret true
+  end
+  t_ensure_ws_real ulong 0
+  t_save_path_real_check ulong 0
+  ok = false
+  for step ulong 64
+    if ge os_realpath_g long 0
+      ok = t_realpath_in_ws_buf ulong 0
+      break
+    end
+    if not t_strip_path_parent ulong 0
+      break
+    end
+  end
+  t_restore_path_real_check ulong 0
+  ret ok
+end
+
+fn t_path_within_ws to bool
+  if eq get g_cfg_sandbox ulong 0 ulong 0
+    ret true
+  end
+  wn = get g_ws_root_len ulong 0
+  pn = get g_path_len ulong 0
+  if eq wn ulong 0
+    ret true
+  end
+  if eq wn ulong 1
+    if eq get g_ws_root ulong 0 uchar 47
+      ret true
+    end
+  end
+  if lt pn wn
+    ret false
+  end
+  for i ulong wn bound 4096
+    ca = get g_path_buf i
+    cb = get g_ws_root i
+    if ne ca cb
+      ret false
+    end
+  end
+  if eq pn wn
+    ret true
+  end
+  ret eq get g_path_buf wn uchar 47
+end
+
+fn tool_resolve_path raw view uchar * rlen ulong to bool
+  if or eq rlen ulong 0 gt rlen len raw
+    ret t_res_set_err t_msg_bad_path
+  end
+  if ge rlen OS_PATH_CAP
+    ret t_res_set_err t_msg_bad_path
+  end
+  if t_path_has_nul raw rlen
+    ret t_res_set_err t_msg_bad_path
+  end
+  if not t_build_raw_abs raw rlen
+    ret t_res_set_err t_msg_bad_path
+  end
+  if not t_normalize_wpath_to_path
+    ret t_res_set_err t_msg_bad_path
+  end
+  if not t_check_realpath_sandbox ulong 0
+    ret t_res_set_err t_msg_sandbox
+  end
+  ret true
+end
+
+fn tool_resolve_wpath2 to bool
+  n = get g_work_path2_len ulong 0
+  if eq n ulong 0
+    ret t_res_set_err t_msg_bad_path
+  end
+  tmp = new uchar 4096 0
+  for i ulong n bound 4096
+    put tmp i get g_work_path2 i
+  end
+  ret tool_resolve_path tmp n
+end
+
+fn t_save_path_to_wpath z ulong to void
+  n = get g_path_len ulong 0
+  for i ulong n bound 4096
+    put g_work_path i get g_path_buf i
+  end
+  put g_work_path n uchar 0
+  put g_work_path_len ulong 0 n
+end
+
+fn t_restore_path_from_wpath z ulong to void
+  n = get g_work_path_len ulong 0
+  for i ulong n bound 4096
+    put g_path_buf i get g_work_path i
+  end
+  put g_path_buf n uchar 0
+  put g_path_len ulong 0 n
+end
+
+fn t_read_emit_line lno ulong ls ulong le_pos ulong to void
+  t_res_ulong lno
+  t_res_byte uchar 58
+  t_res_byte uchar 32
+  lim = le_pos
+  if gt sub lim ls ulong 65536
+    lim = add ls ulong 65536
+  end
+  pos = ls
+  while lt pos lim bound 65536
+    t_res_byte get g_file_buf pos
+    pos = add pos ulong 1
+  end
+  t_res_byte uchar 10
+end
+
+fn t_read_scan_lines flen ulong sl ulong el ulong to void
+  lno = ulong 1
+  ls = ulong 0
+  for i ulong flen bound 1048576
+    if eq get g_file_buf i uchar 10
+      if ge lno sl
+        if or eq el ulong 0 le lno el
+          t_read_emit_line lno ls i
+        end
+      end
+      lno = add lno ulong 1
+      ls = add i ulong 1
+      if gt get g_tool_res_len ulong 0 ulong 65536
+        t_res_text t_msg_trunc
+        ret
+      end
+    end
+  end
+  if lt ls flen
+    if ge lno sl
+      if or eq el ulong 0 le lno el
+        t_read_emit_line lno ls flen
+      end
+    end
+  end
+end
+
+fn tool_read_file raw view uchar * rlen ulong start_line long end_line long to bool
+  if not tool_resolve_path raw rlen
+    ret false
+  end
+  sk = os_stat_kind_g
+  if eq sk STAT_KIND_MISSING
+    ret t_res_set_err t_msg_not_found
+  end
+  if eq sk STAT_KIND_DIR
+    ret t_res_set_err t_msg_is_dir
+  end
+  fl = os_read_file_g
+  if lt fl long 0
+    ret t_res_set_err t_msg_not_found
+  end
+  t_res_reset ulong 1
+  sl = ulong 1
+  if gt start_line long 1
+    sl = bitcast ulong start_line
+  end
+  el = ulong 0
+  if gt end_line long 0
+    el = bitcast ulong end_line
+  end
+  t_read_scan_lines bitcast ulong fl sl el
+  ret true
+end
+
+fn t_mkdir_parent_of_path to bool
+  pn = get g_path_len ulong 0
+  last_sl = long -1
+  for i ulong pn bound 4096
+    if eq get g_path_buf i uchar 47
+      last_sl = long i
+    end
+  end
+  if le last_sl long 0
+    ret true
+  end
+  t_save_path_to_wpath ulong 0
+  sl_u = bitcast ulong last_sl
+  put g_path_buf sl_u uchar 0
+  put g_path_len ulong 0 sl_u
+  mr = os_mkdir_p_g
+  t_restore_path_from_wpath ulong 0
+  ret eq mr long 0
+end
+
+fn tool_write_file raw view uchar * rlen ulong to bool
+  if not tool_resolve_path raw rlen
+    ret false
+  end
+  if not t_mkdir_parent_of_path
+    ret t_res_set_err t_msg_bad_path
+  end
+  cn = get g_tool_work_len ulong 0
+  if gt cn OS_FILE_CAP
+    ret t_res_set_err t_msg_too_big
+  end
+  for i ulong cn bound 262144
+    put g_file_buf i get g_tool_work i
+  end
+  put g_file_len ulong 0 cn
+  wr = os_write_file_g cn
+  if lt wr long 0
+    ret t_res_set_err t_msg_bad_path
+  end
+  t_res_reset ulong 1
+  t_res_byte uchar 79
+  t_res_byte uchar 75
+  t_res_byte uchar 58
+  t_res_byte uchar 32
+  t_res_ulong cn
+  t_res_byte uchar 32
+  t_res_byte uchar 66
+  t_res_byte uchar 10
+  ret true
+end
+
+fn t_edit_match_at pos ulong tlen ulong to bool
+  for i ulong tlen bound 262144
+    ca = get g_file_buf add pos i
+    cb = get g_tool_work i
+    if ne ca cb
+      ret false
+    end
+  end
+  ret true
+end
+
+fn t_edit_shift_right flen ulong tail ulong diff ulong to void
+  for k ulong tail bound 1048576
+    src_i = sub sub flen ulong 1 k
+    put g_file_buf add src_i diff get g_file_buf src_i
+  end
+end
+
+fn t_edit_shift_left mpos ulong tlen ulong rlen ulong tail ulong to void
+  start = add mpos tlen
+  dst_base = add mpos rlen
+  for k ulong tail bound 1048576
+    put g_file_buf add dst_base k get g_file_buf add start k
+  end
+end
+
+fn t_edit_apply flen ulong mpos ulong tlen ulong rlen ulong to ulong
+  tail = sub flen add mpos tlen
+  if gt rlen tlen
+    t_edit_shift_right flen tail sub rlen tlen
+  else
+    if lt rlen tlen
+      t_edit_shift_left mpos tlen rlen tail
+    end
+  end
+  for j ulong rlen bound 262144
+    put g_file_buf add mpos j get g_tool_work2 j
+  end
+  ret add sub flen tlen rlen
+end
+
+fn t_edit_find_unique flen ulong tlen ulong to long
+  lim = add sub flen tlen ulong 1
+  mcnt = ulong 0
+  mpos = ulong 0
+  for i ulong lim bound 1048576
+    if t_edit_match_at i tlen
+      mcnt = add mcnt ulong 1
+      mpos = i
+      if gt mcnt ulong 1
+        ret long -2
+      end
+    end
+  end
+  if eq mcnt ulong 0
+    ret long -1
+  end
+  ret long mpos
+end
+
+fn tool_edit_file raw view uchar * rlen ulong to bool
+  tlen = get g_tool_work_len ulong 0
+  rlen2 = get g_tool_work2_len ulong 0
+  if eq tlen ulong 0
+    ret t_res_set_err t_msg_edit_empty
+  end
+  if not tool_resolve_path raw rlen
+    ret false
+  end
+  if ne os_stat_kind_g STAT_KIND_REG
+    ret t_res_set_err t_msg_not_found
+  end
+  fl = os_read_file_g
+  if lt fl long 0
+    ret t_res_set_err t_msg_not_found
+  end
+  flen = bitcast ulong fl
+  if lt flen tlen
+    ret t_res_set_err t_msg_edit_zero
+  end
+  mpos = t_edit_find_unique flen tlen
+  if eq mpos long -2
+    ret t_res_set_err t_msg_edit_multi
+  end
+  if lt mpos long 0
+    ret t_res_set_err t_msg_edit_zero
+  end
+  new_len = add sub flen tlen rlen2
+  if gt new_len OS_FILE_CAP
+    ret t_res_set_err t_msg_too_big
+  end
+  out_n = t_edit_apply flen bitcast ulong mpos tlen rlen2
+  put g_file_len ulong 0 out_n
+  wr = os_write_file_g out_n
+  if lt wr long 0
+    ret t_res_set_err t_msg_bad_path
+  end
+  t_res_reset ulong 1
+  t_res_byte uchar 79
+  t_res_byte uchar 75
+  t_res_byte uchar 10
+  ret true
+end
+
+fn tool_list_dir raw view uchar * rlen ulong to bool
+  dot = new uchar 2 46
+  if eq rlen ulong 0
+    if not tool_resolve_path dot ulong 1
+      ret false
+    end
+  else
+    if not tool_resolve_path raw rlen
+      ret false
+    end
+  end
+  if ne os_stat_kind_g STAT_KIND_DIR
+    ret t_res_set_err t_msg_not_dir
+  end
+  dl = os_list_dir_g
+  if lt dl long 0
+    ret t_res_set_err t_msg_not_dir
+  end
+  t_res_reset ulong 1
+  dn = bitcast ulong dl
+  if gt dn ulong 65536
+    dn = ulong 65536
+  end
+  for i ulong dn bound 65536
+    t_res_byte get g_dir_buf i
+  end
+  ret true
+end
+
+fn t_glob_adv_star_g pi ulong plen ulong to ulong
+  if lt add pi ulong 1 plen
+    c0 = get g_glob_pat pi
+    c1 = get g_glob_pat add pi ulong 1
+    if and eq c0 uchar 42 eq c1 uchar 42
+      put g_tool_flag ulong 0 ulong 1
+      np = add pi ulong 2
+      if lt np plen
+        if eq get g_glob_pat np uchar 47
+          np = add np ulong 1
+        end
+      end
+      ret np
+    end
+  end
+  put g_tool_flag ulong 0 ulong 0
+  ret add pi ulong 1
+end
+
+fn t_glob_match_g txt view uchar * tlen ulong to bool
+  plen = get g_glob_pat_len ulong 0
+  pi = ulong 0
+  ti = ulong 0
+  star_p = long -1
+  star_t = ulong 0
+  for step ulong 16384
+    if ge ti tlen
+      break
+    end
+    ok_s = false
+    if lt pi plen
+      pc = get g_glob_pat pi
+      if eq pc uchar 42
+        pi = t_glob_adv_star_g pi plen
+        star_p = long pi
+        star_t = ti
+        ok_s = true
+      else
+        if eq pc uchar 63
+          if ne get txt ti uchar 47
+            pi = add pi ulong 1
+            ti = add ti ulong 1
+            ok_s = true
+          end
+        else
+          if eq pc get txt ti
+            pi = add pi ulong 1
+            ti = add ti ulong 1
+            ok_s = true
+          end
+        end
+      end
+    end
+    if not ok_s
+      if lt star_p long 0
+        ret false
+      end
+      if eq get g_tool_flag ulong 0 ulong 0
+        if eq get txt star_t uchar 47
+          ret false
+        end
+      end
+      star_t = add star_t ulong 1
+      ti = star_t
+      pi = bitcast ulong star_p
+    end
+  end
+  while lt pi plen bound 1024
+    if ne get g_glob_pat pi uchar 42
+      break
+    end
+    pi = add pi ulong 1
+  end
+  ret eq pi plen
+end
+
+fn tool_glob_match pat view uchar * plen ulong txt view uchar * tlen ulong to bool
+  if ge plen ulong 1024
+    plen = ulong 1023
+  end
+  for i ulong plen bound 1024
+    put g_glob_pat i get pat i
+  end
+  put g_glob_pat_len ulong 0 plen
+  ret t_glob_match_g txt tlen
+end
+
+fn t_glob_q_push_slice s view uchar * n ulong to void
+  tail = get g_glob_q_tail ulong 0
+  if gt add add tail n ulong 1 CLI_GLOB_Q_CAP
+    ret
+  end
+  for i ulong n bound 4096
+    put g_glob_q tail get s i
+    tail = add tail ulong 1
+  end
+  put g_glob_q tail uchar 0
+  put g_glob_q_tail ulong 0 add tail ulong 1
+end
+
+fn t_glob_q_pop to long
+  head = get g_glob_q_head ulong 0
+  tail = get g_glob_q_tail ulong 0
+  if ge head tail
+    ret long -1
+  end
+  n = ulong 0
+  while lt head tail bound 4096
+    c = get g_glob_q head
+    head = add head ulong 1
+    if eq c uchar 0
+      break
+    end
+    put g_glob_cur n c
+    n = add n ulong 1
+  end
+  put g_glob_q_head ulong 0 head
+  put g_glob_cur n uchar 0
+  put g_glob_cur_len ulong 0 n
+  ret long n
+end
+
+fn t_glob_skip_dir s ulong e ulong to bool
+  n = sub e s
+  if eq n ulong 5
+    c0 = get g_dir_buf s
+    if eq c0 uchar 46
+      c1 = get g_dir_buf add s ulong 1
+      if eq c1 uchar 103
+        if eq get g_dir_buf add s ulong 2 uchar 105
+          if eq get g_dir_buf add s ulong 3 uchar 116
+            ret true
+          end
+        end
+      end
+    end
+  end
+  ret false
+end
+
+fn t_glob_join_rel es ulong ee ulong to ulong
+  cl = get g_glob_cur_len ulong 0
+  pos = ulong 0
+  if gt cl ulong 0
+    for i ulong cl bound 4096
+      put g_glob_rel pos get g_glob_cur i
+      pos = add pos ulong 1
+    end
+    put g_glob_rel pos uchar 47
+    pos = add pos ulong 1
+  end
+  elen = sub ee es
+  for j ulong elen bound 1024
+    if lt pos sub OS_PATH_CAP ulong 1
+      put g_glob_rel pos get g_dir_buf add es j
+      pos = add pos ulong 1
+    end
+  end
+  put g_glob_rel pos uchar 0
+  put g_glob_rel_len ulong 0 pos
+  ret pos
+end
+
+fn t_glob_set_abs_from_rel base_len ulong is_dir bool to void
+  pos = base_len
+  rn = get g_glob_rel_len ulong 0
+  if gt rn ulong 0
+    is_root = false
+    if eq base_len ulong 1
+      if eq get g_path_buf ulong 0 uchar 47
+        is_root = true
+      end
+    end
+    if not is_root
+      if lt pos sub OS_PATH_CAP ulong 1
+        put g_path_buf pos uchar 47
+        pos = add pos ulong 1
+      end
+    end
+    for i ulong rn bound 4096
+      if lt pos sub OS_PATH_CAP ulong 1
+        put g_path_buf pos get g_glob_rel i
+        pos = add pos ulong 1
+      end
+    end
+  end
+  put g_path_buf pos uchar 0
+  put g_path_len ulong 0 pos
+  if is_dir
+    put g_glob_q_tail ulong 0 get g_glob_q_tail ulong 0
+  end
+end
+
+fn t_glob_pat_has_slash to bool
+  pn = get g_glob_pat_len ulong 0
+  for i ulong pn bound 1024
+    if eq get g_glob_pat i uchar 47
+      ret true
+    end
+  end
+  ret false
+end
+
+fn t_glob_check_entry base_len ulong es ulong ee ulong has_sl bool to void
+  rlen = t_glob_join_rel es ee
+  elen = sub ee es
+  base = new uchar 1024 0
+  rel_cp = new uchar 4096 0
+  if ne get g_cfg_sandbox ulong 0 ulong 0
+    t_restore_path_from_wpath ulong 0
+    t_glob_set_abs_from_rel base_len false
+    if not t_check_realpath_exact ulong 0
+      ret
+    end
+  end
+  for i ulong elen bound 1024
+    put base i get g_dir_buf add es i
+  end
+  matched = false
+  if has_sl
+    for k ulong rlen bound 4096
+      put rel_cp k get g_glob_rel k
+    end
+    matched = t_glob_match_g rel_cp rlen
+  else
+    matched = t_glob_match_g base elen
+  end
+  if matched
+    mc = get g_glob_matches ulong 0
+    if lt mc ulong 500
+      put g_glob_matches ulong 0 add mc ulong 1
+      for m ulong rlen bound 4096
+        t_res_byte get g_glob_rel m
+      end
+      t_res_byte uchar 10
+    end
+  end
+end
+
+fn t_glob_set_cur_abs base_len ulong to void
+  cn = get g_glob_cur_len ulong 0
+  pos = base_len
+  if gt cn ulong 0
+    is_root = false
+    if eq base_len ulong 1
+      if eq get g_path_buf ulong 0 uchar 47
+        is_root = true
+      end
+    end
+    if not is_root
+      if lt pos sub OS_PATH_CAP ulong 1
+        put g_path_buf pos uchar 47
+        pos = add pos ulong 1
+      end
+    end
+    for i ulong cn bound 4096
+      if lt pos sub OS_PATH_CAP ulong 1
+        put g_path_buf pos get g_glob_cur i
+        pos = add pos ulong 1
+      end
+    end
+  end
+  put g_path_buf pos uchar 0
+  put g_path_len ulong 0 pos
+end
+
+fn t_glob_scan_dir base_len ulong has_sl bool to void
+  rel_tmp = new uchar 4096 0
+  t_glob_set_cur_abs base_len
+  if not t_check_realpath_exact ulong 0
+    ret
+  end
+  dl = os_list_dir_g
+  if le dl long 0
+    ret
+  end
+  dn = bitcast ulong dl
+  ls = ulong 0
+  for i ulong dn bound 131072
+    if eq get g_dir_buf i uchar 10
+      if gt i ls
+        is_d = eq get g_dir_buf sub i ulong 1 uchar 47
+        if is_d
+          if not t_glob_skip_dir ls i
+            rlen = t_glob_join_rel ls sub i ulong 1
+            for k ulong rlen bound 4096
+              put rel_tmp k get g_glob_rel k
+            end
+            t_glob_q_push_slice rel_tmp rlen
+          end
+        else
+          t_glob_check_entry base_len ls i has_sl
+        end
+      end
+      ls = add i ulong 1
+    end
+  end
+end
+
+fn tool_glob_files pat view uchar * plen ulong dir view uchar * dlen ulong to bool
+  dot = new uchar 2 46
+  if eq plen ulong 0
+    ret t_res_set_err t_msg_query_empty
+  end
+  if ge plen ulong 1024
+    plen = ulong 1023
+  end
+  for i ulong plen bound 1024
+    put g_glob_pat i get pat i
+  end
+  put g_glob_pat_len ulong 0 plen
+  if eq dlen ulong 0
+    if not tool_resolve_path dot ulong 1
+      ret false
+    end
+  else
+    if not tool_resolve_path dir dlen
+      ret false
+    end
+  end
+  if ne os_stat_kind_g STAT_KIND_DIR
+    ret t_res_set_err t_msg_not_dir
+  end
+  t_save_path_to_wpath ulong 0
+  base_len = get g_path_len ulong 0
+  t_res_reset ulong 1
+  put g_glob_q_head ulong 0 ulong 0
+  put g_glob_q_tail ulong 0 ulong 0
+  put g_glob_matches ulong 0 ulong 0
+  t_glob_q_push_slice dot ulong 0
+  has_sl = t_glob_pat_has_slash
+  for step ulong 4096
+    t_restore_path_from_wpath ulong 0
+    pn = t_glob_q_pop
+    if lt pn long 0
+      break
+    end
+    t_glob_scan_dir base_len has_sl
+    if ge get g_glob_matches ulong 0 ulong 500
+      break
+    end
+    if gt get g_tool_res_len ulong 0 ulong 65536
+      break
+    end
+  end
+  ret true
+end
+
+fn t_grep_file_has_nul flen ulong to bool
+  lim = flen
+  if gt lim ulong 512
+    lim = ulong 512
+  end
+  for i ulong lim bound 512
+    if eq get g_file_buf i uchar 0
+      ret true
+    end
+  end
+  ret false
+end
+
+fn t_grep_line_matches ls ulong le_pos ulong qlen ulong to bool
+  llen = sub le_pos ls
+  if gt llen ulong 65536
+    llen = ulong 65536
+  end
+  if lt llen qlen
+    ret false
+  end
+  lim = add sub llen qlen ulong 1
+  for i ulong lim bound 65536
+    ok = true
+    for j ulong qlen bound 4096
+      ca = get g_file_buf add add ls i j
+      cb = get g_tool_work j
+      if ne ca cb
+        ok = false
+        break
+      end
+    end
+    if ok
+      ret true
+    end
+  end
+  ret false
+end
+
+fn t_grep_emit_match lno ulong ls ulong le_pos ulong to void
+  mc = get g_glob_matches ulong 0
+  if ge mc ulong 200
+    ret
+  end
+  put g_glob_matches ulong 0 add mc ulong 1
+  rn = get g_glob_rel_len ulong 0
+  for i ulong rn bound 4096
+    t_res_byte get g_glob_rel i
+  end
+  t_res_byte uchar 58
+  t_res_ulong lno
+  t_res_byte uchar 58
+  t_res_byte uchar 32
+  lim = le_pos
+  if gt sub lim ls ulong 300
+    lim = add ls ulong 300
+  end
+  p = ls
+  while lt p lim bound 512
+    t_res_byte get g_file_buf p
+    p = add p ulong 1
+  end
+  t_res_byte uchar 10
+end
+
+fn t_grep_one_file base_len ulong es ulong ee ulong qlen ulong to void
+  rlen = t_glob_join_rel es ee
+  t_restore_path_from_wpath ulong 0
+  t_glob_set_abs_from_rel base_len false
+  if not t_check_realpath_exact ulong 0
+    ret
+  end
+  if ne os_stat_kind_g STAT_KIND_REG
+    ret
+  end
+  fl = os_read_file_g
+  if le fl long 0
+    ret
+  end
+  flen = bitcast ulong fl
+  if t_grep_file_has_nul flen
+    ret
+  end
+  lno = ulong 1
+  ls = ulong 0
+  for i ulong flen bound 1048576
+    if eq get g_file_buf i uchar 10
+      if t_grep_line_matches ls i qlen
+        t_grep_emit_match lno ls i
+        if ge get g_glob_matches ulong 0 ulong 200
+          ret
+        end
+      end
+      lno = add lno ulong 1
+      ls = add i ulong 1
+    end
+  end
+  if lt ls flen
+    if t_grep_line_matches ls flen qlen
+      t_grep_emit_match lno ls flen
+    end
+  end
+end
+
+fn t_grep_scan_dir base_len ulong qlen ulong to void
+  rel_tmp = new uchar 4096 0
+  t_restore_path_from_wpath ulong 0
+  t_glob_set_cur_abs base_len
+  if not t_check_realpath_exact ulong 0
+    ret
+  end
+  dl = os_list_dir_g
+  if le dl long 0
+    ret
+  end
+  dn = bitcast ulong dl
+  ls = ulong 0
+  for i ulong dn bound 131072
+    if eq get g_dir_buf i uchar 10
+      if gt i ls
+        is_d = eq get g_dir_buf sub i ulong 1 uchar 47
+        if is_d
+          if not t_glob_skip_dir ls i
+            rlen = t_glob_join_rel ls sub i ulong 1
+            for k ulong rlen bound 4096
+              put rel_tmp k get g_glob_rel k
+            end
+            t_glob_q_push_slice rel_tmp rlen
+          end
+        else
+          t_grep_one_file base_len ls i qlen
+          if ge get g_glob_matches ulong 0 ulong 200
+            ret
+          end
+        end
+      end
+      ls = add i ulong 1
+    end
+  end
+end
+
+fn tool_grep_search qry view uchar * qlen ulong dir view uchar * dlen ulong to bool
+  dot = new uchar 2 46
+  if eq qlen ulong 0
+    ret t_res_set_err t_msg_query_empty
+  end
+  if gt qlen ulong 4096
+    qlen = ulong 4096
+  end
+  for i ulong qlen bound 4096
+    put g_tool_work i get qry i
+  end
+  put g_tool_work_len ulong 0 qlen
+  if eq dlen ulong 0
+    if not tool_resolve_path dot ulong 1
+      ret false
+    end
+  else
+    if not tool_resolve_path dir dlen
+      ret false
+    end
+  end
+  if ne os_stat_kind_g STAT_KIND_DIR
+    ret t_res_set_err t_msg_not_dir
+  end
+  t_save_path_to_wpath ulong 0
+  base_len = get g_path_len ulong 0
+  t_res_reset ulong 1
+  put g_glob_q_head ulong 0 ulong 0
+  put g_glob_q_tail ulong 0 ulong 0
+  put g_glob_matches ulong 0 ulong 0
+  t_glob_q_push_slice dot ulong 0
+  for step ulong 4096
+    pn = t_glob_q_pop
+    if lt pn long 0
+      break
+    end
+    t_grep_scan_dir base_len qlen
+    if ge get g_glob_matches ulong 0 ulong 200
+      break
+    end
+    if gt get g_tool_res_len ulong 0 ulong 65536
+      break
+    end
+  end
+  ret true
+end
+
+fn tool_run_shell cmd view uchar * clen ulong to bool
+  if or eq clen ulong 0 gt clen len cmd
+    ret t_res_set_err t_msg_missing_arg
+  end
+  if ge clen OS_CMD_CAP
+    ret t_res_set_err t_msg_too_big
+  end
+  for i ulong clen bound 65536
+    put g_cmd_buf i get cmd i
+  end
+  put g_cmd_len ulong 0 clen
+  sn = os_run_shell_g clen OS_SHELL_CAP ulong 60000
+  ex = get g_shell_exit ulong 0
+  tout = get g_shell_timed_out ulong 0
+  okv = false
+  if and eq ex long 0 eq tout ulong 0
+    okv = true
+  end
+  if okv
+    t_res_reset ulong 1
+  else
+    t_res_reset ulong 0
+  end
+  t_res_text t_j_ok_open
+  t_res_bool okv
+  t_res_text t_j_exit
+  t_res_long ex
+  t_res_text t_j_tout
+  t_res_ulong tout
+  t_res_text t_j_out
+  t_res_json_shell ulong 32768
+  t_res_text t_j_close
+  ret okv
+end
+
+fn t_find_omc_bin to ulong
+  el = os_getenv t_env_omc
+  if gt el long 0
+    n = bitcast ulong el
+    if ge n OS_PATH_CAP
+      n = sub OS_PATH_CAP ulong 1
+    end
+    for i ulong n bound 4096
+      put g_work_path2 i get g_env_buf i
+    end
+    put g_work_path2 n uchar 0
+    put g_work_path2_len ulong 0 n
+    ret n
+  end
+  hn = get g_cfg_home_dir_len ulong 0
+  pos = ulong 0
+  for i ulong hn bound 1024
+    put g_work_path2 pos get g_cfg_home_dir i
+    pos = add pos ulong 1
+  end
+  rn = len t_bin_omc_rel
+  for j ulong rn bound 64
+    put g_work_path2 pos get t_bin_omc_rel j
+    pos = add pos ulong 1
+  end
+  put g_work_path2 pos uchar 0
+  put g_work_path2_len ulong 0 pos
+  ret pos
+end
+
+fn t_harness_build_path rel view uchar * to bool
+  hn = get g_cfg_harness_dir_len ulong 0
+  if eq hn ulong 0
+    ret false
+  end
+  pos = ulong 0
+  for i ulong hn bound 1024
+    put g_path_buf pos get g_cfg_harness_dir i
+    pos = add pos ulong 1
+  end
+  rn = len rel
+  for j ulong rn bound 256
+    if lt pos sub OS_PATH_CAP ulong 1
+      put g_path_buf pos get rel j
+      pos = add pos ulong 1
+    end
+  end
+  put g_path_buf pos uchar 0
+  put g_path_len ulong 0 pos
+  ret true
+end
+
+fn t_parse_omc_err_code to long
+  buf = new uchar 4096 0
+  n = get g_shell_len ulong 0
+  if gt n ulong 4096
+    n = ulong 4096
+  end
+  for i ulong n bound 4096
+    put buf i get g_shell_buf i
+  end
+  k = t_contains buf n t_om_errkw
+  if lt k long 0
+    ret long -1
+  end
+  p = add bitcast ulong k len t_om_errkw
+  acc = ulong 0
+  digs = ulong 0
+  while lt p n bound 16
+    c = get g_shell_buf p
+    if or lt c uchar 48 gt c uchar 57
+      break
+    end
+    acc = add mul acc ulong 10 ulong sub c uchar 48
+    digs = add digs ulong 1
+    p = add p ulong 1
+  end
+  if eq digs ulong 0
+    ret long -1
+  end
+  ret long acc
+end
+
+fn t_tsv_emit_after_tab ls ulong le_pos ulong to void
+  tab = ls
+  while lt tab le_pos bound 4096
+    if eq get g_file_buf tab uchar 9
+      break
+    end
+    tab = add tab ulong 1
+  end
+  p = add tab ulong 1
+  while lt p le_pos bound 4096
+    t_res_json_byte get g_file_buf p
+    p = add p ulong 1
+  end
+end
+
+fn t_tsv_append_str pfx edit uchar 64 pos ulong s view uchar * to ulong
+  for i ulong len s bound 32
+    put pfx pos get s i
+    pos = add pos ulong 1
+  end
+  ret pos
+end
+
+fn t_tsv_build_prefix pfx edit uchar 64 kind_id ulong code long suf_id ulong to ulong
+  pos = ulong 0
+  if eq kind_id ulong 0
+    pos = t_tsv_append_str pfx pos t_tsv_err
+  else
+    pos = t_tsv_append_str pfx pos t_tsv_trap
+  end
+  v = bitcast ulong code
+  if eq v ulong 0
+    put pfx pos uchar 48
+    pos = add pos ulong 1
+  else
+    dlen = ulong 0
+    while gt v ulong 0 bound 12
+      put g_cfg_num_buf dlen uchar add rem v ulong 10 ulong 48
+      v = div v ulong 10
+      dlen = add dlen ulong 1
+    end
+    for j ulong dlen bound 12
+      put pfx pos get g_cfg_num_buf sub sub dlen ulong 1 j
+      pos = add pos ulong 1
+    end
+  end
+  if eq suf_id ulong 0
+    ret t_tsv_append_str pfx pos t_tsv_mean
+  end
+  if eq suf_id ulong 1
+    ret t_tsv_append_str pfx pos t_tsv_fix
+  end
+  ret t_tsv_append_str pfx pos t_tsv_name
+end
+
+fn t_tsv_line_starts ls ulong le_pos ulong pfx view uchar 64 pn ulong to bool
+  if lt sub le_pos ls pn
+    ret false
+  end
+  for i ulong pn bound 64
+    ca = get g_file_buf add ls i
+    cb = get pfx i
+    if ne ca cb
+      ret false
+    end
+  end
+  ret true
+end
+
+fn t_enrich_from_tsv kind_id ulong code long suf_id ulong to bool
+  if lt code long 1
+    ret false
+  end
+  if not t_harness_build_path t_rel_reftsv
+    ret false
+  end
+  fl = os_read_file_g
+  if le fl long 0
+    ret false
+  end
+  pfx = new uchar 64 0
+  pn = t_tsv_build_prefix pfx kind_id code suf_id
+  flen = bitcast ulong fl
+  ls = ulong 0
+  for i ulong flen bound 1048576
+    if eq get g_file_buf i uchar 10
+      if t_tsv_line_starts ls i pfx pn
+        t_tsv_emit_after_tab ls i
+        ret true
+      end
+      ls = add i ulong 1
+    end
+  end
+  ret false
+end
+
+fn t_file_match_target_at pos ulong to bool
+  for j ulong len t_om_target bound 16
+    ca = get g_file_buf add pos j
+    cb = get t_om_target j
+    if ne ca cb
+      ret false
+    end
+  end
+  ret true
+end
+
+fn t_file_starts_target to bool
+  fl = os_read_file_g
+  if le fl long 0
+    ret false
+  end
+  ufl = bitcast ulong fl
+  if gt ufl ulong 512
+    ufl = ulong 512
+  end
+  for i ulong ufl bound 512
+    at_start = false
+    if eq i ulong 0
+      at_start = true
+    else
+      if eq get g_file_buf sub i ulong 1 uchar 10
+        at_start = true
+      end
+    end
+    if at_start
+      if ge sub ufl i len t_om_target
+        if t_file_match_target_at i
+          ret true
+        end
+      end
+    end
+  end
+  ret false
+end
+
+fn t_build_omc_compile_cmd has_target bool omc_len ulong to ulong
+  omc_cp = new uchar 4096 0
+  for i ulong omc_len bound 4096
+    put omc_cp i get g_work_path2 i
+  end
+  tmp_bin = new uchar 128 0
+  t_cmd_reset ulong 0
+  if has_target
+    t_cmd_sh_quote omc_cp omc_len
+    t_cmd_byte uchar 32
+    t_cmd_byte uchar 60
+    t_cmd_byte uchar 32
+    t_cmd_sh_quote_path ulong 0
+  else
+    t_cmd_byte uchar 40
+    t_cmd_byte uchar 112
+    t_cmd_byte uchar 114
+    t_cmd_byte uchar 105
+    t_cmd_byte uchar 110
+    t_cmd_byte uchar 116
+    t_cmd_byte uchar 102
+    t_cmd_byte uchar 32
+    t_cmd_byte uchar 39
+    t_cmd_byte uchar 116
+    t_cmd_byte uchar 97
+    t_cmd_byte uchar 114
+    t_cmd_byte uchar 103
+    t_cmd_byte uchar 101
+    t_cmd_byte uchar 116
+    t_cmd_byte uchar 32
+    t_cmd_byte uchar 97
+    t_cmd_byte uchar 54
+    t_cmd_byte uchar 52
+    t_cmd_byte uchar 109
+    t_cmd_byte uchar 97
+    t_cmd_byte uchar 99
+    t_cmd_byte uchar 111
+    t_cmd_byte uchar 115
+    t_cmd_byte uchar 92
+    t_cmd_byte uchar 110
+    t_cmd_byte uchar 39
+    t_cmd_byte uchar 59
+    t_cmd_byte uchar 32
+    t_cmd_byte uchar 99
+    t_cmd_byte uchar 97
+    t_cmd_byte uchar 116
+    t_cmd_byte uchar 32
+    t_cmd_sh_quote_path ulong 0
+    t_cmd_byte uchar 41
+    t_cmd_byte uchar 32
+    t_cmd_byte uchar 124
+    t_cmd_byte uchar 32
+    t_cmd_sh_quote omc_cp omc_len
+  end
+  t_cmd_byte uchar 32
+  t_cmd_byte uchar 62
+  t_cmd_byte uchar 32
+  t_cmd_text t_os_devnull
+  ret get g_cmd_len ulong 0
+end
+
+fn t_append_tmp_om_bin z ulong to void
+  s = new uchar 32 0
+  put s ulong 0 uchar 47
+  put s ulong 1 uchar 116
+  put s ulong 2 uchar 109
+  put s ulong 3 uchar 112
+  put s ulong 4 uchar 47
+  put s ulong 5 uchar 113
+  put s ulong 6 uchar 51
+  put s ulong 7 uchar 54
+  put s ulong 8 uchar 95
+  put s ulong 9 uchar 111
+  put s ulong 10 uchar 109
+  put s ulong 11 uchar 95
+  t_cmd_slice s ulong 12
+  pid = ulong os_getpid
+  if eq pid ulong 0
+    t_cmd_byte uchar 48
+    ret
+  end
+  dlen = ulong 0
+  while gt pid ulong 0 bound 24
+    put g_cfg_num_buf dlen uchar add rem pid ulong 10 ulong 48
+    pid = div pid ulong 10
+    dlen = add dlen ulong 1
+  end
+  for i ulong dlen bound 24
+    t_cmd_byte get g_cfg_num_buf sub sub dlen ulong 1 i
+  end
+end
+
+fn t_build_omc_full_cmd has_target bool omc_len ulong run_after bool to ulong
+  omc_cp = new uchar 4096 0
+  for i ulong omc_len bound 4096
+    put omc_cp i get g_work_path2 i
+  end
+  t_cmd_reset ulong 0
+  t_cmd_text t_om_sh_pre
+  t_append_tmp_om_bin ulong 0
+  t_cmd_text t_om_sh_trap
+  if has_target
+    t_cmd_sh_quote omc_cp omc_len
+    t_cmd_byte uchar 32
+    t_cmd_byte uchar 60
+    t_cmd_byte uchar 32
+    t_cmd_sh_quote_path ulong 0
+  else
+    t_cmd_text t_om_sh_p1
+    t_cmd_sh_quote_path ulong 0
+    t_cmd_text t_om_sh_p2
+    t_cmd_sh_quote omc_cp omc_len
+  end
+  t_cmd_text t_om_sh_redir
+  if run_after
+    t_cmd_text t_om_sh_run
+  end
+  t_cmd_text t_om_sh_exit
+  ret get g_cmd_len ulong 0
+end
+
+fn tool_omc_compile raw view uchar * rlen ulong run_after bool to bool
+  if not tool_resolve_path raw rlen
+    ret false
+  end
+  if ne os_stat_kind_g STAT_KIND_REG
+    ret t_res_set_err t_msg_not_found
+  end
+  has_target = t_file_starts_target
+  omc_len = t_find_omc_bin
+  clen = t_build_omc_full_cmd has_target omc_len run_after
+  sn = os_run_shell_g clen OS_SHELL_CAP ulong 30000
+  ex = get g_shell_exit ulong 0
+  okv = eq ex long 0
+  if okv
+    t_res_reset ulong 1
+  else
+    t_res_reset ulong 0
+  end
+  t_res_text t_j_ok_open
+  t_res_bool okv
+  t_res_text t_j_exit
+  t_res_long ex
+  t_res_text t_j_reason
+  if not okv
+    ecode = t_parse_omc_err_code
+    if ge ecode long 1
+      found = t_enrich_from_tsv ulong 0 ecode ulong 0
+      if found
+        t_res_byte uchar 32
+        t_res_byte uchar 40
+        f2 = t_enrich_from_tsv ulong 0 ecode ulong 1
+        t_res_byte uchar 41
+      end
+    else
+      if and ge ex long 101 le ex long 114
+        f3 = t_enrich_from_tsv ulong 1 sub ex long 100 ulong 2
+      end
+    end
+  end
+  t_res_byte uchar 34
+  t_res_text t_j_out
+  t_res_json_shell ulong 32768
+  t_res_text t_j_close
+  ret okv
+end
+
+fn t_extract_line_bounds lim ulong to void
+  ok = new long 1 0
+  put g_tool_start_line ulong 0 long 1
+  put g_tool_end_line ulong 0 long 0
+  sp = json_find_key ulong 0 lim t_ak_sline
+  if ge sp long 0
+    sv = json_extract_long bitcast ulong sp lim ok
+    if eq get ok ulong 0 long 1
+      put g_tool_start_line ulong 0 sv
+    end
+  end
+  ep = json_find_key ulong 0 lim t_ak_eline
+  if ge ep long 0
+    ev = json_extract_long bitcast ulong ep lim ok
+    if eq get ok ulong 0 long 1
+      put g_tool_end_line ulong 0 ev
+    end
+  end
+end
+
+fn t_dispatch_read lim ulong to bool
+  p_cp = new uchar 4096 0
+  pp = json_find_key ulong 0 lim t_ak_path
+  if lt pp long 0
+    ret t_res_set_err t_msg_missing_arg
+  end
+  plen = json_extract_str bitcast ulong pp lim
+  if le plen long 0
+    ret t_res_set_err t_msg_bad_path
+  end
+  pn = t_copy_json_val_to_wpath2
+  t_extract_line_bounds lim
+  for i ulong pn bound 4096
+    put p_cp i get g_work_path2 i
+  end
+  ret tool_read_file p_cp pn get g_tool_start_line ulong 0 get g_tool_end_line ulong 0
+end
+
+fn t_dispatch_write lim ulong to bool
+  pp = json_find_key ulong 0 lim t_ak_path
+  cp = json_find_key ulong 0 lim t_ak_content
+  if or lt pp long 0 lt cp long 0
+    ret t_res_set_err t_msg_missing_arg
+  end
+  if le json_extract_str bitcast ulong pp lim long 0
+    ret t_res_set_err t_msg_bad_path
+  end
+  pn = t_copy_json_val_to_wpath2
+  if lt json_extract_str bitcast ulong cp lim long 0
+    ret t_res_set_err t_msg_missing_arg
+  end
+  cn = t_copy_json_val_to_work
+  p_cp = new uchar 4096 0
+  for i ulong pn bound 4096
+    put p_cp i get g_work_path2 i
+  end
+  ret tool_write_file p_cp pn
+end
+
+fn t_dispatch_edit lim ulong to bool
+  pp = json_find_key ulong 0 lim t_ak_path
+  tp = json_find_key ulong 0 lim t_ak_target
+  rp = json_find_key ulong 0 lim t_ak_repl
+  if or lt pp long 0 or lt tp long 0 lt rp long 0
+    ret t_res_set_err t_msg_missing_arg
+  end
+  if le json_extract_str bitcast ulong pp lim long 0
+    ret t_res_set_err t_msg_bad_path
+  end
+  pn = t_copy_json_val_to_wpath2
+  if lt json_extract_str bitcast ulong tp lim long 0
+    ret t_res_set_err t_msg_missing_arg
+  end
+  tn = t_copy_json_val_to_work
+  if lt json_extract_str bitcast ulong rp lim long 0
+    ret t_res_set_err t_msg_missing_arg
+  end
+  rn = t_copy_json_val_to_work2
+  p_cp = new uchar 4096 0
+  for i ulong pn bound 4096
+    put p_cp i get g_work_path2 i
+  end
+  ret tool_edit_file p_cp pn
+end
+
+fn t_dispatch_ls lim ulong to bool
+  p_cp = new uchar 4096 0
+  pn = ulong 0
+  pp = json_find_key ulong 0 lim t_ak_path
+  if ge pp long 0
+    if ge json_extract_str bitcast ulong pp lim long 0
+      pn = t_copy_json_val_to_wpath2
+      for i ulong pn bound 4096
+        put p_cp i get g_work_path2 i
+      end
+    end
+  end
+  ret tool_list_dir p_cp pn
+end
+
+fn t_dispatch_glob lim ulong to bool
+  pat_cp = new uchar 1024 0
+  dir_cp = new uchar 4096 0
+  pp = json_find_key ulong 0 lim t_ak_pat
+  if lt pp long 0
+    ret t_res_set_err t_msg_missing_arg
+  end
+  if le json_extract_str bitcast ulong pp lim long 0
+    ret t_res_set_err t_msg_query_empty
+  end
+  pn = t_copy_json_val_to_work
+  if gt pn ulong 1023
+    pn = ulong 1023
+  end
+  for i ulong pn bound 1024
+    put pat_cp i get g_tool_work i
+  end
+  dn = ulong 0
+  dp = json_find_key ulong 0 lim t_ak_dir
+  if ge dp long 0
+    if ge json_extract_str bitcast ulong dp lim long 0
+      dn = t_copy_json_val_to_wpath2
+      for j ulong dn bound 4096
+        put dir_cp j get g_work_path2 j
+      end
+    end
+  end
+  ret tool_glob_files pat_cp pn dir_cp dn
+end
+
+fn t_dispatch_grep lim ulong to bool
+  q_cp = new uchar 4096 0
+  dir_cp = new uchar 4096 0
+  qp = json_find_key ulong 0 lim t_ak_query
+  if lt qp long 0
+    ret t_res_set_err t_msg_missing_arg
+  end
+  if le json_extract_str bitcast ulong qp lim long 0
+    ret t_res_set_err t_msg_query_empty
+  end
+  qn = t_copy_json_val_to_work
+  if gt qn ulong 4096
+    qn = ulong 4096
+  end
+  for i ulong qn bound 4096
+    put q_cp i get g_tool_work i
+  end
+  dn = ulong 0
+  dp = json_find_key ulong 0 lim t_ak_dir
+  if ge dp long 0
+    if ge json_extract_str bitcast ulong dp lim long 0
+      dn = t_copy_json_val_to_wpath2
+      for j ulong dn bound 4096
+        put dir_cp j get g_work_path2 j
+      end
+    end
+  end
+  ret tool_grep_search q_cp qn dir_cp dn
+end
+
+fn t_dispatch_shell lim ulong to bool
+  c_cp = new uchar 65536 0
+  cp = json_find_key ulong 0 lim t_ak_cmd
+  if lt cp long 0
+    ret t_res_set_err t_msg_missing_arg
+  end
+  if le json_extract_str bitcast ulong cp lim long 0
+    ret t_res_set_err t_msg_missing_arg
+  end
+  cn = t_copy_json_val_to_work
+  if gt cn ulong 65535
+    cn = ulong 65535
+  end
+  for i ulong cn bound 65536
+    put c_cp i get g_tool_work i
+  end
+  ret tool_run_shell c_cp cn
+end
+
+fn t_dispatch_omc lim ulong run_after bool to bool
+  p_cp = new uchar 4096 0
+  pp = json_find_key ulong 0 lim t_ak_path
+  if lt pp long 0
+    ret t_res_set_err t_msg_missing_arg
+  end
+  if le json_extract_str bitcast ulong pp lim long 0
+    ret t_res_set_err t_msg_bad_path
+  end
+  pn = t_copy_json_val_to_wpath2
+  for i ulong pn bound 4096
+    put p_cp i get g_work_path2 i
+  end
+  ret tool_omc_compile p_cp pn run_after
+end
+
+fn tools_dispatch_core name view uchar * nlen ulong args view uchar * alen ulong to long
+  json_scan_set_slice args alen
+  lim = get g_json_scan_len ulong 0
+  if t_eq_slice name nlen t_tn_read len t_tn_read
+    okv = t_dispatch_read lim
+    ret long 1
+  end
+  if t_eq_slice name nlen t_tn_write len t_tn_write
+    okv = t_dispatch_write lim
+    ret long 1
+  end
+  if t_eq_slice name nlen t_tn_edit len t_tn_edit
+    okv = t_dispatch_edit lim
+    ret long 1
+  end
+  if t_eq_slice name nlen t_tn_ls len t_tn_ls
+    okv = t_dispatch_ls lim
+    ret long 1
+  end
+  if t_eq_slice name nlen t_tn_glob len t_tn_glob
+    okv = t_dispatch_glob lim
+    ret long 1
+  end
+  if t_eq_slice name nlen t_tn_grep len t_tn_grep
+    okv = t_dispatch_grep lim
+    ret long 1
+  end
+  if t_eq_slice name nlen t_tn_sh len t_tn_sh
+    okv = t_dispatch_shell lim
+    ret long 1
+  end
+  if t_eq_slice name nlen t_tn_omcc len t_tn_omcc
+    okv = t_dispatch_omc lim false
+    ret long 1
+  end
+  if t_eq_slice name nlen t_tn_omcr len t_tn_omcr
+    okv = t_dispatch_omc lim true
+    ret long 1
+  end
+  ret long 0
+end
+
+fn harness_resolve_dir z ulong to void
+  el = os_getenv t_env_hdir
+  if gt el long 0
+    n = bitcast ulong el
+    if ge n OS_PATH_CAP
+      n = sub OS_PATH_CAP ulong 1
+    end
+    for i ulong n bound 1024
+      put g_cfg_harness_dir i get g_env_buf i
+    end
+    put g_cfg_harness_dir n uchar 0
+    put g_cfg_harness_dir_len ulong 0 n
+    ret
+  end
+  cn = get g_cwd_len ulong 0
+  if gt cn ulong 0
+    pos = ulong 0
+    for i ulong cn bound 1024
+      put g_path_buf pos get g_cwd_buf i
+      pos = add pos ulong 1
+    end
+    for j ulong len t_rel_pin bound 16
+      put g_path_buf pos get t_rel_pin j
+      pos = add pos ulong 1
+    end
+    put g_path_buf pos uchar 0
+    put g_path_len ulong 0 pos
+    if eq os_stat_kind_g STAT_KIND_REG
+      for k ulong cn bound 1024
+        put g_cfg_harness_dir k get g_cwd_buf k
+      end
+      put g_cfg_harness_dir cn uchar 0
+      put g_cfg_harness_dir_len ulong 0 cn
+      ret
+    end
+  end
+  hn = get g_cfg_home_dir_len ulong 0
+  pos2 = ulong 0
+  for i2 ulong hn bound 1024
+    put g_cfg_harness_dir pos2 get g_cfg_home_dir i2
+    pos2 = add pos2 ulong 1
+  end
+  for j2 ulong len t_def_hdir_rel bound 64
+    put g_cfg_harness_dir pos2 get t_def_hdir_rel j2
+    pos2 = add pos2 ulong 1
+  end
+  put g_cfg_harness_dir pos2 uchar 0
+  put g_cfg_harness_dir_len ulong 0 pos2
+end
+
+fn harness_show_pin z ulong to void
+  if not t_harness_build_path t_rel_pin
+    t_eprint t_msg_not_found
+    ret
+  end
+  fl = os_read_file_g
+  if le fl long 0
+    t_eprint t_msg_not_found
+    ret
+  end
+  fn_n = bitcast ulong fl
+  sent = ulong 0
+  while lt sent fn_n bound 4096
+    rem_b = sub fn_n sent
+    w = write 1 g_file_buf sent rem_b
+    if le w long 0
+      break
+    end
+    sent = add sent bitcast ulong w
+  end
+end
+
+fn harness_list_skills z ulong to void
+  if not t_harness_build_path t_rel_skills
+    t_eprint t_msg_not_dir
+    ret
+  end
+  dl = os_list_dir_g
+  if lt dl long 0
+    t_eprint t_msg_not_dir
+    ret
+  end
+  dn = bitcast ulong dl
+  sent = ulong 0
+  while lt sent dn bound 131072
+    rem_b = sub dn sent
+    w = write 1 g_dir_buf sent rem_b
+    if le w long 0
+      break
+    end
+    sent = add sent bitcast ulong w
+  end
+end
+
+fn harness_show_skill name view uchar * nlen ulong to bool
+  if or eq nlen ulong 0 gt nlen ulong 128
+    ret false
+  end
+  for i ulong nlen bound 128
+    c = get name i
+    if or eq c uchar 47 eq c uchar 92
+      ret false
+    end
+    if eq c uchar 0
+      ret false
+    end
+  end
+  if not t_harness_build_path t_rel_skills
+    ret false
+  end
+  pos = get g_path_len ulong 0
+  put g_path_buf pos uchar 47
+  pos = add pos ulong 1
+  for j ulong nlen bound 128
+    put g_path_buf pos get name j
+    pos = add pos ulong 1
+  end
+  for k ulong len t_rel_skillmd bound 16
+    put g_path_buf pos get t_rel_skillmd k
+    pos = add pos ulong 1
+  end
+  put g_path_buf pos uchar 0
+  put g_path_len ulong 0 pos
+  fl = os_read_file_g
+  if le fl long 0
+    ret false
+  end
+  fn_n = bitcast ulong fl
+  sent = ulong 0
+  while lt sent fn_n bound 1048576
+    rem_b = sub fn_n sent
+    w = write 1 g_file_buf sent rem_b
+    if le w long 0
+      break
+    end
+    sent = add sent bitcast ulong w
+  end
+  ret true
+end

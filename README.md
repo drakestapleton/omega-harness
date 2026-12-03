@@ -143,6 +143,20 @@ budgets and retained negative results. Constructive capacity, learned recovery,
 heldout performance and production execution authority are separate claims.
 These host experiments do not qualify device execution or deployment.
 
+## Pure Seeded-Omega Terminal CLI (`om/`)
+
+[`om/`](om/) builds `q36-chat`, a native Apple Silicon Mach-O terminal CLI compiled 100% from pure seeded Omega (`.om`) via `@ng a64 macho` (`libSystem.B.dylib` only — zero Python, zero Node, zero C/Rust):
+
+- **Daily Chat, Swarm & Reasoning Toggle:** Connects to Spark's `omega-router` (`127.0.0.1:18090`, auto-managing an `ssh` tunnel when needed), streams SSE deltas, toggles `enable_thinking` (`--think` / `--no-think` / `/think`), and switches live across `qwen3.6-35b-a3b-w4-mtp`, `qwen3.6-35b-a3b-swarm-4`, `qwen3.6-35b-a3b-swarm-8`, `qwen3.6-35b-a3b-w4`, `qwen3.6-35b-a3b-fp8`, `inkling-2-mini`, and `omega-llm-15.8m-om2`.
+- **Agentic Coding & Local Principia Math Mode (`--math`):** Drives native Qwen3.6 OpenAI `tools`/`tool_calls` round-trips for local workspace tools (`read_file`, `write_file`, `edit_file`, `list_dir`, `glob_files`, `grep_search`, `run_shell`, `omc_compile`, `omc_run`), **Omega Inspector** (`omega_inspector_scan`, `omega_inspector_inspect`, `omega_inspector_bisect`, `omega_inspector_verify_capsule`), **Lean 4** (`lean_verify`, enforcing zero `sorry`, zero `native_decide`, standard core axioms, and broken-model negative controls), **Pure-OM Collider** (`collider_run`), and **Omega Principia** publication checks (`principia_gate`, `principia_publish` defaulting strictly to `--dry-run`).
+
+```sh
+sh om/build.sh                  # compiles om/bin/{unit-tests,mock-router,q36-chat}
+sh om/install.sh                # installs ~/.local/bin/q36-chat
+sh om/tests/run.sh              # purity, strict omega-inspector, unit tests, mock E2E & negative controls
+sh om/tests/live_e2e.sh         # live Spark :18090 verification (under ~/handoffs/BOARD.md CLAIM/RELEASE)
+```
+
 ## Check the examples yourself
 
 The examples run on Linux AArch64 hosts only. [`examples/`](examples/) holds each `NAME.om` with
