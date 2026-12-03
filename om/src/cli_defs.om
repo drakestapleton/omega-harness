@@ -1,0 +1,535 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note om/src/cli_defs.om -- M2 constants, globals, and texts (ZERO fn declarations).
+
+note Tool, history, and CLI capacities
+const CLI_TOOLS_CAP ulong 16384
+const CLI_TOOLS_BUDGET ulong 12288
+const CLI_TOOL_RES_CAP ulong 262144
+const CLI_WORK_CAP ulong 262144
+const CLI_GLOB_Q_CAP ulong 131072
+const CLI_PROMPT_CAP ulong 524288
+const CLI_HIST_CAP ulong 64
+const CLI_HIST_DATA_CAP ulong 1048576
+const CLI_TC_SLOT_CAP ulong 128
+const CLI_TC_ID_STRIDE ulong 128
+const CLI_TC_NAME_STRIDE ulong 128
+const CLI_TC_ARGS_STRIDE ulong 16384
+const CLI_TURN_ANS_CAP ulong 262144
+const CLI_TURN_TC_MAX ulong 8
+
+note Message role enum
+const MSG_ROLE_USER uchar 1
+const MSG_ROLE_ASST uchar 2
+const MSG_ROLE_ASST_TC uchar 3
+const MSG_ROLE_TOOL uchar 4
+
+note Tool scope enum
+const TOOLS_SCOPE_OFF ulong 0
+const TOOLS_SCOPE_ALL ulong 1
+const TOOLS_SCOPE_CODE ulong 2
+const TOOLS_SCOPE_MATH ulong 3
+
+note Approval policy enum
+const APPROVE_PROMPT ulong 0
+const APPROVE_AUTO_EDIT ulong 1
+const APPROVE_YOLO ulong 2
+
+note CLI configuration globals
+global g_cfg_url uchar 1024
+global g_cfg_url_len ulong 1
+global g_cfg_host uchar 256
+global g_cfg_host_len ulong 1
+global g_cfg_port ulong 1
+global g_cfg_base_path uchar 1024
+global g_cfg_base_path_len ulong 1
+global g_cfg_model uchar 256
+global g_cfg_model_len ulong 1
+global g_cfg_spark_host uchar 256
+global g_cfg_spark_host_len ulong 1
+global g_cfg_principia_dir uchar 1024
+global g_cfg_principia_dir_len ulong 1
+global g_cfg_home_dir uchar 1024
+global g_cfg_home_dir_len ulong 1
+global g_cfg_harness_dir uchar 1024
+global g_cfg_harness_dir_len ulong 1
+global g_cfg_max_tokens ulong 1
+global g_cfg_max_turns ulong 1
+global g_cfg_think ulong 1
+global g_cfg_math ulong 1
+global g_cfg_tools_scope ulong 1
+global g_cfg_approval ulong 1
+global g_cfg_sandbox ulong 1
+global g_cfg_no_tunnel ulong 1
+global g_cfg_publish_live ulong 1
+global g_cfg_color ulong 1
+global g_cfg_prompt uchar 524288
+global g_cfg_prompt_len ulong 1
+global g_cfg_have_prompt ulong 1
+global g_cfg_force_repl ulong 1
+global g_cfg_script_mode ulong 1
+global g_cfg_script_pos ulong 1
+global g_cfg_action ulong 1
+global g_cfg_num_buf uchar 32
+
+note Workspace root and resolved path scratch buffers
+global g_ws_root uchar 4096
+global g_ws_root_len ulong 1
+global g_ws_real uchar 4096
+global g_ws_real_len ulong 1
+global g_real_check uchar 4096
+global g_real_check_len ulong 1
+global g_work_path uchar 4096
+global g_work_path_len ulong 1
+global g_work_path2 uchar 4096
+global g_work_path2_len ulong 1
+global g_norm_seg_start ulong 256
+global g_norm_seg_len ulong 256
+
+note Tool execution buffers
+global g_tools_json uchar 16384
+global g_tools_json_len ulong 1
+global g_tool_res uchar 262144
+global g_tool_res_len ulong 1
+global g_tool_ok ulong 1
+global g_tool_work uchar 262144
+global g_tool_work_len ulong 1
+global g_tool_work2 uchar 262144
+global g_tool_work2_len ulong 1
+global g_glob_q uchar 131072
+global g_glob_q_head ulong 1
+global g_glob_q_tail ulong 1
+global g_glob_pat uchar 1024
+global g_glob_pat_len ulong 1
+global g_glob_cur uchar 4096
+global g_glob_cur_len ulong 1
+global g_glob_rel uchar 4096
+global g_glob_rel_len ulong 1
+global g_glob_matches ulong 1
+global g_tool_start_line long 1
+global g_tool_end_line long 1
+global g_tool_flag ulong 1
+
+note Principia and Lean scratch buffers
+global g_pr_stem uchar 256
+global g_pr_stem_len ulong 1
+global g_pr_tex uchar 4096
+global g_pr_tex_len ulong 1
+global g_pr_lean uchar 4096
+global g_pr_lean_len ulong 1
+global g_pr_cap uchar 4096
+global g_pr_cap_len ulong 1
+global g_pr_msg uchar 16384
+global g_pr_msg_len ulong 1
+global g_lean_strip uchar 1048576
+global g_lean_strip_len ulong 1
+
+note Conversation history arena
+global g_hist_cnt ulong 1
+global g_hist_data uchar 1048576
+global g_hist_data_len ulong 1
+global g_hist_role uchar 64
+global g_hist_off ulong 64
+global g_hist_len ulong 64
+global g_hist_tc_head ulong 64
+global g_hist_tc_cnt ulong 64
+global g_tc_cnt ulong 1
+global g_tc_id uchar 16384
+global g_tc_id_len ulong 128
+global g_tc_name uchar 16384
+global g_tc_name_len ulong 128
+global g_tc_args uchar 2097152
+global g_tc_args_len ulong 128
+
+note Current turn SSE accumulation and loop detection
+global g_turn_ans uchar 262144
+global g_turn_ans_len ulong 1
+global g_turn_reason uchar 262144
+global g_turn_reason_len ulong 1
+global g_turn_inline_tc uchar 65536
+global g_turn_inline_tc_len ulong 1
+global g_turn_tc_cnt ulong 1
+global g_turn_tc_id uchar 1024
+global g_turn_tc_id_len ulong 8
+global g_turn_tc_name uchar 1024
+global g_turn_tc_name_len ulong 8
+global g_turn_tc_args uchar 131072
+global g_turn_tc_args_len ulong 8
+global g_last_tc_name uchar 128
+global g_last_tc_name_len ulong 1
+global g_last_tc_args uchar 32768
+global g_last_tc_args_len ulong 1
+global g_dup_tc_streak ulong 1
+global g_repl_line uchar 65536
+global g_repl_line_len ulong 1
+global g_models_cache uchar 16384
+global g_models_cache_len ulong 1
+global g_models_off ulong 64
+global g_models_len ulong 64
+global g_models_cnt ulong 1
+global g_turn_msg_buf uchar 1048576
+
+note Compact OpenAI tool schemas (total well under 12288 bytes)
+text t_tool_s_read "{\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"description\":\"Read file lines\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"start_line\":{\"type\":\"integer\"},\"end_line\":{\"type\":\"integer\"}},\"required\":[\"path\"]}}}"
+text t_tool_s_write "{\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"description\":\"Write file atomically\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"content\":{\"type\":\"string\"}},\"required\":[\"path\",\"content\"]}}}"
+text t_tool_s_edit "{\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"description\":\"Replace unique target text in file\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"target\":{\"type\":\"string\"},\"replacement\":{\"type\":\"string\"}},\"required\":[\"path\",\"target\",\"replacement\"]}}}"
+text t_tool_s_ls "{\"type\":\"function\",\"function\":{\"name\":\"list_dir\",\"description\":\"List directory entries\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}}}}}"
+text t_tool_s_glob "{\"type\":\"function\",\"function\":{\"name\":\"glob_files\",\"description\":\"Find files matching glob\",\"parameters\":{\"type\":\"object\",\"properties\":{\"pattern\":{\"type\":\"string\"},\"dir\":{\"type\":\"string\"}},\"required\":[\"pattern\"]}}}"
+text t_tool_s_grep "{\"type\":\"function\",\"function\":{\"name\":\"grep_search\",\"description\":\"Search text in files\",\"parameters\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\"},\"dir\":{\"type\":\"string\"}},\"required\":[\"query\"]}}}"
+text t_tool_s_sh "{\"type\":\"function\",\"function\":{\"name\":\"run_shell\",\"description\":\"Run shell command\",\"parameters\":{\"type\":\"object\",\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"]}}}"
+text t_tool_s_omcc "{\"type\":\"function\",\"function\":{\"name\":\"omc_compile\",\"description\":\"Compile .om file with omc\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}}}"
+text t_tool_s_omcr "{\"type\":\"function\",\"function\":{\"name\":\"omc_run\",\"description\":\"Compile and run .om file\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}}}"
+text t_tool_s_scan "{\"type\":\"function\",\"function\":{\"name\":\"omega_inspector_scan\",\"description\":\"Strict static hazard scan of .om file\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}}}"
+text t_tool_s_insp "{\"type\":\"function\",\"function\":{\"name\":\"omega_inspector_inspect\",\"description\":\"Dual-world audit of trace or log\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"capsule_out\":{\"type\":\"string\"}},\"required\":[\"path\"]}}}"
+text t_tool_s_bis "{\"type\":\"function\",\"function\":{\"name\":\"omega_inspector_bisect\",\"description\":\"Minimax poset bisect trace\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"capsule_out\":{\"type\":\"string\"}},\"required\":[\"path\"]}}}"
+text t_tool_s_vcap "{\"type\":\"function\",\"function\":{\"name\":\"omega_inspector_verify_capsule\",\"description\":\"Verify 672-byte OMSC01 .omp capsule\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}}}"
+text t_tool_s_lean "{\"type\":\"function\",\"function\":{\"name\":\"lean_verify\",\"description\":\"Verify Lean 4 proof (0 sorry, 0 native_decide, std axioms, neg_ctrl)\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"use_spark\":{\"type\":\"boolean\"}},\"required\":[\"path\"]}}}"
+text t_tool_s_col "{\"type\":\"function\",\"function\":{\"name\":\"collider_run\",\"description\":\"Run Pure-OM collider (pnp, lhc, trace, principia)\",\"parameters\":{\"type\":\"object\",\"properties\":{\"engine\":{\"type\":\"string\"},\"args\":{\"type\":\"string\"},\"stdin_text\":{\"type\":\"string\"}},\"required\":[\"engine\"]}}}"
+text t_tool_s_pgate "{\"type\":\"function\",\"function\":{\"name\":\"principia_gate\",\"description\":\"Check Omega Principia paper (tectonic, sole-author I, capsule, lean, lint)\",\"parameters\":{\"type\":\"object\",\"properties\":{\"stem\":{\"type\":\"string\"},\"tex_path\":{\"type\":\"string\"},\"lean_path\":{\"type\":\"string\"}},\"required\":[\"stem\"]}}}"
+text t_tool_s_ppub "{\"type\":\"function\",\"function\":{\"name\":\"principia_publish\",\"description\":\"Run Omega Principia Zenodo bundle publisher (dry-run by default)\",\"parameters\":{\"type\":\"object\",\"properties\":{\"stem\":{\"type\":\"string\"},\"lean_path\":{\"type\":\"string\"},\"publish_live\":{\"type\":\"boolean\"}},\"required\":[\"stem\",\"lean_path\"]}}}"
+
+note Tool names and argument keys
+text t_tn_read "read_file"
+text t_tn_write "write_file"
+text t_tn_edit "edit_file"
+text t_tn_ls "list_dir"
+text t_tn_glob "glob_files"
+text t_tn_grep "grep_search"
+text t_tn_sh "run_shell"
+text t_tn_omcc "omc_compile"
+text t_tn_omcr "omc_run"
+text t_tn_scan "omega_inspector_scan"
+text t_tn_insp "omega_inspector_inspect"
+text t_tn_bis "omega_inspector_bisect"
+text t_tn_vcap "omega_inspector_verify_capsule"
+text t_tn_lean "lean_verify"
+text t_tn_col "collider_run"
+text t_tn_pgate "principia_gate"
+text t_tn_ppub "principia_publish"
+
+text t_ak_path "path"
+text t_ak_sline "start_line"
+text t_ak_eline "end_line"
+text t_ak_content "content"
+text t_ak_target "target"
+text t_ak_repl "replacement"
+text t_ak_pat "pattern"
+text t_ak_dir "dir"
+text t_ak_query "query"
+text t_ak_cmd "command"
+text t_ak_capout "capsule_out"
+text t_ak_spark "use_spark"
+text t_ak_engine "engine"
+text t_ak_args "args"
+text t_ak_stdin "stdin_text"
+text t_ak_stem "stem"
+text t_ak_tex "tex_path"
+text t_ak_lean "lean_path"
+text t_ak_publive "publish_live"
+
+note System prompts
+text t_sys_code "You are a local Pure Seeded-Omega (OM-2) engineering assistant running against Spark VFIO. Use the provided tools carefully, keep .om code compliant with strict omega-inspector rules (bounded loops, zero recursion, <=6 param slots), and verify edits before finishing."
+text t_sys_math "You are a local Pure Seeded-Omega (OM-2) & Omega Principia mathematics exploration and formal verification agent. Replace cloud Gemini locally: explore conjectures, build pure OM-2 witnesses, check them with omega_inspector_scan and omc_run, prove theorems in Lean 4 via lean_verify with 0 sorry, 0 native_decide, standard axioms [propext, Classical.choice, Quot.sound], and >=3 broken-model negative controls (neg_ctrl_*), run collider_run (pnp/lhc/trace/principia) and omega_inspector_verify_capsule, enforce strict sole-author first-person singular voice (I/my/me, zero we/our/us) and OVERFULL_HBOX: 0 via principia_gate, and default principia_publish strictly to dry-run unless explicitly authorized."
+
+note Default values and environment variable names
+text t_def_url "http://127.0.0.1:18090"
+text t_def_host "127.0.0.1"
+text t_def_port "18090"
+text t_def_model "qwen3.6-35b-a3b-w4-mtp"
+text t_def_spark "spark"
+text t_def_pdir_rel "/workspace/omega-principia"
+text t_def_hdir_rel "/workspace/omega-harness"
+text t_env_rurl "OMEGA_ROUTER_URL"
+text t_env_qurl "Q36_URL"
+text t_env_qhost "Q36_HOST"
+text t_env_qport "Q36_PORT"
+text t_env_omodel "OMEGA_MODEL"
+text t_env_qmodel "Q36_MODEL"
+text t_env_spark "OMEGA_SPARK_HOST"
+text t_env_pdir "OMEGA_PRINCIPIA_DIR"
+text t_env_hdir "OMEGA_HARNESS_DIR"
+text t_env_qmax "Q36_MAX_TOKENS"
+text t_env_home "HOME"
+text t_env_nocolor "NO_COLOR"
+text t_env_omc "OMC"
+text t_env_insp "OMEGA_INSPECTOR"
+
+note Model aliases and tool-omission model IDs
+text t_al_w4m "w4-mtp"
+text t_m_w4m "qwen3.6-35b-a3b-w4-mtp"
+text t_al_sw4 "swarm-4"
+text t_m_sw4 "qwen3.6-35b-a3b-swarm-4"
+text t_al_sw8 "swarm-8"
+text t_m_sw8 "qwen3.6-35b-a3b-swarm-8"
+text t_al_w4 "w4"
+text t_m_w4 "qwen3.6-35b-a3b-w4"
+text t_al_fp8 "fp8"
+text t_m_fp8 "qwen3.6-35b-a3b-fp8"
+text t_al_ink "inkling"
+text t_m_ink "inkling-2-mini"
+text t_al_cpu "cpu"
+text t_m_cpu "omega-llm-15.8m-om2"
+
+note Binary paths and command fragments
+text t_bin_omc_rel "/.local/bin/omc"
+text t_bin_insp_rel "/.local/bin/omega-inspector"
+text t_bin_lean_rel "/.local/bin/lean"
+text t_bin_pnp_rel "/.local/bin/omega-pnp"
+text t_bin_lhc_rel "/.local/bin/omega-lhc"
+text t_bin_tr_rel "/.local/bin/omega-trace"
+text t_bin_tectonic "/opt/homebrew/bin/tectonic"
+text t_rel_reftsv "/data/reference.tsv"
+text t_rel_pin "/PIN"
+text t_rel_skills "/skills"
+text t_rel_skillmd "/SKILL.md"
+text t_rel_rlint "/cli/dist/receipt-lint-cli.js"
+text t_rel_pubsh "/publish_bundle.sh"
+text t_rel_colsh "/run_collider.sh"
+text t_rel_receipt "/RECEIPT.md"
+
+note Path and status strings
+text t_p_health "/health"
+text t_p_models "/v1/models"
+text t_p_chat "/v1/chat/completions"
+text t_role_sys "system"
+text t_role_usr "user"
+text t_role_ast "assistant"
+text t_tc_fallback_id "call_q36_0"
+text t_eng_pnp "pnp"
+text t_eng_lhc "lhc"
+text t_eng_trace "trace"
+text t_eng_prin "principia"
+
+note Common error, UI, and help strings
+text t_ver_str "q36-chat 2.0.0 (pure seeded-Omega @ng a64 macho)\n"
+text t_banner_1 "Omega Multi-Model Router (Pure Seeded-Omega Zero-CUDA, Spark GB10)\n"
+text t_help_txt "Usage: q36-chat [options] [prompt...]\n\nOptions:\n  --url, -e <url>         Router URL (default http://127.0.0.1:18090)\n  -m, --model <id|alias>  Model ID or alias (w4-mtp, swarm-4, swarm-8, w4, fp8, inkling, cpu)\n  --spark-host <host>     SSH host for tunnel & Spark Lean (default spark)\n  --principia-dir <dir>   Omega Principia root (default ~/workspace/omega-principia)\n  -p, --prompt <text>     Single-shot non-interactive prompt\n  --think / --no-think    Toggle enable_thinking (default off)\n  --math                  Enable Omega Principia math & Lean verification mode\n  --tools <scope>         all | code | math | off (default all)\n  --no-tools              Disable tool schemas\n  -y, --yolo              Approve all tool executions automatically\n  --auto-edit             Auto-approve file edits (prompt/refuse shell)\n  --sandbox               Restrict file tools to starting workspace directory\n  --publish-live          Allow live Zenodo minting in principia_publish\n  --max-tokens <N>        Max completion tokens (default 8192)\n  --max-turns <N>         Max agent tool turns (default 16)\n  --no-tunnel             Do not auto-spawn SSH tunnel\n  --status, --health      Query GET /health and exit\n  --models                Query GET /v1/models and exit\n  --pin                   Show pinned omega-mv commit & omc sha256 from PIN\n  --skills                List omega-harness skills\n  -v, --version           Print version and exit\n  -h, --help              Print this help and exit\n\nREPL Commands:\n  /help /health /models /model <id|1-N|alias> /think [on|off] /tools [all|code|math|off]\n  /math [on|off] /mode [prompt|auto-edit|yolo] /max <N> /clear /history /quit /exit\n  /skills /skill <name> /pin /compile <file.om> /run <file.om>\n  /inspect-scan <file.om> /inspect <file> /bisect <file> /verify-capsule <file.omp>\n  /lean <file.lean> /pnp <cmd> /collide [args] /principia <stem> [tex] [lean]\n  /publish <stem> <lean> [--live]\n"
+text t_repl_cmds "Commands: /help, /models, /model <id|1-N|alias>, /think, /tools, /math, /mode, /clear, /quit\n"
+text t_err_url "ERROR: invalid URL (expected http://host[:port][/path])\n"
+text t_err_ceil "ERROR: outgoing request exceeds 500 KiB Spark ceiling; use /clear or shorter input.\n"
+text t_err_conn "Could not reach omega-router at "
+text t_ansi_rst "\n"
+text t_s_ok "ok"
+text t_s_err "ERROR: "
+text t_s_true "true"
+text t_s_false "false"
+text t_s_all "all"
+text t_s_code "code"
+text t_s_math "math"
+text t_s_off "off"
+text t_s_on "on"
+text t_s_prompt "prompt"
+text t_s_autoedit "auto-edit"
+text t_s_yolo "yolo"
+text t_s_data "data"
+text t_s_id "id"
+text t_s_choices "choices"
+text t_s_function "function"
+text t_s_name "name"
+text t_s_arguments "arguments"
+
+note Tool, Lean, Principia, and REPL text literals
+text t_msg_bad_path "ERROR: invalid or empty path\n"
+text t_msg_sandbox "ERROR: path outside workspace sandbox\n"
+text t_msg_not_found "ERROR: file not found\n"
+text t_msg_is_dir "ERROR: path is a directory\n"
+text t_msg_not_dir "ERROR: not a directory\n"
+text t_msg_too_big "ERROR: file exceeds buffer capacity\n"
+text t_msg_edit_empty "ERROR: edit_file target must not be empty\n"
+text t_msg_edit_zero "ERROR: edit_file found 0 matches for target\n"
+text t_msg_edit_multi "ERROR: edit_file found multiple ambiguous matches; provide more context\n"
+text t_msg_query_empty "ERROR: query must not be empty\n"
+text t_msg_missing_arg "ERROR: missing required argument\n"
+text t_msg_unk_tool "ERROR: unknown tool\n"
+text t_msg_bad_args "ERROR: invalid characters in args\n"
+text t_msg_pub_refused "ERROR: live Zenodo publishing requires --publish-live or interactive confirmation\n"
+text t_msg_arg_ovf "ERROR: prompt or argument exceeds capacity / 500 KiB ceiling\n"
+text t_msg_trunc "\n...[truncated]\n"
+
+text t_j_ok_open "{\"ok\":"
+text t_j_rc ",\"rc\":"
+text t_j_exit ",\"exit_code\":"
+text t_j_tout ",\"timed_out\":"
+text t_j_sorry ",\"sorry\":"
+text t_j_nd ",\"native_decide\":"
+text t_j_nsax ",\"nonstandard_axioms\":"
+text t_j_neg ",\"neg_ctrl_count\":"
+text t_j_ovf ",\"overfull_hbox\":"
+text t_j_voice ",\"voice_violations\":"
+text t_j_dry ",\"dry_run\":"
+text t_j_reason ",\"reason\":\""
+text t_j_out ",\"output\":\""
+text t_j_close "\"}\n"
+
+text t_lean_mathlib "import Mathlib"
+text t_lean_sorry "sorry"
+text t_lean_sorry_ax "sorryAx"
+text t_lean_decl_uses "declaration uses"
+text t_lean_nd "native_decide"
+text t_lean_rb "Lean.ofReduceBool"
+text t_lean_tc "Lean.trustCompiler"
+text t_lean_ndax "_native.native_decide.ax"
+text t_lean_depax "depends on axioms:"
+text t_lean_ax1 "propext"
+text t_lean_ax2 "Classical.choice"
+text t_lean_ax3 "Quot.sound"
+text t_lean_neg "neg_ctrl_"
+text t_lean_impl "implemented_by"
+text t_lean_ext "extern"
+text t_lean_axiom "axiom"
+text t_lean_unsafe "unsafe"
+
+text t_tex_ovf "Overfull \\hbox"
+text t_w_we "we"
+text t_w_our "our"
+text t_w_ours "ours"
+text t_w_ourselves "ourselves"
+text t_w_us "us"
+
+text t_tsv_err "/errors/"
+text t_tsv_trap "/traps/"
+text t_tsv_mean "/meaning\t"
+text t_tsv_fix "/fix\t"
+text t_tsv_name "/name\t"
+text t_om_target "target "
+text t_om_hdr "omc: line "
+text t_om_errkw ": error "
+
+note CLI flags, slash commands, and UI texts
+text t_fl_url "--url"
+text t_fl_e "-e"
+text t_fl_ep "--endpoint"
+text t_fl_m "-m"
+text t_fl_model "--model"
+text t_fl_spark "--spark-host"
+text t_fl_pdir "--principia-dir"
+text t_fl_p "-p"
+text t_fl_prompt "--prompt"
+text t_fl_tools "--tools"
+text t_fl_maxtok "--max-tokens"
+text t_fl_maxtrn "--max-turns"
+text t_fl_think "--think"
+text t_fl_nothink "--no-think"
+text t_fl_math "--math"
+text t_fl_notools "--no-tools"
+text t_fl_y "-y"
+text t_fl_yolo "--yolo"
+text t_fl_autoedit "--auto-edit"
+text t_fl_sandbox "--sandbox"
+text t_fl_publive "--publish-live"
+text t_fl_notunnel "--no-tunnel"
+text t_fl_repl "--repl"
+text t_fl_status "--status"
+text t_fl_health "--health"
+text t_fl_models "--models"
+text t_fl_pin "--pin"
+text t_fl_skills "--skills"
+text t_fl_v "-v"
+text t_fl_ver "--version"
+text t_fl_h "-h"
+text t_fl_help "--help"
+text t_fl_dashdash "--"
+
+text t_sl_quit "/quit"
+text t_sl_exit "/exit"
+text t_w_quit "quit"
+text t_w_exit "exit"
+text t_sl_help "/help"
+text t_sl_health "/health"
+text t_sl_models "/models"
+text t_sl_model "/model"
+text t_sl_think "/think"
+text t_sl_math "/math"
+text t_sl_tools "/tools"
+text t_sl_mode "/mode"
+text t_sl_max "/max"
+text t_sl_clear "/clear"
+text t_sl_history "/history"
+text t_sl_skills "/skills"
+text t_sl_skill "/skill"
+text t_sl_pin "/pin"
+text t_sl_compile "/compile"
+text t_sl_run "/run"
+text t_sl_iscan "/inspect-scan"
+text t_sl_insp "/inspect"
+text t_sl_bis "/bisect"
+text t_sl_vcap "/verify-capsule"
+text t_sl_lean "/lean"
+text t_sl_pnp "/pnp"
+text t_sl_col "/collide"
+text t_sl_prin "/principia"
+text t_sl_pub "/publish"
+text t_fl_live "--live"
+text t_fl_attest "--attest"
+text t_fl_submit "--submit"
+
+text t_ansi_dim "90m"
+text t_ansi_bold "1m"
+text t_ansi_cyan "36m"
+text t_ansi_yel "33m"
+text t_ansi_clr "0m"
+
+text t_ui_nl "\n"
+text t_ui_th_open "[thinking]\n"
+text t_ui_th_close "\n[/thinking]\n"
+text t_ui_nl_br "\n["
+text t_ui_pipe_tok " | "
+text t_ui_tok_ttft " tok | TTFT "
+text t_ui_s_pipe "s | "
+text t_ui_toks " tok/s"
+text t_ui_arb " | Arboris "
+text t_ui_pct_br "%]\n"
+text t_ui_rbr "]\n"
+text t_ui_http_err "HTTP error: "
+text t_ui_tool_hdr "[tool] "
+text t_ui_tool_ok "[tool ok] "
+text t_ui_tool_err "[tool err] "
+text t_ui_loop_guard "[loop guard: 3 identical consecutive tool calls, stopping]\n"
+text t_ui_max_turns "[max turns reached]\n"
+text t_ui_conn_to "Connected to "
+text t_ui_act_eq " | active="
+text t_ui_max_eq " | max_tokens="
+text t_ui_models_hdr "Models:\n"
+text t_ui_you_open "["
+text t_ui_you_close "] you> "
+text t_ui_sw_model "Switched to model: "
+text t_ui_bad_idx "Invalid model index\n"
+text t_ui_unk_cmd "Unknown command (try /help)\n"
+text t_ui_cleared "Conversation cleared.\n"
+text t_ui_msgs_eq "messages="
+text t_ui_think_eq "enable_thinking="
+text t_ui_math_eq "math_mode="
+text t_ui_max_tok_eq "max_tokens="
+text t_ui_tools_upd "tools updated\n"
+text t_ui_skill_nf "skill not found\n"
+text t_ui_mode_p "mode=prompt\n"
+text t_ui_mode_a "mode=auto-edit\n"
+text t_ui_mode_y "mode=yolo\n"
+text t_ui_use_pub "usage: /publish <stem> <lean> [--live]\n"
+text t_ui_use_prin "usage: /principia <stem> [tex] [lean]\n"
+text t_ui_use_tools "usage: /tools [all|code|math|off]\n"
+text t_ui_use_mode "usage: /mode [prompt|auto-edit|yolo]\n"
+text t_ui_use_max "usage: /max 8192\n"
+text t_ui_approve1 "Approve tool "
+text t_ui_approve2 "? [y/N]: "
+text t_ui_refused "ERROR: mutating tool refused without --yolo/--auto-edit\n"
+text t_ui_declined "ERROR: tool execution declined\n"
+
+text t_j_tc_id_open "{\"id\":"
+text t_j_asst_tc_open "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":["
+text t_j_asst_tc_close "]}"
+text t_xml_fn_open "<function="
+text t_xml_param_open "<parameter="
+text t_xml_param_close "</parameter>"
+
+note omc_compile shell command fragments and Tectonic prefix
+text t_om_sh_pre "OUT="
+text t_om_sh_trap "; ERR=\"$OUT.err\"; trap 'rm -f \"$OUT\" \"$ERR\"' EXIT; "
+text t_om_sh_p1 "(printf 'target a64macos\\n'; cat "
+text t_om_sh_p2 ") | "
+text t_om_sh_redir " > \"$OUT\" 2> \"$ERR\"; rc=$?; cat \"$ERR\" 2>/dev/null; "
+text t_om_sh_run "if [ $rc -eq 0 ]; then chmod +x \"$OUT\" && codesign -s - -f \"$OUT\" >/dev/null 2>&1 && \"$OUT\" 2>&1; rc=$?; fi; "
+text t_om_sh_exit "exit $rc"
+text t_tex_td_pre "TD=/tmp/q36t_"
+text t_tex_td_mk "; mkdir -p \"$TD\" && "
+text t_tex_td_args " -p -o \"$TD\" "
+text t_tex_td_post " 2>&1; rc=$?; rm -rf \"$TD\"; exit $rc"

@@ -1,0 +1,249 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note om/src/defs.om -- Shared M1 constants, globals, and read-only texts.
+
+note Buffer capacities and protocol limits
+const OS_PATH_CAP ulong 4096
+const OS_ARG_CAP ulong 65536
+const OS_ENV_CAP ulong 8192
+const OS_FILE_CAP ulong 1048576
+const OS_SHELL_CAP ulong 262144
+const OS_CMD_CAP ulong 65536
+const OS_DIR_CAP ulong 131072
+const HTTP_REQ_CAP ulong 524288
+const HTTP_REQ_ALARM ulong 524280
+const HTTP_RESP_CAP ulong 1048576
+const HTTP_HDR_CAP ulong 16384
+const HTTP_SSE_CAP ulong 65536
+const JSON_SCAN_CAP ulong 524288
+const JSON_VAL_CAP ulong 32768
+
+note Stat file kinds
+const STAT_KIND_MISSING long 0
+const STAT_KIND_REG long 1
+const STAT_KIND_DIR long 2
+const STAT_KIND_OTHER long 3
+
+note Darwin ARM64 libSystem ABI constants
+const DARWIN_RTLD_DEFAULT ulong 18446744073709551614
+const DARWIN_SOL_SOCKET ulong 65535
+const DARWIN_SO_REUSEADDR ulong 4
+const DARWIN_SO_SNDTIMEO ulong 4101
+const DARWIN_SO_RCVTIMEO ulong 4102
+const DARWIN_SO_NOSIGPIPE ulong 4130
+const DARWIN_TCP_CONNTIMEO ulong 32
+const DARWIN_IPPROTO_TCP ulong 6
+const DARWIN_AF_INET ulong 2
+const DARWIN_SOCK_STREAM ulong 1
+const DARWIN_SIGINT ulong 2
+const DARWIN_SIGKILL ulong 9
+const DARWIN_SIGPIPE ulong 13
+const DARWIN_SIGTERM ulong 15
+const DARWIN_SIG_IGN ulong 1
+const DARWIN_POLLIN ulong 1
+const DARWIN_POLLHUP ulong 16
+const DARWIN_WNOHANG ulong 1
+const DARWIN_CLOCK_MONO_RAW ulong 4
+const DARWIN_S_IFMT ulong 61440
+const DARWIN_S_IFDIR ulong 16384
+const DARWIN_S_IFREG ulong 32768
+const DARWIN_DT_DIR ulong 4
+const DARWIN_DT_REG ulong 8
+const DARWIN_MODE_0644 ulong 420
+const DARWIN_MODE_0755 ulong 493
+
+note OS dispatch tables and register windows
+global g_os_rg uchar 128
+global g_os_sig_rg uchar 128
+global g_os_nm uchar 256
+global g_os_fn ulong 48
+global g_os_inited ulong 1
+global g_tunnel_pid long 1
+global g_os_argc_cache ulong 1
+global g_os_argv_ptr ulong 1
+
+note OS path, arg, env, cwd, dir, file, and shell buffers
+global g_path_buf uchar 4096
+global g_path_len ulong 1
+global g_path_tmp uchar 4160
+global g_realpath_buf uchar 4096
+global g_realpath_len ulong 1
+global g_arg_buf uchar 65536
+global g_arg_len ulong 1
+global g_arg_ovf ulong 1
+global g_env_buf uchar 8192
+global g_env_len ulong 1
+global g_cwd_buf uchar 4096
+global g_cwd_len ulong 1
+global g_file_buf uchar 1048576
+global g_file_len ulong 1
+global g_cmd_buf uchar 65536
+global g_cmd_len ulong 1
+global g_shell_buf uchar 262144
+global g_shell_len ulong 1
+global g_shell_exit long 1
+global g_shell_timed_out ulong 1
+global g_dir_buf uchar 131072
+global g_dir_len ulong 1
+global g_stat_size long 1
+global g_os_argv_ptrs uchar 160
+global g_os_str_pool uchar 8192
+global g_os_num_buf uchar 32
+global g_net_tx uchar 65536
+
+note URL and HTTP buffers
+global g_url_host uchar 256
+global g_url_host_len ulong 1
+global g_url_path uchar 1024
+global g_url_path_len ulong 1
+global g_url_port ulong 1
+global g_http_req uchar 524288
+global g_http_req_len ulong 1
+global g_http_hdr uchar 16384
+global g_http_hdr_len ulong 1
+global g_http_resp uchar 1048576
+global g_http_resp_len ulong 1
+global g_http_status long 1
+global g_http_is_chunked ulong 1
+global g_http_is_sse ulong 1
+global g_http_content_len long 1
+global g_http_alarm ulong 1
+
+note Incremental HTTP / SSE stream state
+global g_sse_raw uchar 65536
+global g_sse_raw_len ulong 1
+global g_sse_raw_pos ulong 1
+global g_sse_line uchar 65536
+global g_sse_line_len ulong 1
+global g_sse_done ulong 1
+global g_sse_chunk_rem long 1
+global g_sse_chunk_crlf ulong 1
+global g_sse_eof ulong 1
+global g_sse_body_read ulong 1
+global g_sse_start_ns ulong 1
+global g_sse_ttft_ns ulong 1
+global g_sse_first_tok ulong 1
+global g_sse_nonstream_emitted ulong 1
+
+note Streaming tag state machine for <think> and <tool_call>
+global g_tag_mode ulong 1
+global g_tag_pend uchar 32
+global g_tag_pend_len ulong 1
+global g_tag_out_ans uchar 65536
+global g_tag_out_ans_len ulong 1
+global g_tag_out_think uchar 65536
+global g_tag_out_think_len ulong 1
+global g_tag_out_tc uchar 65536
+global g_tag_out_tc_len ulong 1
+
+note JSON builder and iterative parser state
+global g_json_out uchar 524288
+global g_json_out_len ulong 1
+global g_json_out_ovf ulong 1
+global g_json_scan uchar 524288
+global g_json_scan_len ulong 1
+global g_json_val uchar 32768
+global g_json_val_len ulong 1
+global g_json_stack uchar 256
+global g_json_num_buf uchar 32
+
+note Parsed SSE delta / completion fields
+global g_sse_delta_reason uchar 32768
+global g_sse_delta_reason_len ulong 1
+global g_sse_delta_content uchar 32768
+global g_sse_delta_content_len ulong 1
+global g_sse_delta_finish uchar 64
+global g_sse_delta_finish_len ulong 1
+global g_sse_delta_tc_id uchar 256
+global g_sse_delta_tc_id_len ulong 1
+global g_sse_delta_tc_name uchar 256
+global g_sse_delta_tc_name_len ulong 1
+global g_sse_delta_tc_args uchar 32768
+global g_sse_delta_tc_args_len ulong 1
+global g_sse_delta_tc_idx long 1
+global g_sse_delta_has_tc ulong 1
+global g_sse_comp_tokens long 1
+global g_sse_decode_ms_x100 long 1
+global g_sse_arboris_hit_x100 long 1
+
+note libSystem symbol table split by '|'
+text t_os_syms "_NSGetArgc|_NSGetArgv|memcpy|strlen|getenv|isatty|clock_gettime_nsec_np|nanosleep|signal|socket|setsockopt|connect|send|recv|close|bind|listen|accept|getsockname|open|read|write|stat|opendir|readdir|closedir|mkdir|getcwd|rename|unlink|fsync|pipe|fork|dup2|execvp|waitpid|kill|poll|getpid|_exit|creat|realpath|"
+
+note OS literal strings
+text t_os_localhost "localhost"
+text t_os_loopback "127.0.0.1"
+text t_os_devnull "/dev/null"
+text t_os_bin_sh "/bin/sh"
+text t_os_dash_c "-c"
+text t_os_ssh "ssh"
+text t_os_ssh_N "-N"
+text t_os_ssh_o "-o"
+text t_os_ssh_batch "BatchMode=yes"
+text t_os_ssh_connto "ConnectTimeout=8"
+text t_os_ssh_exitfwd "ExitOnForwardFailure=yes"
+text t_os_ssh_alive "ServerAliveInterval=30"
+text t_os_ssh_L "-L"
+text t_os_dot "."
+text t_os_dotdot ".."
+text t_os_tmp_suf ".tmp."
+
+note JSON literal strings
+text t_json_true "true"
+text t_json_false "false"
+text t_json_null "null"
+text t_json_hex "0123456789abcdef"
+text t_json_k_choices "choices"
+text t_json_k_delta "delta"
+text t_json_k_message "message"
+text t_json_k_reason "reasoning_content"
+text t_json_k_content "content"
+text t_json_k_tcalls "tool_calls"
+text t_json_k_finish "finish_reason"
+text t_json_k_usage "usage"
+text t_json_k_ctok "completion_tokens"
+text t_json_k_timings "timings"
+text t_json_k_decms "decode_ms"
+text t_json_k_arboris "arboris"
+text t_json_k_hitpct "hit_pct"
+text t_json_k_index "index"
+text t_json_k_id "id"
+text t_json_k_func "function"
+text t_json_k_name "name"
+text t_json_k_args "arguments"
+
+note HTTP and tag literal strings
+text t_http_scheme "http://"
+text t_http_schemes "https://"
+text t_http_get "GET "
+text t_http_post "POST "
+text t_http_v11 " HTTP/1.1"
+text t_http_host_h "Host: "
+text t_http_conn_close "Connection: close"
+text t_http_ctype_json "Content-Type: application/json"
+text t_http_accept_sse "Accept: text/event-stream, application/json"
+text t_http_clen_h "Content-Length: "
+text t_http_hdr_te "transfer-encoding"
+text t_http_hdr_chunked "chunked"
+text t_http_hdr_ct "content-type"
+text t_http_hdr_sse "text/event-stream"
+text t_http_hdr_cl "content-length"
+text t_http_sse_data "data:"
+text t_http_sse_done "[DONE]"
+text t_tag_think_open "<think>"
+text t_tag_think_close "</think>"
+text t_tag_tc_open "<tool_call>"
+text t_tag_tc_close "</tool_call>"
+
+note Chat request JSON template fragments
+text t_req_m_open "{\"model\":"
+text t_req_stream ",\"stream\":"
+text t_req_max ",\"max_tokens\":"
+text t_req_think ",\"enable_thinking\":"
+text t_req_msgs ",\"messages\":["
+text t_req_tools ",\"tools\":"
+text t_req_msg_role "{\"role\":"
+text t_req_msg_cont ",\"content\":"
+text t_req_msg_asst_tc "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"id\":"
+text t_req_tc_mid ",\"type\":\"function\",\"function\":{\"name\":"
+text t_req_tc_args ",\"arguments\":"
+text t_req_tc_end "}}]}"
+text t_req_msg_tool_id "{\"role\":\"tool\",\"tool_call_id\":"

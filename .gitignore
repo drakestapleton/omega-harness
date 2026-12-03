@@ -2,4 +2,6 @@
 cli/node_modules/
 cli/dist/
 cli/release/
+om/bin/
+om/build/
 
