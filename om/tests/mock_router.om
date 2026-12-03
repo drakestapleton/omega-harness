@@ -1,0 +1,1163 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note om/tests/mock_router.om -- Pure seeded OM-2 loopback HTTP/1.1 + SSE mock router.
+
+const MR_LOG_CAP ulong 262144
+
+global g_mr_port ulong 1
+global g_mr_max_reqs ulong 1
+global g_mr_port_file uchar 4096
+global g_mr_port_flen ulong 1
+global g_mr_log_file uchar 4096
+global g_mr_log_flen ulong 1
+global g_mr_log_buf uchar 262144
+global g_mr_log_len ulong 1
+global g_mr_method uchar 16
+global g_mr_method_len ulong 1
+global g_mr_path uchar 256
+global g_mr_path_len ulong 1
+global g_mr_model uchar 128
+global g_mr_model_len ulong 1
+global g_mr_prompt uchar 8192
+global g_mr_prompt_len ulong 1
+global g_mr_think ulong 1
+global g_mr_msg_cnt ulong 1
+global g_mr_tool_res_cnt ulong 1
+global g_mr_has_tools ulong 1
+global g_mr_hdr_len ulong 1
+global g_mr_body_len ulong 1
+global g_mr_clen long 1
+global g_mr_num_tmp uchar 32
+
+text t_mr_flag_port "--port"
+text t_mr_flag_pfile "--port-file"
+text t_mr_flag_lfile "--log-file"
+text t_mr_flag_maxr "--max-reqs"
+text t_mr_listen_pfx "MOCK_ROUTER_LISTENING 127.0.0.1:"
+text t_mr_get "GET"
+text t_mr_post "POST"
+text t_mr_p_health "/health"
+text t_mr_p_models "/v1/models"
+text t_mr_p_chat "/v1/chat/completions"
+text t_mr_p_cjson "/chunked-json"
+text t_mr_p_csse "/chunked-sse"
+text t_mr_h_cl "content-length"
+
+text t_mr_http_200 "HTTP/1.1 200 OK"
+text t_mr_http_404 "HTTP/1.1 404 Not Found"
+text t_mr_hdr_ct_json "Content-Type: application/json"
+text t_mr_hdr_ct_sse "Content-Type: text/event-stream"
+text t_mr_hdr_te_chunk "Transfer-Encoding: chunked"
+text t_mr_hdr_cc "Connection: close"
+text t_mr_hdr_cl "Content-Length: "
+text t_mr_body_404 "{\"error\":\"not_found\"}"
+text t_mr_body_health "{\"status\":\"ok\",\"engine\":\"mock-router\",\"active_gpu_model\":\"none\",\"gpu_pid\":0,\"cpu_pid\":0}"
+text t_mr_body_models "{\"object\":\"list\",\"data\":[{\"id\":\"qwen3.6-35b-a3b-w4-mtp\",\"object\":\"model\"},{\"id\":\"qwen3.6-35b-a3b-swarm-4\",\"object\":\"model\"},{\"id\":\"qwen3.6-35b-a3b-swarm-8\",\"object\":\"model\"},{\"id\":\"qwen3.6-35b-a3b-w4\",\"object\":\"model\"},{\"id\":\"qwen3.6-35b-a3b-fp8\",\"object\":\"model\"},{\"id\":\"inkling-2-mini\",\"object\":\"model\"},{\"id\":\"omega-llm-15.8m-om2\",\"object\":\"model\"}]}"
+text t_mr_body_cjson "{\"chunked\":\"ok\"}"
+
+text t_mr_k_model "model"
+text t_mr_k_think "enable_thinking"
+text t_mr_k_msgs "messages"
+text t_mr_k_tools "tools"
+text t_mr_k_role "role"
+text t_mr_k_cont "content"
+text t_mr_r_user "user"
+text t_mr_r_tool "tool"
+
+text t_mr_m_sw4 "swarm-4"
+text t_mr_m_sw8 "swarm-8"
+text t_mr_mk_csse "CHUNKED_SSE"
+text t_mr_mk_msse "MALFORMED_SSE"
+text t_mr_mk_tool "TOOL_ROUNDTRIP"
+text t_mr_mk_math "MATH_ROUNDTRIP"
+text t_mr_mk_coll "COLLIDER_ROUNDTRIP"
+text t_mr_mk_deny "MUTATE_DENY_TEST"
+text t_mr_mk_nsorry "NEG_LEAN_SORRY"
+text t_mr_mk_nnat "NEG_LEAN_NATIVE"
+text t_mr_mk_ninsp "NEG_INSP_SCAN"
+text t_mr_mk_npub "NEG_PUBLISH_LIVE"
+text t_mr_mk_sym "REG_SYM_ESCAPE"
+text t_mr_mk_lax "REG_LEAN_AX"
+text t_mr_mk_limpl "REG_LEAN_IMPL"
+text t_mr_mk_luns "REG_LEAN_UNSAFE"
+text t_mr_mk_lcmt "REG_LEAN_CMT_OK"
+text t_mr_mk_cesc "REG_COLL_ESC"
+text t_mr_mk_cstar "REG_COLL_STAR"
+text t_mr_mk_chash "REG_COLL_HASH"
+text t_mr_mk_omcb "REG_OMC_BAD"
+text t_mr_mk_nsmtc "REG_NONSTREAM_MULTI_TC"
+
+text t_mr_sse_pfx "data: "
+text t_mr_sse_done "data: [DONE]\n\n"
+text t_mr_sse_bad "data: {bad_json\n\n"
+text t_mr_chunk_end "0"
+
+text t_mr_sse_nothink "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"NO_THINK_ANSWER_OK\"},\"finish_reason\":\"stop\"}],\"usage\":{\"completion_tokens\":12},\"timings\":{\"decode_ms\":10.0},\"arboris\":{\"hit_pct\":85.0}}\n\n"
+text t_mr_sse_nothink_hist "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"NO_THINK_ANSWER_OK HISTORY_OK\"},\"finish_reason\":\"stop\"}],\"usage\":{\"completion_tokens\":14},\"timings\":{\"decode_ms\":10.0},\"arboris\":{\"hit_pct\":86.0}}\n\n"
+text t_mr_sse_thk_r1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"Mock reasoning step 1. \"}}]}\n\n"
+text t_mr_sse_thk_r2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"Mock reasoning step 2.\"}}]}\n\n"
+text t_mr_sse_thk_a1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"THINK_ANSWER_OK\"},\"finish_reason\":\"stop\"}],\"usage\":{\"completion_tokens\":16},\"timings\":{\"decode_ms\":11.5},\"arboris\":{\"hit_pct\":88.0}}\n\n"
+text t_mr_sse_thk_ah "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"THINK_ANSWER_OK HISTORY_OK\"},\"finish_reason\":\"stop\"}],\"usage\":{\"completion_tokens\":18},\"timings\":{\"decode_ms\":11.5},\"arboris\":{\"hit_pct\":89.0}}\n\n"
+
+text t_mr_sse_sw4_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Round 1 (B=4): Proposing analytical solution.\\n\"}}]}\n\n"
+text t_mr_sse_sw4_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Round 2 (B=4): Cross-checking bounds.\\n\"}}]}\n\n"
+text t_mr_sse_sw4_3 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Coordinator: Converged B=4 final answer.\"},\"finish_reason\":\"stop\"}],\"usage\":{\"completion_tokens\":21},\"timings\":{\"decode_ms\":24.5},\"arboris\":{\"hit_pct\":91.0}}\n\n"
+
+text t_mr_sse_sw8_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Round 1 (B=8): 8-way parallel synthesis.\\n\"}}]}\n\n"
+text t_mr_sse_sw8_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Round 2 (B=8): Critiquing candidate bounds.\\n\"}}]}\n\n"
+text t_mr_sse_sw8_3 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Coordinator: Converged B=8 final answer.\"},\"finish_reason\":\"stop\"}],\"usage\":{\"completion_tokens\":24},\"timings\":{\"decode_ms\":28.0},\"arboris\":{\"hit_pct\":93.5}}\n\n"
+
+text t_mr_sse_tr_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_mock_1\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"hello_mock.om\\\",\\\"content\\\":\\\"note mock test\\\\nfn main to int\\\\nret 0\\\\nend\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_tr_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_mock_2\",\"type\":\"function\",\"function\":{\"name\":\"run_shell\",\"arguments\":\"{\\\"command\\\":\\\"cat hello_mock.om && echo SHELL_ROUNDTRIP_OK\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_tr_3 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"TOOL_ROUNDTRIP_DONE: hello_mock.om created and SHELL_ROUNDTRIP_OK verified.\"},\"finish_reason\":\"stop\"}],\"usage\":{\"completion_tokens\":15},\"timings\":{\"decode_ms\":9.5},\"arboris\":{\"hit_pct\":90.0}}\n\n"
+
+text t_mr_sse_mr_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_math_1\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"math_witness.om\\\",\\\"content\\\":\\\"note pure witness\\\\nfn main to int\\\\nret 0\\\\nend\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_mr_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_math_2\",\"type\":\"function\",\"function\":{\"name\":\"omega_inspector_scan\",\"arguments\":\"{\\\"path\\\":\\\"math_witness.om\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_mr_3 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_math_3\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"math_thm.lean\\\",\\\"content\\\":\\\"theorem mock_ok : 1 + 1 = 2 := rfl\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_mr_4 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_math_4\",\"type\":\"function\",\"function\":{\"name\":\"lean_verify\",\"arguments\":\"{\\\"path\\\":\\\"math_thm.lean\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_mr_5 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"MATH_ROUNDTRIP_DONE: witness clean and Lean theorem verified.\"},\"finish_reason\":\"stop\"}],\"usage\":{\"completion_tokens\":20},\"timings\":{\"decode_ms\":12.0},\"arboris\":{\"hit_pct\":92.0}}\n\n"
+
+text t_mr_sse_col_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_col_1\",\"type\":\"function\",\"function\":{\"name\":\"collider_run\",\"arguments\":\"{\\\"engine\\\":\\\"trace\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_col_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"COLLIDER_ROUNDTRIP_DONE: trace verified.\"},\"finish_reason\":\"stop\"}],\"usage\":{\"completion_tokens\":9}}\n\n"
+
+text t_mr_sse_deny_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_deny_1\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"should_not_exist.txt\\\",\\\"content\\\":\\\"blocked\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_deny_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"MUTATION_REFUSED_HANDLED\"},\"finish_reason\":\"stop\"}],\"usage\":{\"completion_tokens\":5}}\n\n"
+
+text t_mr_sse_nsorry_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_ns_1\",\"type\":\"function\",\"function\":{\"name\":\"lean_verify\",\"arguments\":\"{\\\"path\\\":\\\"bad_sorry.lean\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_nsorry_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"NEG_LEAN_SORRY_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_sse_nnat_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_nn_1\",\"type\":\"function\",\"function\":{\"name\":\"lean_verify\",\"arguments\":\"{\\\"path\\\":\\\"bad_native.lean\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_nnat_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"NEG_LEAN_NATIVE_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_sse_ninsp_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_ni_1\",\"type\":\"function\",\"function\":{\"name\":\"omega_inspector_scan\",\"arguments\":\"{\\\"path\\\":\\\"bad_hazard.om\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_ninsp_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"NEG_INSP_SCAN_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_sse_npub_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_np_1\",\"type\":\"function\",\"function\":{\"name\":\"principia_publish\",\"arguments\":\"{\\\"stem\\\":\\\"demo\\\",\\\"lean_path\\\":\\\"math_thm.lean\\\",\\\"publish_live\\\":\\\"true\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_npub_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"NEG_PUBLISH_LIVE_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_csse_p1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"con"
+text t_mr_csse_p2 "tent\":\"CHUNKED_SSE_OK\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_sse_sym_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_sym_0\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"sym_secret.txt\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_sym_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_sym_1\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"sym_dir/secret.txt\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_sym_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_sym_2\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"sym_dir/pwn.txt\\\",\\\"content\\\":\\\"pwn\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_sym_3 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_sym_3\",\"type\":\"function\",\"function\":{\"name\":\"list_dir\",\"arguments\":\"{\\\"path\\\":\\\"sym_dir\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_sym_4 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_sym_4\",\"type\":\"function\",\"function\":{\"name\":\"glob_files\",\"arguments\":\"{\\\"pattern\\\":\\\"*\\\",\\\"dir\\\":\\\"sym_dir\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_sym_5 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_sym_5\",\"type\":\"function\",\"function\":{\"name\":\"grep_search\",\"arguments\":\"{\\\"query\\\":\\\"OUTSIDE\\\",\\\"dir\\\":\\\"sym_dir\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_sym_done "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"REG_SYM_ESCAPE_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_sse_lax_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_lax_1\",\"type\":\"function\",\"function\":{\"name\":\"lean_verify\",\"arguments\":\"{\\\"path\\\":\\\"bad_axiom.lean\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_lax_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"REG_LEAN_AX_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_sse_limpl_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_limpl_1\",\"type\":\"function\",\"function\":{\"name\":\"lean_verify\",\"arguments\":\"{\\\"path\\\":\\\"bad_impl.lean\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_limpl_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"REG_LEAN_IMPL_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_sse_luns_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_luns_1\",\"type\":\"function\",\"function\":{\"name\":\"lean_verify\",\"arguments\":\"{\\\"path\\\":\\\"bad_unsafe.lean\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_luns_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"REG_LEAN_UNSAFE_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_sse_lcmt_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_lcmt_1\",\"type\":\"function\",\"function\":{\"name\":\"lean_verify\",\"arguments\":\"{\\\"path\\\":\\\"ok_comment_sorry.lean\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_lcmt_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"REG_LEAN_CMT_OK_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_sse_cesc_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_ce_1\",\"type\":\"function\",\"function\":{\"name\":\"collider_run\",\"arguments\":\"{\\\"engine\\\":\\\"principia\\\",\\\"args\\\":\\\"\\\\u002d\\\\u002dattest\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_cesc_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"REG_COLL_ESC_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_sse_cstar_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_cs_1\",\"type\":\"function\",\"function\":{\"name\":\"collider_run\",\"arguments\":\"{\\\"engine\\\":\\\"principia\\\",\\\"args\\\":\\\"*\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_cstar_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"REG_COLL_STAR_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_sse_chash_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_ch_1\",\"type\":\"function\",\"function\":{\"name\":\"collider_run\",\"arguments\":\"{\\\"engine\\\":\\\"principia\\\",\\\"args\\\":\\\"status # cmt\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_chash_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"REG_COLL_HASH_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_sse_omcb_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_omc_1\",\"type\":\"function\",\"function\":{\"name\":\"omc_compile\",\"arguments\":\"{\\\"path\\\":\\\"bad_err.om\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_sse_omcb_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"REG_OMC_BAD_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_json_mtc_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_nsm_0\",\"type\":\"function\",\"function\":{\"name\":\"list_dir\",\"arguments\":\"{\\\"path\\\":\\\".\\\"}\"}},{\"index\":1,\"id\":\"call_nsm_1\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"multi_a.txt\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_json_mtc_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"NONSTREAM_PARTIAL_ONLY_1_TOOL\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_json_mtc_2 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"REG_NONSTREAM_MULTI_TC_DONE\"},\"finish_reason\":\"stop\"}]}"
+
+fn mr_eq_arg pat view uchar * to bool
+  n = get g_arg_len ulong 0
+  if ne n len pat
+    ret false
+  end
+  for i ulong n bound 256
+    if ne get g_arg_buf i get pat i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn mr_parse_arg_u64 to long
+  n = get g_arg_len ulong 0
+  if eq n ulong 0
+    ret long -1
+  end
+  acc = ulong 0
+  for i ulong n bound 32
+    c = get g_arg_buf i
+    if or lt c uchar 48 gt c uchar 57
+      ret long -1
+    end
+    acc = add mul acc ulong 10 ulong sub c uchar 48
+  end
+  ret long acc
+end
+
+fn mr_copy_arg_to_port_file to void
+  n = get g_arg_len ulong 0
+  if ge n OS_PATH_CAP
+    n = sub OS_PATH_CAP ulong 1
+  end
+  for i ulong n bound 4096
+    put g_mr_port_file i get g_arg_buf i
+  end
+  put g_mr_port_file n uchar 0
+  put g_mr_port_flen ulong 0 n
+end
+
+fn mr_copy_arg_to_log_file to void
+  n = get g_arg_len ulong 0
+  if ge n OS_PATH_CAP
+    n = sub OS_PATH_CAP ulong 1
+  end
+  for i ulong n bound 4096
+    put g_mr_log_file i get g_arg_buf i
+  end
+  put g_mr_log_file n uchar 0
+  put g_mr_log_flen ulong 0 n
+end
+
+fn mr_parse_cli to bool
+  ac = os_argc
+  i = ulong 1
+  while lt i ac bound 256
+    al = os_argv i
+    if lt al long 0
+      break
+    end
+    if mr_eq_arg t_mr_flag_port
+      i = add i ulong 1
+      if ge i ac
+        ret false
+      end
+      if lt os_argv i long 0
+        ret false
+      end
+      pv = mr_parse_arg_u64
+      if or lt pv long 0 gt pv long 65535
+        ret false
+      end
+      put g_mr_port ulong 0 bitcast ulong pv
+    else
+      if mr_eq_arg t_mr_flag_pfile
+        i = add i ulong 1
+        if ge i ac
+          ret false
+        end
+        if lt os_argv i long 0
+          ret false
+        end
+        mr_copy_arg_to_port_file
+      else
+        if mr_eq_arg t_mr_flag_lfile
+          i = add i ulong 1
+          if ge i ac
+            ret false
+          end
+          if lt os_argv i long 0
+            ret false
+          end
+          mr_copy_arg_to_log_file
+        else
+          if mr_eq_arg t_mr_flag_maxr
+            i = add i ulong 1
+            if ge i ac
+              ret false
+            end
+            if lt os_argv i long 0
+              ret false
+            end
+            mv = mr_parse_arg_u64
+            if lt mv long 0
+              ret false
+            end
+            put g_mr_max_reqs ulong 0 bitcast ulong mv
+          end
+        end
+      end
+    end
+    i = add i ulong 1
+  end
+  ret true
+end
+
+fn mr_write_port_info port ulong to void
+  dlen = ulong 0
+  n = port
+  if eq n ulong 0
+    put g_mr_num_tmp ulong 0 uchar 48
+    dlen = ulong 1
+  else
+    while gt n ulong 0 bound 24
+      put g_mr_num_tmp dlen uchar add rem n ulong 10 ulong 48
+      n = div n ulong 10
+      dlen = add dlen ulong 1
+    end
+  end
+  put g_http_resp_len ulong 0 ulong 0
+  pos = ulong 0
+  for i ulong len t_mr_listen_pfx bound 64
+    put g_http_resp pos get t_mr_listen_pfx i
+    pos = add pos ulong 1
+  end
+  for j ulong dlen bound 24
+    put g_http_resp pos get g_mr_num_tmp sub sub dlen ulong 1 j
+    pos = add pos ulong 1
+  end
+  put g_http_resp pos uchar 10
+  pos = add pos ulong 1
+  w = write 1 g_http_resp 0 pos
+  pfl = get g_mr_port_flen ulong 0
+  if gt pfl ulong 0
+    for k ulong pfl bound 4096
+      put g_path_buf k get g_mr_port_file k
+    end
+    put g_path_buf pfl uchar 0
+    put g_path_len ulong 0 pfl
+    fn_pos = ulong 0
+    for m ulong dlen bound 24
+      put g_file_buf fn_pos get g_mr_num_tmp sub sub dlen ulong 1 m
+      fn_pos = add fn_pos ulong 1
+    end
+    put g_file_buf fn_pos uchar 10
+    fn_pos = add fn_pos ulong 1
+    put g_file_len ulong 0 fn_pos
+    wr = os_write_file_g fn_pos
+  end
+end
+
+fn mr_resp_reset to void
+  put g_http_resp_len ulong 0 ulong 0
+end
+
+fn mr_resp_byte c uchar to void
+  p = get g_http_resp_len ulong 0
+  if lt p HTTP_RESP_CAP
+    put g_http_resp p c
+    put g_http_resp_len ulong 0 add p ulong 1
+  end
+end
+
+fn mr_resp_text s view uchar * to void
+  for i ulong len s bound 65536
+    mr_resp_byte get s i
+  end
+end
+
+fn mr_resp_crlf to void
+  mr_resp_byte uchar 13
+  mr_resp_byte uchar 10
+end
+
+fn mr_resp_ulong v ulong to void
+  if eq v ulong 0
+    mr_resp_byte uchar 48
+    ret
+  end
+  dlen = ulong 0
+  n = v
+  while gt n ulong 0 bound 24
+    put g_mr_num_tmp dlen uchar add rem n ulong 10 ulong 48
+    n = div n ulong 10
+    dlen = add dlen ulong 1
+  end
+  for i ulong dlen bound 24
+    mr_resp_byte get g_mr_num_tmp sub sub dlen ulong 1 i
+  end
+end
+
+fn mr_resp_hex v ulong to void
+  if eq v ulong 0
+    mr_resp_byte uchar 48
+    ret
+  end
+  dlen = ulong 0
+  n = v
+  while gt n ulong 0 bound 24
+    put g_mr_num_tmp dlen get t_json_hex and n ulong 15
+    n = shr n ulong 4
+    dlen = add dlen ulong 1
+  end
+  for i ulong dlen bound 24
+    mr_resp_byte get g_mr_num_tmp sub sub dlen ulong 1 i
+  end
+end
+
+fn mr_resp_flush fd long to bool
+  n = get g_http_resp_len ulong 0
+  if eq n ulong 0
+    ret true
+  end
+  r = os_tcp_send_resp fd ulong 0 n
+  mr_resp_reset
+  ret ge r long 0
+end
+
+fn mr_send_chunk fd long s view uchar * to bool
+  mr_resp_reset
+  mr_resp_hex len s
+  mr_resp_crlf
+  mr_resp_text s
+  mr_resp_crlf
+  ret mr_resp_flush fd
+end
+
+fn mr_send_chunk_end fd long to bool
+  mr_resp_reset
+  mr_resp_text t_mr_chunk_end
+  mr_resp_crlf
+  mr_resp_crlf
+  ret mr_resp_flush fd
+end
+
+fn mr_send_json_resp fd long status_line view uchar * body view uchar * to void
+  mr_resp_reset
+  mr_resp_text status_line
+  mr_resp_crlf
+  mr_resp_text t_mr_hdr_ct_json
+  mr_resp_crlf
+  mr_resp_text t_mr_hdr_cl
+  mr_resp_ulong len body
+  mr_resp_crlf
+  mr_resp_text t_mr_hdr_cc
+  mr_resp_crlf
+  mr_resp_crlf
+  mr_resp_text body
+  ok = mr_resp_flush fd
+end
+
+fn mr_send_sse_headers fd long chunked bool to bool
+  mr_resp_reset
+  mr_resp_text t_mr_http_200
+  mr_resp_crlf
+  mr_resp_text t_mr_hdr_ct_sse
+  mr_resp_crlf
+  if chunked
+    mr_resp_text t_mr_hdr_te_chunk
+    mr_resp_crlf
+  end
+  mr_resp_text t_mr_hdr_cc
+  mr_resp_crlf
+  mr_resp_crlf
+  ret mr_resp_flush fd
+end
+
+fn mr_find_req_hdr_end tot ulong to long
+  if lt tot ulong 4
+    ret long -1
+  end
+  lim = sub tot ulong 3
+  for i ulong lim bound 16384
+    if eq get g_http_req i uchar 13
+      if eq get g_http_req add i ulong 1 uchar 10
+        if eq get g_http_req add i ulong 2 uchar 13
+          if eq get g_http_req add i ulong 3 uchar 10
+            ret long add i ulong 4
+          end
+        end
+      end
+    end
+  end
+  ret long -1
+end
+
+fn mr_req_hdr_ci_match pos ulong lim ulong pat view uchar * to bool
+  pn = len pat
+  if gt add pos pn lim
+    ret false
+  end
+  for i ulong pn bound 64
+    if ne http_to_lower get g_http_req add pos i http_to_lower get pat i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn mr_parse_req_clen hend ulong to long
+  ls = ulong 0
+  for i ulong hend bound 16384
+    if eq get g_http_req i uchar 10
+      le_pos = i
+      if gt le_pos ls
+        if eq get g_http_req sub le_pos ulong 1 uchar 13
+          le_pos = sub le_pos ulong 1
+        end
+      end
+      if mr_req_hdr_ci_match ls le_pos t_mr_h_cl
+        p = add ls len t_mr_h_cl
+        while lt p le_pos bound 64
+          c = get g_http_req p
+          if and ge c uchar 48 le c uchar 57
+            break
+          end
+          p = add p ulong 1
+        end
+        acc = ulong 0
+        while lt p le_pos bound 32
+          dc = get g_http_req p
+          if or lt dc uchar 48 gt dc uchar 57
+            break
+          end
+          acc = add mul acc ulong 10 ulong sub dc uchar 48
+          p = add p ulong 1
+        end
+        ret long acc
+      end
+      ls = add i ulong 1
+    end
+  end
+  ret long 0
+end
+
+fn mr_parse_req_line hend ulong to void
+  put g_mr_method_len ulong 0 ulong 0
+  put g_mr_path_len ulong 0 ulong 0
+  p = ulong 0
+  while lt p hend bound 32
+    c = get g_http_req p
+    if eq c uchar 32
+      break
+    end
+    ml = get g_mr_method_len ulong 0
+    if lt ml ulong 15
+      put g_mr_method ml c
+      put g_mr_method_len ulong 0 add ml ulong 1
+    end
+    p = add p ulong 1
+  end
+  while lt p hend bound 32
+    if ne get g_http_req p uchar 32
+      break
+    end
+    p = add p ulong 1
+  end
+  while lt p hend bound 512
+    c2 = get g_http_req p
+    if or eq c2 uchar 32 or eq c2 uchar 13 eq c2 uchar 10
+      break
+    end
+    pl = get g_mr_path_len ulong 0
+    if lt pl ulong 255
+      put g_mr_path pl c2
+      put g_mr_path_len ulong 0 add pl ulong 1
+    end
+    p = add p ulong 1
+  end
+end
+
+fn mr_read_http_req fd long to bool
+  tot = ulong 0
+  hend = long -1
+  for step ulong 4096
+    if ge tot HTTP_REQ_CAP
+      ret false
+    end
+    k = os_tcp_recv_req fd tot sub HTTP_REQ_CAP tot
+    if le k long 0
+      ret false
+    end
+    tot = add tot bitcast ulong k
+    hend = mr_find_req_hdr_end tot
+    if ge hend long 0
+      break
+    end
+  end
+  if lt hend long 0
+    ret false
+  end
+  uh = bitcast ulong hend
+  put g_mr_hdr_len ulong 0 uh
+  mr_parse_req_line uh
+  cl = mr_parse_req_clen uh
+  put g_mr_clen ulong 0 cl
+  if gt cl long 0
+    need = add uh bitcast ulong cl
+    if gt need HTTP_REQ_CAP
+      ret false
+    end
+    while lt tot need bound 8192
+      k2 = os_tcp_recv_req fd tot sub HTTP_REQ_CAP tot
+      if le k2 long 0
+        break
+      end
+      tot = add tot bitcast ulong k2
+    end
+  end
+  if ge tot uh
+    bl = sub tot uh
+    if gt cl long 0
+      if gt bl bitcast ulong cl
+        bl = bitcast ulong cl
+      end
+    end
+    put g_mr_body_len ulong 0 bl
+  else
+    put g_mr_body_len ulong 0 ulong 0
+  end
+  ret true
+end
+
+fn mr_eq_method pat view uchar * to bool
+  if ne get g_mr_method_len ulong 0 len pat
+    ret false
+  end
+  for i ulong len pat bound 16
+    if ne get g_mr_method i get pat i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn mr_eq_path pat view uchar * to bool
+  if ne get g_mr_path_len ulong 0 len pat
+    ret false
+  end
+  for i ulong len pat bound 256
+    if ne get g_mr_path i get pat i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn mr_append_log_body to void
+  lfl = get g_mr_log_flen ulong 0
+  if eq lfl ulong 0
+    ret
+  end
+  bl = get g_mr_body_len ulong 0
+  ho = get g_mr_hdr_len ulong 0
+  cur = get g_mr_log_len ulong 0
+  if gt add add cur bl ulong 1 MR_LOG_CAP
+    ret
+  end
+  for i ulong bl bound 524288
+    put g_mr_log_buf cur get g_http_req add ho i
+    cur = add cur ulong 1
+  end
+  put g_mr_log_buf cur uchar 10
+  cur = add cur ulong 1
+  put g_mr_log_len ulong 0 cur
+  for j ulong lfl bound 4096
+    put g_path_buf j get g_mr_log_file j
+  end
+  put g_path_buf lfl uchar 0
+  put g_path_len ulong 0 lfl
+  for k ulong cur bound 262144
+    put g_file_buf k get g_mr_log_buf k
+  end
+  put g_file_len ulong 0 cur
+  wr = os_write_file_g cur
+end
+
+fn mr_copy_val_to_model to void
+  n = get g_json_val_len ulong 0
+  if gt n ulong 127
+    n = ulong 127
+  end
+  for i ulong n bound 128
+    put g_mr_model i get g_json_val i
+  end
+  put g_mr_model_len ulong 0 n
+end
+
+fn mr_copy_val_to_prompt to void
+  n = get g_json_val_len ulong 0
+  if gt n ulong 8191
+    n = ulong 8191
+  end
+  for i ulong n bound 8192
+    put g_mr_prompt i get g_json_val i
+  end
+  put g_mr_prompt_len ulong 0 n
+end
+
+fn mr_model_contains pat view uchar * to bool
+  ml = get g_mr_model_len ulong 0
+  pn = len pat
+  if gt pn ml
+    ret false
+  end
+  lim = add sub ml pn ulong 1
+  for i ulong lim bound 128
+    ok = true
+    for j ulong pn bound 64
+      if ne get g_mr_model add i j get pat j
+        ok = false
+        break
+      end
+    end
+    if ok
+      ret true
+    end
+  end
+  ret false
+end
+
+fn mr_prompt_contains pat view uchar * to bool
+  pl = get g_mr_prompt_len ulong 0
+  pn = len pat
+  if gt pn pl
+    ret false
+  end
+  lim = add sub pl pn ulong 1
+  for i ulong lim bound 8192
+    ok = true
+    for j ulong pn bound 64
+      if ne get g_mr_prompt add i j get pat j
+        ok = false
+        break
+      end
+    end
+    if ok
+      ret true
+    end
+  end
+  ret false
+end
+
+fn mr_scan_one_msg elem ulong lim ulong to void
+  rp = json_find_key elem lim t_mr_k_role
+  if lt rp long 0
+    ret
+  end
+  if lt json_extract_str bitcast ulong rp lim long 0
+    ret
+  end
+  if json_match_val_kw t_mr_r_tool
+    put g_mr_tool_res_cnt ulong 0 add get g_mr_tool_res_cnt ulong 0 ulong 1
+    ret
+  end
+  if json_match_val_kw t_mr_r_user
+    cp = json_find_key elem lim t_mr_k_cont
+    if ge cp long 0
+      if ge json_extract_str bitcast ulong cp lim long 0
+        mr_copy_val_to_prompt
+      end
+    end
+  end
+end
+
+fn mr_inspect_chat_req to void
+  put g_mr_model_len ulong 0 ulong 0
+  put g_mr_prompt_len ulong 0 ulong 0
+  put g_mr_think ulong 0 ulong 0
+  put g_mr_msg_cnt ulong 0 ulong 0
+  put g_mr_tool_res_cnt ulong 0 ulong 0
+  put g_mr_has_tools ulong 0 ulong 0
+  ho = get g_mr_hdr_len ulong 0
+  bl = get g_mr_body_len ulong 0
+  if gt bl JSON_SCAN_CAP
+    bl = JSON_SCAN_CAP
+  end
+  for i ulong bl bound 524288
+    put g_json_scan i get g_http_req add ho i
+  end
+  put g_json_scan_len ulong 0 bl
+  mp = json_find_key ulong 0 bl t_mr_k_model
+  if ge mp long 0
+    if ge json_extract_str bitcast ulong mp bl long 0
+      mr_copy_val_to_model
+    end
+  end
+  tp = json_find_key ulong 0 bl t_mr_k_think
+  if ge tp long 0
+    if eq json_extract_bool bitcast ulong tp bl long 1
+      put g_mr_think ulong 0 ulong 1
+    end
+  end
+  tlp = json_find_key ulong 0 bl t_mr_k_tools
+  if ge tlp long 0
+    if gt json_array_len bitcast ulong tlp bl long 0
+      put g_mr_has_tools ulong 0 ulong 1
+    end
+  end
+  msp = json_find_key ulong 0 bl t_mr_k_msgs
+  if ge msp long 0
+    mc = json_array_len bitcast ulong msp bl
+    if gt mc long 0
+      umc = bitcast ulong mc
+      put g_mr_msg_cnt ulong 0 umc
+      for idx ulong umc bound 256
+        el = json_array_elem bitcast ulong msp bl idx
+        if ge el long 0
+          mr_scan_one_msg bitcast ulong el bl
+        end
+      end
+    end
+  end
+end
+
+fn mr_send_sse_chunk fd long s view uchar * to void
+  r = os_tcp_send_slice fd s len s
+end
+
+fn mr_send_sse_end fd long to void
+  rd = os_tcp_send_slice fd t_mr_sse_done len t_mr_sse_done
+end
+
+fn mr_send_sse_one fd long s1 view uchar * to void
+  if not mr_send_sse_headers fd false
+    ret
+  end
+  mr_send_sse_chunk fd s1
+  mr_send_sse_end fd
+end
+
+fn mr_handle_tool_roundtrip fd long trc ulong to void
+  if eq trc ulong 0
+    mr_send_sse_one fd t_mr_sse_tr_1
+    ret
+  end
+  if eq trc ulong 1
+    mr_send_sse_one fd t_mr_sse_tr_2
+    ret
+  end
+  mr_send_sse_one fd t_mr_sse_tr_3
+end
+
+fn mr_handle_math_roundtrip fd long trc ulong to void
+  if eq trc ulong 0
+    mr_send_sse_one fd t_mr_sse_mr_1
+    ret
+  end
+  if eq trc ulong 1
+    mr_send_sse_one fd t_mr_sse_mr_2
+    ret
+  end
+  if eq trc ulong 2
+    mr_send_sse_one fd t_mr_sse_mr_3
+    ret
+  end
+  if eq trc ulong 3
+    mr_send_sse_one fd t_mr_sse_mr_4
+    ret
+  end
+  mr_send_sse_one fd t_mr_sse_mr_5
+end
+
+fn mr_handle_neg_controls fd long trc ulong to bool
+  if mr_prompt_contains t_mr_mk_nsorry
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_sse_nsorry_1
+    else
+      mr_send_sse_one fd t_mr_sse_nsorry_2
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_nnat
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_sse_nnat_1
+    else
+      mr_send_sse_one fd t_mr_sse_nnat_2
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_ninsp
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_sse_ninsp_1
+    else
+      mr_send_sse_one fd t_mr_sse_ninsp_2
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_npub
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_sse_npub_1
+    else
+      mr_send_sse_one fd t_mr_sse_npub_2
+    end
+    ret true
+  end
+  ret false
+end
+
+fn mr_handle_sym_escape fd long trc ulong to void
+  if eq trc ulong 0
+    mr_send_sse_one fd t_mr_sse_sym_0
+    ret
+  end
+  if eq trc ulong 1
+    mr_send_sse_one fd t_mr_sse_sym_1
+    ret
+  end
+  if eq trc ulong 2
+    mr_send_sse_one fd t_mr_sse_sym_2
+    ret
+  end
+  if eq trc ulong 3
+    mr_send_sse_one fd t_mr_sse_sym_3
+    ret
+  end
+  if eq trc ulong 4
+    mr_send_sse_one fd t_mr_sse_sym_4
+    ret
+  end
+  if eq trc ulong 5
+    mr_send_sse_one fd t_mr_sse_sym_5
+    ret
+  end
+  mr_send_sse_one fd t_mr_sse_sym_done
+end
+
+fn mr_handle_reg_lean fd long trc ulong to bool
+  if mr_prompt_contains t_mr_mk_lax
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_sse_lax_1
+    else
+      mr_send_sse_one fd t_mr_sse_lax_2
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_limpl
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_sse_limpl_1
+    else
+      mr_send_sse_one fd t_mr_sse_limpl_2
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_luns
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_sse_luns_1
+    else
+      mr_send_sse_one fd t_mr_sse_luns_2
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_lcmt
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_sse_lcmt_1
+    else
+      mr_send_sse_one fd t_mr_sse_lcmt_2
+    end
+    ret true
+  end
+  ret false
+end
+
+fn mr_handle_reg_controls fd long trc ulong to bool
+  if mr_prompt_contains t_mr_mk_sym
+    mr_handle_sym_escape fd trc
+    ret true
+  end
+  if mr_handle_reg_lean fd trc
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_cesc
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_sse_cesc_1
+    else
+      mr_send_sse_one fd t_mr_sse_cesc_2
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_cstar
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_sse_cstar_1
+    else
+      mr_send_sse_one fd t_mr_sse_cstar_2
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_chash
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_sse_chash_1
+    else
+      mr_send_sse_one fd t_mr_sse_chash_2
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_omcb
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_sse_omcb_1
+    else
+      mr_send_sse_one fd t_mr_sse_omcb_2
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_nsmtc
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_json_mtc_0
+    else
+      if eq trc ulong 1
+        mr_send_json_resp fd t_mr_http_200 t_mr_json_mtc_1
+      else
+        mr_send_json_resp fd t_mr_http_200 t_mr_json_mtc_2
+      end
+    end
+    ret true
+  end
+  ret false
+end
+
+fn mr_handle_chat fd long to void
+  mr_append_log_body
+  mr_inspect_chat_req
+  trc = get g_mr_tool_res_cnt ulong 0
+  if mr_prompt_contains t_mr_mk_csse
+    if mr_send_sse_headers fd true
+      c1 = mr_send_chunk fd t_mr_csse_p1
+      c2 = mr_send_chunk fd t_mr_csse_p2
+      c3 = mr_send_chunk fd t_mr_sse_done
+      ce = mr_send_chunk_end fd
+    end
+    ret
+  end
+  if mr_prompt_contains t_mr_mk_msse
+    if mr_send_sse_headers fd false
+      rb = os_tcp_send_slice fd t_mr_sse_bad len t_mr_sse_bad
+    end
+    ret
+  end
+  if mr_prompt_contains t_mr_mk_tool
+    mr_handle_tool_roundtrip fd trc
+    ret
+  end
+  if mr_prompt_contains t_mr_mk_math
+    mr_handle_math_roundtrip fd trc
+    ret
+  end
+  if mr_prompt_contains t_mr_mk_coll
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_sse_col_1
+    else
+      mr_send_sse_one fd t_mr_sse_col_2
+    end
+    ret
+  end
+  if mr_prompt_contains t_mr_mk_deny
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_sse_deny_1
+    else
+      mr_send_sse_one fd t_mr_sse_deny_2
+    end
+    ret
+  end
+  if mr_handle_neg_controls fd trc
+    ret
+  end
+  if mr_handle_reg_controls fd trc
+    ret
+  end
+  if mr_model_contains t_mr_m_sw4
+    if mr_send_sse_headers fd false
+      mr_send_sse_chunk fd t_mr_sse_sw4_1
+      mr_send_sse_chunk fd t_mr_sse_sw4_2
+      mr_send_sse_chunk fd t_mr_sse_sw4_3
+      mr_send_sse_end fd
+    end
+    ret
+  end
+  if mr_model_contains t_mr_m_sw8
+    if mr_send_sse_headers fd false
+      mr_send_sse_chunk fd t_mr_sse_sw8_1
+      mr_send_sse_chunk fd t_mr_sse_sw8_2
+      mr_send_sse_chunk fd t_mr_sse_sw8_3
+      mr_send_sse_end fd
+    end
+    ret
+  end
+  has_hist = ge get g_mr_msg_cnt ulong 0 ulong 3
+  if ne get g_mr_think ulong 0 ulong 0
+    if mr_send_sse_headers fd false
+      mr_send_sse_chunk fd t_mr_sse_thk_r1
+      mr_send_sse_chunk fd t_mr_sse_thk_r2
+      if has_hist
+        mr_send_sse_chunk fd t_mr_sse_thk_ah
+      else
+        mr_send_sse_chunk fd t_mr_sse_thk_a1
+      end
+      mr_send_sse_end fd
+    end
+    ret
+  end
+  if has_hist
+    mr_send_sse_one fd t_mr_sse_nothink_hist
+  else
+    mr_send_sse_one fd t_mr_sse_nothink
+  end
+end
+
+fn mr_dispatch_conn fd long to void
+  if not mr_read_http_req fd
+    ret
+  end
+  if mr_eq_method t_mr_get
+    if mr_eq_path t_mr_p_health
+      mr_send_json_resp fd t_mr_http_200 t_mr_body_health
+      ret
+    end
+    if mr_eq_path t_mr_p_models
+      mr_send_json_resp fd t_mr_http_200 t_mr_body_models
+      ret
+    end
+    if mr_eq_path t_mr_p_cjson
+      if mr_send_sse_headers fd true
+        c1 = mr_send_chunk fd t_mr_body_cjson
+        ce = mr_send_chunk_end fd
+      end
+      ret
+    end
+    if mr_eq_path t_mr_p_csse
+      if mr_send_sse_headers fd true
+        c1 = mr_send_chunk fd t_mr_csse_p1
+        c2 = mr_send_chunk fd t_mr_csse_p2
+        c3 = mr_send_chunk fd t_mr_sse_done
+        ce = mr_send_chunk_end fd
+      end
+      ret
+    end
+    mr_send_json_resp fd t_mr_http_404 t_mr_body_404
+    ret
+  end
+  if mr_eq_method t_mr_post
+    if mr_eq_path t_mr_p_chat
+      mr_handle_chat fd
+      ret
+    end
+  end
+  mr_send_json_resp fd t_mr_http_404 t_mr_body_404
+end
+
+fn main to int
+  if not os_init
+    ret 1
+  end
+  if not mr_parse_cli
+    ret 2
+  end
+  lfd = os_tcp_listen get g_mr_port ulong 0
+  if lt lfd long 0
+    ret 3
+  end
+  port = os_tcp_sockport lfd
+  if le port long 0
+    os_close lfd
+    ret 4
+  end
+  mr_write_port_info bitcast ulong port
+  maxr = get g_mr_max_reqs ulong 0
+  served = ulong 0
+  for step ulong 4096
+    if gt maxr ulong 0
+      if ge served maxr
+        break
+      end
+    end
+    cfd = os_tcp_accept lfd ulong 10000
+    if ge cfd long 0
+      mr_dispatch_conn cfd
+      os_close cfd
+      served = add served ulong 1
+    end
+  end
+  os_close lfd
+  ret 0
+end
