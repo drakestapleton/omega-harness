@@ -2169,6 +2169,7 @@ fn c_exec_one_tool idx ulong to void
   for a ulong nl bound 128
     put nm a get g_turn_tc_name add nb a
   end
+  nl = tools_normalize_name nm nl
   al = get g_turn_tc_args_len idx
   ab = mul idx CLI_TC_ARGS_STRIDE
   for b ulong al bound 16384
@@ -2189,8 +2190,14 @@ fn c_exec_one_tool idx ulong to void
     end
   end
   prev_n = get g_tool_res_len ulong 0
-  if gt prev_n ulong 160
-    prev_n = ulong 160
+  if ne get g_tool_ok ulong 0 ulong 0
+    if gt prev_n ulong 160
+      prev_n = ulong 160
+    end
+  else
+    if gt prev_n ulong 600
+      prev_n = ulong 600
+    end
   end
   c_print_ansi t_ansi_dim
   if ne get g_tool_ok ulong 0 ulong 0

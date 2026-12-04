@@ -50,6 +50,140 @@ fn t_eq_slice a view uchar * alen ulong b view uchar * blen ulong to bool
   ret true
 end
 
+note Exact 1-edit-distance (1 insertion, 1 deletion, or 1 substitution) matcher for tool-name typo recovery
+fn t_edit1_sub a view uchar * alen ulong b view uchar * to bool
+  diffs = ulong 0
+  for i ulong alen bound 128
+    if ne get a i get b i
+      diffs = add diffs ulong 1
+      if gt diffs ulong 1
+        ret false
+      end
+    end
+  end
+  ret eq diffs ulong 1
+end
+
+fn t_edit1_ins shorter view uchar * slen ulong longer view uchar * llen ulong to bool
+  i = ulong 0
+  j = ulong 0
+  skipped = ulong 0
+  while lt i slen bound 128
+    if eq get shorter i get longer j
+      i = add i ulong 1
+      j = add j ulong 1
+    else
+      if ne skipped ulong 0
+        ret false
+      end
+      skipped = ulong 1
+      j = add j ulong 1
+    end
+  end
+  ret true
+end
+
+fn t_near_tool_name a view uchar * alen ulong pat view uchar * to bool
+  plen = len pat
+  if or lt alen ulong 4 lt plen ulong 4
+    ret false
+  end
+  if or gt alen ulong 120 gt plen ulong 120
+    ret false
+  end
+  if eq alen plen
+    ret t_edit1_sub a alen pat
+  end
+  if eq add alen ulong 1 plen
+    ret t_edit1_ins a alen pat plen
+  end
+  if eq alen add plen ulong 1
+    ret t_edit1_ins pat plen a alen
+  end
+  ret false
+end
+
+fn t_copy_canon dst edit uchar 128 pat view uchar * to ulong
+  plen = len pat
+  for i ulong plen bound 128
+    put dst i get pat i
+  end
+  put dst plen uchar 0
+  ret plen
+end
+
+fn tools_normalize_name nm edit uchar 128 nlen ulong to ulong
+  note Exact match fast-path across all core + principia tools (principia_publish is exact-only for safety)
+  if or t_eq_slice nm nlen t_tn_read len t_tn_read or t_eq_slice nm nlen t_tn_write len t_tn_write t_eq_slice nm nlen t_tn_edit len t_tn_edit
+    ret nlen
+  end
+  if or t_eq_slice nm nlen t_tn_ls len t_tn_ls or t_eq_slice nm nlen t_tn_glob len t_tn_glob t_eq_slice nm nlen t_tn_grep len t_tn_grep
+    ret nlen
+  end
+  if or t_eq_slice nm nlen t_tn_sh len t_tn_sh or t_eq_slice nm nlen t_tn_omcc len t_tn_omcc t_eq_slice nm nlen t_tn_omcr len t_tn_omcr
+    ret nlen
+  end
+  if or t_eq_slice nm nlen t_tn_scan len t_tn_scan or t_eq_slice nm nlen t_tn_vcap len t_tn_vcap t_eq_slice nm nlen t_tn_insp len t_tn_insp
+    ret nlen
+  end
+  if or t_eq_slice nm nlen t_tn_bis len t_tn_bis or t_eq_slice nm nlen t_tn_lean len t_tn_lean t_eq_slice nm nlen t_tn_col len t_tn_col
+    ret nlen
+  end
+  if or t_eq_slice nm nlen t_tn_pgate len t_tn_pgate t_eq_slice nm nlen t_tn_ppub len t_tn_ppub
+    ret nlen
+  end
+  note 1-edit-distance recovery (e.g. wite_file -> write_file, llean_verify -> lean_verify); never fuzzy-match principia_publish
+  if t_near_tool_name nm nlen t_tn_read
+    ret t_copy_canon nm t_tn_read
+  end
+  if t_near_tool_name nm nlen t_tn_write
+    ret t_copy_canon nm t_tn_write
+  end
+  if t_near_tool_name nm nlen t_tn_edit
+    ret t_copy_canon nm t_tn_edit
+  end
+  if t_near_tool_name nm nlen t_tn_ls
+    ret t_copy_canon nm t_tn_ls
+  end
+  if t_near_tool_name nm nlen t_tn_glob
+    ret t_copy_canon nm t_tn_glob
+  end
+  if t_near_tool_name nm nlen t_tn_grep
+    ret t_copy_canon nm t_tn_grep
+  end
+  if t_near_tool_name nm nlen t_tn_sh
+    ret t_copy_canon nm t_tn_sh
+  end
+  if t_near_tool_name nm nlen t_tn_omcc
+    ret t_copy_canon nm t_tn_omcc
+  end
+  if t_near_tool_name nm nlen t_tn_omcr
+    ret t_copy_canon nm t_tn_omcr
+  end
+  if t_near_tool_name nm nlen t_tn_scan
+    ret t_copy_canon nm t_tn_scan
+  end
+  if t_near_tool_name nm nlen t_tn_vcap
+    ret t_copy_canon nm t_tn_vcap
+  end
+  if t_near_tool_name nm nlen t_tn_insp
+    ret t_copy_canon nm t_tn_insp
+  end
+  if t_near_tool_name nm nlen t_tn_bis
+    ret t_copy_canon nm t_tn_bis
+  end
+  if t_near_tool_name nm nlen t_tn_lean
+    ret t_copy_canon nm t_tn_lean
+  end
+  if t_near_tool_name nm nlen t_tn_col
+    ret t_copy_canon nm t_tn_col
+  end
+  if t_near_tool_name nm nlen t_tn_pgate
+    ret t_copy_canon nm t_tn_pgate
+  end
+  ret nlen
+end
+
 fn t_starts_with buf view uchar * blen ulong pat view uchar * to bool
   pn = len pat
   if gt pn blen
