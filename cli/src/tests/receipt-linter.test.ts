@@ -319,6 +319,49 @@ test('Markdown/plain-text receipt linting catches weak FHE, 16-query STARK, sorr
   assert.ok(mdGpu.findings.some((f) => f.code === 'GPU_MICROKERNEL_CONFLATED_AS_FULL_WORKLOAD'));
 });
 
+test('Multi-entry portfolio Markdown scopes GPU verdicts per entry without hiding same-entry contradictions', () => {
+  const cleanPortfolio = [
+    '# Portfolio Receipts',
+    '',
+    '## Paper 1',
+    '- GB10 VFIO reflex doorbell: MICROKERNEL_SASS_PASS, XID_DELTA=0, payload_bytes=256, workload_kind=microkernel',
+    '',
+    '## Paper 2',
+    '- GB10 live silicon: NOT_RUN (post-reboot host)',
+    '',
+    '## Paper 3',
+    '- GB10 48-SM GEMM: FULL_WORKLOAD_GPU_PASS, workload_kind=gemm, payload_bytes=524288, XID_DELTA=0',
+  ].join('\n');
+  const cleanRes = lintReceiptText(cleanPortfolio);
+  assert.equal(cleanRes.ok, true, JSON.stringify(cleanRes.findings));
+
+  const badContradiction = [
+    '# Portfolio Receipts',
+    '',
+    '## Paper 1',
+    '- GB10 48-SM GEMM: NOT_RUN and FULL_WORKLOAD_GPU_PASS, XID_DELTA=0',
+    '',
+    '## Paper 2',
+    '- GB10 48-SM GEMM: FULL_WORKLOAD_GPU_PASS, workload_kind=gemm, payload_bytes=524288, XID_DELTA=0',
+  ].join('\n');
+  const badRes = lintReceiptText(badContradiction);
+  assert.equal(badRes.ok, false);
+  assert.ok(badRes.findings.some((f) => f.code === 'GPU_VERDICT_SCOPE_CONTRADICTION'));
+
+  const badOverclaim = [
+    '# Portfolio Receipts',
+    '',
+    '## Paper 1',
+    '- GB10 reflex probe: MICROKERNEL_SASS_PASS, XID_DELTA=0, full GEMM qualified',
+    '',
+    '## Paper 2',
+    '- GB10 48-SM GEMM: FULL_WORKLOAD_GPU_PASS, workload_kind=gemm, payload_bytes=524288, XID_DELTA=0',
+  ].join('\n');
+  const overRes = lintReceiptText(badOverclaim);
+  assert.equal(overRes.ok, false);
+  assert.ok(overRes.findings.some((f) => f.code === 'GPU_MICROKERNEL_PROSE_OVERCLAIM'));
+});
+
 // ============================================================================
 // LANE 2B: Pre-Publish External URL HTTP 200 Verifier & Agent Tool Wiring
 // ============================================================================
