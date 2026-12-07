@@ -1132,26 +1132,127 @@ export function lintReceiptText(
 
   if (hasGpu) {
     categories.add('gpu_silicon');
-    const scopeMatch = text.match(/\b(MICROKERNEL_SASS_PASS|FULL_WORKLOAD_GPU_PASS)\b/);
-    const verdictMatch =
-      text.match(/\bverdict\s*[=:]\s*([A-Z_]+)\b/i) ||
-      text.match(/\b(BLOCKED_HARDWARE|BLOCKED_OPERATOR|MISSING_IMPLEMENTATION|NOT_RUN|FAIL|PASS)\b/);
-    const xidMatch = text.match(/\bXID_DELTA\s*[=:]\s*(\d+)\b/i);
-    const bytesMatch =
-      text.match(/\b(?:payload_bytes|tensor_bytes|buffer_bytes|kernel_bytes)\s*[=:]\s*(\d+)\b/i) ||
-      text.match(/\b(\d+)\s*B\b/);
-    const kindMatch = text.match(/\bworkload_kind\s*[=:]\s*([a-z0-9_-]+)\b/i);
-
-    const synthetic: Record<string, unknown> = {
-      category: 'gpu_silicon',
-      ...(verdictMatch ? { verdict: verdictMatch[1].toUpperCase() } : {}),
-      ...(scopeMatch ? { workload_scope: scopeMatch[1] } : {}),
-      ...(xidMatch ? { xid_delta: Number(xidMatch[1]) } : {}),
-      ...(bytesMatch ? { payload_bytes: Number(bytesMatch[1]) } : {}),
-      ...(kindMatch ? { workload_kind: kindMatch[1] } : {}),
-      summary: text,
+    // Split multi-paper Markdown ledgers (tables / bullet lists / YAML blocks) into
+    // independent GPU entries so an honest NOT_RUN or MICROKERNEL_SASS_PASS on one paper
+    // never falsely collides with a FULL_WORKLOAD_GPU_PASS on a different paper, while
+    // any contradiction or overclaim within the same entry is still hard-rejected.
+    const gpuTokenRe =
+      /\b(?:MICROKERNEL_SASS_PASS|FULL_WORKLOAD_GPU_PASS|XID_DELTA|sm_?121|GB10|GB20B|SASS)\b/i;
+    const rawBlocks: string[] = [];
+    const lines = text.split(/\r?\n/);
+    let inFence = false;
+    let curBlock: string[] = [];
+    const flushBlock = () => {
+      if (curBlock.length > 0) {
+        const joined = curBlock.join('\n').trim();
+        if (joined) rawBlocks.push(joined);
+        curBlock = [];
+      }
     };
-    lintGpuSilicon(synthetic, findings, file);
+    for (const line of lines) {
+      if (/^\s*```/.test(line)) {
+        if (!inFence) {
+          flushBlock();
+          inFence = true;
+          curBlock.push(line);
+        } else {
+          curBlock.push(line);
+          inFence = false;
+          flushBlock();
+        }
+        continue;
+      }
+      if (inFence) {
+        curBlock.push(line);
+        continue;
+      }
+      if (/^\s*\|/.test(line)) {
+        flushBlock();
+        rawBlocks.push(line);
+        continue;
+      }
+      if (/^\s*[-*+]\s+/.test(line) || /^\s*#{1,6}\s+/.test(line)) {
+        flushBlock();
+        curBlock.push(line);
+        continue;
+      }
+      if (line.trim() === '') {
+        flushBlock();
+        continue;
+      }
+      curBlock.push(line);
+    }
+    flushBlock();
+
+    const gpuEntries = rawBlocks.filter((b) => gpuTokenRe.test(b));
+    const hasMultipleEntries =
+      gpuEntries.length > 1 &&
+      rawBlocks.length >= 4 &&
+      lines.length >= 8;
+
+    const extractGpuSynthetic = (chunk: string, inheritFrom?: string): Record<string, unknown> => {
+      const scopeMatch = chunk.match(/\b(MICROKERNEL_SASS_PASS|FULL_WORKLOAD_GPU_PASS)\b/);
+      const explicitVerdict = chunk.match(/\bverdict\s*[=:]\s*([A-Z_]+)\b/i);
+      const bareVerdict = chunk.match(
+        /\b(BLOCKED_HARDWARE|BLOCKED_OPERATOR|MISSING_IMPLEMENTATION|NOT_RUN|FAIL|PASS)\b/
+      );
+      const verdictMatch = explicitVerdict || bareVerdict;
+      const xidMatch =
+        chunk.match(/\bXID_DELTA\s*[=:]\s*(\d+)\b/i) ||
+        (inheritFrom ? inheritFrom.match(/\bXID_DELTA\s*[=:]\s*(\d+)\b/i) : null);
+      const bytesMatch =
+        chunk.match(/\b(?:payload_bytes|tensor_bytes|buffer_bytes|kernel_bytes)\s*[=:]\s*(\d+)\b/i) ||
+        chunk.match(/\b(\d+)\s*B\b/) ||
+        (inheritFrom
+          ? inheritFrom.match(
+              /\b(?:payload_bytes|tensor_bytes|buffer_bytes|kernel_bytes)\s*[=:]\s*(\d+)\b/i
+            )
+          : null);
+      const kindMatch =
+        chunk.match(/\bworkload_kind\s*[=:]\s*([a-z0-9_-]+)\b/i) ||
+        (inheritFrom ? inheritFrom.match(/\bworkload_kind\s*[=:]\s*([a-z0-9_-]+)\b/i) : null);
+
+      return {
+        category: 'gpu_silicon',
+        ...(verdictMatch
+          ? { verdict: verdictMatch[1].toUpperCase() }
+          : scopeMatch
+            ? { verdict: scopeMatch[1] }
+            : {}),
+        ...(scopeMatch ? { workload_scope: scopeMatch[1] } : {}),
+        ...(xidMatch ? { xid_delta: Number(xidMatch[1]) } : {}),
+        ...(bytesMatch ? { payload_bytes: Number(bytesMatch[1]) } : {}),
+        ...(kindMatch ? { workload_kind: kindMatch[1] } : {}),
+        summary: chunk,
+      };
+    };
+
+    if (hasMultipleEntries) {
+      // In a multi-entry portfolio/ledger document, lint each entry that declares a GPU
+      // pass scope or explicit verdict/XID so cross-paper scopes never collide while
+      // same-entry contradictions, microkernel overclaims, 512B conflation, and XID>0
+      // are strictly enforced. Document-level workload_kind/payload_bytes/XID_DELTA may
+      // supply defaults for 1-line summary rows, but never override an entry's own values.
+      const scopedEntries = gpuEntries.filter((b) =>
+        /\b(?:MICROKERNEL_SASS_PASS|FULL_WORKLOAD_GPU_PASS|verdict\s*[=:])\b/i.test(b)
+      );
+      if (scopedEntries.length > 0) {
+        // Also flag any nonzero XID_DELTA anywhere in the ledger
+        for (const entry of gpuEntries) {
+          const xm = entry.match(/\bXID_DELTA\s*[=:]\s*(\d+)\b/i);
+          if (xm && Number(xm[1]) > 0) {
+            lintGpuSilicon(extractGpuSynthetic(entry), findings, file);
+          }
+        }
+        for (const entry of scopedEntries) {
+          lintGpuSilicon(extractGpuSynthetic(entry, text), findings, file);
+        }
+      } else {
+        lintGpuSilicon(extractGpuSynthetic(text), findings, file);
+      }
+    } else {
+      lintGpuSilicon(extractGpuSynthetic(text), findings, file);
+    }
   }
 
   if (categories.size === 0) categories.add('generic');
