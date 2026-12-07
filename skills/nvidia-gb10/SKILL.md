@@ -226,13 +226,9 @@ Automatic actors you will meet:
 
 - Swapping the model that serves on MODEL_PORT, or changing a harness. [RULES "Harness lock"]
 - Changing GPU clocks or power limits. [BOARD 2026-11-09T00:28:25Z]
-- Unbinding the GPU from nvidia.ko, a VFIO bind, or any device write outside the driver (stops every GPU user;
-  recorded as needing Drake's go). Rebooting the Spark or booting it natively. The signed boot chain is never
-  written. Stopping another lane's job is not approval to restart the Spark, and sysfs PCIe FLR on `000f:01:00.0`
-  reboots the whole SoC (trap 18): both require Drake's explicit go for a planned restart.
-  [cortex omp-learn-b654f9a92d110794, omp-learn-8e437914757898e2; BOARD 2026-11-18T23:18:38Z; operator memory note `aienos-native-boot-status.md`]
+- Touching UEFI NVRAM/SPI flash or the signed boot chain (always forbidden for agents; console-only for Drake).
 - Re-enabling any model service at boot. [`HANDOFFS/RULE-spark-no-idle-models.md`]
-- Not Drake: using an idle chip, stopping the idle shared model under a board claim. [RULES]
+- **Not Drake (autonomous when idle):** Using an idle chip, stopping an idle shared model under a board `CLAIM`, binding/unbinding `vfio-pci`, or performing a clean 1x `grub-reboot` VFIO recovery when `~/handoffs/BOARD.md` shows nobody else actively holds the GPU (Drake, 2026-11-30). Always post `CLAIM`/`RELEASE` on `BOARD.md` and never `pkill` a running VFIO process or trigger sysfs PCIe FLR `reset`.
 
 
 ## 11–14. Reference inventories & boot checklists

@@ -1,6 +1,6 @@
 ---
 name: omega-principia-collider
-description: Automatically turn verified Pure-Omega engineering inventions that bypass conventional C/OS/GPU/prose dogma into OMSC01 proof-carrying papers, dual-publish to Zenodo + alphaXiv, and update the Owl Library of Liberty.
+description: Automatically turn verified Pure-Omega engineering inventions that bypass conventional C/OS/GPU/prose dogma into OMSC01 proof-carrying papers, publish live to Zenodo, and update the Owl Library of Liberty.
 ---
 
 # Omega Principia Auto-Collider Skill (`omega-principia-collider`)
@@ -13,20 +13,21 @@ Do **not** trigger for routine bugfixes, copy edits, renames, or unverified prot
 ## Mandatory 6-Step `OMSC01` Publication Pipeline
 Work inside `/Users/drakestapleton/workspace/omega-principia` (symlinked at `/Users/drakestapleton/workspace/zenodo`):
 
-1. **Wolfram Symbolic & Numeric Verification:**
-   - Check every formula, ratio, checksum, and bound via Wolfram MCP (`WolframLanguageEvaluator`).
-   - Persist verbatim receipts in `receipts/wolfram_<stem>_checks.md`.
+1. **`omega-inspector` Static, Causal & Capsule Audit (Zero Wolfram):**
+   - Audit every `.om` source file with `omega-inspector scan <file.om> --strict --json` (`rc=0` `CLEAN`), inspect discovery/run traces with `omega-inspector inspect`, and verify sealed 672-byte `.omp` capsules with `omega-inspector verify-capsule` (`rc=0` `PASS`; `rc=61` on 1-bit tamper) instead of Wolfram MCP.
+   - Persist verbatim receipts in `receipts/omega_inspector_<stem>_checks.md`.
 2. **Pure-`OM-2` Witness Engine & 5-Node Bit-Exact Capsule:**
    - Write `src/omsci_<stem>.om` (100% pure seeded `OM-2`, zero C/Python/`libc`) sealing a 672-byte `OMSC01` capsule `paper/<stem>.omp` with Goldilocks $\mathbb{F}_p$ `omh08_x0` + 10-stage digest chain and runtime negative controls (`rc=61..66`).
    - Verify bit-identical `.omp` SHA-256 across **5 independent physical nodes (`ARM64` + `x86_64`)** via `sh verify_node.sh`: Apple Silicon MacBook (`a64macos`), DGX Spark Grace (`aarch64`), Raspberry Pi 5 `hub` (`aarch64`), GitHub Actions `ubuntu-latest` (`x86linux`), and GitLab CI `x86_64` (`x86linux`).
 3. **Formal Lean 4.36.0 Proof (`0 sorry`, `0 native_decide`):**
    - Write `proofs/<Stem>.lean` and verify on Spark (`~/.elan/bin/lean`) with `0 sorry`, `0 native_decide`, standard core axioms `[propext, Classical.choice, Quot.sound]`, and **`>= 3` broken-model negative controls (`neg_ctrl_*`)**.
-4. **Fail-Closed Outer Translator (`S9 PUBLISH`):**
+4. **Fail-Closed Outer Translator (`S9 PUBLISH`) & Claim-to-Proof Honesty Gate:**
    - Write `src/omsci_<stem>_publish.om` emitting `paper/<stem>.tex`, `paper/<stem>.zenodo.json`, and `paper/<stem>.cff` **only** after verifying the 672-byte `.omp` capsule (`rc=61` on 1-bit tamper).
-   - Enforce **strict sole-author first-person singular voice (`I`/`my`/`me`, zero `we`/`our`/`us`/`ourselves`)** for M. Drake Stapleton (`ORCID 0009-0002-6890-7111`) with transparent `AI Tooling Disclosure` (never AI co-authors), and **`OVERFULL_HBOX: 0`** in `tectonic`.
+   - **Strict Claim-to-Proof & Novelty Gate:** Titles and abstracts MUST state only what is actually proved in the attached `.lean` file (no overclaiming open conjectures or unformalized facets; explicitly distinguish re-formalization of prior results from genuinely new theorems).
+   - Enforce **strict sole-author first-person singular voice (`I`/`my`/`me`, zero `we`/`our`/`us`/`ourselves`)** for `Stapleton, M. Drake` (`ORCID 0009-0002-6890-7111`) with transparent `AI Tooling Disclosure` (never AI co-authors), and **`OVERFULL_HBOX: 0`** in `tectonic`.
    - Wire into `gate.sh` and `SHA256SUMS.txt` and pass `sh gate.sh`.
-5. **Live Zenodo DOI + alphaXiv Dual-Publish:**
-   - Run `sh publish_bundle.sh <stem> <Stem>.lean <alphaxiv-slug>` (automatically enabled under Global Rule 18 once all gates pass) and confirm HTTP 200 on the live Zenodo record and alphaXiv abstract.
+5. **Self-Contained Live Zenodo Preprint Publish (Zenodo-only, no alphaXiv):**
+   - Run `sh publish_bundle.sh --zenodo-only <stem> <Stem>.lean` (automatically enabled under Global Rule 18 once all gates pass). `publish_bundle.sh` auto-attaches every cited `src/*.om` source file, generates & verifies a 100% per-record `SHA256SUMS.txt` (including `.pdf`, `.tex`, `.omp`, `.lean`, and all `.om` files), enforces `"publication_type": "preprint"`, canonical `"Stapleton, M. Drake"`, `isSupplementedBy` repo link, and automatic `actions/newversion` on revisions. Confirm HTTP 200 on the live Zenodo record.
 6. **Auto-Sync the Owl *Library of Liberty* & Live Public Sites:**
    - Add the new paper to `src/omsci_library_gen.om`, `sync_library.sh`, `README.md`, and `RECEIPT.md` (`audit_metadata` YAML + `broken_model_controls`).
    - Run `sh gate.sh` and `node ~/workspace/omega-harness/cli/dist/receipt-lint-cli.js all README.md RECEIPT.md` (`0` errors, `100%` HTTP 200).
