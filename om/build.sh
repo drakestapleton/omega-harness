@@ -1,6 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-# Pure seeded-Omega (@ng a64 macho) build script for omega-harness/om.
+# Pure seeded-Omega cross-platform build script for omega-harness/om
+# (Linux AArch64 static ELF via omc; Darwin ARM64 Mach-O via @ng a64 macho).
 set -eu
 
 OM_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
@@ -10,10 +11,90 @@ BUILD_DIR="$OM_ROOT/build"
 BIN_DIR="$OM_ROOT/bin"
 mkdir -p "$BUILD_DIR" "$BIN_DIR"
 
+HOST_OS="$(uname -s)"
 MODE="${1:-all}"
 
 file_size() {
-  stat -f%z "$1"
+  if [ "$HOST_OS" = "Linux" ]; then
+    stat -c%s "$1"
+  else
+    stat -f%z "$1"
+  fi
+}
+
+case "$HOST_OS" in
+  Linux)
+    OS_SRC="$SRC_DIR/os_linux.om"
+    ;;
+  Darwin)
+    OS_SRC="$SRC_DIR/os_macos.om"
+    ;;
+  *)
+    echo "ERROR: unsupported host OS: $HOST_OS" >&2
+    exit 1
+    ;;
+esac
+
+ensure_omc_linux() {
+  if [ -n "${OMC:-}" ] && [ -x "$OMC" ]; then
+    OMC_BIN="$OMC"
+    return 0
+  fi
+  if [ -x "$BUILD_DIR/.omc-linux" ]; then
+    OMC_BIN="$BUILD_DIR/.omc-linux"
+    return 0
+  fi
+  if command -v omc >/dev/null 2>&1; then
+    OMC_BIN="$(command -v omc)"
+    return 0
+  fi
+  mv_git="${OMEGA_MV_GIT:-$HOME/git/omega-mv.git}"
+  if [ -d "$mv_git" ]; then
+    git -C "$mv_git" show main:seed/out/omc > "$BUILD_DIR/.omc-linux.tmp"
+    chmod +x "$BUILD_DIR/.omc-linux.tmp"
+    mv -f "$BUILD_DIR/.omc-linux.tmp" "$BUILD_DIR/.omc-linux"
+    OMC_BIN="$BUILD_DIR/.omc-linux"
+    echo "EXTRACTED $OMC_BIN ($(file_size "$OMC_BIN") bytes)"
+    return 0
+  fi
+  mv_dir="${OMEGA_MV_DIR:-$HOME/workspace/omega-mv}"
+  if [ -x "$mv_dir/seed/out/omc" ]; then
+    OMC_BIN="$mv_dir/seed/out/omc"
+    return 0
+  fi
+  echo "ERROR: Linux omc not found (set OMC, place om/build/.omc-linux, or have ~/git/omega-mv.git)" >&2
+  exit 1
+}
+
+compile_omc_linux() {
+  out_bin="$1"
+  shift
+  ensure_omc_linux
+
+  tag="$(basename "$out_bin")"
+  tmp_src="$BUILD_DIR/.${tag}.src.om.tmp"
+  tmp_bin="${out_bin}.tmp"
+
+  {
+    printf 'om2\n'
+    cat "$@"
+  } > "$tmp_src"
+
+  set +e
+  "$OMC_BIN" < "$tmp_src" > "$tmp_bin"
+  rc=$?
+  set -e
+  rm -f "$tmp_src"
+  if [ "$rc" -ne 0 ]; then
+    rm -f "$tmp_bin"
+    echo "ERROR: omc failed for $out_bin (rc=$rc)" >&2
+    exit "$rc"
+  fi
+
+  chmod +x "$tmp_bin"
+  sz="$(file_size "$tmp_bin")"
+  mv -f "$tmp_bin" "$out_bin"
+  echo "BUILT $out_bin (${sz} bytes, omc a64 linux static)"
 }
 
 ensure_ng_macos() {
@@ -100,6 +181,14 @@ compile_ng_macos() {
   echo "BUILT $out_bin (${sz} bytes, @ng a64 macho)"
 }
 
+compile_target() {
+  if [ "$HOST_OS" = "Linux" ]; then
+    compile_omc_linux "$@"
+  else
+    compile_ng_macos "$@"
+  fi
+}
+
 have_files() {
   for f in "$@"; do
     [ -f "$f" ] || return 1
@@ -108,28 +197,28 @@ have_files() {
 }
 
 build_unit_tests() {
-  compile_ng_macos "$BIN_DIR/unit-tests" \
+  compile_target "$BIN_DIR/unit-tests" \
     "$SRC_DIR/defs.om" \
-    "$SRC_DIR/os_macos.om" \
+    "$OS_SRC" \
     "$SRC_DIR/json.om" \
     "$SRC_DIR/http.om" \
     "$TEST_DIR/unit_tests.om"
 }
 
 build_mock_router() {
-  compile_ng_macos "$BIN_DIR/mock-router" \
+  compile_target "$BIN_DIR/mock-router" \
     "$SRC_DIR/defs.om" \
-    "$SRC_DIR/os_macos.om" \
+    "$OS_SRC" \
     "$SRC_DIR/json.om" \
     "$SRC_DIR/http.om" \
     "$TEST_DIR/mock_router.om"
 }
 
 build_q36_chat() {
-  compile_ng_macos "$BIN_DIR/q36-chat" \
+  compile_target "$BIN_DIR/q36-chat" \
     "$SRC_DIR/defs.om" \
     "$SRC_DIR/cli_defs.om" \
-    "$SRC_DIR/os_macos.om" \
+    "$OS_SRC" \
     "$SRC_DIR/json.om" \
     "$SRC_DIR/http.om" \
     "$SRC_DIR/tools.om" \
@@ -295,9 +384,9 @@ fn main to int
   ret 0
 end
 EOF
-  compile_ng_macos "$BUILD_DIR/m1-smoke" \
+  compile_target "$BUILD_DIR/m1-smoke" \
     "$SRC_DIR/defs.om" \
-    "$SRC_DIR/os_macos.om" \
+    "$OS_SRC" \
     "$SRC_DIR/json.om" \
     "$SRC_DIR/http.om" \
     "$smoke_src"
@@ -319,15 +408,15 @@ case "$MODE" in
     ;;
   all)
     built=0
-    if have_files "$SRC_DIR/defs.om" "$SRC_DIR/os_macos.om" "$SRC_DIR/json.om" "$SRC_DIR/http.om" "$TEST_DIR/unit_tests.om"; then
+    if have_files "$SRC_DIR/defs.om" "$OS_SRC" "$SRC_DIR/json.om" "$SRC_DIR/http.om" "$TEST_DIR/unit_tests.om"; then
       build_unit_tests
       built=$((built + 1))
     fi
-    if have_files "$SRC_DIR/defs.om" "$SRC_DIR/os_macos.om" "$SRC_DIR/json.om" "$SRC_DIR/http.om" "$TEST_DIR/mock_router.om"; then
+    if have_files "$SRC_DIR/defs.om" "$OS_SRC" "$SRC_DIR/json.om" "$SRC_DIR/http.om" "$TEST_DIR/mock_router.om"; then
       build_mock_router
       built=$((built + 1))
     fi
-    if have_files "$SRC_DIR/defs.om" "$SRC_DIR/cli_defs.om" "$SRC_DIR/os_macos.om" "$SRC_DIR/json.om" "$SRC_DIR/http.om" "$SRC_DIR/tools.om" "$SRC_DIR/principia.om" "$SRC_DIR/cli.om"; then
+    if have_files "$SRC_DIR/defs.om" "$SRC_DIR/cli_defs.om" "$OS_SRC" "$SRC_DIR/json.om" "$SRC_DIR/http.om" "$SRC_DIR/tools.om" "$SRC_DIR/principia.om" "$SRC_DIR/cli.om"; then
       build_q36_chat
       built=$((built + 1))
     fi

@@ -105,6 +105,10 @@ fn os_sym_resolve j ulong to ulong
   ret bitcast ulong libcall bitcast ulong libfn int 1 g_os_rg ulong 0 ulong 128
 end
 
+fn os_platform_is_linux to bool
+  ret false
+end
+
 fn os_init to bool
   if ne get g_os_inited ulong 0 ulong 0
     ret true

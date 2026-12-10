@@ -1046,7 +1046,7 @@ fn cli_ensure_tunnel to bool
       ret true
     end
   end
-  kr = os_kill_pid pid DARWIN_SIGTERM
+  kr = os_kill_pid pid OS_SIGTERM
   os_set_tunnel_pid long -1
   t_eprint t_err_conn
   ret false
@@ -1055,7 +1055,7 @@ end
 fn cli_cleanup z ulong to void
   tpid = os_get_tunnel_pid
   if gt tpid long 0
-    kr = os_kill_pid tpid DARWIN_SIGTERM
+    kr = os_kill_pid tpid OS_SIGTERM
     os_set_tunnel_pid long -1
   end
 end

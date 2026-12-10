@@ -9,6 +9,7 @@ REPO_ROOT="$(CDPATH= cd -- "$OM_ROOT/.." && pwd)"
 BIN_DIR="$OM_ROOT/bin"
 SRC_DIR="$OM_ROOT/src"
 
+HOST_OS="$(uname -s)"
 PASS_CNT=0
 TMP_DIR="$(mktemp -d /tmp/om_test_run.XXXXXX)"
 MR_PID=""
@@ -59,10 +60,27 @@ check_binary_purity() {
   name="$(basename "$bin")"
   [ -x "$bin" ] || fail "missing executable $bin"
   finfo="$(file "$bin")"
-  assert_contains "$finfo" "Mach-O 64-bit executable arm64" "file($name)"
-  deps="$(otool -L "$bin" | tail -n +2 | sed 's/^[[:space:]]*//' | awk '{print $1}')"
-  [ "$deps" = "/usr/lib/libSystem.B.dylib" ] || fail "otool -L($name) non-pure deps: $deps"
-  pass "purity $name (arm64 Mach-O, libSystem.B.dylib only)"
+  if [ "$HOST_OS" = "Linux" ]; then
+    assert_contains "$finfo" "ELF 64-bit LSB executable, ARM aarch64" "file($name)"
+    assert_contains "$finfo" "statically linked" "file($name) static"
+    if command -v readelf >/dev/null 2>&1; then
+      dyn="$(readelf -d "$bin" 2>&1 || true)"
+      if printf '%s' "$dyn" | grep -E -q 'NEEDED|Shared library'; then
+        fail "readelf -d($name) non-static dynamic deps: $dyn"
+      fi
+    elif command -v ldd >/dev/null 2>&1; then
+      lddout="$(ldd "$bin" 2>&1 || true)"
+      if ! printf '%s' "$lddout" | grep -E -q 'not a dynamic executable|statically linked'; then
+        fail "ldd($name) non-static dynamic deps: $lddout"
+      fi
+    fi
+    pass "purity $name (aarch64 static Linux ELF, zero dynamic deps)"
+  else
+    assert_contains "$finfo" "Mach-O 64-bit executable arm64" "file($name)"
+    deps="$(otool -L "$bin" | tail -n +2 | sed 's/^[[:space:]]*//' | awk '{print $1}')"
+    [ "$deps" = "/usr/lib/libSystem.B.dylib" ] || fail "otool -L($name) non-pure deps: $deps"
+    pass "purity $name (arm64 Mach-O, libSystem.B.dylib only)"
+  fi
 }
 
 start_mock_router() {
@@ -170,6 +188,14 @@ if [ ! -x "$BIN_DIR/q36-chat" ]; then
 fi
 
 echo "=== 6. Full Deterministic q36-chat E2E & Negative-Control Suite ==="
+if [ -z "${OMEGA_HARNESS_DIR:-}" ]; then
+  OMEGA_HARNESS_DIR="$REPO_ROOT"
+  export OMEGA_HARNESS_DIR
+fi
+if [ "$HOST_OS" = "Linux" ] && [ -z "${OMC:-}" ] && [ -x "$OM_ROOT/build/.omc-linux" ]; then
+  OMC="$OM_ROOT/build/.omc-linux"
+  export OMC
+fi
 Q36_BIN="$BIN_DIR/q36-chat"
 E2E_LOG="$TMP_DIR/mr_e2e.jsonl"
 SANDBOX="$TMP_DIR/sandbox"

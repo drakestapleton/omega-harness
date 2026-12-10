@@ -51,6 +51,44 @@ const DARWIN_DT_REG ulong 8
 const DARWIN_MODE_0644 ulong 420
 const DARWIN_MODE_0755 ulong 493
 
+note Portable and Linux AArch64 ABI constants
+const OS_SIGTERM ulong 15
+const LINUX_AF_INET int 2
+const LINUX_SOCK_STREAM int 1
+const LINUX_SOCK_NONBLOCK int 2048
+const LINUX_SOCK_CLOEXEC int 524288
+const LINUX_SOL_SOCKET int 1
+const LINUX_SO_REUSEADDR int 2
+const LINUX_IPPROTO_TCP int 6
+const LINUX_TCP_NODELAY int 1
+const LINUX_POLLIN int 1
+const LINUX_POLLOUT int 4
+const LINUX_POLLERR int 8
+const LINUX_POLLHUP int 16
+const LINUX_O_RDONLY int 0
+const LINUX_O_WRONLY int 1
+const LINUX_O_CREAT int 64
+const LINUX_O_TRUNC int 512
+const LINUX_O_DIRECTORY int 16384
+const LINUX_O_CLOEXEC int 524288
+const LINUX_O_PATH int 2097152
+const LINUX_MODE_0644 int 420
+const LINUX_MODE_0755 int 493
+const LINUX_S_IFMT ulong 61440
+const LINUX_S_IFCHR ulong 8192
+const LINUX_S_IFDIR ulong 16384
+const LINUX_S_IFREG ulong 32768
+const LINUX_DT_DIR ulong 4
+const LINUX_DT_REG ulong 8
+const LINUX_WNOHANG int 1
+const LINUX_SIGKILL int 9
+const LINUX_SIGTERM int 15
+const LINUX_EINTR long -4
+const LINUX_EAGAIN long -11
+const LINUX_ENOBUFS long -105
+const LINUX_EINPROGRESS long -115
+const LINUX_SOCK_CAP ulong 256
+
 note OS dispatch tables and register windows
 global g_os_rg uchar 128
 global g_os_sig_rg uchar 128
@@ -89,6 +127,11 @@ global g_os_argv_ptrs uchar 160
 global g_os_str_pool uchar 8192
 global g_os_num_buf uchar 32
 global g_net_tx uchar 65536
+global g_os_fd_to_ms ulong 256
+global g_os_exec_pkt uchar 65536
+global g_os_env_pkt uchar 4096
+global g_os_env_tmp uchar 4096
+global g_os_ren_pkt uchar 4096
 
 note URL and HTTP buffers
 global g_url_host uchar 256
@@ -185,6 +228,30 @@ text t_os_ssh_L "-L"
 text t_os_dot "."
 text t_os_dotdot ".."
 text t_os_tmp_suf ".tmp."
+text t_os_proc_fd "/proc/self/fd/"
+text t_os_dev_pts "/dev/pts/"
+text t_os_dev_tty "/dev/tty"
+text t_os_usr_bin_ssh "/usr/bin/ssh"
+text t_os_ek_path "PATH"
+text t_os_ek_home "HOME"
+text t_os_ek_term "TERM"
+text t_os_ek_omc "OMC"
+text t_os_ek_tmpdir "TMPDIR"
+text t_os_ek_user "USER"
+text t_os_ek_lang "LANG"
+text t_os_ek_shell "SHELL"
+text t_os_ek_logname "LOGNAME"
+text t_os_ek_ssh_auth "SSH_AUTH_SOCK"
+text t_os_ek_nocolor "NO_COLOR"
+text t_os_ek_rurl "ROUTER_URL"
+text t_os_ek_pdir "PRINCIPIA_DIR"
+text t_os_ek_spark "SPARK_HOST"
+text t_os_ep_omega "OMEGA_"
+text t_os_ep_q36 "Q36_"
+text t_os_ep_lc "LC_"
+text t_os_ep_xdg "XDG_"
+text t_os_ep_elan "ELAN_"
+text t_os_ep_lean "LEAN_"
 
 note JSON literal strings
 text t_json_true "true"

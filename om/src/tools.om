@@ -1742,6 +1742,69 @@ fn tool_run_shell cmd view uchar * clen ulong to bool
   ret okv
 end
 
+fn t_work2_is_reg wlen ulong to bool
+  if or eq wlen ulong 0 ge wlen OS_PATH_CAP
+    ret false
+  end
+  saved = new uchar 4096 0
+  slen = get g_path_len ulong 0
+  if ge slen OS_PATH_CAP
+    slen = sub OS_PATH_CAP ulong 1
+  end
+  for i ulong slen bound 4096
+    put saved i get g_path_buf i
+  end
+  for j ulong wlen bound 4096
+    put g_path_buf j get g_work_path2 j
+  end
+  put g_path_buf wlen uchar 0
+  put g_path_len ulong 0 wlen
+  sk = os_stat_kind_g
+  for k ulong slen bound 4096
+    put g_path_buf k get saved k
+  end
+  put g_path_buf slen uchar 0
+  put g_path_len ulong 0 slen
+  ret eq sk STAT_KIND_REG
+end
+
+fn t_set_work2_home_rel rel view uchar * to ulong
+  hn = get g_cfg_home_dir_len ulong 0
+  pos = ulong 0
+  for i ulong hn bound 1024
+    put g_work_path2 pos get g_cfg_home_dir i
+    pos = add pos ulong 1
+  end
+  rn = len rel
+  for j ulong rn bound 64
+    put g_work_path2 pos get rel j
+    pos = add pos ulong 1
+  end
+  put g_work_path2 pos uchar 0
+  put g_work_path2_len ulong 0 pos
+  ret pos
+end
+
+fn t_set_work2_harness_rel rel view uchar * to ulong
+  hn = get g_cfg_harness_dir_len ulong 0
+  if eq hn ulong 0
+    ret ulong 0
+  end
+  pos = ulong 0
+  for i ulong hn bound 1024
+    put g_work_path2 pos get g_cfg_harness_dir i
+    pos = add pos ulong 1
+  end
+  rn = len rel
+  for j ulong rn bound 64
+    put g_work_path2 pos get rel j
+    pos = add pos ulong 1
+  end
+  put g_work_path2 pos uchar 0
+  put g_work_path2_len ulong 0 pos
+  ret pos
+end
+
 fn t_find_omc_bin to ulong
   el = os_getenv t_env_omc
   if gt el long 0
@@ -1756,20 +1819,26 @@ fn t_find_omc_bin to ulong
     put g_work_path2_len ulong 0 n
     ret n
   end
-  hn = get g_cfg_home_dir_len ulong 0
-  pos = ulong 0
-  for i ulong hn bound 1024
-    put g_work_path2 pos get g_cfg_home_dir i
-    pos = add pos ulong 1
+  if os_platform_is_linux
+    hl = t_set_work2_harness_rel t_bin_omc_linux_rel
+    if gt hl ulong 0
+      if t_work2_is_reg hl
+        ret hl
+      end
+    end
+    pl = t_set_work2_home_rel t_bin_omc_rel
+    if t_work2_is_reg pl
+      ret pl
+    end
+    bn = len t_bin_omc_bare
+    for k ulong bn bound 16
+      put g_work_path2 k get t_bin_omc_bare k
+    end
+    put g_work_path2 bn uchar 0
+    put g_work_path2_len ulong 0 bn
+    ret bn
   end
-  rn = len t_bin_omc_rel
-  for j ulong rn bound 64
-    put g_work_path2 pos get t_bin_omc_rel j
-    pos = add pos ulong 1
-  end
-  put g_work_path2 pos uchar 0
-  put g_work_path2_len ulong 0 pos
-  ret pos
+  ret t_set_work2_home_rel t_bin_omc_rel
 end
 
 fn t_harness_build_path rel view uchar * to bool
@@ -1968,7 +2037,7 @@ fn t_build_omc_compile_cmd has_target bool omc_len ulong to ulong
   end
   tmp_bin = new uchar 128 0
   t_cmd_reset ulong 0
-  if has_target
+  if or has_target os_platform_is_linux
     t_cmd_sh_quote omc_cp omc_len
     t_cmd_byte uchar 32
     t_cmd_byte uchar 60
@@ -2062,7 +2131,7 @@ fn t_build_omc_full_cmd has_target bool omc_len ulong run_after bool to ulong
   t_cmd_text t_om_sh_pre
   t_append_tmp_om_bin ulong 0
   t_cmd_text t_om_sh_trap
-  if has_target
+  if or has_target os_platform_is_linux
     t_cmd_sh_quote omc_cp omc_len
     t_cmd_byte uchar 32
     t_cmd_byte uchar 60
@@ -2076,7 +2145,11 @@ fn t_build_omc_full_cmd has_target bool omc_len ulong run_after bool to ulong
   end
   t_cmd_text t_om_sh_redir
   if run_after
-    t_cmd_text t_om_sh_run
+    if os_platform_is_linux
+      t_cmd_text t_om_sh_run_linux
+    else
+      t_cmd_text t_om_sh_run
+    end
   end
   t_cmd_text t_om_sh_exit
   ret get g_cmd_len ulong 0

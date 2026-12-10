@@ -743,6 +743,20 @@ fn pr_append_spark_lake_cmd z ulong to void
   pr_append_spark_lake_tail ulong 0
 end
 
+fn pr_cmd_append_lean z ulong to void
+  l1 = t_set_work2_home_rel t_bin_lean_rel
+  if t_work2_is_reg l1
+    pr_cmd_append_home_rel t_bin_lean_rel
+    ret
+  end
+  l2 = t_set_work2_home_rel t_bin_lean_elan_rel
+  if t_work2_is_reg l2
+    pr_cmd_append_home_rel t_bin_lean_elan_rel
+    ret
+  end
+  t_cmd_text t_bin_lean_bare
+end
+
 fn pr_build_lean_cmd use_spark bool to void
   t_cmd_reset ulong 0
   if use_spark
@@ -764,7 +778,7 @@ fn pr_build_lean_cmd use_spark bool to void
     t_cmd_sh_quote_path ulong 0
     pr_append_2to1 ulong 0
   else
-    pr_cmd_append_home_rel t_bin_lean_rel
+    pr_cmd_append_lean ulong 0
     t_cmd_byte uchar 32
     t_cmd_sh_quote_path ulong 0
     pr_append_2to1 ulong 0
