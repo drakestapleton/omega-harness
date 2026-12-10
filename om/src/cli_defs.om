@@ -438,7 +438,7 @@ text t_eng_prin "principia"
 note Common error, UI, and help strings
 text t_ver_str "q36-chat 2.0.0 (pure seeded-Omega @ng a64 macho)\n"
 text t_banner_1 "Omega Multi-Model Router (Pure Seeded-Omega Zero-CUDA, Spark GB10)\n"
-text t_help_txt "Usage: q36-chat [options] [prompt...]\n\nOptions:\n  --url, -e <url>         Router URL (default http://127.0.0.1:18090)\n  -m, --model <id|alias>  Model ID or alias (w4-mtp, swarm-4, swarm-8, w4, fp8, inkling, cpu)\n  --spark-host <host>     SSH host for tunnel & Spark Lean (default spark)\n  --principia-dir <dir>   Omega Principia root (default ~/workspace/omega-principia)\n  -p, --prompt <text>     Single-shot non-interactive prompt\n  --think / --no-think    Toggle enable_thinking (default off)\n  --math                  Enable Omega Principia math & Lean verification mode\n  --tools <scope>         all | code | math | off (default all)\n  --no-tools              Disable tool schemas\n  -y, --yolo              Approve all tool executions automatically\n  --auto-edit             Auto-approve file edits (prompt/refuse shell)\n  --sandbox               Restrict file tools to starting workspace directory\n  --publish-live          Allow live Zenodo minting in principia_publish\n  --max-tokens <N>        Max completion tokens (default 8192)\n  --max-turns <N>         Max agent tool turns (default 16)\n  --compact-bytes <N>     Auto-compaction byte threshold (default 360000)\n  --no-keepalive          Disable HTTP/1.1 keep-alive connection reuse\n  --resume <name>         Resume saved session from .omega-harness/sessions/\n  --session <name>        Auto-save session on turn completion\n  --no-tunnel             Do not auto-spawn SSH tunnel\n  --status, --health      Query GET /health and exit\n  --models                Query GET /v1/models and exit\n  --pin                   Show pinned omega-mv commit & omc sha256 from PIN\n  --skills                List omega-harness skills\n  -v, --version           Print version and exit\n  -h, --help              Print this help and exit\n\nREPL Commands:\n  /help /health /status /models /model <id|1-N|alias> /think [on|off] /tools [all|code|math|off]\n  /math [on|off] /mode [prompt|auto-edit|yolo] /max <N> /compact /save [name] /resume [name]\n  /steps /clear /history /quit /exit /skills /skill <name> /pin /compile <file.om> /run <file.om>\n  /inspect-scan <file.om> /inspect <file> /bisect <file> /verify-capsule <file.omp>\n  /lean <file.lean> /pnp <cmd> /collide [args] /principia <stem> [tex] [lean]\n  /publish <stem> <lean> [--live]\n"
+text t_help_txt "Usage: q36-chat [options] [prompt...]\n\nOptions:\n  --url, -e <url>         Router URL (default http://127.0.0.1:18090)\n  -m, --model <id|alias>  Model ID or alias (w4-mtp, swarm-4, swarm-8, w4, fp8, inkling, cpu)\n  --spark-host <host>     SSH host for tunnel & Spark Lean (default spark)\n  --principia-dir <dir>   Omega Principia root (default ~/workspace/omega-principia)\n  -p, --prompt <text>     Single-shot non-interactive prompt\n  --think / --no-think    Toggle enable_thinking (default off)\n  --math                  Enable Omega Principia math & Lean verification mode\n  --tools <scope>         all | code | math | off (default all)\n  --no-tools              Disable tool schemas\n  -y, --yolo              Approve all tool executions automatically\n  --auto-edit             Auto-approve file edits (prompt/refuse shell)\n  --sandbox               Restrict file tools to starting workspace directory\n  --omega-verify          Auto-compile .om files on write_file/edit_file in-loop\n  --omega-only            Enable --omega-verify and restrict writes to .om & NOTES.md\n  --subagent              Non-interactive structured subagent mode\n  --role <name>           Prepend role directive to system prompt\n  --read-only             Enforce read-only tool dispatch\n  --subagent-depth <N>    Subagent recursion depth guard (refuses spawn at >=2)\n  --cwd <dir>             Chdir into <dir> before initializing workspace\n  --publish-live          Allow live Zenodo minting in principia_publish\n  --max-tokens <N>        Max completion tokens (default 8192)\n  --max-turns <N>         Max agent tool turns (default 16)\n  --compact-bytes <N>     Auto-compaction byte threshold (default 360000)\n  --no-keepalive          Disable HTTP/1.1 keep-alive connection reuse\n  --resume <name>         Resume saved session from .omega-harness/sessions/\n  --session <name>        Auto-save session on turn completion\n  --no-tunnel             Do not auto-spawn SSH tunnel\n  --status, --health      Query GET /health and exit\n  --models                Query GET /v1/models and exit\n  --pin                   Show pinned omega-mv commit & omc sha256 from PIN\n  --skills                List omega-harness skills\n  -v, --version           Print version and exit\n  -h, --help              Print this help and exit\n\nREPL Commands:\n  /help /health /status /models /model <id|1-N|alias> /think [on|off] /tools [all|code|math|off]\n  /math [on|off] /mode [prompt|auto-edit|yolo] /verify [on|off] /max <N> /compact /save [name]\n  /resume [name] /steps /clear /history /quit /exit /skills /skill <name> /pin /compile <file.om>\n  /run <file.om> /inspect-scan <file.om> /inspect <file> /bisect <file> /verify-capsule <file.omp>\n  /lean <file.lean> /pnp <cmd> /collide [args] /principia <stem> [tex] [lean]\n  /publish <stem> <lean> [--live]\n"
 text t_repl_cmds "Commands: /help, /models, /model <id|1-N|alias>, /think, /tools, /math, /mode, /clear, /quit\n"
 text t_err_url "ERROR: invalid URL (expected http://host[:port][/path])\n"
 text t_err_ceil "ERROR: outgoing request exceeds 500 KiB Spark ceiling; use /clear or shorter input.\n"
@@ -825,3 +825,323 @@ text t_st_kv_rec " ka_reconnects="
 text t_st_kv_cmp " compactions="
 text t_st_kv_prn " pruned_tools="
 text t_st_kv_stp " steps="
+
+note Phase 4: Omega-Native Superpowers constants, globals, schemas, and tables
+const SUB_MAX ulong 8
+const SUB_OUT_STRIDE ulong 32768
+const SUB_DIFF_STRIDE ulong 16384
+const SUB_ROLE_STRIDE ulong 128
+const SUB_PROMPT_STRIDE ulong 16384
+const SUB_MODEL_STRIDE ulong 256
+const SUB_WT_STRIDE ulong 512
+const CAND_MAX ulong 8
+const CAND_SLOTS ulong 9
+const CAND_ID_STRIDE ulong 64
+const CAND_PATH_STRIDE ulong 512
+const CAND_OUT_STRIDE ulong 8192
+
+note Phase 4 CLI config globals
+global g_cfg_omega_verify ulong 1
+global g_cfg_omega_only ulong 1
+global g_cfg_subagent ulong 1
+global g_cfg_read_only ulong 1
+global g_cfg_subagent_depth ulong 1
+global g_cfg_role uchar 256
+global g_cfg_role_len ulong 1
+global g_cfg_cwd uchar 4096
+global g_cfg_cwd_len ulong 1
+
+note Phase 4 Omega-loop compiler diagnostics and speculative candidate globals
+global g_oml_seq ulong 1
+global g_oml_src_path uchar 4096
+global g_oml_src_len ulong 1
+global g_oml_bin_path uchar 4096
+global g_oml_bin_len ulong 1
+global g_oml_out_buf uchar 32768
+global g_oml_out_len ulong 1
+global g_oml_snip_buf uchar 2048
+global g_oml_snip_len ulong 1
+global g_oml_compile_ms ulong 1
+global g_oml_run_ms ulong 1
+global g_oml_run_us ulong 1
+global g_oml_bin_bytes ulong 1
+global g_oml_err_code long 1
+global g_oml_err_line long 1
+global g_oml_exit long 1
+global g_oml_ok ulong 1
+
+global g_cand_id uchar 576
+global g_cand_id_len ulong 9
+global g_cand_src uchar 4608
+global g_cand_src_len ulong 9
+global g_cand_src_tmp ulong 9
+global g_cand_bin uchar 4608
+global g_cand_bin_len ulong 9
+global g_cand_pid long 9
+global g_cand_rfd long 9
+global g_cand_done ulong 9
+global g_cand_t0 ulong 9
+global g_cand_t1 ulong 9
+global g_cand_c_exit long 9
+global g_cand_c_ms ulong 9
+global g_cand_err_code long 9
+global g_cand_err_line long 9
+global g_cand_bin_bytes ulong 9
+global g_cand_r_exit long 9
+global g_cand_r_us ulong 9
+global g_cand_r_ms ulong 9
+global g_cand_passed ulong 9
+global g_cand_out uchar 73728
+global g_cand_out_len ulong 9
+global g_cand_stdin_path uchar 512
+global g_cand_stdin_plen ulong 1
+global g_cand_exp_out uchar 32768
+global g_cand_exp_len ulong 1
+global g_cand_has_exp ulong 1
+global g_cand_exp_exit long 1
+global g_cand_test_cmd uchar 8192
+global g_cand_test_cmd_len ulong 1
+global g_cand_has_mutant ulong 1
+
+note Phase 4 Parallel Subagent globals
+global g_sub_seq ulong 1
+global g_sub_role uchar 1024
+global g_sub_role_len ulong 8
+global g_sub_prompt uchar 131072
+global g_sub_prompt_len ulong 8
+global g_sub_model uchar 2048
+global g_sub_model_len ulong 8
+global g_sub_write ulong 8
+global g_sub_wt ulong 8
+global g_sub_keep_wt ulong 8
+global g_sub_max_turns ulong 8
+global g_sub_wt_dir uchar 4096
+global g_sub_wt_len ulong 8
+global g_sub_pid long 8
+global g_sub_rfd long 8
+global g_sub_done ulong 8
+global g_sub_t0 ulong 8
+global g_sub_t1 ulong 8
+global g_sub_exit long 8
+global g_sub_spawn_err ulong 8
+global g_sub_out uchar 262144
+global g_sub_out_len ulong 8
+global g_sub_diff uchar 131072
+global g_sub_diff_len ulong 8
+global g_sub_exe uchar 4096
+global g_sub_exe_len ulong 1
+global g_sub_tmp_arg uchar 16384
+
+note Phase 4 compact OpenAI tool schemas
+text t_tool_s_sub "{\"type\":\"function\",\"function\":{\"name\":\"spawn_subagent\",\"description\":\"Spawn isolated child subagent\",\"parameters\":{\"type\":\"object\",\"properties\":{\"role\":{\"type\":\"string\"},\"prompt\":{\"type\":\"string\"},\"model\":{\"type\":\"string\"},\"mode\":{\"type\":\"string\"},\"workspace\":{\"type\":\"string\"},\"max_turns\":{\"type\":\"integer\"}},\"required\":[\"role\",\"prompt\"]}}}"
+text t_tool_s_psub "{\"type\":\"function\",\"function\":{\"name\":\"spawn_parallel_subagents\",\"description\":\"Spawn up to 8 parallel subagents\",\"parameters\":{\"type\":\"object\",\"properties\":{\"tasks\":{\"type\":\"array\"}},\"required\":[\"tasks\"]}}}"
+text t_tool_s_vcand "{\"type\":\"function\",\"function\":{\"name\":\"verify_candidates\",\"description\":\"Parallel compile/verify .om candidates with optional mutant check\",\"parameters\":{\"type\":\"object\",\"properties\":{\"candidates\":{\"type\":\"array\"},\"stdin\":{\"type\":\"string\"},\"expected_stdout\":{\"type\":\"string\"},\"expected_exit\":{\"type\":\"integer\"},\"test_cmd\":{\"type\":\"string\"},\"mutant_code\":{\"type\":\"string\"}},\"required\":[\"candidates\"]}}}"
+
+note Phase 4 tool names, arg keys, CLI flags, slash commands
+text t_tn_sub "spawn_subagent"
+text t_tn_psub "spawn_parallel_subagents"
+text t_tn_vcand "verify_candidates"
+
+text t_ak_role "role"
+text t_ak_prompt "prompt"
+text t_ak_model "model"
+text t_ak_mode "mode"
+text t_ak_ws "workspace"
+text t_ak_mturns "max_turns"
+text t_ak_keepwt "keep_worktree"
+text t_ak_toms "timeout_ms"
+text t_ak_tasks "tasks"
+text t_ak_cands "candidates"
+text t_ak_id "id"
+text t_ak_code "code"
+text t_ak_stdin_s "stdin"
+text t_ak_expout "expected_stdout"
+text t_ak_expex "expected_exit"
+text t_ak_tcmd "test_cmd"
+text t_ak_mut "mutant_code"
+
+text t_fl_omver "--omega-verify"
+text t_fl_omonly "--omega-only"
+text t_fl_sub "--subagent"
+text t_fl_role "--role"
+text t_fl_ro "--read-only"
+text t_fl_sdepth "--subagent-depth"
+text t_fl_cwd "--cwd"
+text t_sl_verify "/verify"
+
+text t_ui_omver_eq "omega_verify="
+text t_ui_ro_refused "ERROR: mutating tool refused in --read-only mode\n"
+text t_ui_cwd_err "ERROR: failed to chdir to --cwd directory\n"
+text t_ui_role_pre "Role: "
+text t_ui_role_sep ". "
+text t_ext_om ".om"
+text t_fn_notes "NOTES.md"
+text t_er_omonly "--omega-only mode restricts write_file/edit_file strictly to .om files and NOTES.md"
+text t_er_sub_depth "subagent recursion limit reached (max depth 2)"
+text t_er_sub_tasks "tasks must be a non-empty array (1..8)"
+text t_er_sub_exe "failed to resolve self executable path"
+text t_er_sub_wt "failed to create detached git worktree"
+text t_er_sub_spawn "failed to fork/exec subagent process"
+text t_er_cand_arr "candidates must be a non-empty array (1..8)"
+text t_er_cand_mut "negative-control mutant passed acceptance test"
+text t_er_cand_omc "omc compiler binary not found"
+
+text t_s_write_m "write"
+text t_s_ro_m "read-only"
+text t_s_wt_m "worktree"
+text t_s_inh_m "inherit"
+text t_env_omcdiag "OMC_DIAGNOSTICS=2"
+text t_env_candbin_pre "CAND_BIN="
+text t_om_diag_line "line="
+text t_om_diag_code "code="
+text t_scr_cand_pfx "/cand-"
+text t_scr_om_ext ".om"
+text t_scr_bin_ext ".bin"
+text t_scr_in_ext ".in"
+text t_wt_rel "/.omega-harness/worktrees"
+text t_wt_sub_pfx "/sub-"
+text t_git_wt_add "git worktree add --detach "
+text t_git_wt_head " HEAD 2>&1"
+text t_git_wt_rm "git worktree remove --force "
+text t_git_wt_st "git -C "
+text t_git_wt_st2 " status --short 2>&1; git -C "
+text t_git_wt_df2 " diff 2>&1"
+text t_cand_id_pfx "cand_"
+
+note Phase 4 JSON field keys
+text t_j_ecode ",\"error_code\":"
+text t_j_line ",\"line\":"
+text t_j_tname ",\"trap_name\":\""
+text t_j_mean ",\"meaning\":\""
+text t_j_fix ",\"fix\":\""
+text t_j_snip ",\"source_snippet\":\""
+text t_j_cms ",\"compile_ms\":"
+text t_j_rms ",\"run_ms\":"
+text t_j_rus ",\"run_us\":"
+text t_j_bbytes ",\"binary_bytes\":"
+text t_j_acomp ",\"auto_compile\":"
+text t_j_elms ",\"elapsed_ms\":"
+text t_j_res_arr ",\"results\":["
+text t_j_idx_open "{\"idx\":"
+text t_j_role_f ",\"role\":\""
+text t_j_mode_f ",\"mode\":\""
+text t_j_ws_f ",\"workspace\":\""
+text t_j_ok_f ",\"ok\":"
+text t_j_wtdiff ",\"worktree_diff\":\""
+text t_j_vac ",\"vacuous_test\":"
+text t_j_wid ",\"winner_id\":\""
+text t_j_widx ",\"winner_idx\":"
+text t_j_pcnt ",\"passed_count\":"
+text t_j_fcnt ",\"failed_count\":"
+text t_j_mrej ",\"mutant_rejected\":"
+text t_j_cands_arr ",\"candidates\":["
+text t_j_id_f ",\"id\":\""
+text t_j_compd ",\"compiled\":"
+text t_j_cexit ",\"compile_exit\":"
+text t_j_rexit ",\"run_exit\":"
+
+note Built-in pure-OM compiler error table (codes 1..30)
+text t_oe_m1 "stdin read failed"
+text t_oe_f1 "Give omc a readable source file on stdin."
+text t_oe_m2 "stdout write failed"
+text t_oe_f2 "Write omc stdout to a regular file with space."
+text t_oe_m3 "unknown name or field"
+text t_oe_f3 "Declare the name first, or fix its spelling."
+text t_oe_m4 "line ends early"
+text t_oe_f4 "Supply the missing operand for the word."
+text t_oe_m5 "extra words"
+text t_oe_f5 "Remove the extra words or split the line."
+text t_oe_m6 "malformed number"
+text t_oe_f6 "Write a plain decimal (or OM-2 lowercase 0x hex) number."
+text t_oe_m7 "type mismatch"
+text t_oe_f7 "Convert explicitly with a type word, e.g. add int a int b."
+text t_oe_m8 "out of range"
+text t_oe_f8 "Use a value inside the type range or a wider type."
+text t_oe_m9 "word not allowed here"
+text t_oe_f9 "Move the statement to a valid position (e.g. new at top of fn, struct before fn)."
+text t_oe_m10 "duplicate name"
+text t_oe_f10 "Choose a new distinct name."
+text t_oe_m11 "ambiguous bare number"
+text t_oe_f11 "Prefix with a type word, e.g. x = int 5."
+text t_oe_m12 "register pool exhausted"
+text t_oe_f12 "Split into helper functions or narrow live scopes to stay <=16 regs."
+text t_oe_m13 "name too long"
+text t_oe_f13 "Shorten name to <=63 chars (<=8 for abstract/layout/IR)."
+text t_oe_m14 "capacity exceeded"
+text t_oe_f14 "Stay under compiler limits or split the unit."
+text t_oe_m15 "missing end"
+text t_oe_f15 "Add the matching end statement."
+text t_oe_m16 "syntax error or unknown word"
+text t_oe_f16 "Check spelling/syntax (note comments, prefix words, reserved words)."
+text t_oe_m17 "line after a path end"
+text t_oe_f17 "Delete unreachable lines after ret/break/continue/exit/trap."
+text t_oe_m18 "missing ret"
+text t_oe_f18 "Add a ret on every control path or make fn return void."
+text t_oe_m19 "global passed or same array twice"
+text t_oe_f19 "Reference globals directly (never pass as arg) and pass distinct arrays."
+text t_oe_m20 "write to a read-only array"
+text t_oe_f20 "Write to a local, global, or edit parameter instead of view/text."
+text t_oe_m21 "constant index out of range"
+text t_oe_f21 "Use an index strictly below the array length."
+text t_oe_m22 "bad text literal"
+text t_oe_f22 "Use only \\n \\t \\\\ \\\" escapes and close the quote."
+text t_oe_m23 "size capacity"
+text t_oe_f23 "Use a smaller array (<=16777216 elems, <=4MiB local, <=1GiB global)."
+text t_oe_m24 "branch displacement out of range"
+text t_oe_f24 "Split very large functions or loops."
+text t_oe_m25 "not available on this target"
+text t_oe_f25 "Use default AArch64 target or target-supported words."
+text t_oe_m26 "bad memory ceiling"
+text t_oe_f26 "Unset OMC_MEMORY_MAX or set decimal byte ceiling."
+text t_oe_m27 "fresh element read before write"
+text t_oe_f27 "Write every fresh array element with constant index before reading."
+text t_oe_m28 "abstract constructor violation"
+text t_oe_f28 "Seal only inside the NAME_mk constructor function."
+text t_oe_m29 "layout violation"
+text t_oe_f29 "Place layout before first fn; keep size/count 1..4096 with non-overlapping fields."
+text t_oe_m30 "contract syntax"
+text t_oe_f30 "Put requires/ensures/invariant first using pure integer/bool ops only."
+
+note Built-in pure-OM runtime trap table (exits 101..114 -> traps 1..14)
+text t_ot_n1 "OVERFLOW"
+text t_ot_m1 "Signed arithmetic overflow (add/sub/mul/neg/div/shl)"
+text t_ot_f1 "Use wider signed type, unsigned wrap, or guard operands before op."
+text t_ot_n2 "DIV0"
+text t_ot_m2 "Division or remainder by zero"
+text t_ot_f2 "Guard divisor != 0 before div or rem."
+text t_ot_n3 "BOUNDS"
+text t_ot_m3 "Runtime array index or slice out of bounds"
+text t_ot_f3 "Check idx < len in an outer if (and/or do not short-circuit)."
+text t_ot_n4 "LOOP_BOUND"
+text t_ot_m4 "Loop exceeded its static bound N (default 1000000)"
+text t_ot_f4 "Guard input length before loop or raise bound N with justification."
+text t_ot_n5 "CAST"
+text t_ot_m5 "Checked integer conversion out of target type range"
+text t_ot_f5 "Range-check value before cast or mask low bits (e.g. and x 255)."
+text t_ot_n6 "OOM"
+text t_ot_m6 "Stack overflow (exceeded fixed 8 MiB stack)"
+text t_ot_f6 "Reduce recursion depth or move large arrays to globals."
+text t_ot_n7 "SHIFT"
+text t_ot_m7 "Shift or rotate amount outside 0..width-1"
+text t_ot_f7 "Guard shift amount < bit width before shl/shr/rotr/rotl."
+text t_ot_n8 "RUNTIME"
+text t_ot_m8 "Runtime invariant violation (trap 8)"
+text t_ot_f8 "Verify handle/resource ownership invariants before operation."
+text t_ot_n9 "REQUIRES"
+text t_ot_m9 "OM-2 requires precondition failed on entry"
+text t_ot_f9 "Validate caller arguments to satisfy requires clause."
+text t_ot_n10 "ENSURES"
+text t_ot_m10 "OM-2 ensures postcondition or loop invariant failed"
+text t_ot_f10 "Fix function/loop body to establish ensures/invariant."
+text t_ot_n11 "ARENA_FULL"
+text t_ot_m11 "OSC arena allocation exceeded capacity"
+text t_ot_f11 "Increase arena capacity or bound allocation count."
+text t_ot_n12 "STALE"
+text t_ot_m12 "Stale handle generation mismatch"
+text t_ot_f12 "Do not reuse released/invalidated handles."
+text t_ot_n13 "POOL_FULL"
+text t_ot_m13 "OSC pool allocation found no free slot"
+text t_ot_f13 "Release unused pool slots or increase pool size."
+text t_ot_n14 "RETIRED"
+text t_ot_m14 "OSC pool allocation found only retired slots"
+text t_ot_f14 "Avoid allocating from retired pool slots."

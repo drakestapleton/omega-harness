@@ -93,6 +93,13 @@ text ut_msg_pass9_suf " vs 1000ms sequential)\n"
 text ut_msg_pass10 "PASS os_bg_task_lifecycle\n"
 text ut_msg_pass11 "PASS http_keepalive_reuse\n"
 text ut_msg_pass12 "PASS http_keepalive_reconnect\n"
+text ut_msg_pass13 "PASS os_self_exe_and_chdir\n"
+text ut_msg_pass14 "PASS os_execenv_pkt_append\n"
+text ut_t13_tmp "/tmp"
+text ut_t13_bad "/nonexistent_om_p4_dir_999999"
+text ut_t14_kv "OMC_DIAGNOSTICS=2"
+text ut_t14_cmd "echo \"$OMC_DIAGNOSTICS\""
+text ut_t14_exp "2\n"
 text ut_t11_ok1 "OK1!"
 text ut_t11_ok2 "OK2!"
 text ut_t12_drp1 "DRP1"
@@ -116,7 +123,7 @@ text ut_t10_exp_fast "FAST_SYNC_OK\n"
 text ut_msg_fail4a "FAIL chunked_decode\n"
 text ut_msg_fail4b "FAIL sse_lines_hdrs\n"
 text ut_msg_fail4c "FAIL tag_sm\n"
-text ut_msg_all_ok "UNIT_TESTS_PASS (12/12)\n"
+text ut_msg_all_ok "UNIT_TESTS_PASS (14/14)\n"
 text ut_msg_fail "UNIT_TESTS_FAIL\n"
 
 fn ut_eq a view uchar * alen ulong b view uchar * blen ulong to bool
@@ -1475,6 +1482,82 @@ fn ut_test_http_keepalive_reconnect to bool
   ret eq get ex ulong 0 long 0
 end
 
+fn ut_test_self_exe_and_chdir to bool
+  exe_buf = new uchar 4096 0
+  orig_cwd = new uchar 4096 0
+  el = os_self_exe exe_buf ulong 4095
+  if le el long 0
+    ret false
+  end
+  if not os_platform_is_linux
+    ret true
+  end
+  gl0 = os_getcwd
+  if le gl0 long 0
+    ret false
+  end
+  orig_len = get g_cwd_len ulong 0
+  for i ulong orig_len bound 4096
+    put orig_cwd i get g_cwd_buf i
+  end
+  if eq os_chdir ut_t13_bad len ut_t13_bad long 0
+    ret false
+  end
+  if ne os_chdir ut_t13_tmp len ut_t13_tmp long 0
+    ret false
+  end
+  gl1 = os_getcwd
+  ok_tmp = ut_eq g_cwd_buf get g_cwd_len ulong 0 ut_t13_tmp len ut_t13_tmp
+  rc_rest = os_chdir orig_cwd orig_len
+  if ne rc_rest long 0
+    ret false
+  end
+  ret ok_tmp
+end
+
+fn ut_test_execenv_pkt_append to bool
+  fds = new long 2 -1
+  ex = new long 1 -1
+  rbuf = new uchar 64 0
+  if not os_platform_is_linux
+    ret true
+  end
+  pos = os_pkt_push_slice ulong 2 t_os_bin_sh len t_os_bin_sh
+  pos = os_pkt_push_slice pos t_os_dash_c len t_os_dash_c
+  pos = os_pkt_push_slice pos ut_t14_cmd len ut_t14_cmd
+  if eq pos ulong 0
+    ret false
+  end
+  os_pkt_finish ulong 3
+  env_len = os_env_pkt_append os_build_env_pkt ut_t14_kv len ut_t14_kv
+  if lt os_pipe_create fds long 0
+    ret false
+  end
+  pid = os_fork
+  if lt pid long 0
+    os_close get fds ulong 0
+    os_close get fds ulong 1
+    ret false
+  end
+  if eq pid long 0
+    os_close get fds ulong 0
+    d1 = os_dup2 get fds ulong 1 long 1
+    d2 = os_dup2 get fds ulong 1 long 2
+    if gt get fds ulong 1 long 2
+      os_close get fds ulong 1
+    end
+    os_exec_pkt_with_env pos env_len
+  end
+  os_close get fds ulong 1
+  k = read int get fds ulong 0 rbuf ulong 0 ulong 64
+  os_close get fds ulong 0
+  wr = os_wait_pid_blocking pid ex
+  if or ne get ex ulong 0 long 0 le k long 0
+    ret false
+  end
+  ret ut_eq rbuf bitcast ulong k ut_t14_exp len ut_t14_exp
+end
+
 fn main to int
   el_ms = new ulong 1 0
   if not ut_test_json_escape_unescape
@@ -1539,6 +1622,16 @@ fn main to int
     ret 12
   end
   w = write 1 ut_msg_pass12 0 len ut_msg_pass12
+  if not ut_test_self_exe_and_chdir
+    w = write 2 ut_msg_fail 0 len ut_msg_fail
+    ret 13
+  end
+  w13 = write 1 ut_msg_pass13 0 len ut_msg_pass13
+  if not ut_test_execenv_pkt_append
+    w = write 2 ut_msg_fail 0 len ut_msg_fail
+    ret 14
+  end
+  w14 = write 1 ut_msg_pass14 0 len ut_msg_pass14
   w = write 1 ut_msg_all_ok 0 len ut_msg_all_ok
   ret 0
 end

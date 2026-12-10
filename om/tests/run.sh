@@ -680,7 +680,7 @@ pass "phase3: lazy skills auto-discovery (list_skills, load_skill pagination, pa
 P3_CMP_LOG="$TMP_DIR/p3_cmp.log"
 stop_mock_router
 start_mock_router "$P3_CMP_LOG" --keepalive
-cmp_out="$(cd "$P3_WS" && printf 'P3_COMPACT_SPILL\nFollow up one\n/status\n/compact\nFINAL_MANUAL_COMPACT_OK\n/status\n/quit\n' | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo --compact-bytes 18400 --repl)"
+cmp_out="$(cd "$P3_WS" && printf 'P3_COMPACT_SPILL\nFollow up one\n/status\n/compact\nFINAL_MANUAL_COMPACT_OK\n/status\n/quit\n' | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo --compact-bytes 19400 --repl)"
 assert_contains "$cmp_out" "P3_COMPACT_SPILL_DONE" "P3_COMPACT_SPILL completed"
 assert_contains "$cmp_out" "Compacted history:" "manual /compact ran"
 assert_file_contains "$P3_CMP_LOG" "[pruned tool output:" "stage 1 stale tool output pruning fired automatically"
@@ -709,7 +709,7 @@ auto_in="$(
   done
   printf 'FINAL_ZERO_DROP_SENTINEL\n/status\n/quit\n'
 )"
-auto_out="$(cd "$P3_WS" && printf '%s' "$auto_in" | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --compact-bytes 7200 --repl)"
+auto_out="$(cd "$P3_WS" && printf '%s' "$auto_in" | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --compact-bytes 8200 --repl)"
 auto_tail="$(tail -n 1 "$P3_AUTO_LOG")"
 assert_contains "$auto_tail" "[Compacted Session Summary]" "auto stage 2 compaction fired without /compact"
 assert_contains "$auto_tail" "FINAL_ZERO_DROP_SENTINEL" "zero-drop: newest turn preserved under auto compaction"
@@ -775,6 +775,182 @@ cap_rec="$(printf '%s' "$cap_st" | sed -n 's/.*ka_reconnects=\([0-9][0-9]*\).*/\
 [ -n "$cap_cmp" ] && [ "$cap_cmp" -ge 1 ] || fail "expected over-cap compactions >= 1, got $cap_cmp ($cap_st)"
 [ -n "$cap_rec" ] && [ "$cap_rec" -ge 1 ] || fail "expected transparent keep-alive reconnect >= 1 after 64-req server close, got $cap_rec ($cap_st)"
 pass "phase3: over-CLI_HIST_CAP (70 turns / 140 msgs > 128) zero-drop compaction + transparent keep-alive reconnect"
+
+echo "=== 10. Phase 4 Omega-Native Superpowers E2E & Negative Controls ==="
+P4_WS="$TMP_DIR/p4_ws"
+mkdir -p "$P4_WS"
+
+# 10.1 Structured omc_compile diagnostics (error_code, line, source_snippet, meaning, fix) + omc_run trap 102 (DIV0) & 103 (BOUNDS) decoding
+cat > "$P4_WS/p4_err3.om" << 'EOF'
+om2
+fn main to int
+x = undeclared_ident
+ret 0
+end
+EOF
+cat > "$P4_WS/p4_div0.om" << 'EOF'
+om2
+fn main to int
+z = int 0
+x = div int 1 z
+ret x
+end
+EOF
+cat > "$P4_WS/p4_bounds.om" << 'EOF'
+om2
+fn main to int
+a = new uchar 2 0
+i = ulong 5
+ret int get a i
+end
+EOF
+cat > "$P4_WS/p4_ok.om" << 'EOF'
+om2
+text msg "P4_OM_OK\n"
+fn main to int
+w = write 1 msg 0 len msg
+ret 0
+end
+EOF
+
+P4_DIAG_LOG="$TMP_DIR/p4_diag.log"
+stop_mock_router
+start_mock_router "$P4_DIAG_LOG"
+diag_out="$(cd "$P4_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "P4_DIAG_TRAPS" </dev/null)"
+assert_contains "$diag_out" "P4_DIAG_TRAPS_DONE" "P4_DIAG_TRAPS completed"
+tail_p4d="$(tail -n 1 "$P4_DIAG_LOG")"
+assert_contains "$tail_p4d" '\"error_code\":3' "omc_compile parsed error_code 3"
+assert_contains "$tail_p4d" '\"line\":3' "omc_compile parsed line 3"
+assert_contains "$tail_p4d" '> 3: x = undeclared_ident' "omc_compile extracted source_snippet around line 3"
+assert_contains "$tail_p4d" '\"meaning\":\"unknown name or field' "omc_compile decoded meaning"
+assert_contains "$tail_p4d" '\"fix\":\"' "omc_compile decoded fix"
+assert_contains "$tail_p4d" '\"exit_code\":102' "omc_run captured trap exit 102"
+assert_contains "$tail_p4d" '\"trap_name\":\"DIV0\"' "omc_run decoded trap 102 as DIV0"
+assert_contains "$tail_p4d" '\"exit_code\":103' "omc_run captured trap exit 103"
+assert_contains "$tail_p4d" '\"trap_name\":\"BOUNDS\"' "omc_run decoded trap 103 as BOUNDS"
+assert_contains "$tail_p4d" 'P4_OM_OK' "omc_run executed valid .om binary"
+assert_contains "$tail_p4d" '\"compile_ms\":' "omc_run emitted compile_ms"
+assert_contains "$tail_p4d" '\"binary_bytes\":' "omc_run emitted binary_bytes"
+pass "phase4: compiler-in-the-loop diagnostics (OMC_DIAGNOSTICS=2, line, source_snippet, error 3, traps 102 DIV0 & 103 BOUNDS)"
+
+# 10.2 --omega-only refusal on bad.py (negative control) + --omega-verify auto_compile on write_file & edit_file + REPL /verify
+P4_OMO_LOG="$TMP_DIR/p4_omo.log"
+stop_mock_router
+start_mock_router "$P4_OMO_LOG"
+omo_out="$(cd "$P4_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo --omega-only -p "P4_OMEGA_ONLY" </dev/null)"
+assert_contains "$omo_out" "P4_OMEGA_ONLY_DONE" "P4_OMEGA_ONLY completed"
+[ ! -f "$P4_WS/bad.py" ] || fail "negative control: --omega-only allowed creating bad.py!"
+[ -f "$P4_WS/NOTES.md" ] || fail "--omega-only should allow NOTES.md"
+[ -f "$P4_WS/auto_ok.om" ] || fail "--omega-only should allow auto_ok.om"
+tail_omo="$(tail -n 1 "$P4_OMO_LOG")"
+assert_contains "$tail_omo" '--omega-only mode restricts write_file/edit_file strictly to .om files and NOTES.md' "negative control: --omega-only refused bad.py with explicit message"
+assert_contains "$tail_omo" '\"auto_compile\":{\"ok\":true' "write_file/edit_file embedded auto_compile ok:true on valid .om"
+assert_contains "$tail_omo" '\"auto_compile\":{\"ok\":false,\"exit_code\":3,\"error_code\":3' "write_file embedded auto_compile ok:false error_code:3 on broken .om"
+ver_repl="$(cd "$P4_WS" && printf '/verify\n/verify off\n/verify on\n/quit\n' | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --repl)"
+assert_contains "$ver_repl" "omega_verify=on" "REPL /verify toggles on"
+assert_contains "$ver_repl" "omega_verify=off" "REPL /verify off toggles off"
+pass "phase4: --omega-only refusal on bad.py + NOTES.md allow + --omega-verify auto_compile (write_file & edit_file) + REPL /verify"
+
+# 10.3 Sub-2ms Isolated Parallel Subagents (read-only child refusal, parent write approval guard, 3-way parallel, depth=2 recursion guard)
+P4_SUB_LOG="$TMP_DIR/p4_sub.log"
+stop_mock_router
+start_mock_router "$P4_SUB_LOG"
+# 10.3a Read-only subagent auto-allowed WITHOUT --yolo, refuses write_file inside child
+sro_out="$(cd "$P4_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" -p "P4_SUB_RO" </dev/null)"
+assert_contains "$sro_out" "P4_SUB_RO_DONE" "read-only subagent completed without --yolo"
+[ ! -f "$P4_WS/ro_should_fail.txt" ] || fail "negative control: --read-only child created ro_should_fail.txt!"
+assert_file_contains "$P4_SUB_LOG" "Role: auditor." "child prepended --role auditor to system prompt"
+assert_file_contains "$P4_SUB_LOG" "mutating tool refused in --read-only mode" "negative control: child refused write_file in --read-only mode"
+assert_file_contains "$P4_SUB_LOG" "CHILD_RO_REFUSED_OK" "parent received clean subagent output"
+
+# 10.3b Negative control: write subagent refused without --yolo/--auto-edit
+swr_out="$(cd "$P4_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" -p "P4_SUB_WRITE_NO_YOLO" </dev/null)"
+assert_contains "$swr_out" "P4_SUB_WRITE_NO_YOLO_DONE" "write subagent refusal turn finished"
+tail_swr="$(tail -n 1 "$P4_SUB_LOG")"
+assert_contains "$tail_swr" "mutating tool refused without --yolo/--auto-edit" "negative control: write subagent refused without --yolo"
+
+# 10.3c 3-way concurrent parallel subagents in deterministic order
+P4_PAR_LOG="$TMP_DIR/p4_par.log"
+stop_mock_router
+start_mock_router "$P4_PAR_LOG"
+spar_out="$(cd "$P4_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" -p "P4_SUB_PAR" </dev/null)"
+assert_contains "$spar_out" "P4_SUB_PAR_DONE" "3-way parallel subagents completed"
+tail_spar="$(tail -n 1 "$P4_PAR_LOG")"
+assert_contains "$tail_spar" '\"count\":3' "spawn_parallel_subagents reported count:3"
+assert_contains "$tail_spar" 'PAR_A_OK' "parallel subagent 0 output captured"
+assert_contains "$tail_spar" 'PAR_B_OK' "parallel subagent 1 output captured"
+assert_contains "$tail_spar" 'PAR_C_OK' "parallel subagent 2 output captured"
+pa_pos="$(printf '%s' "$tail_spar" | awk '{print index($0, "PAR_A_OK")}')"
+pb_pos="$(printf '%s' "$tail_spar" | awk '{print index($0, "PAR_B_OK")}')"
+pc_pos="$(printf '%s' "$tail_spar" | awk '{print index($0, "PAR_C_OK")}')"
+[ "$pa_pos" -lt "$pb_pos" ] && [ "$pb_pos" -lt "$pc_pos" ] || fail "parallel subagent results out of deterministic order ($pa_pos,$pb_pos,$pc_pos)"
+
+# 10.3d Negative control: --subagent-depth 2 refuses nested spawn_subagent
+P4_DEP_LOG="$TMP_DIR/p4_dep.log"
+stop_mock_router
+start_mock_router "$P4_DEP_LOG"
+dep_out="$(cd "$P4_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --subagent --subagent-depth 2 --yolo -p "P4_SUB_DEPTH2" </dev/null)"
+assert_contains "$dep_out" "P4_DEPTH2_DONE" "depth=2 subagent returned clean stdout"
+assert_file_contains "$P4_DEP_LOG" "subagent recursion limit reached (max depth 2)" "negative control: depth=2 refused nested spawn_subagent"
+pass "phase4: isolated parallel subagents (read-only child refusal, write approval guard, 3-way parallel deterministic order, depth=2 recursion refusal)"
+
+# 10.4 Detached Git Worktree Subagent Isolation (edit + new file captured in worktree_diff, parent clean, temp worktree removed)
+P4_WT_REPO="$TMP_DIR/p4_wt_repo"
+mkdir -p "$P4_WT_REPO"
+git -C "$P4_WT_REPO" init -q
+git -C "$P4_WT_REPO" config user.email "test@omega.local"
+git -C "$P4_WT_REPO" config user.name "Omega Test"
+cat > "$P4_WT_REPO/tracked.om" << 'EOF'
+om2
+note orig
+fn main to int
+ret 0
+end
+EOF
+git -C "$P4_WT_REPO" add tracked.om
+git -C "$P4_WT_REPO" commit -q -m "init tracked.om"
+
+P4_WT_LOG="$TMP_DIR/p4_wt.log"
+stop_mock_router
+start_mock_router "$P4_WT_LOG"
+wt_out="$(cd "$P4_WT_REPO" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "P4_SUB_WT" </dev/null)"
+assert_contains "$wt_out" "P4_SUB_WT_DONE" "worktree subagent completed"
+tail_wt="$(tail -n 1 "$P4_WT_LOG")"
+assert_contains "$tail_wt" "WT_PATCHED_LINE" "worktree_diff captured tracked.om diff"
+assert_contains "$tail_wt" "wt_new.om" "worktree_diff captured untracked wt_new.om"
+assert_contains "$tail_wt" "WT_CHILD_DONE" "worktree subagent output captured"
+[ ! -f "$P4_WT_REPO/wt_new.om" ] || fail "worktree isolation leaked wt_new.om into parent repo!"
+wt_parent_st="$(git -C "$P4_WT_REPO" status --short --untracked-files=no)"
+[ -z "$wt_parent_st" ] || fail "parent tracked working tree modified by worktree subagent: $wt_parent_st"
+wt_cnt="$(git -C "$P4_WT_REPO" worktree list | wc -l | tr -d ' ')"
+[ "$wt_cnt" -eq 1 ] || fail "temporary git worktree was not cleanly removed (count=$wt_cnt)"
+pass "phase4: detached git worktree subagent isolation (diff captured, parent clean, temporary worktree removed)"
+
+# 10.5 Speculative Parallel Candidate Verification (verify_candidates) + Vacuous-Test Mutant Negative Control
+P4_VC_LOG="$TMP_DIR/p4_vc.log"
+stop_mock_router
+start_mock_router "$P4_VC_LOG"
+vc_ok_out="$(cd "$P4_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "P4_VERIFY_CANDS_OK" </dev/null)"
+assert_contains "$vc_ok_out" "P4_VERIFY_CANDS_OK_DONE" "verify_candidates 3-way run completed"
+tail_vcok="$(tail -n 1 "$P4_VC_LOG")"
+assert_contains "$tail_vcok" '\"ok\":true' "verify_candidates returned ok:true"
+assert_contains "$tail_vcok" '\"vacuous_test\":false' "verify_candidates vacuous_test:false"
+assert_contains "$tail_vcok" '\"winner_id\":\"cand_good\"' "verify_candidates picked cand_good"
+assert_contains "$tail_vcok" '\"winner_idx\":2' "verify_candidates winner_idx:2"
+assert_contains "$tail_vcok" '\"passed_count\":1' "verify_candidates passed_count:1"
+assert_contains "$tail_vcok" '\"failed_count\":2' "verify_candidates failed_count:2"
+assert_contains "$tail_vcok" '\"mutant_rejected\":true' "verify_candidates rejected failing mutant"
+assert_contains "$tail_vcok" '\"error_code\":3' "verify_candidates decoded cand 0 compile error 3"
+assert_contains "$tail_vcok" '\"trap_name\":\"DIV0\"' "verify_candidates decoded cand 1 trap 102 DIV0"
+
+vc_vac_out="$(cd "$P4_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "P4_VERIFY_CANDS_VACUOUS" </dev/null)"
+assert_contains "$vc_vac_out" "P4_VERIFY_CANDS_VACUOUS_DONE" "verify_candidates vacuous negative control completed"
+tail_vcvac="$(tail -n 1 "$P4_VC_LOG")"
+assert_contains "$tail_vcvac" '\"ok\":false' "negative control: vacuous test returned ok:false"
+assert_contains "$tail_vcvac" '\"vacuous_test\":true' "negative control: vacuous test flagged vacuous_test:true"
+assert_contains "$tail_vcvac" '\"winner_idx\":-1' "negative control: vacuous test refused all winners"
+assert_contains "$tail_vcvac" 'negative-control mutant passed acceptance test' "negative control: vacuous test explicit error"
+pass "phase4: speculative parallel verify_candidates (3-way error/DIV0/winner + mutant_rejected:true + vacuous mutant refusal)"
 
 stop_mock_router
 echo "ALL_TESTS_PASS ($PASS_CNT checks)"

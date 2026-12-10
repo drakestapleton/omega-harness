@@ -1358,3 +1358,93 @@ end
 fn os_tasks_cleanup_all to void
   ret
 end
+
+note Phase 4: Clean macOS stub equivalents for chdir, self_exe, direct exec/env helpers
+fn os_chdir path view uchar * plen ulong to long
+  ret long -1
+end
+
+fn os_self_exe outBuf edit uchar * cap ulong to long
+  if eq cap ulong 0
+    ret long -1
+  end
+  al = os_argv ulong 0
+  if le al long 0
+    ret long -1
+  end
+  ua = bitcast ulong al
+  if gt ua cap
+    ua = cap
+  end
+  if gt ua len outBuf
+    ua = len outBuf
+  end
+  for j ulong ua bound 4096
+    put outBuf j get g_arg_buf j
+  end
+  if lt ua len outBuf
+    put outBuf ua uchar 0
+  end
+  ret long ua
+end
+
+fn os_dup2 oldfd long newfd long to long
+  ret long -1
+end
+
+fn os_open_devnull writable bool to long
+  ret long -1
+end
+
+fn os_open_file_rdonly_g to long
+  ret long -1
+end
+
+fn os_open_file_wronly_trunc_g mode int to long
+  ret long -1
+end
+
+fn os_chmod_g mode int to long
+  ret long -1
+end
+
+fn os_unlink_g to long
+  if not os_init
+    ret long -1
+  end
+  plen = get g_path_len ulong 0
+  if or eq plen ulong 0 ge plen OS_PATH_CAP
+    ret long -1
+  end
+  put g_path_buf plen uchar 0
+  pp = bitcast ulong libptr g_path_buf ulong 0 OS_PATH_CAP
+  ret os_s32 os_call1 ulong 29 pp
+end
+
+fn os_build_env_pkt to ulong
+  ret ulong 0
+end
+
+fn os_setpgid_self to void
+  ret
+end
+
+fn os_kill_pg pid long sig ulong to void
+  ret
+end
+
+fn os_pkt_push_slice pos ulong s view uchar * n ulong to ulong
+  ret ulong 0
+end
+
+fn os_pkt_finish cnt ulong to void
+  ret
+end
+
+fn os_env_pkt_append env_len ulong kv view uchar * kvlen ulong to ulong
+  ret env_len
+end
+
+fn os_exec_pkt_with_env pkt_len ulong env_len ulong to void
+  exit int 127
+end

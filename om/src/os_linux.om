@@ -2107,3 +2107,227 @@ fn os_tasks_cleanup_all to void
     end
   end
 end
+
+note Phase 4: chdir, self_exe, direct exec/env packet & fd helpers
+fn os_chdir path view uchar * plen ulong to long
+  if or eq plen ulong 0 ge plen OS_PATH_CAP
+    ret long -1
+  end
+  if gt plen len path
+    ret long -1
+  end
+  for i ulong plen bound 4096
+    c = get path i
+    if eq c uchar 0
+      ret long -1
+    end
+    put g_path_buf i c
+  end
+  put g_path_buf plen uchar 0
+  put g_path_len ulong 0 plen
+  r = chdir g_path_buf ulong 0 plen
+  if lt r long 0
+    ret long -1
+  end
+  ret long 0
+end
+
+fn os_self_exe outBuf edit uchar * cap ulong to long
+  if eq cap ulong 0
+    ret long -1
+  end
+  rn = readlnk t_os_proc_exe ulong 0 len t_os_proc_exe g_path_tmp ulong 0 sub OS_PATH_CAP ulong 1
+  if gt rn long 0
+    un = bitcast ulong rn
+    if gt un cap
+      un = cap
+    end
+    if gt un len outBuf
+      un = len outBuf
+    end
+    for i ulong un bound 4096
+      put outBuf i get g_path_tmp i
+    end
+    if lt un len outBuf
+      put outBuf un uchar 0
+    end
+    ret long un
+  end
+  al = os_argv ulong 0
+  if le al long 0
+    ret long -1
+  end
+  ua = bitcast ulong al
+  if gt ua cap
+    ua = cap
+  end
+  if gt ua len outBuf
+    ua = len outBuf
+  end
+  for j ulong ua bound 4096
+    put outBuf j get g_arg_buf j
+  end
+  if lt ua len outBuf
+    put outBuf ua uchar 0
+  end
+  ret long ua
+end
+
+fn os_dup2 oldfd long newfd long to long
+  if or lt oldfd long 0 gt oldfd long 2147483647
+    ret long -1
+  end
+  if or lt newfd long 0 gt newfd long 2147483647
+    ret long -1
+  end
+  if eq oldfd newfd
+    ret long 0
+  end
+  r = dupfd int oldfd int newfd int 0
+  if lt r long 0
+    ret long -1
+  end
+  ret long 0
+end
+
+fn os_open_devnull writable bool to long
+  if writable
+    ret fopen t_os_devnull ulong 0 len t_os_devnull LINUX_O_WRONLY int 0
+  end
+  ret fopen t_os_devnull ulong 0 len t_os_devnull LINUX_O_RDONLY int 0
+end
+
+fn os_open_file_rdonly_g to long
+  plen = get g_path_len ulong 0
+  if or eq plen ulong 0 ge plen OS_PATH_CAP
+    ret long -1
+  end
+  if os_path_has_nul plen
+    ret long -1
+  end
+  ret fopen g_path_buf ulong 0 plen LINUX_O_RDONLY int 0
+end
+
+fn os_open_file_wronly_trunc_g mode int to long
+  plen = get g_path_len ulong 0
+  if or eq plen ulong 0 ge plen OS_PATH_CAP
+    ret long -1
+  end
+  if os_path_has_nul plen
+    ret long -1
+  end
+  oflags = or LINUX_O_WRONLY or LINUX_O_CREAT LINUX_O_TRUNC
+  ret fopen g_path_buf ulong 0 plen oflags mode
+end
+
+fn os_chmod_g mode int to long
+  plen = get g_path_len ulong 0
+  if or eq plen ulong 0 ge plen OS_PATH_CAP
+    ret long -1
+  end
+  if os_path_has_nul plen
+    ret long -1
+  end
+  r = chmod g_path_buf ulong 0 plen mode
+  if lt r long 0
+    ret long -1
+  end
+  ret long 0
+end
+
+fn os_unlink_g to long
+  plen = get g_path_len ulong 0
+  if or eq plen ulong 0 ge plen OS_PATH_CAP
+    ret long -1
+  end
+  if os_path_has_nul plen
+    ret long -1
+  end
+  r = unlink g_path_buf ulong 0 plen
+  if lt r long 0
+    ret long -1
+  end
+  ret long 0
+end
+
+fn os_setpgid_self to void
+  r = setpgid int 0 int 0
+end
+
+fn os_kill_pg pid long sig ulong to void
+  if or le pid long 0 gt pid long 2147483647
+    ret
+  end
+  if gt sig ulong 64
+    ret
+  end
+  k1 = killpid neg int pid int sig
+  k2 = killpid int pid int sig
+end
+
+fn os_pkt_push_slice pos ulong s view uchar * n ulong to ulong
+  if or lt pos ulong 2 gt n len s
+    ret ulong 0
+  end
+  if gt add pos add ulong 2 n ulong 65536
+    ret ulong 0
+  end
+  for k ulong n bound 65536
+    if eq get s k uchar 0
+      ret ulong 0
+    end
+  end
+  put g_os_exec_pkt pos uchar and n ulong 255
+  put g_os_exec_pkt add pos ulong 1 uchar and shr n ulong 8 ulong 255
+  p = add pos ulong 2
+  for i ulong n bound 65536
+    put g_os_exec_pkt p get s i
+    p = add p ulong 1
+  end
+  ret p
+end
+
+fn os_pkt_finish cnt ulong to void
+  put g_os_exec_pkt ulong 0 uchar and cnt ulong 255
+  put g_os_exec_pkt ulong 1 uchar and shr cnt ulong 8 ulong 255
+end
+
+fn os_env_pkt_append env_len ulong kv view uchar * kvlen ulong to ulong
+  if or eq kvlen ulong 0 gt kvlen len kv
+    ret env_len
+  end
+  for k ulong kvlen bound 4096
+    if eq get kv k uchar 0
+      ret env_len
+    end
+  end
+  cnt = ulong 0
+  pos = ulong 2
+  if ge env_len ulong 2
+    cnt = os_u16_le g_os_env_pkt ulong 0
+    pos = env_len
+  end
+  if gt add pos add ulong 2 kvlen ulong 4096
+    ret env_len
+  end
+  put g_os_env_pkt pos uchar and kvlen ulong 255
+  put g_os_env_pkt add pos ulong 1 uchar and shr kvlen ulong 8 ulong 255
+  p = add pos ulong 2
+  for i ulong kvlen bound 4096
+    put g_os_env_pkt p get kv i
+    p = add p ulong 1
+  end
+  cnt = add cnt ulong 1
+  put g_os_env_pkt ulong 0 uchar and cnt ulong 255
+  put g_os_env_pkt ulong 1 uchar and shr cnt ulong 8 ulong 255
+  ret p
+end
+
+fn os_exec_pkt_with_env pkt_len ulong env_len ulong to void
+  if gt env_len ulong 0
+    rx = execenv g_os_exec_pkt ulong 0 pkt_len g_os_env_pkt ulong 0 env_len
+  else
+    rx2 = execprog g_os_exec_pkt ulong 0 pkt_len
+  end
+  exit int 127
+end
