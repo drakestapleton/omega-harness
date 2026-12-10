@@ -34,7 +34,17 @@ fn pr_resolve_insp_bin to ulong
     put g_work_path2_len ulong 0 n
     ret n
   end
-  ret pr_resolve_home_rel t_bin_insp_rel
+  pl = t_set_work2_home_rel t_bin_insp_rel
+  if t_work2_is_reg pl
+    ret pl
+  end
+  bn = len t_bin_insp_bare
+  for k ulong bn bound 32
+    put g_work_path2 k get t_bin_insp_bare k
+  end
+  put g_work_path2 bn uchar 0
+  put g_work_path2_len ulong 0 bn
+  ret bn
 end
 
 fn pr_cmd_append_home_rel rel view uchar * to void
@@ -752,18 +762,103 @@ fn pr_append_spark_lake_cmd z ulong to void
   pr_append_spark_lake_tail ulong 0
 end
 
-fn pr_cmd_append_lean z ulong to void
+fn pr_resolve_lean_bin to ulong
+  el = os_getenv t_env_lean_bin
+  if gt el long 0
+    n = bitcast ulong el
+    if ge n OS_PATH_CAP
+      n = sub OS_PATH_CAP ulong 1
+    end
+    for i ulong n bound 4096
+      put g_work_path2 i get g_env_buf i
+    end
+    put g_work_path2 n uchar 0
+    put g_work_path2_len ulong 0 n
+    ret n
+  end
   l1 = t_set_work2_home_rel t_bin_lean_rel
   if t_work2_is_reg l1
-    pr_cmd_append_home_rel t_bin_lean_rel
-    ret
+    ret l1
   end
   l2 = t_set_work2_home_rel t_bin_lean_elan_rel
   if t_work2_is_reg l2
-    pr_cmd_append_home_rel t_bin_lean_elan_rel
-    ret
+    ret l2
   end
-  t_cmd_text t_bin_lean_bare
+  bn = len t_bin_lean_bare
+  for k ulong bn bound 16
+    put g_work_path2 k get t_bin_lean_bare k
+  end
+  put g_work_path2 bn uchar 0
+  put g_work_path2_len ulong 0 bn
+  ret bn
+end
+
+fn pr_cmd_append_lean z ulong to void
+  ln = pr_resolve_lean_bin
+  t_cmd_byte uchar 39
+  for i ulong ln bound 4096
+    c = get g_work_path2 i
+    if eq c uchar 39
+      t_cmd_byte uchar 39
+      t_cmd_byte uchar 92
+      t_cmd_byte uchar 39
+      t_cmd_byte uchar 39
+    else
+      t_cmd_byte c
+    end
+  end
+  t_cmd_byte uchar 39
+end
+
+fn pr_append_auto_gate_lean_current_path to void
+  pn = get g_path_len ulong 0
+  for i ulong pn bound 4096
+    put g_oml_src_path i get g_path_buf i
+  end
+  put g_oml_src_path pn uchar 0
+  put g_oml_src_len ulong 0 pn
+  fl = os_read_file_g
+  flen = ulong 0
+  if gt fl long 0
+    flen = bitcast ulong fl
+  end
+  blocked = gk_lean_static_scan_g flen
+  static_ok = eq blocked ulong 0
+  oml_path_set_from_oml_src
+  t_cmd_reset ulong 0
+  pr_cmd_append_lean ulong 0
+  t_cmd_text t_lean_warn_err
+  t_cmd_sh_quote_path ulong 0
+  pr_append_2to1 ulong 0
+  ex = long -1
+  if t_cmd_overflowed
+    put g_shell_len ulong 0 ulong 0
+  else
+    sn = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 30000
+    ex = get g_shell_exit ulong 0
+  end
+  lean_ok = eq ex long 0
+  okv = and static_ok lean_ok
+  t_res_text t_j_agate
+  t_res_text t_j_kind_lean
+  t_res_bool okv
+  t_res_text t_j_stat_ok
+  t_res_bool static_ok
+  t_res_text t_j_btok
+  tlen = get g_gk_tok_len ulong 0
+  for j ulong tlen bound 64
+    t_res_json_byte get g_gk_tok j
+  end
+  t_res_byte uchar 34
+  t_res_text t_j_lean_ok
+  t_res_bool lean_ok
+  t_res_text t_j_exit
+  t_res_long ex
+  t_res_text t_j_out
+  t_res_json_shell ulong 4096
+  t_res_byte uchar 34
+  t_res_byte uchar 125
+  oml_path_set_from_oml_src
 end
 
 fn pr_build_lean_cmd use_spark bool to void

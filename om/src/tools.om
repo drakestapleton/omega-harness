@@ -140,6 +140,9 @@ fn t_norm_is_exact nm view uchar 128 nlen ulong to bool
   if or t_eq_slice nm nlen t_tn_sub len t_tn_sub or t_eq_slice nm nlen t_tn_psub len t_tn_psub t_eq_slice nm nlen t_tn_vcand len t_tn_vcand
     ret true
   end
+  if t_eq_slice nm nlen t_tn_rlint len t_tn_rlint
+    ret true
+  end
   ret or t_eq_slice nm nlen t_tn_pgate len t_tn_pgate t_eq_slice nm nlen t_tn_ppub len t_tn_ppub
 end
 
@@ -182,6 +185,9 @@ fn t_norm_near_p2 nm edit uchar 128 nlen ulong to ulong
   end
   if t_near_tool_name nm nlen t_tn_vcand
     ret t_copy_canon nm t_tn_vcand
+  end
+  if t_near_tool_name nm nlen t_tn_rlint
+    ret t_copy_canon nm t_tn_rlint
   end
   ret nlen
 end
@@ -1467,13 +1473,13 @@ fn tool_write_file raw view uchar * rlen ulong to bool
     ret t_res_set_err t_msg_bad_path
   end
   if ne get g_cfg_omega_verify ulong 0 ulong 0
-    if oml_path_is_om
+    if or oml_path_is_om or gk_path_is_lean_g gk_path_is_receipt_g
       t_res_reset ulong 1
       t_res_text t_j_ok_open
       t_res_bool true
       t_res_text t_j_bytes
       t_res_ulong cn
-      oml_append_auto_compile_current_path
+      t_append_inline_auto_gate_current_path
       t_res_text t_j_end_obj
       ret true
     end
@@ -1686,9 +1692,7 @@ fn t_edit_commit_out out_n ulong applied ulong to bool
   t_res_text t_j_bytes
   t_res_ulong out_n
   if ne get g_cfg_omega_verify ulong 0 ulong 0
-    if oml_path_is_om
-      oml_append_auto_compile_current_path
-    end
+    t_append_inline_auto_gate_current_path
   end
   t_res_text t_j_end_obj
   ret true
@@ -3436,6 +3440,306 @@ fn t_build_omc_full_cmd has_target bool omc_len ulong run_after bool to ulong
   ret get g_cmd_len ulong 0
 end
 
+fn t_rlint_work2_has_slash wlen ulong to bool
+  for i ulong wlen bound 4096
+    if eq get g_work_path2 i uchar 47
+      ret true
+    end
+  end
+  ret false
+end
+
+fn t_find_rlint_bin is_bare_out edit ulong 1 to ulong
+  put is_bare_out ulong 0 ulong 0
+  el = os_getenv t_env_rlint
+  if gt el long 0
+    n = bitcast ulong el
+    if ge n OS_PATH_CAP
+      n = sub OS_PATH_CAP ulong 1
+    end
+    for i ulong n bound 4096
+      put g_work_path2 i get g_env_buf i
+    end
+    put g_work_path2 n uchar 0
+    put g_work_path2_len ulong 0 n
+    if t_rlint_work2_has_slash n
+      if t_work2_is_reg n
+        ret n
+      end
+      ret ulong 0
+    end
+    put is_bare_out ulong 0 ulong 1
+    ret n
+  end
+  pl = t_set_work2_home_rel t_bin_rlint_rel
+  if t_work2_is_reg pl
+    ret pl
+  end
+  bn = len t_bin_rlint_bare
+  for k ulong bn bound 32
+    put g_work_path2 k get t_bin_rlint_bare k
+  end
+  put g_work_path2 bn uchar 0
+  put g_work_path2_len ulong 0 bn
+  put is_bare_out ulong 0 ulong 1
+  ret bn
+end
+
+fn t_rlint_shell_match_at pos ulong slen ulong pat view uchar * to bool
+  pn = len pat
+  if gt add pos pn slen
+    ret false
+  end
+  for i ulong pn bound 16
+    if ne get g_shell_buf add pos i get pat i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn t_rlint_extract_ext_codes slen ulong to ulong
+  tok = new uchar 64 0
+  added = ulong 0
+  kl = len t_rl_k_code
+  p = ulong 0
+  while lt p slen bound 65536
+    if t_rlint_shell_match_at p slen t_rl_k_code
+      q = add p kl
+      while lt q slen bound 16
+        c = get g_shell_buf q
+        if or eq c uchar 32 or eq c uchar 9 eq c uchar 58
+          q = add q ulong 1
+        else
+          break
+        end
+      end
+      if lt q slen
+        if eq get g_shell_buf q uchar 34
+          q = add q ulong 1
+          tl = ulong 0
+          while lt q slen bound 64
+            ch = get g_shell_buf q
+            if eq ch uchar 34
+              break
+            end
+            if lt tl ulong 63
+              put tok tl ch
+              tl = add tl ulong 1
+            end
+            q = add q ulong 1
+          end
+          if gt tl ulong 0
+            if gk_find_push_slice tok tl
+              added = add added ulong 1
+            end
+          end
+        end
+      end
+      p = q
+    else
+      p = add p ulong 1
+    end
+  end
+  ret added
+end
+
+fn t_rlint_append_shell_out slen ulong to void
+  lim = slen
+  if gt lim ulong 2048
+    lim = ulong 2048
+  end
+  for i ulong lim bound 2048
+    gk_out_byte get g_shell_buf i
+  end
+end
+
+fn t_rlint_run_ext ext_used_out edit ulong 1 ext_rc_out edit long 1 to void
+  is_bare = new ulong 1 0
+  bin_cp = new uchar 4096 0
+  put ext_used_out ulong 0 ulong 0
+  put ext_rc_out ulong 0 long 0
+  blen = t_find_rlint_bin is_bare
+  if eq blen ulong 0
+    ret
+  end
+  for i ulong blen bound 4096
+    put bin_cp i get g_work_path2 i
+  end
+  t_cmd_reset ulong 0
+  bare = ne get is_bare ulong 0 ulong 0
+  if bare
+    t_cmd_text t_sh_cmdv_pre
+    t_cmd_sh_quote bin_cp blen
+    t_cmd_text t_sh_cmdv_mid
+  end
+  t_cmd_sh_quote bin_cp blen
+  t_cmd_text t_rlint_chk_args
+  t_cmd_sh_quote_path ulong 0
+  t_cmd_byte uchar 32
+  t_cmd_byte uchar 50
+  t_cmd_byte uchar 62
+  t_cmd_byte uchar 38
+  t_cmd_byte uchar 49
+  if bare
+    t_cmd_text t_sh_cmdv_end
+  end
+  if t_cmd_overflowed
+    ret
+  end
+  sn = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 15000
+  ex = get g_shell_exit ulong 0
+  if eq ex long 127
+    ret
+  end
+  put ext_used_out ulong 0 ulong 1
+  put ext_rc_out ulong 0 ex
+  if ne ex long 0
+    slen = get g_shell_len ulong 0
+    added = t_rlint_extract_ext_codes slen
+    fcnt = get g_gk_find_cnt ulong 0
+    if and eq added ulong 0 eq fcnt ulong 0
+      gk_find_push t_gk_c_ext_fail t_gk_m_ext_fail
+    end
+    t_rlint_append_shell_out slen
+  end
+end
+
+fn t_rlint_exec_current_path ext_used_out edit ulong 1 ext_rc_out edit long 1 to bool
+  pn = get g_path_len ulong 0
+  for i ulong pn bound 4096
+    put g_oml_src_path i get g_path_buf i
+  end
+  put g_oml_src_path pn uchar 0
+  put g_oml_src_len ulong 0 pn
+  fl = os_read_file_g
+  flen = ulong 0
+  if gt fl long 0
+    flen = bitcast ulong fl
+  end
+  bcnt = gk_lint_receipt_g flen
+  oml_path_set_from_oml_src
+  t_rlint_run_ext ext_used_out ext_rc_out
+  oml_path_set_from_oml_src
+  fcnt = get g_gk_find_cnt ulong 0
+  eused = get ext_used_out ulong 0
+  erc = get ext_rc_out ulong 0
+  if ne fcnt ulong 0
+    ret false
+  end
+  if and ne eused ulong 0 ne erc long 0
+    ret false
+  end
+  ret true
+end
+
+fn t_res_emit_gk_findings to void
+  t_res_text t_j_finds
+  cnt = get g_gk_find_cnt ulong 0
+  for i ulong cnt bound 32
+    if gt i ulong 0
+      t_res_byte uchar 44
+    end
+    t_res_byte uchar 34
+    off = get g_gk_find_off i
+    fl = get g_gk_find_slen i
+    for j ulong fl bound 128
+      t_res_json_byte get g_gk_find_buf add off j
+    end
+    t_res_byte uchar 34
+  end
+  t_res_byte uchar 93
+end
+
+fn t_res_emit_gk_output max_n ulong to void
+  t_res_text t_j_out
+  ol = get g_gk_out_len ulong 0
+  if gt ol max_n
+    ol = max_n
+  end
+  for i ulong ol bound 4096
+    t_res_json_byte get g_gk_out i
+  end
+  t_res_byte uchar 34
+end
+
+fn t_append_auto_gate_receipt_current_path to void
+  ext_used = new ulong 1 0
+  ext_rc = new long 1 0
+  okv = t_rlint_exec_current_path ext_used ext_rc
+  t_res_text t_j_agate
+  t_res_text t_j_kind_rcpt
+  t_res_bool okv
+  t_res_emit_gk_findings
+  t_res_emit_gk_output ulong 4096
+  t_res_byte uchar 125
+end
+
+fn t_append_inline_auto_gate_current_path to void
+  if oml_path_is_om
+    oml_append_auto_compile_current_path
+    ret
+  end
+  if gk_path_is_lean_g
+    pr_append_auto_gate_lean_current_path
+    ret
+  end
+  if gk_path_is_receipt_g
+    t_append_auto_gate_receipt_current_path
+  end
+end
+
+fn tool_lint_receipt raw view uchar * rlen ulong to bool
+  ext_used = new ulong 1 0
+  ext_rc = new long 1 0
+  if not tool_resolve_path raw rlen
+    ret false
+  end
+  if ne os_stat_kind_g STAT_KIND_REG
+    ret t_res_set_err t_msg_not_found
+  end
+  okv = t_rlint_exec_current_path ext_used ext_rc
+  if okv
+    t_res_reset ulong 1
+  else
+    t_res_reset ulong 0
+  end
+  t_res_text t_j_ok_open
+  t_res_bool okv
+  t_res_text t_j_path_f
+  pn = get g_path_len ulong 0
+  for i ulong pn bound 4096
+    t_res_json_byte get g_path_buf i
+  end
+  t_res_byte uchar 34
+  t_res_emit_gk_findings
+  t_res_text t_j_fnd_cnt
+  t_res_ulong get g_gk_find_cnt ulong 0
+  t_res_text t_j_ext_used
+  t_res_bool ne get ext_used ulong 0 ulong 0
+  t_res_text t_j_ext_rc
+  t_res_long get ext_rc ulong 0
+  t_res_emit_gk_output ulong 4096
+  t_res_text t_j_end_obj
+  ret okv
+end
+
+fn t_dispatch_lint_receipt lim ulong to bool
+  p_cp = new uchar 4096 0
+  pp = json_find_key ulong 0 lim t_ak_path
+  if lt pp long 0
+    ret t_res_set_err t_msg_missing_arg
+  end
+  if le json_extract_str bitcast ulong pp lim long 0
+    ret t_res_set_err t_msg_bad_path
+  end
+  pn = t_copy_json_val_to_wpath2
+  for i ulong pn bound 4096
+    put p_cp i get g_work_path2 i
+  end
+  ret tool_lint_receipt p_cp pn
+end
+
 fn tool_omc_compile raw view uchar * rlen ulong run_after bool to bool
   ret oml_tool_omc_compile raw rlen run_after
 end
@@ -3911,6 +4215,10 @@ fn t_dispatch_core_p2 name view uchar * nlen ulong lim ulong to long
   end
   if t_eq_slice name nlen t_tn_vcand len t_tn_vcand
     okv = tool_verify_candidates lim
+    ret long 1
+  end
+  if t_eq_slice name nlen t_tn_rlint len t_tn_rlint
+    okv = t_dispatch_lint_receipt lim
     ret long 1
   end
   ret long 0

@@ -1399,6 +1399,7 @@ fn c_tools_append_code comma bool to bool
   c = c_tools_put_item t_tool_s_sub c
   c = c_tools_put_item t_tool_s_psub c
   c = c_tools_put_item t_tool_s_vcand c
+  c = c_tools_put_item t_tool_s_rlint c
   ret c
 end
 
@@ -2272,6 +2273,9 @@ fn c_tc_is_readonly name view uchar * nlen ulong args view uchar * alen ulong to
     ret true
   end
   if or t_eq_slice name nlen t_tn_scan len t_tn_scan t_eq_slice name nlen t_tn_vcap len t_tn_vcap
+    ret true
+  end
+  if t_eq_slice name nlen t_tn_rlint len t_tn_rlint
     ret true
   end
   if or t_eq_slice name nlen t_tn_lean len t_tn_lean t_eq_slice name nlen t_tn_pgate len t_tn_pgate

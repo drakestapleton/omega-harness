@@ -1093,5 +1093,89 @@ tail_r2mwt="$(tail -n 1 "$R2_META_LOG")"
 assert_contains "$tail_r2mwt" "refused: unsafe git filter config key" "R2-F1c: worktree subagent returned explicit fail-closed refusal"
 pass "regression(R2-F1c): negative control [filter \"bad;id\"] fails closed with explicit refusal across git tools and worktree subagent"
 
+# ---------------------------------------------------------------------------
+# 13. Upgrade #1: Inline Mechanical Gatekeepers (.om, .lean, receipt, lint_receipt)
+# ---------------------------------------------------------------------------
+echo "=== 13. Upgrade #1 Inline Mechanical Gatekeepers E2E & Negative Controls ==="
+U1_WS="$TMP_DIR/u1_gate_ws"
+mkdir -p "$U1_WS"
+
+# 13.1 .om inline auto_compile + auto_inspector + auto_gate (omc rc=0 BUT inspector blocks decl_after_fn & unbounded_while; edit fixes -> ok:true)
+U1_OM_LOG="$TMP_DIR/u1_om.log"
+stop_mock_router
+start_mock_router "$U1_OM_LOG"
+u1_om_out="$(cd "$U1_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo --omega-verify -p "U1_OM_GATE" </dev/null)"
+assert_contains "$u1_om_out" "U1_OM_GATE_DONE" "U1 .om inline gate turn completed"
+tail_u1om="$(tail -n 1 "$U1_OM_LOG")"
+assert_contains "$tail_u1om" '\"auto_inspector\":{\"ok\":false,\"exit_code\":5' "negative control: .om decl_after_fn (omc=0) blocked by omega-inspector rc=5"
+assert_contains "$tail_u1om" '\"auto_gate\":{\"kind\":\"om\",\"ok\":false,\"compile_ok\":true,\"inspector_ok\":false,\"compile_exit\":0,\"inspector_exit\":5}' "negative control: unified auto_gate reports compile_ok:true inspector_ok:false ok:false"
+assert_contains "$tail_u1om" '\\\"unbounded_while\\\":1' "negative control: .om unbounded_while detected in inspector output"
+assert_contains "$tail_u1om" '\"auto_gate\":{\"kind\":\"om\",\"ok\":false,\"compile_ok\":true,\"inspector_ok\":false,\"compile_exit\":0,\"inspector_exit\":0}' "negative control: .om unbounded_while fails auto_gate even when inspector exits 0"
+assert_contains "$tail_u1om" '\"auto_gate\":{\"kind\":\"om\",\"ok\":true,\"compile_ok\":true,\"inspector_ok\":true,\"compile_exit\":0,\"inspector_exit\":0}' "positive control: fixed .om passes both omc and omega-inspector --strict"
+pass "upgrade1(om): inline omc + omega-inspector --strict auto_gate catches decl_after_fn & unbounded_while and passes clean .om"
+
+# 13.2 .lean inline comment-aware static scan + lean -DwarningAsError=true (write_file + edit_file) + --omega-only refusal
+U1_LEAN_LOG="$TMP_DIR/u1_lean.log"
+stop_mock_router
+start_mock_router "$U1_LEAN_LOG"
+u1_lean_out="$(cd "$U1_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo --omega-verify -p "U1_LEAN_GATE" </dev/null)"
+assert_contains "$u1_lean_out" "U1_LEAN_GATE_DONE" "U1 .lean inline gate turn completed"
+tail_u1lean="$(tail -n 1 "$U1_LEAN_LOG")"
+assert_contains "$tail_u1lean" '\"auto_gate\":{\"kind\":\"lean\",\"ok\":false,\"static_ok\":false,\"blocked_token\":\"admit\"' "negative control: .lean admit blocked by static scan"
+assert_contains "$tail_u1lean" '\"auto_gate\":{\"kind\":\"lean\",\"ok\":false,\"static_ok\":false,\"blocked_token\":\"native_decide\"' "negative control: .lean native_decide blocked by static scan"
+assert_contains "$tail_u1lean" '\"auto_gate\":{\"kind\":\"lean\",\"ok\":false,\"static_ok\":true,\"blocked_token\":\"\",\"lean_ok\":false,\"exit_code\":1' "negative control: .lean unused variable warning blocked by lean -DwarningAsError=true"
+assert_contains "$tail_u1lean" '\"auto_gate\":{\"kind\":\"lean\",\"ok\":true,\"static_ok\":true,\"blocked_token\":\"\",\"lean_ok\":true,\"exit_code\":0' "positive control: clean .lean with commented sorry/admit passes static scan + lean -DwarningAsError=true"
+# Negative control: --omega-only still refuses .lean writes!
+U1_LO_WS="$TMP_DIR/u1_lean_only_ws"
+mkdir -p "$U1_LO_WS"
+U1_LO_LOG="$TMP_DIR/u1_lean_only.log"
+stop_mock_router
+start_mock_router "$U1_LO_LOG"
+u1_lo_out="$(cd "$U1_LO_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo --omega-only -p "U1_LEAN_GATE" </dev/null)"
+assert_contains "$u1_lo_out" "U1_LEAN_GATE_DONE" "U1 --omega-only .lean refusal turn completed"
+[ ! -f "$U1_LO_WS/good_thm.lean" ] || fail "negative control: --omega-only allowed creating good_thm.lean!"
+tail_u1lo="$(tail -n 1 "$U1_LO_LOG")"
+assert_contains "$tail_u1lo" '--omega-only mode restricts write_file/edit_file strictly to .om files and NOTES.md' "negative control: --omega-only refused .lean file write"
+pass "upgrade1(lean): inline comment-aware static scan + lean -DwarningAsError=true auto_gate (admit, native_decide, warning, clean+edit, --omega-only refusal)"
+
+# 13.3 Receipt inline auto_gate (write_file + edit_file) + standalone parallel read-only lint_receipt (with & without external binary)
+U1_RCPT_LOG="$TMP_DIR/u1_rcpt.log"
+stop_mock_router
+start_mock_router "$U1_RCPT_LOG"
+u1_rcpt_out="$(cd "$U1_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo --omega-verify -p "U1_RECEIPT_GATE" </dev/null)"
+assert_contains "$u1_rcpt_out" "U1_RECEIPT_GATE_DONE" "U1 receipt inline gate turn completed"
+tail_u1rcpt="$(tail -n 1 "$U1_RCPT_LOG")"
+assert_contains "$tail_u1rcpt" '\"auto_gate\":{\"kind\":\"receipt\",\"ok\":false,\"findings\":[' "negative control: RECEIPT_bad.md rejected by inline receipt auto_gate"
+assert_contains "$tail_u1rcpt" 'GPU_XID_NONZERO' "negative control: RECEIPT_bad.md flagged GPU_XID_NONZERO"
+assert_contains "$tail_u1rcpt" 'GPU_MICROKERNEL_CONFLATION' "negative control: RECEIPT_bad.md flagged GPU_MICROKERNEL_CONFLATION"
+assert_contains "$tail_u1rcpt" 'GPU_VFIO_NVIDIA_MODS_NONZERO' "negative control: RECEIPT_bad.md flagged GPU_VFIO_NVIDIA_MODS_NONZERO"
+assert_contains "$tail_u1rcpt" 'FHE_WEAK_PARAMS_NO_PROTOTYPE_TAG' "negative control: RECEIPT_bad.md flagged FHE_WEAK_PARAMS_NO_PROTOTYPE_TAG"
+assert_contains "$tail_u1rcpt" 'STARK_SOUNDNESS_BELOW_100_BITS' "negative control: RECEIPT_bad.md flagged STARK_SOUNDNESS_BELOW_100_BITS"
+assert_contains "$tail_u1rcpt" '\"auto_gate\":{\"kind\":\"receipt\",\"ok\":true,\"findings\":[]' "positive control: RECEIPT_good.md passed inline receipt auto_gate"
+
+# Standalone parallel read-only lint_receipt WITHOUT --yolo (using --read-only --sandbox)
+U1_RO_LOG="$TMP_DIR/u1_ro.log"
+stop_mock_router
+start_mock_router "$U1_RO_LOG"
+u1_ro_out="$(cd "$U1_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --read-only --sandbox -p "U1_LINT_RO" </dev/null)"
+assert_contains "$u1_ro_out" "U1_LINT_RO_DONE" "U1 standalone read-only parallel lint_receipt completed"
+tail_u1ro="$(tail -n 1 "$U1_RO_LOG")"
+assert_contains "$tail_u1ro" '\"ok\":false,' "standalone lint_receipt rejected RECEIPT_bad.md"
+assert_contains "$tail_u1ro" '\"ok\":true,' "standalone lint_receipt accepted RECEIPT_good.md"
+assert_contains "$tail_u1ro" 'GPU_XID_NONZERO' "standalone lint_receipt reported GPU_XID_NONZERO"
+
+# Zero-external-dep pure-OM fallback verification (OMEGA_RECEIPT_LINT=/nonexistent)
+U1_PURE_LOG="$TMP_DIR/u1_pure.log"
+stop_mock_router
+start_mock_router "$U1_PURE_LOG"
+u1_pure_out="$(cd "$U1_WS" && OMEGA_RECEIPT_LINT=/nonexistent "$Q36_BIN" --no-tunnel --url "$BASE_URL" --read-only --sandbox -p "U1_LINT_RO" </dev/null)"
+assert_contains "$u1_pure_out" "U1_LINT_RO_DONE" "U1 pure-OM offline lint_receipt completed"
+tail_u1pure="$(tail -n 1 "$U1_PURE_LOG")"
+assert_contains "$tail_u1pure" '\"external_used\":false' "pure-OM fallback confirmed external_used:false"
+assert_contains "$tail_u1pure" 'GPU_XID_NONZERO' "pure-OM offline linter enforced GPU_XID_NONZERO without external binary"
+assert_contains "$tail_u1pure" 'FHE_WEAK_PARAMS_NO_PROTOTYPE_TAG' "pure-OM offline linter enforced FHE rule without external binary"
+assert_contains "$tail_u1pure" 'STARK_SOUNDNESS_BELOW_100_BITS' "pure-OM offline linter enforced STARK rule without external binary"
+pass "upgrade1(receipt): inline receipt auto_gate (write+edit) + parallel read-only lint_receipt + zero-dep pure-OM 4-domain enforcement"
+
 stop_mock_router
 echo "ALL_TESTS_PASS ($PASS_CNT checks)"

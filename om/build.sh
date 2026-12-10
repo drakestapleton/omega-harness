@@ -202,6 +202,7 @@ build_unit_tests() {
     "$OS_SRC" \
     "$SRC_DIR/json.om" \
     "$SRC_DIR/http.om" \
+    "$SRC_DIR/gatekeepers.om" \
     "$TEST_DIR/unit_tests.om"
 }
 
@@ -225,6 +226,7 @@ build_q36_chat() {
     "$SRC_DIR/omega_loop.om" \
     "$SRC_DIR/subagent.om" \
     "$SRC_DIR/principia.om" \
+    "$SRC_DIR/gatekeepers.om" \
     "$SRC_DIR/parallel.om" \
     "$SRC_DIR/context.om" \
     "$SRC_DIR/cli.om"
@@ -412,7 +414,7 @@ case "$MODE" in
     ;;
   all)
     built=0
-    if have_files "$SRC_DIR/defs.om" "$OS_SRC" "$SRC_DIR/json.om" "$SRC_DIR/http.om" "$TEST_DIR/unit_tests.om"; then
+    if have_files "$SRC_DIR/defs.om" "$OS_SRC" "$SRC_DIR/json.om" "$SRC_DIR/http.om" "$SRC_DIR/gatekeepers.om" "$TEST_DIR/unit_tests.om"; then
       build_unit_tests
       built=$((built + 1))
     fi
@@ -420,7 +422,7 @@ case "$MODE" in
       build_mock_router
       built=$((built + 1))
     fi
-    if have_files "$SRC_DIR/defs.om" "$SRC_DIR/cli_defs.om" "$OS_SRC" "$SRC_DIR/json.om" "$SRC_DIR/http.om" "$SRC_DIR/tools.om" "$SRC_DIR/omega_loop.om" "$SRC_DIR/subagent.om" "$SRC_DIR/principia.om" "$SRC_DIR/parallel.om" "$SRC_DIR/context.om" "$SRC_DIR/cli.om"; then
+    if have_files "$SRC_DIR/defs.om" "$SRC_DIR/cli_defs.om" "$OS_SRC" "$SRC_DIR/json.om" "$SRC_DIR/http.om" "$SRC_DIR/tools.om" "$SRC_DIR/omega_loop.om" "$SRC_DIR/subagent.om" "$SRC_DIR/principia.om" "$SRC_DIR/gatekeepers.om" "$SRC_DIR/parallel.om" "$SRC_DIR/context.om" "$SRC_DIR/cli.om"; then
       build_q36_chat
       built=$((built + 1))
     fi

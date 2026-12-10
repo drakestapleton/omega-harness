@@ -341,6 +341,20 @@ text t_mr_s_regwtb_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"
 text t_mr_j_regwtbc_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_rwtbc0\",\"type\":\"function\",\"function\":{\"name\":\"run_shell\",\"arguments\":\"{\\\"command\\\":\\\"seq -f BIG_WT_LINE_%05.0f_0123456789ABCDEF 1 700 > big_wt.txt && echo WT_BIG_EOF_SENTINEL_9999 >> big_wt.txt\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
 text t_mr_j_regwtbc_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"WT_BIG_CHILD_DONE\"},\"finish_reason\":\"stop\"}]}"
 
+note Upgrade 1 inline mechanical gatekeeper test triggers (.om, .lean, receipt, lint_receipt)
+text t_mr_mk_u1om "U1_OM_GATE"
+text t_mr_mk_u1lean "U1_LEAN_GATE"
+text t_mr_mk_u1rcpt "U1_RECEIPT_GATE"
+text t_mr_mk_u1ro "U1_LINT_RO"
+text t_mr_j_u1om_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_u1o0\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"haz_daf.om\\\",\\\"content\\\":\\\"om2\\\\nfn main to int\\\\nret 0\\\\nend\\\\nconst X int 1\\\\n\\\"}\"}},{\"index\":1,\"id\":\"call_u1o1\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"haz_unb.om\\\",\\\"content\\\":\\\"om2\\\\nfn main to int\\\\nx = int 0\\\\nwhile lt x 5\\\\nx = add x 1\\\\nend\\\\nret x\\\\nend\\\\n\\\"}\"}},{\"index\":2,\"id\":\"call_u1o2\",\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"path\\\":\\\"haz_unb.om\\\",\\\"target\\\":\\\"while lt x 5\\\",\\\"replacement\\\":\\\"while lt x 5 bound 16\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_u1om_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"U1_OM_GATE_DONE\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_j_u1lean_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_u1l0\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"bad_admit.lean\\\",\\\"content\\\":\\\"theorem t : True := by admit\\\\n\\\"}\"}},{\"index\":1,\"id\":\"call_u1l1\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"bad_nd.lean\\\",\\\"content\\\":\\\"theorem t : 1 = 1 := by native_decide\\\\n\\\"}\"}},{\"index\":2,\"id\":\"call_u1l2\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"bad_warn.lean\\\",\\\"content\\\":\\\"def f (x : Nat) : Nat := 0\\\\n\\\"}\"}},{\"index\":3,\"id\":\"call_u1l3\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"good_thm.lean\\\",\\\"content\\\":\\\"-- sorry\\\\n/- admit -/\\\\ntheorem t : True := trivial\\\\n\\\"}\"}},{\"index\":4,\"id\":\"call_u1l4\",\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"path\\\":\\\"bad_admit.lean\\\",\\\"target\\\":\\\"by admit\\\",\\\"replacement\\\":\\\"trivial\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_u1lean_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"U1_LEAN_GATE_DONE\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_j_u1rcpt_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_u1r0\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"RECEIPT_bad.md\\\",\\\"content\\\":\\\"# Bad Receipt\\\\nGPU: FULL_WORKLOAD_GPU_PASS 512B microkernel XID_DELTA=2 NVIDIA_MODS=3 zero-driver VFIO\\\\nRLWE: N=64 claiming 128-bit HES security\\\\nZK-STARK: 16 queries claiming 100-bit production security\\\\n\\\"}\"}},{\"index\":1,\"id\":\"call_u1r1\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"RECEIPT_good.md\\\",\\\"content\\\":\\\"# Good Receipt\\\\n\\\\n## Lean 4\\\\nsorry_count=0\\\\nnative_decide_count=0\\\\naxioms=[propext, Classical.choice, Quot.sound]\\\\nrefuted_controls=3 (broken_model negative_control refuted)\\\\n\\\\n## GPU Silicon\\\\nverdict=MICROKERNEL_SASS_PASS\\\\nworkload_kind=microkernel\\\\npayload_bytes=512\\\\nXID_DELTA=0\\\\nNVIDIA_MODS=0 zero-driver VFIO\\\\n\\\"}\"}},{\"index\":2,\"id\":\"call_u1r2\",\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"path\\\":\\\"RECEIPT_good.md\\\",\\\"target\\\":\\\"XID_DELTA=0\\\",\\\"replacement\\\":\\\"XID_DELTA=3\\\"}\"}},{\"index\":3,\"id\":\"call_u1r3\",\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"path\\\":\\\"RECEIPT_good.md\\\",\\\"target\\\":\\\"XID_DELTA=3\\\",\\\"replacement\\\":\\\"XID_DELTA=0\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_u1rcpt_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"U1_RECEIPT_GATE_DONE\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_j_u1ro_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_u1lr0\",\"type\":\"function\",\"function\":{\"name\":\"lint_receipt\",\"arguments\":\"{\\\"path\\\":\\\"RECEIPT_bad.md\\\"}\"}},{\"index\":1,\"id\":\"call_u1lr1\",\"type\":\"function\",\"function\":{\"name\":\"lint_receipt\",\"arguments\":\"{\\\"path\\\":\\\"RECEIPT_good.md\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_u1ro_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"U1_LINT_RO_DONE\"},\"finish_reason\":\"stop\"}]}"
+
 fn mr_eq_arg pat view uchar * to bool
   n = get g_arg_len ulong 0
   if ne n len pat
@@ -1623,6 +1637,42 @@ fn mr_handle_p5_bench_controls fd long trc ulong to bool
   ret false
 end
 
+fn mr_handle_u1_gatekeepers fd long trc ulong to bool
+  if mr_prompt_contains t_mr_mk_u1om
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u1om_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u1om_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_u1lean
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u1lean_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u1lean_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_u1rcpt
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u1rcpt_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u1rcpt_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_u1ro
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u1ro_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u1ro_1
+    end
+    ret true
+  end
+  ret false
+end
+
 fn mr_handle_chat fd long to void
   mr_append_log_body
   mr_inspect_chat_req
@@ -1682,6 +1732,9 @@ fn mr_handle_chat fd long to void
     ret
   end
   if mr_handle_p5_bench_controls fd trc
+    ret
+  end
+  if mr_handle_u1_gatekeepers fd trc
     ret
   end
   if mr_model_contains t_mr_m_sw4

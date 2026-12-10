@@ -1099,6 +1099,12 @@ fn oml_decode_and_emit_result ex long comp_failed bool to bool
       oml_extract_snippet_g eline
     end
   end
+  put g_oml_exit ulong 0 ex
+  if okv
+    put g_oml_ok ulong 0 ulong 1
+  else
+    put g_oml_ok ulong 0 ulong 0
+  end
   oml_emit_diag_obj_inner okv ex ecode eline is_trap
   ret okv
 end
@@ -1152,7 +1158,115 @@ fn oml_tool_omc_compile raw view uchar * rlen ulong run_after bool to bool
   ret okv
 end
 
+fn oml_find_inspector_bin to ulong
+  el = os_getenv t_env_insp
+  if gt el long 0
+    n = bitcast ulong el
+    if ge n OS_PATH_CAP
+      n = sub OS_PATH_CAP ulong 1
+    end
+    for i ulong n bound 4096
+      put g_work_path2 i get g_env_buf i
+    end
+    put g_work_path2 n uchar 0
+    put g_work_path2_len ulong 0 n
+    ret n
+  end
+  pl = t_set_work2_home_rel t_bin_insp_rel
+  if t_work2_is_reg pl
+    ret pl
+  end
+  bn = len t_bin_insp_bare
+  for k ulong bn bound 32
+    put g_work_path2 k get t_bin_insp_bare k
+  end
+  put g_work_path2 bn uchar 0
+  put g_work_path2_len ulong 0 bn
+  ret bn
+end
+
+fn oml_insp_key_gt0 lim ulong key view uchar * to bool
+  ok = new long 1 0
+  kp = json_find_key ulong 0 lim key
+  if lt kp long 0
+    ret false
+  end
+  v = json_extract_long bitcast ulong kp lim ok
+  okv = get ok ulong 0
+  if ne okv long 1
+    ret false
+  end
+  ret gt v long 0
+end
+
+fn oml_insp_json_has_hazard slen ulong to bool
+  jbuf = new uchar 4096 0
+  jn = slen
+  if gt jn ulong 4096
+    jn = ulong 4096
+  end
+  if eq jn ulong 0
+    ret false
+  end
+  for i ulong jn bound 4096
+    put jbuf i get g_shell_buf i
+  end
+  json_scan_set_slice jbuf jn
+  lim = get g_json_scan_len ulong 0
+  if or oml_insp_key_gt0 lim t_oi_k_unb oml_insp_key_gt0 lim t_oi_k_nnew
+    ret true
+  end
+  if or oml_insp_key_gt0 lim t_oi_k_lident oml_insp_key_gt0 lim t_oi_k_zeon
+    ret true
+  end
+  if or oml_insp_key_gt0 lim t_oi_k_regov oml_insp_key_gt0 lim t_oi_k_spill
+    ret true
+  end
+  if or oml_insp_key_gt0 lim t_oi_k_pover oml_insp_key_gt0 lim t_oi_k_witt
+    ret true
+  end
+  if oml_insp_key_gt0 lim t_oi_k_cycs
+    ret true
+  end
+  ret oml_insp_key_gt0 lim t_oi_k_daf
+end
+
+fn oml_run_auto_inspector_on_src rc_out edit long 1 to bool
+  insp_cp = new uchar 4096 0
+  oml_path_set_from_oml_src
+  ilen = oml_find_inspector_bin
+  if eq ilen ulong 0
+    put rc_out ulong 0 long 127
+    put g_shell_len ulong 0 ulong 0
+    ret false
+  end
+  for i ulong ilen bound 4096
+    put insp_cp i get g_work_path2 i
+  end
+  t_cmd_reset ulong 0
+  t_cmd_sh_quote insp_cp ilen
+  t_cmd_text t_oi_scan_args
+  t_cmd_sh_quote_path ulong 0
+  t_cmd_text t_oi_json_strict
+  if t_cmd_overflowed
+    put rc_out ulong 0 long -1
+    put g_shell_len ulong 0 ulong 0
+    ret false
+  end
+  sn = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 30000
+  ex = get g_shell_exit ulong 0
+  put rc_out ulong 0 ex
+  if ne ex long 0
+    ret false
+  end
+  if oml_insp_json_has_hazard get g_shell_len ulong 0
+    ret false
+  end
+  ret true
+end
+
 fn oml_append_auto_compile_current_path to void
+  insp_rc = new long 1 -1
   pn = get g_path_len ulong 0
   for i ulong pn bound 4096
     put g_oml_src_path i get g_path_buf i
@@ -1161,6 +1275,31 @@ fn oml_append_auto_compile_current_path to void
   put g_oml_src_len ulong 0 pn
   t_res_text t_j_acomp
   okc = oml_exec_and_emit_diag false
+  comp_ex = get g_oml_exit ulong 0
+  oki = oml_run_auto_inspector_on_src insp_rc
+  irc = get insp_rc ulong 0
+  t_res_text t_j_ainsp
+  t_res_text t_j_ok_open
+  t_res_bool oki
+  t_res_text t_j_exit
+  t_res_long irc
+  t_res_text t_j_out
+  t_res_json_shell ulong 4096
+  t_res_byte uchar 34
+  t_res_byte uchar 125
+  t_res_text t_j_agate
+  t_res_text t_j_kind_om
+  t_res_bool and okc oki
+  t_res_text t_j_comp_ok
+  t_res_bool okc
+  t_res_text t_j_insp_ok
+  t_res_bool oki
+  t_res_text t_j_cexit
+  t_res_long comp_ex
+  t_res_text t_j_iexit
+  t_res_long irc
+  t_res_byte uchar 125
+  oml_path_set_from_oml_src
 end
 
 note =======================================================================
