@@ -547,11 +547,13 @@ text t_scr_out_pfx "/out-"
 text t_scr_tsk_pfx "/task-"
 text t_scr_log_ext ".log"
 
-text t_git_st_cmd "git status --short --branch"
-text t_git_df_cmd "git diff"
+text t_git_safe_pfx "git -c core.fsmonitor= -c core.hooksPath=/dev/null -c diff.external= -c core.pager=cat -c core.sshCommand=false "
+text t_git_st_cmd "status --short --branch"
+text t_git_df_cmd "diff --no-ext-diff --no-textconv"
 text t_git_df_stg " --cached"
-text t_git_lg_cmd "git log --oneline -n "
+text t_git_lg_cmd "log --no-ext-diff --no-textconv --oneline -n "
 text t_git_dashdash " -- "
+text t_msg_cmd_ovf "command buffer overflow"
 
 text t_lean_mathlib "import Mathlib"
 text t_lean_sorry "sorry"
@@ -713,6 +715,8 @@ text t_ui_use_mode "usage: /mode [prompt|auto-edit|yolo]\n"
 text t_ui_use_max "usage: /max 8192\n"
 text t_ui_approve1 "Approve tool "
 text t_ui_approve2 "? [y/N]: "
+text t_ui_approve_lp " ("
+text t_ui_approve_rp ")? [y/N]: "
 text t_ui_refused "ERROR: mutating tool refused without --yolo/--auto-edit\n"
 text t_ui_declined "ERROR: tool execution declined\n"
 
@@ -834,6 +838,7 @@ const SUB_ROLE_STRIDE ulong 128
 const SUB_PROMPT_STRIDE ulong 16384
 const SUB_MODEL_STRIDE ulong 256
 const SUB_WT_STRIDE ulong 512
+const SUB_SPILL_STRIDE ulong 512
 const CAND_MAX ulong 8
 const CAND_SLOTS ulong 9
 const CAND_ID_STRIDE ulong 64
@@ -928,6 +933,11 @@ global g_sub_out uchar 262144
 global g_sub_out_len ulong 8
 global g_sub_diff uchar 131072
 global g_sub_diff_len ulong 8
+global g_sub_diff_total ulong 8
+global g_sub_diff_spilled ulong 8
+global g_sub_diff_spill_err ulong 8
+global g_sub_diff_spill_path uchar 4096
+global g_sub_diff_spill_len ulong 8
 global g_sub_exe uchar 4096
 global g_sub_exe_len ulong 1
 global g_sub_tmp_arg uchar 16384
@@ -998,14 +1008,17 @@ text t_scr_cand_pfx "/cand-"
 text t_scr_om_ext ".om"
 text t_scr_bin_ext ".bin"
 text t_scr_in_ext ".in"
+text t_scr_wtdiff_pfx "/wt-diff-"
+text t_scr_patch_ext ".patch"
 text t_wt_rel "/.omega-harness/worktrees"
 text t_wt_sub_pfx "/sub-"
-text t_git_wt_add "git worktree add --detach "
+text t_git_wt_add "worktree add --detach "
 text t_git_wt_head " HEAD 2>&1"
-text t_git_wt_rm "git worktree remove --force "
-text t_git_wt_st "git -C "
-text t_git_wt_st2 " status --short 2>&1; git -C "
-text t_git_wt_df2 " diff 2>&1"
+text t_git_wt_rm "worktree remove --force "
+text t_git_wt_c "-C "
+text t_git_wt_adda " add -A 2>&1; "
+text t_git_wt_st " status --short 2>&1; "
+text t_git_wt_df " diff --cached --no-ext-diff --no-textconv 2>&1"
 text t_cand_id_pfx "cand_"
 
 note Phase 4 JSON field keys
@@ -1028,6 +1041,10 @@ text t_j_mode_f ",\"mode\":\""
 text t_j_ws_f ",\"workspace\":\""
 text t_j_ok_f ",\"ok\":"
 text t_j_wtdiff ",\"worktree_diff\":\""
+text t_j_wtd_sp ",\"worktree_diff_spilled\":"
+text t_j_wtd_sp_p ",\"worktree_diff_spill_path\":\""
+text t_j_wtd_tot ",\"worktree_diff_total_bytes\":"
+text t_j_wtd_kept ",\"worktree_kept_on_spill_error\":"
 text t_j_vac ",\"vacuous_test\":"
 text t_j_wid ",\"winner_id\":\""
 text t_j_widx ",\"winner_idx\":"

@@ -71,6 +71,10 @@ fn sub_init_slot s ulong to void
   put g_sub_spawn_err s ulong 0
   put g_sub_out_len s ulong 0
   put g_sub_diff_len s ulong 0
+  put g_sub_diff_total s ulong 0
+  put g_sub_diff_spilled s ulong 0
+  put g_sub_diff_spill_err s ulong 0
+  put g_sub_diff_spill_len s ulong 0
 end
 
 fn sub_parse_role_prompt s ulong epos ulong lim ulong to bool
@@ -230,9 +234,20 @@ fn sub_wt_create s ulong to bool
     ret false
   end
   t_cmd_reset ulong 0
+  t_cmd_text t_git_safe_pfx
   t_cmd_text t_git_wt_add
   t_cmd_sh_quote_path ulong 0
   t_cmd_text t_git_wt_head
+  if t_cmd_overflowed
+    put g_sub_spawn_err s ulong 1
+    put g_sub_exit s long -1
+    ob = mul s SUB_OUT_STRIDE
+    for oi ulong len t_msg_cmd_ovf bound 64
+      put g_sub_out add ob oi get t_msg_cmd_ovf oi
+    end
+    put g_sub_out_len s len t_msg_cmd_ovf
+    ret false
+  end
   sn = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 15000
   if ne get g_shell_exit ulong 0 long 0
     sub_copy_shell_to_slot_out s
@@ -249,38 +264,111 @@ fn sub_wt_create s ulong to bool
   ret true
 end
 
-fn sub_wt_capture_and_clean s ulong to void
+fn sub_load_wt_path s ulong to void
   wl = get g_sub_wt_len s
-  if eq wl ulong 0
-    ret
-  end
   wb = mul s SUB_WT_STRIDE
   for i ulong wl bound 512
     put g_path_buf i get g_sub_wt_dir add wb i
   end
   put g_path_buf wl uchar 0
   put g_path_len ulong 0 wl
+end
+
+fn sub_spill_wt_diff s ulong dn ulong to bool
+  if not t_ensure_scratch_dir
+    ret false
+  end
+  seq = add get g_spill_seq ulong 0 ulong 1
+  put g_spill_seq ulong 0 seq
+  t_path_append_text t_scr_wtdiff_pfx
+  pid_l = os_getpid
+  pid_u = ulong 0
+  if gt pid_l long 0
+    pid_u = bitcast ulong pid_l
+  end
+  t_path_append_ulong pid_u
+  t_path_append_byte uchar 45
+  t_path_append_ulong seq
+  t_path_append_text t_scr_patch_ext
+  pn = get g_path_len ulong 0
+  if or eq pn ulong 0 ge pn SUB_SPILL_STRIDE
+    ret false
+  end
+  wlen = dn
+  if gt wlen OS_FILE_CAP
+    wlen = OS_FILE_CAP
+  end
+  for i ulong wlen bound 262144
+    put g_file_buf i get g_shell_buf i
+  end
+  put g_file_len ulong 0 wlen
+  if ne os_write_file_g wlen long 0
+    ret false
+  end
+  sb = mul s SUB_SPILL_STRIDE
+  for j ulong pn bound 512
+    put g_sub_diff_spill_path add sb j get g_path_buf j
+  end
+  put g_sub_diff_spill_path add sb pn uchar 0
+  put g_sub_diff_spill_len s pn
+  put g_sub_diff_spilled s ulong 1
+  ret true
+end
+
+fn sub_wt_capture_and_clean s ulong to void
+  wl = get g_sub_wt_len s
+  if eq wl ulong 0
+    ret
+  end
+  sub_load_wt_path s
   t_cmd_reset ulong 0
+  t_cmd_text t_git_safe_pfx
+  t_cmd_text t_git_wt_c
+  t_cmd_sh_quote_path ulong 0
+  t_cmd_text t_git_wt_adda
+  t_cmd_text t_git_safe_pfx
+  t_cmd_text t_git_wt_c
+  t_cmd_sh_quote_path ulong 0
   t_cmd_text t_git_wt_st
+  t_cmd_text t_git_safe_pfx
+  t_cmd_text t_git_wt_c
   t_cmd_sh_quote_path ulong 0
-  t_cmd_text t_git_wt_st2
-  t_cmd_sh_quote_path ulong 0
-  t_cmd_text t_git_wt_df2
+  t_cmd_text t_git_wt_df
+  if t_cmd_overflowed
+    put g_sub_diff_spill_err s ulong 1
+    ret
+  end
   sn = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 15000
   dn = get g_shell_len ulong 0
+  put g_sub_diff_total s dn
+  keep_wt = ne get g_sub_keep_wt s ulong 0
+  prev_n = dn
   if gt dn SUB_DIFF_STRIDE
-    dn = SUB_DIFF_STRIDE
+    prev_n = SUB_DIFF_STRIDE
+    if not sub_spill_wt_diff s dn
+      put g_sub_diff_spill_err s ulong 1
+      keep_wt = true
+    else
+      if ge dn OS_SHELL_CAP
+        put g_sub_diff_spill_err s ulong 1
+        keep_wt = true
+      end
+    end
   end
   db = mul s SUB_DIFF_STRIDE
-  for j ulong dn bound 16384
+  for j ulong prev_n bound 16384
     put g_sub_diff add db j get g_shell_buf j
   end
-  put g_sub_diff_len s dn
-  if eq get g_sub_keep_wt s ulong 0
+  put g_sub_diff_len s prev_n
+  if not keep_wt
+    sub_load_wt_path s
     t_cmd_reset ulong 0
+    t_cmd_text t_git_safe_pfx
     t_cmd_text t_git_wt_rm
     t_cmd_sh_quote_path ulong 0
-    sn2 = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 15000
+    if not t_cmd_overflowed
+      sn2 = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 15000
+    end
   end
 end
 
@@ -646,6 +734,35 @@ fn sub_slot_is_ok s ulong to bool
   ret eq get g_sub_exit s long 0
 end
 
+fn sub_emit_wt_diff_fields s ulong to void
+  t_res_text t_j_wtdiff
+  db = mul s SUB_DIFF_STRIDE
+  for b ulong get g_sub_diff_len s bound 16384
+    t_res_json_byte get g_sub_diff add db b
+  end
+  t_res_byte uchar 34
+  if ne get g_sub_diff_spilled s ulong 0
+    t_res_text t_j_wtd_sp
+    t_res_bool true
+    t_res_text t_j_wtd_sp_p
+    sb = mul s SUB_SPILL_STRIDE
+    for k ulong get g_sub_diff_spill_len s bound 512
+      t_res_json_byte get g_sub_diff_spill_path add sb k
+    end
+    t_res_byte uchar 34
+    t_res_text t_j_wtd_tot
+    t_res_ulong get g_sub_diff_total s
+  end
+  if ne get g_sub_diff_spill_err s ulong 0
+    t_res_text t_j_wtd_kept
+    t_res_bool true
+    if eq get g_sub_diff_spilled s ulong 0
+      t_res_text t_j_wtd_tot
+      t_res_ulong get g_sub_diff_total s
+    end
+  end
+end
+
 fn sub_emit_slot_fields s ulong to void
   el_ms = ulong 0
   t0 = get g_sub_t0 s
@@ -666,12 +783,7 @@ fn sub_emit_slot_fields s ulong to void
   t_res_long get g_sub_exit s
   t_res_text t_j_elms
   t_res_ulong el_ms
-  t_res_text t_j_wtdiff
-  db = mul s SUB_DIFF_STRIDE
-  for b ulong get g_sub_diff_len s bound 16384
-    t_res_json_byte get g_sub_diff add db b
-  end
-  t_res_byte uchar 34
+  sub_emit_wt_diff_fields s
   t_res_text t_j_out
   ob = mul s SUB_OUT_STRIDE
   for c ulong get g_sub_out_len s bound 32768
@@ -745,11 +857,7 @@ fn tool_spawn_subagent lim ulong to bool
   t_res_long get g_sub_exit ulong 0
   t_res_text t_j_elms
   t_res_ulong el_ms
-  t_res_text t_j_wtdiff
-  for b ulong get g_sub_diff_len ulong 0 bound 16384
-    t_res_json_byte get g_sub_diff b
-  end
-  t_res_byte uchar 34
+  sub_emit_wt_diff_fields ulong 0
   t_res_text t_j_out
   for c ulong get g_sub_out_len ulong 0 bound 32768
     t_res_json_byte get g_sub_out c

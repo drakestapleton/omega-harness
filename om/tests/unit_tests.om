@@ -95,6 +95,7 @@ text ut_msg_pass11 "PASS http_keepalive_reuse\n"
 text ut_msg_pass12 "PASS http_keepalive_reconnect\n"
 text ut_msg_pass13 "PASS os_self_exe_and_chdir\n"
 text ut_msg_pass14 "PASS os_execenv_pkt_append\n"
+text ut_msg_pass15 "PASS cmd_buf_overflow_alarm\n"
 text ut_t13_tmp "/tmp"
 text ut_t13_bad "/nonexistent_om_p4_dir_999999"
 text ut_t14_kv "OMC_DIAGNOSTICS=2"
@@ -123,7 +124,7 @@ text ut_t10_exp_fast "FAST_SYNC_OK\n"
 text ut_msg_fail4a "FAIL chunked_decode\n"
 text ut_msg_fail4b "FAIL sse_lines_hdrs\n"
 text ut_msg_fail4c "FAIL tag_sm\n"
-text ut_msg_all_ok "UNIT_TESTS_PASS (14/14)\n"
+text ut_msg_all_ok "UNIT_TESTS_PASS (15/15)\n"
 text ut_msg_fail "UNIT_TESTS_FAIL\n"
 
 fn ut_eq a view uchar * alen ulong b view uchar * blen ulong to bool
@@ -1558,6 +1559,32 @@ fn ut_test_execenv_pkt_append to bool
   ret ut_eq rbuf bitcast ulong k ut_t14_exp len ut_t14_exp
 end
 
+fn ut_test_cmd_buf_overflow to bool
+  t_cmd_reset ulong 0
+  if or ne get g_cmd_len ulong 0 ulong 0 ne get g_cmd_ovf ulong 0 ulong 0
+    ret false
+  end
+  for i ulong 65535
+    t_cmd_byte uchar 65
+  end
+  if or ne get g_cmd_len ulong 0 ulong 65535 ne get g_cmd_ovf ulong 0 ulong 0
+    ret false
+  end
+  t_cmd_byte uchar 66
+  if or ne get g_cmd_len ulong 0 ulong 65535 ne get g_cmd_ovf ulong 0 ulong 1
+    ret false
+  end
+  rc_ovf = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 5000
+  if ne rc_ovf long -1
+    ret false
+  end
+  t_cmd_reset ulong 0
+  if or ne get g_cmd_len ulong 0 ulong 0 ne get g_cmd_ovf ulong 0 ulong 0
+    ret false
+  end
+  ret true
+end
+
 fn main to int
   el_ms = new ulong 1 0
   if not ut_test_json_escape_unescape
@@ -1632,6 +1659,11 @@ fn main to int
     ret 14
   end
   w14 = write 1 ut_msg_pass14 0 len ut_msg_pass14
+  if not ut_test_cmd_buf_overflow
+    w = write 2 ut_msg_fail 0 len ut_msg_fail
+    ret 15
+  end
+  w15 = write 1 ut_msg_pass15 0 len ut_msg_pass15
   w = write 1 ut_msg_all_ok 0 len ut_msg_all_ok
   ret 0
 end

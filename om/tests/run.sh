@@ -918,6 +918,7 @@ assert_contains "$wt_out" "P4_SUB_WT_DONE" "worktree subagent completed"
 tail_wt="$(tail -n 1 "$P4_WT_LOG")"
 assert_contains "$tail_wt" "WT_PATCHED_LINE" "worktree_diff captured tracked.om diff"
 assert_contains "$tail_wt" "wt_new.om" "worktree_diff captured untracked wt_new.om"
+assert_contains "$tail_wt" "WT_NEW_BODY_SENTINEL" "worktree_diff captured full content body of untracked wt_new.om"
 assert_contains "$tail_wt" "WT_CHILD_DONE" "worktree subagent output captured"
 [ ! -f "$P4_WT_REPO/wt_new.om" ] || fail "worktree isolation leaked wt_new.om into parent repo!"
 wt_parent_st="$(git -C "$P4_WT_REPO" status --short --untracked-files=no)"
@@ -951,6 +952,73 @@ assert_contains "$tail_vcvac" '\"vacuous_test\":true' "negative control: vacuous
 assert_contains "$tail_vcvac" '\"winner_idx\":-1' "negative control: vacuous test refused all winners"
 assert_contains "$tail_vcvac" 'negative-control mutant passed acceptance test' "negative control: vacuous test explicit error"
 pass "phase4: speculative parallel verify_candidates (3-way error/DIV0/winner + mutant_rejected:true + vacuous mutant refusal)"
+
+# ---------------------------------------------------------------------------
+# 11. Review Run 1 Security & Worktree Integrity Regression Suite (F1, F2, F3)
+# ---------------------------------------------------------------------------
+# 11.1 F1a: Hardened git tools must NOT execute core.fsmonitor or diff.external
+F1_REPO="$TMP_DIR/r1_f1_repo"
+mkdir -p "$F1_REPO/sub"
+git -C "$F1_REPO" init -q
+git -C "$F1_REPO" config user.email "test@omega.local"
+git -C "$F1_REPO" config user.name "Omega Test"
+printf 'line1\n' > "$F1_REPO/tracked.txt"
+git -C "$F1_REPO" add tracked.txt
+git -C "$F1_REPO" commit -q -m "init tracked"
+printf 'line2_mod\n' >> "$F1_REPO/tracked.txt"
+git -C "$F1_REPO" config core.fsmonitor "touch $F1_REPO/PWNED_BY_GIT_STATUS; false"
+git -C "$F1_REPO" config diff.external "touch $F1_REPO/PWNED_BY_GIT_DIFF; false"
+f1_cfg_sha_before="$(sha256sum "$F1_REPO/.git/config" | awk '{print $1}')"
+
+R1_F1_LOG="$TMP_DIR/r1_f1.log"
+stop_mock_router
+start_mock_router "$R1_F1_LOG"
+f1_git_out="$(cd "$F1_REPO" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --auto-edit --sandbox -p "P2_GIT_TOOLS" </dev/null)"
+assert_contains "$f1_git_out" "P2_GIT_TOOLS_DONE" "F1a: hardened git tools completed with rc=0"
+[ ! -e "$F1_REPO/PWNED_BY_GIT_STATUS" ] || fail "F1a REGRESSION: core.fsmonitor executed (PWNED_BY_GIT_STATUS created)!"
+[ ! -e "$F1_REPO/PWNED_BY_GIT_DIFF" ] || fail "F1a REGRESSION: diff.external executed (PWNED_BY_GIT_DIFF created)!"
+pass "regression(F1a): git_status/git_diff/git_log neutralize core.fsmonitor and diff.external"
+
+# 11.2 F1b: --auto-edit must NEVER auto-approve write_file or edit_file targeting .git/
+R1_DG_LOG="$TMP_DIR/r1_dg.log"
+stop_mock_router
+start_mock_router "$R1_DG_LOG"
+f1_dg_out="$(cd "$F1_REPO" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --auto-edit --sandbox -p "REG_DOTGIT_WRITE" </dev/null)"
+assert_contains "$f1_dg_out" "REG_DOTGIT_WRITE_DONE" "F1b: REG_DOTGIT_WRITE turn completed"
+tail_dg="$(tail -n 1 "$R1_DG_LOG")"
+assert_contains "$tail_dg" "mutating tool refused without --yolo/--auto-edit" "F1b: write_file/edit_file targeting .git/ denied under --auto-edit"
+f1_cfg_sha_after="$(sha256sum "$F1_REPO/.git/config" | awk '{print $1}')"
+[ "$f1_cfg_sha_before" = "$f1_cfg_sha_after" ] || fail "F1b REGRESSION: .git/config was modified under --auto-edit!"
+pass "regression(F1b): --auto-edit refuses write_file and edit_file targeting .git/config and sub/../.git/config"
+
+# 11.3 F3: Worktree diff >16384 bytes spills complete patch to disk BEFORE removing worktree
+F3_REPO="$TMP_DIR/r1_f3_repo"
+mkdir -p "$F3_REPO"
+git -C "$F3_REPO" init -q
+git -C "$F3_REPO" config user.email "test@omega.local"
+git -C "$F3_REPO" config user.name "Omega Test"
+printf 'seed\n' > "$F3_REPO/seed.txt"
+git -C "$F3_REPO" add seed.txt
+git -C "$F3_REPO" commit -q -m "seed"
+
+R1_F3_LOG="$TMP_DIR/r1_f3.log"
+stop_mock_router
+start_mock_router "$R1_F3_LOG"
+f3_out="$(cd "$F3_REPO" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "REG_WT_BIG_DIFF" </dev/null)"
+assert_contains "$f3_out" "REG_WT_BIG_DIFF_DONE" "F3: big worktree diff subagent completed"
+tail_f3="$(tail -n 1 "$R1_F3_LOG")"
+assert_contains "$tail_f3" '\"worktree_diff_spilled\":true' "F3: worktree_diff_spilled:true emitted"
+f3_spill_path="$(printf '%s' "$tail_f3" | sed -n 's/.*\\"worktree_diff_spill_path\\":\\"\([^\\"]*\)\\".*/\1/p')"
+[ -n "$f3_spill_path" ] || fail "F3: failed to extract worktree_diff_spill_path from tool result"
+[ -f "$f3_spill_path" ] || fail "F3: spilled worktree diff file missing on disk: $f3_spill_path"
+assert_file_contains "$f3_spill_path" "WT_BIG_EOF_SENTINEL_9999" "F3: spilled worktree patch preserved EOF sentinel beyond 16384 bytes"
+f3_spill_bytes="$(wc -c < "$f3_spill_path" | tr -d ' ')"
+[ "$f3_spill_bytes" -gt 20000 ] || fail "F3: spilled worktree patch too small ($f3_spill_bytes bytes)"
+assert_contains "$tail_f3" '\"worktree_diff_total_bytes\":'"${f3_spill_bytes}" "F3: worktree_diff_total_bytes matches exact spilled byte count"
+[ ! -f "$F3_REPO/big_wt.txt" ] || fail "F3: big_wt.txt leaked into parent repo!"
+f3_wt_cnt="$(git -C "$F3_REPO" worktree list | wc -l | tr -d ' ')"
+[ "$f3_wt_cnt" -eq 1 ] || fail "F3: temporary worktree not removed after successful spill (count=$f3_wt_cnt)"
+pass "regression(F3): worktree diff >16 KiB spills complete patch (${f3_spill_bytes} B) to disk with EOF sentinel intact before worktree removal"
 
 stop_mock_router
 echo "ALL_TESTS_PASS ($PASS_CNT checks)"

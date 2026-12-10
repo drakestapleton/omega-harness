@@ -591,16 +591,9 @@ fn t_res_set_err msg view uchar * to bool
   ret false
 end
 
-fn t_cmd_reset z ulong to void
-  put g_cmd_len ulong 0 ulong 0
-end
-
-fn t_cmd_byte c uchar to void
-  p = get g_cmd_len ulong 0
-  if lt p sub OS_CMD_CAP ulong 1
-    put g_cmd_buf p c
-    put g_cmd_len ulong 0 add p ulong 1
-  end
+note t_cmd_reset and t_cmd_byte live in os_linux.om / os_macos.om for shared unit-test linkage
+fn t_cmd_overflowed to bool
+  ret ne get g_cmd_ovf ulong 0 ulong 0
 end
 
 fn t_cmd_slice s view uchar * n ulong to void
@@ -1096,6 +1089,77 @@ fn tool_resolve_path raw view uchar * rlen ulong to bool
     ret t_res_set_err t_msg_sandbox
   end
   ret true
+end
+
+fn t_path_slice_has_dotgit buf view uchar * n ulong to bool
+  if lt n ulong 4
+    ret false
+  end
+  i = ulong 0
+  while lt i n bound 4096
+    while lt i n bound 4096
+      if ne get buf i uchar 47
+        break
+      end
+      i = add i ulong 1
+    end
+    seg_s = i
+    while lt i n bound 4096
+      if eq get buf i uchar 47
+        break
+      end
+      i = add i ulong 1
+    end
+    seg_len = sub i seg_s
+    if eq seg_len ulong 4
+      if eq get buf seg_s uchar 46
+        if eq get buf add seg_s ulong 1 uchar 103
+          if eq get buf add seg_s ulong 2 uchar 105
+            if eq get buf add seg_s ulong 3 uchar 116
+              ret true
+            end
+          end
+        end
+      end
+    end
+  end
+  ret false
+end
+
+fn t_path_targets_dotgit raw view uchar * rlen ulong to bool
+  if or eq rlen ulong 0 gt rlen len raw
+    ret false
+  end
+  if t_path_slice_has_dotgit raw rlen
+    ret true
+  end
+  if or ge rlen OS_PATH_CAP t_path_has_nul raw rlen
+    ret true
+  end
+  if not t_build_raw_abs raw rlen
+    ret false
+  end
+  if not t_normalize_wpath_to_path
+    ret false
+  end
+  if t_path_slice_has_dotgit g_path_buf get g_path_len ulong 0
+    ret true
+  end
+  t_save_path_real_check ulong 0
+  hit = false
+  for step ulong 64
+    if ge os_realpath_g long 0
+      if t_path_slice_has_dotgit g_realpath_buf get g_realpath_len ulong 0
+        hit = true
+      end
+      break
+    end
+    if not t_strip_path_parent ulong 0
+      break
+    end
+  end
+  t_restore_path_real_check ulong 0
+  ret hit
 end
 
 fn tool_resolve_wpath2 to bool
@@ -2500,6 +2564,7 @@ fn tool_run_shell_opts cmd view uchar * clen ulong wait_ms ulong bg bool to bool
     put g_cmd_buf i get cmd i
   end
   put g_cmd_len ulong 0 clen
+  put g_cmd_ovf ulong 0 ulong 0
   if or bg gt wait_ms ulong 0
     if not t_build_scratch_file t_scr_tsk_pfx
       ret t_res_set_err t_er_task_sp
@@ -2691,7 +2756,11 @@ end
 
 fn tool_git_status to bool
   t_cmd_reset ulong 0
+  t_cmd_text t_git_safe_pfx
   t_cmd_text t_git_st_cmd
+  if t_cmd_overflowed
+    ret t_res_set_err t_msg_cmd_ovf
+  end
   sn = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 15000
   ex = get g_shell_exit ulong 0
   okv = eq ex long 0
@@ -2717,6 +2786,7 @@ fn tool_git_diff raw view uchar * rlen ulong staged bool to bool
     end
   end
   t_cmd_reset ulong 0
+  t_cmd_text t_git_safe_pfx
   t_cmd_text t_git_df_cmd
   if staged
     t_cmd_text t_git_df_stg
@@ -2724,6 +2794,9 @@ fn tool_git_diff raw view uchar * rlen ulong staged bool to bool
   if gt rlen ulong 0
     t_cmd_text t_git_dashdash
     t_cmd_sh_quote_path ulong 0
+  end
+  if t_cmd_overflowed
+    ret t_res_set_err t_msg_cmd_ovf
   end
   sn = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 30000
   ex = get g_shell_exit ulong 0
@@ -2755,11 +2828,15 @@ fn tool_git_log limit_in long raw view uchar * rlen ulong to bool
     lim_u = ulong 100
   end
   t_cmd_reset ulong 0
+  t_cmd_text t_git_safe_pfx
   t_cmd_text t_git_lg_cmd
   t_cmd_append_ulong lim_u
   if gt rlen ulong 0
     t_cmd_text t_git_dashdash
     t_cmd_sh_quote_path ulong 0
+  end
+  if t_cmd_overflowed
+    ret t_res_set_err t_msg_cmd_ovf
   end
   sn = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 15000
   ex = get g_shell_exit ulong 0

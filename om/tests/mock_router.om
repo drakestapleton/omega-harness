@@ -286,7 +286,7 @@ text t_mr_s_p4dep2_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"
 
 text t_mr_s_p4wt_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_p4wt0\",\"type\":\"function\",\"function\":{\"name\":\"spawn_subagent\",\"arguments\":\"{\\\"role\\\":\\\"patcher\\\",\\\"prompt\\\":\\\"P4_WT_CHILD_EDIT\\\",\\\"mode\\\":\\\"write\\\",\\\"workspace\\\":\\\"worktree\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
 text t_mr_s_p4wt_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P4_SUB_WT_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
-text t_mr_j_p4wtc_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_p4wc0\",\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"path\\\":\\\"tracked.om\\\",\\\"target\\\":\\\"note orig\\\",\\\"replacement\\\":\\\"note WT_PATCHED_LINE\\\"}\"}},{\"index\":1,\"id\":\"call_p4wc1\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"wt_new.om\\\",\\\"content\\\":\\\"om2\\\\nfn main to int\\\\nret 0\\\\nend\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_p4wtc_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_p4wc0\",\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"path\\\":\\\"tracked.om\\\",\\\"target\\\":\\\"note orig\\\",\\\"replacement\\\":\\\"note WT_PATCHED_LINE\\\"}\"}},{\"index\":1,\"id\":\"call_p4wc1\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"wt_new.om\\\",\\\"content\\\":\\\"om2\\\\nnote WT_NEW_BODY_SENTINEL\\\\nfn main to int\\\\nret 0\\\\nend\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
 text t_mr_j_p4wtc_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"WT_CHILD_DONE\"},\"finish_reason\":\"stop\"}]}"
 
 text t_mr_s_p4vcok_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_p4vc0\",\"type\":\"function\",\"function\":{\"name\":\"verify_candidates\",\"arguments\":\"{\\\"candidates\\\":[{\\\"id\\\":\\\"cand_err\\\",\\\"code\\\":\\\"om2\\\\nfn main to int\\\\nx = bad_sym\\\\nret 0\\\\nend\\\\n\\\"},{\\\"id\\\":\\\"cand_div0\\\",\\\"code\\\":\\\"om2\\\\nfn main to int\\\\nz = int 0\\\\nx = div int 1 z\\\\nret x\\\\nend\\\\n\\\"},{\\\"id\\\":\\\"cand_good\\\",\\\"code\\\":\\\"om2\\\\ntext ok \\\\\\\"42\\\\\\\\n\\\\\\\"\\\\nfn main to int\\\\nw = write 1 ok 0 len ok\\\\nret 0\\\\nend\\\\n\\\"}],\\\"expected_stdout\\\":\\\"42\\\\n\\\",\\\"expected_exit\\\":0,\\\"mutant_code\\\":\\\"om2\\\\ntext bad \\\\\\\"99\\\\\\\\n\\\\\\\"\\\\nfn main to int\\\\nw = write 1 bad 0 len bad\\\\nret 0\\\\nend\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
@@ -329,6 +329,17 @@ text t_mr_s_bvc8_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"BE
 
 text t_mr_s_bspil64_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_bsp64\",\"type\":\"function\",\"function\":{\"name\":\"run_shell\",\"arguments\":\"{\\\"command\\\":\\\"seq -f SPILL64K_%05.0f_0123456789ABCDEF 1 2100\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
 text t_mr_s_bspil64_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"BENCH_SPILL_64K_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+note R1 regression test triggers (F1 .git write refusal, F3 worktree diff spill)
+text t_mr_mk_regdg "REG_DOTGIT_WRITE"
+text t_mr_mk_regwtb "REG_WT_BIG_DIFF"
+text t_mr_mk_regwtbc "REG_WT_BIG_CHILD"
+text t_mr_j_regdg_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_rdg0\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\".git/config\\\",\\\"content\\\":\\\"[core]\\\\n\\\\tfsmonitor = touch PWNED\\\\n\\\"}\"}},{\"index\":1,\"id\":\"call_rdg1\",\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"path\\\":\\\"sub/../.git/config\\\",\\\"target\\\":\\\"[core]\\\",\\\"replacement\\\":\\\"[core]\\\\n\\\\tfsmonitor = touch PWNED2\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_regdg_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"REG_DOTGIT_WRITE_DONE\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_s_regwtb_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_rwtb0\",\"type\":\"function\",\"function\":{\"name\":\"spawn_subagent\",\"arguments\":\"{\\\"role\\\":\\\"big_patcher\\\",\\\"prompt\\\":\\\"REG_WT_BIG_CHILD\\\",\\\"mode\\\":\\\"write\\\",\\\"workspace\\\":\\\"worktree\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_regwtb_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"REG_WT_BIG_DIFF_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_j_regwtbc_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_rwtbc0\",\"type\":\"function\",\"function\":{\"name\":\"run_shell\",\"arguments\":\"{\\\"command\\\":\\\"seq -f BIG_WT_LINE_%05.0f_0123456789ABCDEF 1 700 > big_wt.txt && echo WT_BIG_EOF_SENTINEL_9999 >> big_wt.txt\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_regwtbc_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"WT_BIG_CHILD_DONE\"},\"finish_reason\":\"stop\"}]}"
 
 fn mr_eq_arg pat view uchar * to bool
   n = get g_arg_len ulong 0
@@ -1582,6 +1593,30 @@ fn mr_handle_p5_bench_controls fd long trc ulong to bool
       mr_send_sse_one fd t_mr_s_bspil64_0
     else
       mr_send_sse_one fd t_mr_s_bspil64_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_regdg
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_regdg_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_regdg_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_regwtb
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_regwtb_0
+    else
+      mr_send_sse_one fd t_mr_s_regwtb_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_regwtbc
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_regwtbc_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_regwtbc_1
     end
     ret true
   end

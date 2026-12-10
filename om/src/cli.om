@@ -2300,7 +2300,42 @@ fn c_tc_is_readonly name view uchar * nlen ulong args view uchar * alen ulong to
   ret false
 end
 
-fn c_tc_is_edit name view uchar * nlen ulong to bool
+fn c_tc_key_targets_dotgit args view uchar * alen ulong key view uchar * to bool
+  pbuf = new uchar 4096 0
+  json_scan_set_slice args alen
+  lim = get g_json_scan_len ulong 0
+  kp = json_find_key ulong 0 lim key
+  if lt kp long 0
+    ret false
+  end
+  pl = json_extract_str bitcast ulong kp lim
+  if le pl long 0
+    ret false
+  end
+  upl = bitcast ulong pl
+  if ge upl ulong 4096
+    ret true
+  end
+  for i ulong upl bound 4096
+    put pbuf i get g_json_val i
+  end
+  ret t_path_targets_dotgit pbuf upl
+end
+
+fn c_tc_args_targets_dotgit name view uchar * nlen ulong args view uchar * alen ulong to bool
+  if or t_eq_slice name nlen t_tn_write len t_tn_write t_eq_slice name nlen t_tn_edit len t_tn_edit
+    ret c_tc_key_targets_dotgit args alen t_ak_path
+  end
+  if or t_eq_slice name nlen t_tn_insp len t_tn_insp t_eq_slice name nlen t_tn_bis len t_tn_bis
+    ret c_tc_key_targets_dotgit args alen t_ak_capout
+  end
+  ret false
+end
+
+fn c_tc_is_edit name view uchar * nlen ulong args view uchar * alen ulong to bool
+  if c_tc_args_targets_dotgit name nlen args alen
+    ret false
+  end
   if t_eq_slice name nlen t_tn_write len t_tn_write
     ret true
   end
@@ -2317,6 +2352,32 @@ fn c_tc_is_edit name view uchar * nlen ulong to bool
     ret true
   end
   ret t_eq_slice name nlen t_tn_psub len t_tn_psub
+end
+
+fn c_eprint_args_preview args view uchar * alen ulong to void
+  pbuf = new uchar 168 0
+  lim = alen
+  trunc = false
+  if gt lim ulong 160
+    lim = ulong 160
+    trunc = true
+  end
+  for i ulong lim bound 160
+    c = get args i
+    if lt c uchar 32
+      put pbuf i uchar 32
+    else
+      put pbuf i c
+    end
+  end
+  out_n = lim
+  if trunc
+    put pbuf out_n uchar 46
+    put pbuf add out_n ulong 1 uchar 46
+    put pbuf add out_n ulong 2 uchar 46
+    out_n = add out_n ulong 3
+  end
+  t_write_fd int 2 pbuf out_n
 end
 
 fn c_tc_approve name view uchar * nlen ulong args view uchar * alen ulong to bool
@@ -2336,8 +2397,10 @@ fn c_tc_approve name view uchar * nlen ulong args view uchar * alen ulong to boo
   if eq ap APPROVE_YOLO
     ret true
   end
-  if and eq ap APPROVE_AUTO_EDIT c_tc_is_edit name nlen
-    ret true
+  if eq ap APPROVE_AUTO_EDIT
+    if c_tc_is_edit name nlen args alen
+      ret true
+    end
   end
   if not os_isatty long 0
     okv = t_res_set_err t_ui_refused
@@ -2345,7 +2408,9 @@ fn c_tc_approve name view uchar * nlen ulong args view uchar * alen ulong to boo
   end
   t_eprint t_ui_approve1
   t_write_fd int 2 name nlen
-  t_eprint t_ui_approve2
+  t_eprint t_ui_approve_lp
+  c_eprint_args_preview args alen
+  t_eprint t_ui_approve_rp
   r = read 0 ans ulong 0 ulong 15
   if le r long 0
     okv2 = t_res_set_err t_ui_declined

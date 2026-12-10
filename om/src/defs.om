@@ -120,6 +120,7 @@ global g_file_buf uchar 1048576
 global g_file_len ulong 1
 global g_cmd_buf uchar 65536
 global g_cmd_len ulong 1
+global g_cmd_ovf ulong 1
 global g_shell_buf uchar 262144
 global g_shell_len ulong 1
 global g_shell_exit long 1

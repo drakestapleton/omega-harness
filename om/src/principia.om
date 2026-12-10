@@ -309,6 +309,9 @@ fn principia_inspector_scan raw view uchar * rlen ulong to bool
   t_cmd_sh_quote_path ulong 0
   pr_append_word_strict_json ulong 0
   pr_append_2to1 ulong 0
+  if t_cmd_overflowed
+    ret t_res_set_err t_msg_cmd_ovf
+  end
   sn = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 30000
   ex = get g_shell_exit ulong 0
   okv = eq ex long 0
@@ -348,6 +351,9 @@ fn principia_inspector_subcmd raw view uchar * rlen ulong cmd_kind ulong to bool
     pr_cmd_append_cap_buf ulong 0
   end
   pr_append_json_redir ulong 0
+  if t_cmd_overflowed
+    ret t_res_set_err t_msg_cmd_ovf
+  end
   sn = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 30000
   ex = get g_shell_exit ulong 0
   okv = eq ex long 0
@@ -367,6 +373,9 @@ fn principia_verify_capsule raw view uchar * rlen ulong to bool
   pr_append_word_vcap ulong 0
   t_cmd_sh_quote_path ulong 0
   pr_append_2to1 ulong 0
+  if t_cmd_overflowed
+    ret t_res_set_err t_msg_cmd_ovf
+  end
   sn = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 30000
   ex = get g_shell_exit ulong 0
   okv = eq ex long 0
@@ -1091,6 +1100,9 @@ fn principia_lean_verify raw view uchar * rlen ulong use_spark bool to bool
     need_spark = true
   end
   pr_build_lean_cmd need_spark
+  if t_cmd_overflowed
+    ret t_res_set_err t_msg_cmd_ovf
+  end
   sn = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 120000
   ex = get g_shell_exit ulong 0
   ret pr_lean_emit_verdict ex flen
@@ -1328,6 +1340,12 @@ fn principia_collider_run args view uchar * alen ulong stdin_len ulong to bool
     end
   end
   pr_append_2to1 ulong 0
+  if t_cmd_overflowed
+    if has_in
+      pr_col_unlink_stdin ulong 0
+    end
+    ret t_res_set_err t_msg_cmd_ovf
+  end
   sn = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 120000
   if has_in
     pr_col_unlink_stdin ulong 0
@@ -1498,6 +1516,9 @@ fn pr_gate_run_tectonic to long
   t_cmd_text t_tex_td_args
   pr_cmd_sh_quote_pr_tex ulong 0
   t_cmd_text t_tex_td_post
+  if t_cmd_overflowed
+    ret long -1
+  end
   sn = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 120000
   ret get g_shell_exit ulong 0
 end
@@ -1543,6 +1564,9 @@ fn pr_gate_run_lint to long
   t_cmd_slice s2 ulong 7
   pr_cmd_append_pdir_rel t_rel_receipt
   pr_append_2to1 ulong 0
+  if t_cmd_overflowed
+    ret long -1
+  end
   sn = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 30000
   ret get g_shell_exit ulong 0
 end
@@ -1850,6 +1874,9 @@ fn principia_publish want_live bool to bool
   t_cmd_byte uchar 32
   t_cmd_sh_quote_path ulong 0
   pr_append_2to1 ulong 0
+  if t_cmd_overflowed
+    ret t_res_set_err t_msg_cmd_ovf
+  end
   sn = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 120000
   ex = get g_shell_exit ulong 0
   okv = eq ex long 0

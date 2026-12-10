@@ -1468,8 +1468,29 @@ fn os_shell_wait pid long to void
   end
 end
 
+fn t_cmd_reset z ulong to void
+  put g_cmd_len ulong 0 ulong 0
+  put g_cmd_ovf ulong 0 ulong 0
+end
+
+fn t_cmd_byte c uchar to void
+  p = get g_cmd_len ulong 0
+  if lt p sub OS_CMD_CAP ulong 1
+    put g_cmd_buf p c
+    put g_cmd_len ulong 0 add p ulong 1
+  else
+    put g_cmd_ovf ulong 0 ulong 1
+  end
+end
+
 fn os_run_shell_g cmd_len ulong cap ulong timeout_ms ulong to long
   pfds = new uchar 8 0
+  if ne get g_cmd_ovf ulong 0 ulong 0
+    put g_shell_len ulong 0 ulong 0
+    put g_shell_exit ulong 0 long -1
+    put g_shell_timed_out ulong 0 ulong 0
+    ret long -1
+  end
   if or eq cmd_len ulong 0 ge cmd_len OS_CMD_CAP
     ret long -1
   end
@@ -1520,6 +1541,8 @@ fn os_run_shell cmd view uchar * outBuf edit uchar * exitCodeOut edit long 1 to 
   for i ulong clen bound 65536
     put g_cmd_buf i get cmd i
   end
+  put g_cmd_len ulong 0 clen
+  put g_cmd_ovf ulong 0 ulong 0
   tot = os_run_shell_g clen len outBuf ulong 30000
   put exitCodeOut ulong 0 get g_shell_exit ulong 0
   if lt tot long 0

@@ -931,6 +931,16 @@ end
 fn oml_compile_shell_fallback has_target bool omc_len ulong run_after bool to long
   oml_path_set_from_oml_src
   clen = t_build_omc_full_cmd has_target omc_len run_after
+  if t_cmd_overflowed
+    put g_oml_compile_ms ulong 0 ulong 0
+    put g_oml_run_ms ulong 0 ulong 0
+    put g_oml_bin_bytes ulong 0 ulong 0
+    for oi ulong len t_msg_cmd_ovf bound 64
+      put g_oml_out_buf oi get t_msg_cmd_ovf oi
+    end
+    put g_oml_out_len ulong 0 len t_msg_cmd_ovf
+    ret long -1
+  end
   t0 = os_monons
   sn = os_run_shell_g clen OS_SHELL_CAP ulong 30000
   t1 = os_monons
