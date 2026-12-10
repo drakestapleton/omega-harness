@@ -44,18 +44,18 @@ order 22
 | There is no merge desk. A lane lands its own exact head on `main` when the repository's own gates pass on a fresh clone, and writes the landing receipt first (commands, exit codes, pins, log sha256) with the landing tool in use. A non-MERGE review verdict for that head stops the landing. A patch is a vehicle, not an approval. Never bypass a gate or overwrite a receipt. Keep independent final-source review of the exact head, dependency ordering between landings, and read-back of every remote write; no skipped gate, fabricated PASS or retry-until-green.
 end
 
-# The different-provider part of the 2026-11-11 words below was replaced by Drake on 2026-11-14 (last said line).
+# The Claude Opus 5.5 review requirement of 2026-11-14 was removed by Drake on 2026-12-10 (last said line).
 rule own-review
-date 2026-11-14
+date 2026-12-10
 said we no longer have a review desk assignment. Anyone can take acting control of review desk at any time to match with the decentralized nature now that we are out of github.
 said get rid of review desk and we should ALL be doing our own reviews and spinning up subagents of a different provider to do the review to keep it honest.
-said just use Claude Opus 5.5 agents on medium to replace reviewers regardless just to get this moving again.
+said We don't use claude for review anymore. please take that out of your harness.
 for all watchdog
 order 23
-| ## No review desk: review your own work with a fresh Claude Opus 5.5 run (Drake, 2026-11-11 and 2026-11-14)
-| Drake, 2026-11-11: "we no longer have a review desk assignment. Anyone can take acting control of review desk at any time to match with the decentralized nature now that we are out of github." and "get rid of review desk and we should ALL be doing our own reviews". Drake, 2026-11-14, replacing the other-provider reviewer: "just use Claude Opus 5.5 agents on medium to replace reviewers regardless just to get this moving again."
+| ## No review desk: review your own work with a fresh independent run (Drake, 2026-11-11 and 2026-12-10)
+| Drake, 2026-11-11: "we no longer have a review desk assignment. Anyone can take acting control of review desk at any time to match with the decentralized nature now that we are out of github." and "get rid of review desk and we should ALL be doing our own reviews". Drake, 2026-12-10, removing Claude from reviews: "We don't use claude for review anymore. please take that out of your harness."
 | - There is no review desk and no reviewer assignment. Nothing waits for a desk, a queue or a named reviewer, and no file, tool or ledger line may require one. Any agent may review or land any ready head at any time.
-| - The lane that wrote a change gets it reviewed itself, before landing, by a fresh run of Claude Opus 5.5 (`claude-opus-5-5`) at medium effort, whichever model wrote the change. Fresh means the run starts with no context from the author: a new process or a subagent that does not inherit the author's chat counts; a resumed session or a fork of the author's chat does not. The usual way: `claude -p "<brief>" --model claude-opus-5-5 --effort medium`, with the permission and turn options the review needs (for example `--dangerously-skip-permissions --max-turns 150`). No review waits for another provider's model, account or credit.
+| - The lane that wrote a change gets it reviewed itself, before landing, by a fresh independent non-Claude review run (for example a fresh context-isolated subagent or local Omega reviewer), whichever model wrote the change. Fresh means the run starts with no context from the author: a new process or a subagent that does not inherit the author's chat counts; a resumed session or a fork of the author's chat does not. Do not invoke Claude for reviews.
 | - The reviewer's brief gives the exact head, the base, the task in the operator's words and these rules, never the author's conclusions, and asks for harsh findings, each with a confidence percent.
 | - The verdict is a file that names the exact head, the reviewer's program, model and effort, and each finding with its confidence percent. A run that ends without a verdict file whose first line names the head is not a review: start a fresh one. The author fixes each finding or answers it in writing in that file's reply; a changed head is reviewed again by another fresh run. The landing receipt names the verdict file. A REJECT, or a finding neither fixed nor answered, stops the landing.
 | - A review by the author, or by any run that shares the author's context, is not the independent review.
