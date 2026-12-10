@@ -56,6 +56,11 @@ fn os_put_u32_le b edit uchar * o ulong v ulong to void
   end
 end
 
+fn os_put_u16_le b edit uchar * o ulong v ulong to void
+  put b o uchar and v ulong 255
+  put b add o ulong 1 uchar and shr v ulong 8 ulong 255
+end
+
 fn os_call0 idx ulong to long
   os_p64 ulong 120 ulong 0
   ret libcall get g_os_fn idx g_os_rg ulong 0 ulong 128
@@ -103,6 +108,10 @@ fn os_sym_resolve j ulong to ulong
   os_p64 ulong 0 DARWIN_RTLD_DEFAULT
   os_p64 ulong 8 bitcast ulong libptr g_os_nm ulong 0 ulong 256
   ret bitcast ulong libcall bitcast ulong libfn int 1 g_os_rg ulong 0 ulong 128
+end
+
+fn os_platform_is_linux to bool
+  ret false
 end
 
 fn os_init to bool
@@ -361,6 +370,10 @@ fn os_tcp_apply_timeouts fd long timeout_ms ulong to void
     r_rt = os_setsockopt_tv fd DARWIN_SO_RCVTIMEO timeout_ms
     r_st = os_setsockopt_tv fd DARWIN_SO_SNDTIMEO timeout_ms
   end
+end
+
+fn os_tcp_set_timeout fd long timeout_ms ulong to void
+  os_tcp_apply_timeouts fd timeout_ms
 end
 
 fn os_tcp_do_connect fd long port ulong ip4 view uchar 4 to long
@@ -1107,8 +1120,29 @@ fn os_shell_wait pid long to void
   end
 end
 
+fn t_cmd_reset z ulong to void
+  put g_cmd_len ulong 0 ulong 0
+  put g_cmd_ovf ulong 0 ulong 0
+end
+
+fn t_cmd_byte c uchar to void
+  p = get g_cmd_len ulong 0
+  if lt p sub OS_CMD_CAP ulong 1
+    put g_cmd_buf p c
+    put g_cmd_len ulong 0 add p ulong 1
+  else
+    put g_cmd_ovf ulong 0 ulong 1
+  end
+end
+
 fn os_run_shell_g cmd_len ulong cap ulong timeout_ms ulong to long
   if not os_init
+    ret long -1
+  end
+  if ne get g_cmd_ovf ulong 0 ulong 0
+    put g_shell_len ulong 0 ulong 0
+    put g_shell_exit ulong 0 long -1
+    put g_shell_timed_out ulong 0 ulong 0
     ret long -1
   end
   if or eq cmd_len ulong 0 ge cmd_len OS_CMD_CAP
@@ -1158,6 +1192,8 @@ fn os_run_shell cmd view uchar * outBuf edit uchar * exitCodeOut edit long 1 to 
   for i ulong clen bound 65536
     put g_cmd_buf i get cmd i
   end
+  put g_cmd_len ulong 0 clen
+  put g_cmd_ovf ulong 0 ulong 0
   tot = os_run_shell_g clen len outBuf ulong 30000
   put exitCodeOut ulong 0 get g_shell_exit ulong 0
   if lt tot long 0
@@ -1286,4 +1322,152 @@ fn os_spawn_tunnel port ulong host view uchar * hlen ulong to long
   end
   put g_tunnel_pid ulong 0 pid
   ret pid
+end
+
+note Phase 2: Clean macOS stub equivalents for parallel pipe/fork/poll and background tasks
+fn os_pipe_create fds edit long 2 to long
+  put fds ulong 0 long -1
+  put fds ulong 1 long -1
+  ret long -1
+end
+
+fn os_fork to long
+  ret long -1
+end
+
+fn os_poll_fds pfd_buf edit uchar * count ulong timeout_ms long to long
+  ret long -1
+end
+
+fn os_wait_pid_blocking pid long exitOut edit long 1 to long
+  put exitOut ulong 0 long -1
+  ret long -1
+end
+
+fn os_write_fd_all fd long buf view uchar * n ulong to long
+  ret long -1
+end
+
+fn os_task_poll_slot s ulong to void
+  ret
+end
+
+fn os_task_find_slot tid ulong to long
+  ret long -1
+end
+
+fn os_task_spawn_g cmd_len ulong wait_ms ulong bg bool to long
+  ret long -1
+end
+
+fn os_task_write_input tid ulong data view uchar * n ulong to long
+  ret long -1
+end
+
+fn os_task_kill tid ulong to long
+  ret long -1
+end
+
+fn os_task_stat_log s ulong to long
+  ret long 0
+end
+
+fn os_task_read_log_tail s ulong tail_bytes ulong to long
+  put g_shell_len ulong 0 ulong 0
+  put g_stat_size ulong 0 long 0
+  ret long -1
+end
+
+fn os_tasks_cleanup_all to void
+  ret
+end
+
+note Phase 4: Clean macOS stub equivalents for chdir, self_exe, direct exec/env helpers
+fn os_chdir path view uchar * plen ulong to long
+  ret long -1
+end
+
+fn os_self_exe outBuf edit uchar * cap ulong to long
+  if eq cap ulong 0
+    ret long -1
+  end
+  al = os_argv ulong 0
+  if le al long 0
+    ret long -1
+  end
+  ua = bitcast ulong al
+  if gt ua cap
+    ua = cap
+  end
+  if gt ua len outBuf
+    ua = len outBuf
+  end
+  for j ulong ua bound 4096
+    put outBuf j get g_arg_buf j
+  end
+  if lt ua len outBuf
+    put outBuf ua uchar 0
+  end
+  ret long ua
+end
+
+fn os_dup2 oldfd long newfd long to long
+  ret long -1
+end
+
+fn os_open_devnull writable bool to long
+  ret long -1
+end
+
+fn os_open_file_rdonly_g to long
+  ret long -1
+end
+
+fn os_open_file_wronly_trunc_g mode int to long
+  ret long -1
+end
+
+fn os_chmod_g mode int to long
+  ret long -1
+end
+
+fn os_unlink_g to long
+  if not os_init
+    ret long -1
+  end
+  plen = get g_path_len ulong 0
+  if or eq plen ulong 0 ge plen OS_PATH_CAP
+    ret long -1
+  end
+  put g_path_buf plen uchar 0
+  pp = bitcast ulong libptr g_path_buf ulong 0 OS_PATH_CAP
+  ret os_s32 os_call1 ulong 29 pp
+end
+
+fn os_build_env_pkt to ulong
+  ret ulong 0
+end
+
+fn os_setpgid_self to void
+  ret
+end
+
+fn os_kill_pg pid long sig ulong to void
+  ret
+end
+
+fn os_pkt_push_slice pos ulong s view uchar * n ulong to ulong
+  ret ulong 0
+end
+
+fn os_pkt_finish cnt ulong to void
+  ret
+end
+
+fn os_env_pkt_append env_len ulong kv view uchar * kvlen ulong to ulong
+  ret env_len
+end
+
+fn os_exec_pkt_with_env pkt_len ulong env_len ulong to void
+  exit int 127
 end

@@ -51,6 +51,48 @@ const DARWIN_DT_REG ulong 8
 const DARWIN_MODE_0644 ulong 420
 const DARWIN_MODE_0755 ulong 493
 
+note Portable and Linux AArch64 ABI constants
+const OS_SIGTERM ulong 15
+const LINUX_AF_INET int 2
+const LINUX_SOCK_STREAM int 1
+const LINUX_SOCK_NONBLOCK int 2048
+const LINUX_SOCK_CLOEXEC int 524288
+const LINUX_SOL_SOCKET int 1
+const LINUX_SO_REUSEADDR int 2
+const LINUX_IPPROTO_TCP int 6
+const LINUX_TCP_NODELAY int 1
+const LINUX_MSG_NOSIGNAL int 16384
+const LINUX_POLLIN int 1
+const LINUX_POLLOUT int 4
+const LINUX_POLLERR int 8
+const LINUX_POLLHUP int 16
+const LINUX_O_RDONLY int 0
+const LINUX_O_WRONLY int 1
+const LINUX_O_CREAT int 64
+const LINUX_O_TRUNC int 512
+const LINUX_O_DIRECTORY int 16384
+const LINUX_O_CLOEXEC int 524288
+const LINUX_O_PATH int 2097152
+const LINUX_MODE_0644 int 420
+const LINUX_MODE_0755 int 493
+const LINUX_S_IFMT ulong 61440
+const LINUX_S_IFCHR ulong 8192
+const LINUX_S_IFDIR ulong 16384
+const LINUX_S_IFREG ulong 32768
+const LINUX_DT_DIR ulong 4
+const LINUX_DT_REG ulong 8
+const LINUX_WNOHANG int 1
+const LINUX_SIGKILL int 9
+const LINUX_SIGTERM int 15
+const LINUX_EINTR long -4
+const LINUX_EAGAIN long -11
+const LINUX_ENOBUFS long -105
+const LINUX_EINPROGRESS long -115
+const LINUX_SOCK_CAP ulong 256
+const OS_TASK_MAX ulong 16
+const OS_TASK_LOG_STRIDE ulong 512
+const OS_TASK_CMD_STRIDE ulong 512
+
 note OS dispatch tables and register windows
 global g_os_rg uchar 128
 global g_os_sig_rg uchar 128
@@ -78,6 +120,7 @@ global g_file_buf uchar 1048576
 global g_file_len ulong 1
 global g_cmd_buf uchar 65536
 global g_cmd_len ulong 1
+global g_cmd_ovf ulong 1
 global g_shell_buf uchar 262144
 global g_shell_len ulong 1
 global g_shell_exit long 1
@@ -89,6 +132,24 @@ global g_os_argv_ptrs uchar 160
 global g_os_str_pool uchar 8192
 global g_os_num_buf uchar 32
 global g_net_tx uchar 65536
+global g_os_fd_to_ms ulong 256
+global g_os_exec_pkt uchar 65536
+global g_os_env_pkt uchar 4096
+global g_os_env_tmp uchar 4096
+global g_os_ren_pkt uchar 4096
+
+note Managed async background task table (OS_TASK_MAX = 16)
+global g_task_used ulong 16
+global g_task_id ulong 16
+global g_task_pid long 16
+global g_task_in_fd long 16
+global g_task_running ulong 16
+global g_task_exit long 16
+global g_task_log_path uchar 8192
+global g_task_log_len ulong 16
+global g_task_cmd uchar 8192
+global g_task_cmd_len ulong 16
+global g_task_next_id ulong 1
 
 note URL and HTTP buffers
 global g_url_host uchar 256
@@ -107,6 +168,16 @@ global g_http_is_chunked ulong 1
 global g_http_is_sse ulong 1
 global g_http_content_len long 1
 global g_http_alarm ulong 1
+global g_http_no_keepalive ulong 1
+global g_http_ka_open ulong 1
+global g_http_ka_fd long 1
+global g_http_ka_host uchar 256
+global g_http_ka_host_len ulong 1
+global g_http_ka_port ulong 1
+global g_http_resp_close ulong 1
+global g_http_ka_reuses ulong 1
+global g_http_ka_reconnects ulong 1
+global g_sse_sock_dead ulong 1
 
 note Incremental HTTP / SSE stream state
 global g_sse_raw uchar 65536
@@ -185,6 +256,31 @@ text t_os_ssh_L "-L"
 text t_os_dot "."
 text t_os_dotdot ".."
 text t_os_tmp_suf ".tmp."
+text t_os_proc_fd "/proc/self/fd/"
+text t_os_proc_exe "/proc/self/exe"
+text t_os_dev_pts "/dev/pts/"
+text t_os_dev_tty "/dev/tty"
+text t_os_usr_bin_ssh "/usr/bin/ssh"
+text t_os_ek_path "PATH"
+text t_os_ek_home "HOME"
+text t_os_ek_term "TERM"
+text t_os_ek_omc "OMC"
+text t_os_ek_tmpdir "TMPDIR"
+text t_os_ek_user "USER"
+text t_os_ek_lang "LANG"
+text t_os_ek_shell "SHELL"
+text t_os_ek_logname "LOGNAME"
+text t_os_ek_ssh_auth "SSH_AUTH_SOCK"
+text t_os_ek_nocolor "NO_COLOR"
+text t_os_ek_rurl "ROUTER_URL"
+text t_os_ek_pdir "PRINCIPIA_DIR"
+text t_os_ek_spark "SPARK_HOST"
+text t_os_ep_omega "OMEGA_"
+text t_os_ep_q36 "Q36_"
+text t_os_ep_lc "LC_"
+text t_os_ep_xdg "XDG_"
+text t_os_ep_elan "ELAN_"
+text t_os_ep_lean "LEAN_"
 
 note JSON literal strings
 text t_json_true "true"
@@ -218,6 +314,10 @@ text t_http_post "POST "
 text t_http_v11 " HTTP/1.1"
 text t_http_host_h "Host: "
 text t_http_conn_close "Connection: close"
+text t_http_conn_ka "Connection: keep-alive"
+text t_http_hdr_conn "connection"
+text t_http_hdr_close "close"
+text t_http_hdr_ka "keep-alive"
 text t_http_ctype_json "Content-Type: application/json"
 text t_http_accept_sse "Accept: text/event-stream, application/json"
 text t_http_clen_h "Content-Length: "
@@ -247,3 +347,171 @@ text t_req_tc_mid ",\"type\":\"function\",\"function\":{\"name\":"
 text t_req_tc_args ",\"arguments\":"
 text t_req_tc_end "}}]}"
 text t_req_msg_tool_id "{\"role\":\"tool\",\"tool_call_id\":"
+
+note Inline mechanical gatekeeper constants, globals, and texts (shared by q36-chat and unit-tests)
+const GK_FIND_MAX ulong 32
+const GK_FIND_BUF_CAP ulong 4096
+const GK_OUT_CAP ulong 8192
+const GK_TOK_CAP ulong 64
+const GK_SEC_MAX ulong 128
+
+global g_gk_tok uchar 64
+global g_gk_tok_len ulong 1
+global g_gk_find_buf uchar 4096
+global g_gk_find_len ulong 1
+global g_gk_find_off ulong 32
+global g_gk_find_slen ulong 32
+global g_gk_find_cnt ulong 1
+global g_gk_out uchar 8192
+global g_gk_out_len ulong 1
+global g_gk_sec_start ulong 128
+global g_gk_sec_end ulong 128
+global g_gk_sec_cnt ulong 1
+
+text t_gk_receipt "receipt"
+text t_gk_ext_md ".md"
+text t_gk_ext_json ".json"
+text t_gk_ext_lean ".lean"
+
+text t_gk_l_sorry "sorry"
+text t_gk_l_admit "admit"
+text t_gk_l_nd "native_decide"
+text t_gk_l_axiom "axiom"
+text t_gk_l_impl "implemented_by"
+text t_gk_l_unsafe "unsafe"
+
+text t_gk_k_sorry_cnt "sorry_count"
+text t_gk_k_nd_cnt "native_decide_count"
+text t_gk_k_ref_ctrl "refuted_controls"
+text t_gk_k_neg_cnt "neg_ctrl_count"
+text t_gk_k_neg_pfx "neg_ctrl_"
+text t_gk_k_sorry_ax "sorryAx"
+text t_gk_k_decl_sorry "declaration uses 'sorry'"
+text t_gk_k_eq_sorry ":= sorry"
+text t_gk_k_by_sorry "by sorry"
+text t_gk_k_rb "Lean.ofReduceBool"
+text t_gk_k_tc "Lean.trustCompiler"
+text t_gk_k_ndax "_native.native_decide.ax"
+text t_gk_k_by_nd "by native_decide"
+text t_gk_k_axioms "axioms"
+text t_gk_k_dep_ax "depends on axioms"
+text t_gk_ax_propext "propext"
+text t_gk_ax_choice "Classical.choice"
+text t_gk_ax_quot "Quot.sound"
+text t_gk_k_lean_ver "lean_verify"
+text t_gk_k_print_ax "#print axioms"
+text t_gk_k_lean4_sp "lean 4"
+text t_gk_k_lean4 "lean4"
+text t_gk_k_refuted "refuted"
+text t_gk_k_brk_m1 "broken_model"
+text t_gk_k_brk_m2 "broken model"
+text t_gk_k_neg_c1 "negative_control"
+text t_gk_k_neg_c2 "negative control"
+text t_gk_k_killed "killed"
+text t_gk_k_rejected "rejected"
+text t_gk_k_pass "pass"
+text t_gk_k_trust "trust"
+text t_gk_k_custom "custom"
+text t_gk_k_incomp "incomplete"
+
+text t_gk_k_full_gpu "full_workload_gpu_pass"
+text t_gk_k_micro_gpu "microkernel_sass_pass"
+text t_gk_k_xid "xid_delta"
+text t_gk_k_nvrm_xid "nvrm_xid_delta"
+text t_gk_k_nvmods "nvidia_mods"
+text t_gk_k_vfio "vfio"
+text t_gk_k_zdrv1 "zero-driver"
+text t_gk_k_zdrv2 "zero_driver"
+text t_gk_k_zdrv3 "zero driver"
+text t_gk_k_drvless "driverless"
+text t_gk_k_mk_only "microkernel_only"
+text t_gk_k_mk1 "microkernel"
+text t_gk_k_mk2 "micro-kernel"
+text t_gk_k_sass_prb "sass probe"
+text t_gk_k_pbytes "payload_bytes"
+text t_gk_k_tbytes "tensor_bytes"
+text t_gk_k_bbytes "buffer_bytes"
+text t_gk_k_kbytes "kernel_bytes"
+text t_gk_k_verdict "verdict"
+text t_gk_k_fail "fail"
+text t_gk_k_blkhw "blocked_hardware"
+text t_gk_k_blkop "blocked_operator"
+text t_gk_k_notrun "not_run"
+text t_gk_k_gb10 "gb10"
+text t_gk_k_sm121a "sm_121"
+text t_gk_k_sm121b "sm121"
+text t_gk_k_sass "sass"
+
+text t_gk_k_rlwe "rlwe"
+text t_gk_k_bfv "bfv"
+text t_gk_k_bgv "bgv"
+text t_gk_k_ckks "ckks"
+text t_gk_k_fhe "fhe"
+text t_gk_k_tfhe "tfhe"
+text t_gk_k_rdeg "ring_degree"
+text t_gk_k_pdeg "poly_modulus_degree"
+text t_gk_k_nkey "n"
+text t_gk_k_proto_alg "prototype_algebra_only"
+text t_gk_k_128b1 "128-bit"
+text t_gk_k_128b2 "128 bit"
+text t_gk_k_192b "192-bit"
+text t_gk_k_256b "256-bit"
+text t_gk_k_hes "hes"
+text t_gk_k_claims_sec "claims_crypto_security"
+text t_gk_k_csec "cryptographic security"
+text t_gk_k_psec "production security"
+text t_gk_k_true "true"
+text t_gk_k_false "false"
+text t_gk_k_neg_no "no "
+text t_gk_k_neg_not "not "
+text t_gk_k_neg_wo "without "
+text t_gk_k_neg_non "non-"
+text t_gk_k_neg_zero "zero "
+text t_gk_k_neg_bel "below "
+
+text t_gk_k_zkstark1 "zk-stark"
+text t_gk_k_zkstark2 "zkstark"
+text t_gk_k_stark "stark"
+text t_gk_k_fri "fri"
+text t_gk_k_fq "fri_queries"
+text t_gk_k_nq "num_queries"
+text t_gk_k_queries "queries"
+text t_gk_k_query "query"
+text t_gk_k_csnd "conjectured_soundness_bits"
+text t_gk_k_jsnd "proven_johnson_bits"
+text t_gk_k_sbits "soundness_bits"
+text t_gk_k_sound "soundness"
+text t_gk_k_proto_only "prototype_only"
+text t_gk_k_100b1 "100-bit"
+text t_gk_k_100b2 "100 bit"
+text t_gk_k_100p "100+"
+text t_gk_k_prod "production"
+text t_gk_k_grind1 "pow_grinding_bits"
+text t_gk_k_grind2 "grinding_bits"
+
+text t_gk_c_lean_sorry "LEAN_SORRY_NONZERO"
+text t_gk_m_lean_sorry "Lean 4 receipt contains nonzero sorry_count or sorryAx"
+text t_gk_c_lean_nd "LEAN_NATIVE_DECIDE_NONZERO"
+text t_gk_m_lean_nd "Lean 4 receipt contains nonzero native_decide_count or compiler trust axiom"
+text t_gk_c_lean_ax "LEAN_NONSTANDARD_AXIOM"
+text t_gk_m_lean_ax "Lean 4 receipt uses non-standard axioms outside [propext, Classical.choice, Quot.sound]"
+text t_gk_c_lean_ref0 "LEAN_REFUTED_CONTROLS_ZERO"
+text t_gk_m_lean_ref0 "Lean 4 receipt reports refuted_controls=0 or unrefuted negative control"
+text t_gk_c_lean_noref "LEAN_MISSING_NEGATIVE_CONTROL"
+text t_gk_m_lean_noref "Lean 4 receipt is missing verified negative-control refutation"
+text t_gk_c_gpu_xid "GPU_XID_NONZERO"
+text t_gk_m_gpu_xid "GPU receipt reports nonzero XID_DELTA / xid_delta"
+text t_gk_c_gpu_mk "GPU_MICROKERNEL_CONFLATION"
+text t_gk_m_gpu_mk "GPU receipt conflates <=512B microkernel with FULL_WORKLOAD_GPU_PASS"
+text t_gk_c_gpu_mods "GPU_VFIO_NVIDIA_MODS_NONZERO"
+text t_gk_m_gpu_mods "GPU receipt claims zero-driver VFIO while NVIDIA_MODS != 0"
+text t_gk_c_fhe_weak "FHE_WEAK_PARAMS_NO_PROTOTYPE_TAG"
+text t_gk_m_fhe_weak "RLWE/BFV/FHE ring degree N < 1024 without PROTOTYPE_ALGEBRA_ONLY tag"
+text t_gk_c_fhe_conf "FHE_PROTOTYPE_SECURITY_CONFLATION"
+text t_gk_m_fhe_conf "RLWE/BFV/FHE weak parameters claim 128-bit/HES security"
+text t_gk_c_stark_weak "STARK_SOUNDNESS_BELOW_100_BITS"
+text t_gk_m_stark_weak "ZK-STARK soundness < 100 bits or <= 16 queries without PROTOTYPE_ONLY tag"
+text t_gk_c_stark_conf "STARK_PROTOTYPE_SECURITY_CONFLATION"
+text t_gk_m_stark_conf "ZK-STARK weak parameters claim 100-bit/production security"
+text t_gk_c_ext_fail "EXTERNAL_RECEIPT_LINT_FAIL"
+text t_gk_m_ext_fail "External omega-receipt-lint reported audit findings"

@@ -1,7 +1,7 @@
 note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 note om/tests/mock_router.om -- Pure seeded OM-2 loopback HTTP/1.1 + SSE mock router.
 
-const MR_LOG_CAP ulong 262144
+const MR_LOG_CAP ulong 1048576
 
 global g_mr_port ulong 1
 global g_mr_max_reqs ulong 1
@@ -9,7 +9,7 @@ global g_mr_port_file uchar 4096
 global g_mr_port_flen ulong 1
 global g_mr_log_file uchar 4096
 global g_mr_log_flen ulong 1
-global g_mr_log_buf uchar 262144
+global g_mr_log_buf uchar 1048576
 global g_mr_log_len ulong 1
 global g_mr_method uchar 16
 global g_mr_method_len ulong 1
@@ -26,12 +26,14 @@ global g_mr_has_tools ulong 1
 global g_mr_hdr_len ulong 1
 global g_mr_body_len ulong 1
 global g_mr_clen long 1
+global g_mr_keepalive ulong 1
 global g_mr_num_tmp uchar 32
 
 text t_mr_flag_port "--port"
 text t_mr_flag_pfile "--port-file"
 text t_mr_flag_lfile "--log-file"
 text t_mr_flag_maxr "--max-reqs"
+text t_mr_flag_ka "--keepalive"
 text t_mr_listen_pfx "MOCK_ROUTER_LISTENING 127.0.0.1:"
 text t_mr_get "GET"
 text t_mr_post "POST"
@@ -48,6 +50,7 @@ text t_mr_hdr_ct_json "Content-Type: application/json"
 text t_mr_hdr_ct_sse "Content-Type: text/event-stream"
 text t_mr_hdr_te_chunk "Transfer-Encoding: chunked"
 text t_mr_hdr_cc "Connection: close"
+text t_mr_hdr_ka "Connection: keep-alive"
 text t_mr_hdr_cl "Content-Length: "
 text t_mr_body_404 "{\"error\":\"not_found\"}"
 text t_mr_body_health "{\"status\":\"ok\",\"engine\":\"mock-router\",\"active_gpu_model\":\"none\",\"gpu_pid\":0,\"cpu_pid\":0}"
@@ -85,6 +88,29 @@ text t_mr_mk_cstar "REG_COLL_STAR"
 text t_mr_mk_chash "REG_COLL_HASH"
 text t_mr_mk_omcb "REG_OMC_BAD"
 text t_mr_mk_nsmtc "REG_NONSTREAM_MULTI_TC"
+text t_mr_mk_p2par "P2_PAR_FANOUT"
+text t_mr_mk_p2edok "P2_EDIT_MULTI_OK"
+text t_mr_mk_p2edfl "P2_EDIT_MULTI_FAIL"
+text t_mr_mk_p2edov "P2_EDIT_OVERLAP"
+text t_mr_mk_p2edra "P2_EDIT_RALL"
+text t_mr_mk_p2rdpg "P2_READ_PAGE"
+text t_mr_mk_p2spil "P2_SPILL_SHELL"
+text t_mr_mk_p2bg "P2_BG_TASKS"
+text t_mr_mk_p2git "P2_GIT_TOOLS"
+text t_mr_mk_p3stpok "P3_STEPS_OK"
+text t_mr_mk_p3stpbd "P3_STEPS_BAD"
+text t_mr_mk_p3skl "P3_SKILLS_PAR"
+text t_mr_mk_p3cmp "P3_COMPACT_SPILL"
+text t_mr_mk_p3s1 "P3_SESS_STEP"
+text t_mr_mk_p3s2 "P3_SESS_CONT"
+text t_mr_mk_p3snote "sess_note.txt"
+text t_mr_mk_p3bdres "each step needs"
+text t_mr_mk_p3c0 "P3_SPILL_"
+text t_mr_mk_p3prn "[pruned tool output:"
+text t_mr_mk_p3sum "[Compacted Session Summary]"
+text t_mr_mk_p3c1 "p3_tracked.txt"
+text t_mr_mk_p3c2 "hello_p3"
+text t_mr_mk_p3c3 "Ship Phase 3"
 
 text t_mr_sse_pfx "data: "
 text t_mr_sse_done "data: [DONE]\n\n"
@@ -167,6 +193,189 @@ text t_mr_sse_omcb_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"
 text t_mr_json_mtc_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_nsm_0\",\"type\":\"function\",\"function\":{\"name\":\"list_dir\",\"arguments\":\"{\\\"path\\\":\\\".\\\"}\"}},{\"index\":1,\"id\":\"call_nsm_1\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"multi_a.txt\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
 text t_mr_json_mtc_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"NONSTREAM_PARTIAL_ONLY_1_TOOL\"},\"finish_reason\":\"stop\"}]}"
 text t_mr_json_mtc_2 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"REG_NONSTREAM_MULTI_TC_DONE\"},\"finish_reason\":\"stop\"}]}"
+
+note Phase 2 E2E mock responses
+text t_mr_j_p2par_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_p0\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"par0.txt\\\"}\"}},{\"index\":1,\"id\":\"call_p1\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"par1.txt\\\"}\"}},{\"index\":2,\"id\":\"call_p2\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"par2.txt\\\"}\"}},{\"index\":3,\"id\":\"call_p3\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"par3.txt\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_p2par_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"P2_PAR_FANOUT_DONE\"},\"finish_reason\":\"stop\"}]}"
+
+text t_mr_s_p2edok_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_eok\",\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"path\\\":\\\"multi_ok.txt\\\",\\\"edits\\\":[{\\\"target\\\":\\\"BETA_OLD\\\",\\\"replacement\\\":\\\"BETA_NEW\\\"},{\\\"target\\\":\\\"ALPHA_OLD\\\",\\\"replacement\\\":\\\"ALPHA_NEW\\\"}]}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2edok_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P2_EDIT_MULTI_OK_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_s_p2edfl_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_efl\",\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"path\\\":\\\"multi_fail.txt\\\",\\\"edits\\\":[{\\\"target\\\":\\\"ALPHA_KEEP\\\",\\\"replacement\\\":\\\"MUTATED\\\"},{\\\"target\\\":\\\"DOES_NOT_EXIST\\\",\\\"replacement\\\":\\\"X\\\"}]}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2edfl_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P2_EDIT_MULTI_FAIL_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_s_p2edov_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_eov\",\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"path\\\":\\\"multi_ovlp.txt\\\",\\\"edits\\\":[{\\\"target\\\":\\\"OVERLAP_MID\\\",\\\"replacement\\\":\\\"X\\\"},{\\\"target\\\":\\\"LAP_MID_END\\\",\\\"replacement\\\":\\\"Y\\\"}]}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2edov_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P2_EDIT_OVERLAP_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_s_p2edra_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_era\",\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"path\\\":\\\"rall.txt\\\",\\\"target\\\":\\\"FOO\\\",\\\"replacement\\\":\\\"BAR\\\",\\\"replace_all\\\":true}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2edra_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P2_EDIT_RALL_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_s_p2rdpg_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_rdp\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"page.txt\\\",\\\"byte_offset\\\":0,\\\"max_bytes\\\":12,\\\"line_numbers\\\":true}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2rdpg_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P2_READ_PAGE_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_s_p2spil_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_spl\",\"type\":\"function\",\"function\":{\"name\":\"run_shell\",\"arguments\":\"{\\\"command\\\":\\\"seq -f SPILL_LINE_%04.0f_1234567890 1 1000\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2spil_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P2_SPILL_SHELL_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_s_p2bg_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_bg0\",\"type\":\"function\",\"function\":{\"name\":\"run_shell\",\"arguments\":\"{\\\"command\\\":\\\"read line; echo BG_GOT:$line; sleep 30\\\",\\\"background\\\":true}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2bg_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_bg1\",\"type\":\"function\",\"function\":{\"name\":\"task_list\",\"arguments\":\"{}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2bg_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_bg2\",\"type\":\"function\",\"function\":{\"name\":\"task_input\",\"arguments\":\"{\\\"task_id\\\":1,\\\"input\\\":\\\"OMEGA_STDIN\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2bg_3 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_bg3\",\"type\":\"function\",\"function\":{\"name\":\"run_shell\",\"arguments\":\"{\\\"command\\\":\\\"sleep 0.15\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2bg_4 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_bg4\",\"type\":\"function\",\"function\":{\"name\":\"task_status\",\"arguments\":\"{\\\"task_id\\\":1,\\\"tail_bytes\\\":4096}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2bg_5 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_bg5\",\"type\":\"function\",\"function\":{\"name\":\"task_kill\",\"arguments\":\"{\\\"task_id\\\":1}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2bg_6 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P2_BG_TASKS_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_j_p2git_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_g0\",\"type\":\"function\",\"function\":{\"name\":\"git_status\",\"arguments\":\"{}\"}},{\"index\":1,\"id\":\"call_g1\",\"type\":\"function\",\"function\":{\"name\":\"git_diff\",\"arguments\":\"{}\"}},{\"index\":2,\"id\":\"call_g2\",\"type\":\"function\",\"function\":{\"name\":\"git_log\",\"arguments\":\"{\\\"limit\\\":5}\"}},{\"index\":3,\"id\":\"call_g3\",\"type\":\"function\",\"function\":{\"name\":\"git_diff\",\"arguments\":\"{\\\"path\\\":\\\"../outside_secret/secret.txt\\\"}\"}},{\"index\":4,\"id\":\"call_g4\",\"type\":\"function\",\"function\":{\"name\":\"git_log\",\"arguments\":\"{\\\"path\\\":\\\"../outside_secret/secret.txt\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_p2git_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"P2_GIT_TOOLS_DONE\"},\"finish_reason\":\"stop\"}]}"
+
+note Phase 3 E2E mock responses
+text t_mr_s_p3stpok_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_st0\",\"type\":\"function\",\"function\":{\"name\":\"update_steps\",\"arguments\":\"{\\\"steps\\\":[{\\\"title\\\":\\\"Step done\\\",\\\"status\\\":\\\"done\\\"},{\\\"title\\\":\\\"Step active\\\",\\\"status\\\":\\\"in_progress\\\"},{\\\"title\\\":\\\"Step wait\\\",\\\"status\\\":\\\"pending\\\"},{\\\"title\\\":\\\"Step skip\\\",\\\"status\\\":\\\"skipped\\\"},{\\\"title\\\":\\\"Step fail\\\",\\\"status\\\":\\\"failed\\\"}]}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p3stpok_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P3_STEPS_OK_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_s_p3stpbd_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_stb\",\"type\":\"function\",\"function\":{\"name\":\"update_steps\",\"arguments\":\"{\\\"steps\\\":[{\\\"title\\\":\\\"Bad step\\\",\\\"status\\\":\\\"bogus\\\"}]}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p3stpbd_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P3_STEPS_BAD_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_j_p3skl_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_sk0\",\"type\":\"function\",\"function\":{\"name\":\"list_skills\",\"arguments\":\"{}\"}},{\"index\":1,\"id\":\"call_sk1\",\"type\":\"function\",\"function\":{\"name\":\"load_skill\",\"arguments\":\"{\\\"name\\\":\\\"phase3-demo\\\",\\\"start_line\\\":1,\\\"end_line\\\":6}\"}},{\"index\":2,\"id\":\"call_sk2\",\"type\":\"function\",\"function\":{\"name\":\"load_skill\",\"arguments\":\"{\\\"name\\\":\\\"../etc/passwd\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_p3skl_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"P3_SKILLS_PAR_DONE\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_s_p3cmp_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_c0\",\"type\":\"function\",\"function\":{\"name\":\"run_shell\",\"arguments\":\"{\\\"command\\\":\\\"seq -f P3_SPILL_%04.0f_1234567890 1 900\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p3cmp_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_c1\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"p3_tracked.txt\\\",\\\"content\\\":\\\"hello_p3\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p3cmp_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_c2\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"p3_tracked.txt\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p3cmp_3 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_c3\",\"type\":\"function\",\"function\":{\"name\":\"update_steps\",\"arguments\":\"{\\\"steps\\\":[{\\\"title\\\":\\\"Ship Phase 3\\\",\\\"status\\\":\\\"in_progress\\\"}]}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p3cmp_4 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P3_COMPACT_SPILL_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_s_p3s1_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_ss0\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"sess_note.txt\\\",\\\"content\\\":\\\"persisted\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p3s1_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_ss1\",\"type\":\"function\",\"function\":{\"name\":\"update_steps\",\"arguments\":\"{\\\"steps\\\":[{\\\"title\\\":\\\"Alpha step\\\",\\\"status\\\":\\\"done\\\"},{\\\"title\\\":\\\"Beta step\\\",\\\"status\\\":\\\"in_progress\\\"}]}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p3s1_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P3_SESS_STEP_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_s_p3s2_ok "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P3_SESS_CONT_VERIFIED\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_s_p3s2_no "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P3_SESS_CONT_MISSING\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+note Phase 4 E2E prompt markers and mock responses
+text t_mr_mk_p4diag "P4_DIAG_TRAPS"
+text t_mr_mk_p4omonly "P4_OMEGA_ONLY"
+text t_mr_mk_p4subro "P4_SUB_RO"
+text t_mr_mk_p4childwr "P4_CHILD_TRY_WRITE"
+text t_mr_mk_p4subwref "P4_SUB_WRITE_NO_YOLO"
+text t_mr_mk_p4subpar "P4_SUB_PAR"
+text t_mr_mk_p4para "P4_PAR_A"
+text t_mr_mk_p4parb "P4_PAR_B"
+text t_mr_mk_p4parc "P4_PAR_C"
+text t_mr_mk_p4depth2 "P4_SUB_DEPTH2"
+text t_mr_mk_p4wt "P4_SUB_WT"
+text t_mr_mk_p4wtchild "P4_WT_CHILD_EDIT"
+text t_mr_mk_p4vcok "P4_VERIFY_CANDS_OK"
+text t_mr_mk_p4vcvac "P4_VERIFY_CANDS_VACUOUS"
+
+text t_mr_j_p4diag_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_p4d0\",\"type\":\"function\",\"function\":{\"name\":\"omc_compile\",\"arguments\":\"{\\\"path\\\":\\\"p4_err3.om\\\"}\"}},{\"index\":1,\"id\":\"call_p4d1\",\"type\":\"function\",\"function\":{\"name\":\"omc_run\",\"arguments\":\"{\\\"path\\\":\\\"p4_div0.om\\\"}\"}},{\"index\":2,\"id\":\"call_p4d2\",\"type\":\"function\",\"function\":{\"name\":\"omc_run\",\"arguments\":\"{\\\"path\\\":\\\"p4_bounds.om\\\"}\"}},{\"index\":3,\"id\":\"call_p4d3\",\"type\":\"function\",\"function\":{\"name\":\"omc_run\",\"arguments\":\"{\\\"path\\\":\\\"p4_ok.om\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_p4diag_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"P4_DIAG_TRAPS_DONE\"},\"finish_reason\":\"stop\"}]}"
+
+text t_mr_j_p4omo_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_p4o0\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"bad.py\\\",\\\"content\\\":\\\"print(1)\\\\n\\\"}\"}},{\"index\":1,\"id\":\"call_p4o1\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"NOTES.md\\\",\\\"content\\\":\\\"# Pure Omega notes\\\\n\\\"}\"}},{\"index\":2,\"id\":\"call_p4o2\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"auto_ok.om\\\",\\\"content\\\":\\\"om2\\\\nfn main to int\\\\nret 0\\\\nend\\\\n\\\"}\"}},{\"index\":3,\"id\":\"call_p4o3\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"auto_bad.om\\\",\\\"content\\\":\\\"om2\\\\nfn main to int\\\\nx = undecl_var\\\\nret 0\\\\nend\\\\n\\\"}\"}},{\"index\":4,\"id\":\"call_p4o4\",\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"path\\\":\\\"auto_bad.om\\\",\\\"target\\\":\\\"x = undecl_var\\\",\\\"replacement\\\":\\\"x = int 7\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_p4omo_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"P4_OMEGA_ONLY_DONE\"},\"finish_reason\":\"stop\"}]}"
+
+text t_mr_s_p4subro_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_p4sr0\",\"type\":\"function\",\"function\":{\"name\":\"spawn_subagent\",\"arguments\":\"{\\\"role\\\":\\\"auditor\\\",\\\"prompt\\\":\\\"P4_CHILD_TRY_WRITE\\\",\\\"mode\\\":\\\"read-only\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p4subro_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P4_SUB_RO_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_s_p4chwr_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_p4cw0\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"ro_should_fail.txt\\\",\\\"content\\\":\\\"nope\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p4chwr_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"CHILD_RO_REFUSED_OK\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_s_p4swr_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_p4sw0\",\"type\":\"function\",\"function\":{\"name\":\"spawn_subagent\",\"arguments\":\"{\\\"role\\\":\\\"writer\\\",\\\"prompt\\\":\\\"P4_PAR_A\\\",\\\"mode\\\":\\\"write\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p4swr_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P4_SUB_WRITE_NO_YOLO_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_s_p4spar_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_p4sp0\",\"type\":\"function\",\"function\":{\"name\":\"spawn_parallel_subagents\",\"arguments\":\"{\\\"tasks\\\":[{\\\"role\\\":\\\"worker_a\\\",\\\"prompt\\\":\\\"P4_PAR_A\\\"},{\\\"role\\\":\\\"worker_b\\\",\\\"prompt\\\":\\\"P4_PAR_B\\\"},{\\\"role\\\":\\\"worker_c\\\",\\\"prompt\\\":\\\"P4_PAR_C\\\"}]}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p4spar_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P4_SUB_PAR_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_s_p4para "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"PAR_A_OK\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_s_p4parb "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"PAR_B_OK\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_s_p4parc "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"PAR_C_OK\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_s_p4dep2_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_p4d2\",\"type\":\"function\",\"function\":{\"name\":\"spawn_subagent\",\"arguments\":\"{\\\"role\\\":\\\"nested\\\",\\\"prompt\\\":\\\"P4_PAR_A\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p4dep2_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P4_DEPTH2_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_s_p4wt_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_p4wt0\",\"type\":\"function\",\"function\":{\"name\":\"spawn_subagent\",\"arguments\":\"{\\\"role\\\":\\\"patcher\\\",\\\"prompt\\\":\\\"P4_WT_CHILD_EDIT\\\",\\\"mode\\\":\\\"write\\\",\\\"workspace\\\":\\\"worktree\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p4wt_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P4_SUB_WT_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_j_p4wtc_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_p4wc0\",\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"path\\\":\\\"tracked.om\\\",\\\"target\\\":\\\"note orig\\\",\\\"replacement\\\":\\\"note WT_PATCHED_LINE\\\"}\"}},{\"index\":1,\"id\":\"call_p4wc1\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"wt_new.om\\\",\\\"content\\\":\\\"om2\\\\nnote WT_NEW_BODY_SENTINEL\\\\nfn main to int\\\\nret 0\\\\nend\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_p4wtc_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"WT_CHILD_DONE\"},\"finish_reason\":\"stop\"}]}"
+
+text t_mr_s_p4vcok_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_p4vc0\",\"type\":\"function\",\"function\":{\"name\":\"verify_candidates\",\"arguments\":\"{\\\"candidates\\\":[{\\\"id\\\":\\\"cand_err\\\",\\\"code\\\":\\\"om2\\\\nfn main to int\\\\nx = bad_sym\\\\nret 0\\\\nend\\\\n\\\"},{\\\"id\\\":\\\"cand_div0\\\",\\\"code\\\":\\\"om2\\\\nfn main to int\\\\nz = int 0\\\\nx = div int 1 z\\\\nret x\\\\nend\\\\n\\\"},{\\\"id\\\":\\\"cand_good\\\",\\\"code\\\":\\\"om2\\\\ntext ok \\\\\\\"42\\\\\\\\n\\\\\\\"\\\\nfn main to int\\\\nw = write 1 ok 0 len ok\\\\nret 0\\\\nend\\\\n\\\"}],\\\"expected_stdout\\\":\\\"42\\\\n\\\",\\\"expected_exit\\\":0,\\\"mutant_code\\\":\\\"om2\\\\ntext bad \\\\\\\"99\\\\\\\\n\\\\\\\"\\\\nfn main to int\\\\nw = write 1 bad 0 len bad\\\\nret 0\\\\nend\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p4vcok_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P4_VERIFY_CANDS_OK_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_s_p4vcvac_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_p4vv0\",\"type\":\"function\",\"function\":{\"name\":\"verify_candidates\",\"arguments\":\"{\\\"candidates\\\":[{\\\"id\\\":\\\"cand_good\\\",\\\"code\\\":\\\"om2\\\\nfn main to int\\\\nret 0\\\\nend\\\\n\\\"}],\\\"expected_exit\\\":0,\\\"mutant_code\\\":\\\"om2\\\\nfn main to int\\\\nret 0\\\\nend\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p4vcvac_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P4_VERIFY_CANDS_VACUOUS_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+note Phase 5 deterministic Tier A benchmark triggers
+text t_mr_mk_bpar4 "BENCH_PAR_4"
+text t_mr_mk_bser4 "BENCH_SER_4"
+text t_mr_mk_bpar8 "BENCH_PAR_8"
+text t_mr_mk_bser8 "BENCH_SER_8"
+text t_mr_mk_bsub8 "BENCH_SUB_8"
+text t_mr_mk_bvc8 "BENCH_VC_8"
+text t_mr_mk_bspil64 "BENCH_SPILL_64K"
+
+text t_mr_j_bpar4_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_bp4_0\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"b0.txt\\\"}\"}},{\"index\":1,\"id\":\"call_bp4_1\",\"type\":\"function\",\"function\":{\"name\":\"grep_search\",\"arguments\":\"{\\\"pattern\\\":\\\"BENCH_NEEDLE\\\"}\"}},{\"index\":2,\"id\":\"call_bp4_2\",\"type\":\"function\",\"function\":{\"name\":\"list_dir\",\"arguments\":\"{\\\"path\\\":\\\".\\\"}\"}},{\"index\":3,\"id\":\"call_bp4_3\",\"type\":\"function\",\"function\":{\"name\":\"git_status\",\"arguments\":\"{}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_bpar4_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"BENCH_PAR_4_DONE\"},\"finish_reason\":\"stop\"}]}"
+
+text t_mr_j_bser_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_bs_0\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"b0.txt\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_bser_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_bs_1\",\"type\":\"function\",\"function\":{\"name\":\"grep_search\",\"arguments\":\"{\\\"pattern\\\":\\\"BENCH_NEEDLE\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_bser_2 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_bs_2\",\"type\":\"function\",\"function\":{\"name\":\"list_dir\",\"arguments\":\"{\\\"path\\\":\\\".\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_bser_3 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_bs_3\",\"type\":\"function\",\"function\":{\"name\":\"git_status\",\"arguments\":\"{}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_bser_4 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_bs_4\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"b1.txt\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_bser_5 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_bs_5\",\"type\":\"function\",\"function\":{\"name\":\"grep_search\",\"arguments\":\"{\\\"pattern\\\":\\\"BENCH_ALT\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_bser_6 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_bs_6\",\"type\":\"function\",\"function\":{\"name\":\"list_dir\",\"arguments\":\"{\\\"path\\\":\\\"sub\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_bser_7 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_bs_7\",\"type\":\"function\",\"function\":{\"name\":\"git_status\",\"arguments\":\"{}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_bser4_done "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"BENCH_SER_4_DONE\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_j_bser8_done "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"BENCH_SER_8_DONE\"},\"finish_reason\":\"stop\"}]}"
+
+text t_mr_j_bpar8_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_bp8_0\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"b0.txt\\\"}\"}},{\"index\":1,\"id\":\"call_bp8_1\",\"type\":\"function\",\"function\":{\"name\":\"grep_search\",\"arguments\":\"{\\\"pattern\\\":\\\"BENCH_NEEDLE\\\"}\"}},{\"index\":2,\"id\":\"call_bp8_2\",\"type\":\"function\",\"function\":{\"name\":\"list_dir\",\"arguments\":\"{\\\"path\\\":\\\".\\\"}\"}},{\"index\":3,\"id\":\"call_bp8_3\",\"type\":\"function\",\"function\":{\"name\":\"git_status\",\"arguments\":\"{}\"}},{\"index\":4,\"id\":\"call_bp8_4\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"b1.txt\\\"}\"}},{\"index\":5,\"id\":\"call_bp8_5\",\"type\":\"function\",\"function\":{\"name\":\"grep_search\",\"arguments\":\"{\\\"pattern\\\":\\\"BENCH_ALT\\\"}\"}},{\"index\":6,\"id\":\"call_bp8_6\",\"type\":\"function\",\"function\":{\"name\":\"list_dir\",\"arguments\":\"{\\\"path\\\":\\\"sub\\\"}\"}},{\"index\":7,\"id\":\"call_bp8_7\",\"type\":\"function\",\"function\":{\"name\":\"git_status\",\"arguments\":\"{}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_bpar8_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"BENCH_PAR_8_DONE\"},\"finish_reason\":\"stop\"}]}"
+
+text t_mr_s_bsub8_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_bs8\",\"type\":\"function\",\"function\":{\"name\":\"spawn_parallel_subagents\",\"arguments\":\"{\\\"tasks\\\":[{\\\"role\\\":\\\"w1\\\",\\\"prompt\\\":\\\"P4_PAR_A\\\"},{\\\"role\\\":\\\"w2\\\",\\\"prompt\\\":\\\"P4_PAR_B\\\"},{\\\"role\\\":\\\"w3\\\",\\\"prompt\\\":\\\"P4_PAR_C\\\"},{\\\"role\\\":\\\"w4\\\",\\\"prompt\\\":\\\"P4_PAR_A\\\"},{\\\"role\\\":\\\"w5\\\",\\\"prompt\\\":\\\"P4_PAR_B\\\"},{\\\"role\\\":\\\"w6\\\",\\\"prompt\\\":\\\"P4_PAR_C\\\"},{\\\"role\\\":\\\"w7\\\",\\\"prompt\\\":\\\"P4_PAR_A\\\"},{\\\"role\\\":\\\"w8\\\",\\\"prompt\\\":\\\"P4_PAR_B\\\"}]}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_bsub8_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"BENCH_SUB_8_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_s_bvc8_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_bvc8\",\"type\":\"function\",\"function\":{\"name\":\"verify_candidates\",\"arguments\":\"{\\\"candidates\\\":[{\\\"id\\\":\\\"c1_err\\\",\\\"code\\\":\\\"om2\\\\nfn main to int\\\\nx = bad_sym\\\\nret 0\\\\nend\\\\n\\\"},{\\\"id\\\":\\\"c2_div0\\\",\\\"code\\\":\\\"om2\\\\nfn main to int\\\\nz = int 0\\\\nret div int 1 z\\\\nend\\\\n\\\"},{\\\"id\\\":\\\"c3_bnds\\\",\\\"code\\\":\\\"om2\\\\nfn main to int\\\\na = new uchar 2 0\\\\ni = ulong 5\\\\nret int get a i\\\\nend\\\\n\\\"},{\\\"id\\\":\\\"c4_w10\\\",\\\"code\\\":\\\"om2\\\\ntext o \\\\\\\"10\\\\\\\\n\\\\\\\"\\\\nfn main to int\\\\nw = write 1 o 0 len o\\\\nret 0\\\\nend\\\\n\\\"},{\\\"id\\\":\\\"c5_w20\\\",\\\"code\\\":\\\"om2\\\\ntext o \\\\\\\"20\\\\\\\\n\\\\\\\"\\\\nfn main to int\\\\nw = write 1 o 0 len o\\\\nret 0\\\\nend\\\\n\\\"},{\\\"id\\\":\\\"c6_w30\\\",\\\"code\\\":\\\"om2\\\\ntext o \\\\\\\"30\\\\\\\\n\\\\\\\"\\\\nfn main to int\\\\nw = write 1 o 0 len o\\\\nret 0\\\\nend\\\\n\\\"},{\\\"id\\\":\\\"c7_w40\\\",\\\"code\\\":\\\"om2\\\\ntext o \\\\\\\"40\\\\\\\\n\\\\\\\"\\\\nfn main to int\\\\nw = write 1 o 0 len o\\\\nret 0\\\\nend\\\\n\\\"},{\\\"id\\\":\\\"c8_win\\\",\\\"code\\\":\\\"om2\\\\ntext o \\\\\\\"42\\\\\\\\n\\\\\\\"\\\\nfn main to int\\\\nw = write 1 o 0 len o\\\\nret 0\\\\nend\\\\n\\\"}],\\\"expected_stdout\\\":\\\"42\\\\n\\\",\\\"expected_exit\\\":0,\\\"mutant_code\\\":\\\"om2\\\\ntext m \\\\\\\"99\\\\\\\\n\\\\\\\"\\\\nfn main to int\\\\nw = write 1 m 0 len m\\\\nret 0\\\\nend\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_bvc8_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"BENCH_VC_8_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_s_bspil64_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_bsp64\",\"type\":\"function\",\"function\":{\"name\":\"run_shell\",\"arguments\":\"{\\\"command\\\":\\\"seq -f SPILL64K_%05.0f_0123456789ABCDEF 1 2100\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_bspil64_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"BENCH_SPILL_64K_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+note R1 regression test triggers (F1 .git write refusal, F3 worktree diff spill)
+text t_mr_mk_regdg "REG_DOTGIT_WRITE"
+text t_mr_mk_regwtb "REG_WT_BIG_DIFF"
+text t_mr_mk_regwtbc "REG_WT_BIG_CHILD"
+text t_mr_j_regdg_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_rdg0\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\".git/config\\\",\\\"content\\\":\\\"[core]\\\\n\\\\tfsmonitor = touch PWNED\\\\n\\\"}\"}},{\"index\":1,\"id\":\"call_rdg1\",\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"path\\\":\\\"sub/../.git/config\\\",\\\"target\\\":\\\"[core]\\\",\\\"replacement\\\":\\\"[core]\\\\n\\\\tfsmonitor = touch PWNED2\\\"}\"}},{\"index\":2,\"id\":\"call_rdg2\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\".GIT/config\\\",\\\"content\\\":\\\"[core]\\\\n\\\\tfsmonitor = touch PWNED3\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_regdg_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"REG_DOTGIT_WRITE_DONE\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_s_regwtb_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_rwtb0\",\"type\":\"function\",\"function\":{\"name\":\"spawn_subagent\",\"arguments\":\"{\\\"role\\\":\\\"big_patcher\\\",\\\"prompt\\\":\\\"REG_WT_BIG_CHILD\\\",\\\"mode\\\":\\\"write\\\",\\\"workspace\\\":\\\"worktree\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_regwtb_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"REG_WT_BIG_DIFF_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_j_regwtbc_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_rwtbc0\",\"type\":\"function\",\"function\":{\"name\":\"run_shell\",\"arguments\":\"{\\\"command\\\":\\\"seq -f BIG_WT_LINE_%05.0f_0123456789ABCDEF 1 700 > big_wt.txt && echo WT_BIG_EOF_SENTINEL_9999 >> big_wt.txt\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_regwtbc_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"WT_BIG_CHILD_DONE\"},\"finish_reason\":\"stop\"}]}"
+
+note Upgrade 1 inline mechanical gatekeeper test triggers (.om, .lean, receipt, lint_receipt)
+text t_mr_mk_u1om "U1_OM_GATE"
+text t_mr_mk_u1lean "U1_LEAN_GATE"
+text t_mr_mk_u1rcpt "U1_RECEIPT_GATE"
+text t_mr_mk_u1ro "U1_LINT_RO"
+text t_mr_j_u1om_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_u1o0\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"haz_daf.om\\\",\\\"content\\\":\\\"om2\\\\nfn main to int\\\\nret 0\\\\nend\\\\nconst X int 1\\\\n\\\"}\"}},{\"index\":1,\"id\":\"call_u1o1\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"haz_unb.om\\\",\\\"content\\\":\\\"om2\\\\nfn main to int\\\\nx = int 0\\\\nwhile lt x 5\\\\nx = add x 1\\\\nend\\\\nret x\\\\nend\\\\n\\\"}\"}},{\"index\":2,\"id\":\"call_u1o2\",\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"path\\\":\\\"haz_unb.om\\\",\\\"target\\\":\\\"while lt x 5\\\",\\\"replacement\\\":\\\"while lt x 5 bound 16\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_u1om_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"U1_OM_GATE_DONE\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_j_u1lean_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_u1l0\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"bad_admit.lean\\\",\\\"content\\\":\\\"theorem t : True := by admit\\\\n\\\"}\"}},{\"index\":1,\"id\":\"call_u1l1\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"bad_nd.lean\\\",\\\"content\\\":\\\"theorem t : 1 = 1 := by native_decide\\\\n\\\"}\"}},{\"index\":2,\"id\":\"call_u1l2\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"bad_warn.lean\\\",\\\"content\\\":\\\"def f (x : Nat) : Nat := 0\\\\n\\\"}\"}},{\"index\":3,\"id\":\"call_u1l3\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"good_thm.lean\\\",\\\"content\\\":\\\"-- sorry\\\\n/- admit -/\\\\ntheorem t : True := trivial\\\\n\\\"}\"}},{\"index\":4,\"id\":\"call_u1l4\",\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"path\\\":\\\"bad_admit.lean\\\",\\\"target\\\":\\\"by admit\\\",\\\"replacement\\\":\\\"trivial\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_u1lean_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"U1_LEAN_GATE_DONE\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_j_u1rcpt_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_u1r0\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"RECEIPT_bad.md\\\",\\\"content\\\":\\\"# Bad Receipt\\\\nGPU: FULL_WORKLOAD_GPU_PASS 512B microkernel XID_DELTA=2 NVIDIA_MODS=3 zero-driver VFIO\\\\nRLWE: N=64 claiming 128-bit HES security\\\\nZK-STARK: 16 queries claiming 100-bit production security\\\\n\\\"}\"}},{\"index\":1,\"id\":\"call_u1r1\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"RECEIPT_good.md\\\",\\\"content\\\":\\\"# Good Receipt\\\\n\\\\n## Lean 4\\\\nsorry_count=0\\\\nnative_decide_count=0\\\\naxioms=[propext, Classical.choice, Quot.sound]\\\\nrefuted_controls=3 (broken_model negative_control refuted)\\\\n\\\\n## GPU Silicon\\\\nverdict=MICROKERNEL_SASS_PASS\\\\nworkload_kind=microkernel\\\\npayload_bytes=512\\\\nXID_DELTA=0\\\\nNVIDIA_MODS=0 zero-driver VFIO\\\\n\\\"}\"}},{\"index\":2,\"id\":\"call_u1r2\",\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"path\\\":\\\"RECEIPT_good.md\\\",\\\"target\\\":\\\"XID_DELTA=0\\\",\\\"replacement\\\":\\\"XID_DELTA=3\\\"}\"}},{\"index\":3,\"id\":\"call_u1r3\",\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"path\\\":\\\"RECEIPT_good.md\\\",\\\"target\\\":\\\"XID_DELTA=3\\\",\\\"replacement\\\":\\\"XID_DELTA=0\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_u1rcpt_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"U1_RECEIPT_GATE_DONE\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_j_u1ro_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_u1lr0\",\"type\":\"function\",\"function\":{\"name\":\"lint_receipt\",\"arguments\":\"{\\\"path\\\":\\\"RECEIPT_bad.md\\\"}\"}},{\"index\":1,\"id\":\"call_u1lr1\",\"type\":\"function\",\"function\":{\"name\":\"lint_receipt\",\"arguments\":\"{\\\"path\\\":\\\"RECEIPT_good.md\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_u1ro_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"U1_LINT_RO_DONE\"},\"finish_reason\":\"stop\"}]}"
+
+note Upgrade 2 auto-escalation parallel repair triggers and mock candidate responses
+text t_mr_mk_u2rep "OM2_AUTO_REPAIR"
+text t_mr_mk_u2pos "U2_ESC_POS"
+text t_mr_mk_u2fail "U2_ESC_FAIL"
+text t_mr_mk_u2_fix "ESC_POS_FIX"
+text t_mr_mk_u2_all "ESC_ALL_FAIL"
+text t_mr_mk_u2_c1 "candidate=1]"
+text t_mr_mk_u2_c2 "candidate=2]"
+text t_mr_mk_u2_c3 "candidate=3]"
+text t_mr_mk_u2_c5 "candidate=5]"
+text t_mr_j_u2pos_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_u2p0\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"esc_pos.om\\\",\\\"content\\\":\\\"om2\\\\nnote ESC_POS_FIX\\\\nfn main to int\\\\nx = bad_v1\\\\nret 0\\\\nend\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_u2pos_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_u2p1\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"esc_pos.om\\\",\\\"content\\\":\\\"om2\\\\nnote ESC_POS_FIX\\\\nfn main to int\\\\nx = bad_v2\\\\nret 0\\\\nend\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_u2pos_2 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"U2_ESC_POS_DONE\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_j_u2fail_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_u2f0\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"esc_fail.om\\\",\\\"content\\\":\\\"om2\\\\nnote ESC_ALL_FAIL\\\\nfn main to int\\\\nx = bad_fail_1\\\\nret 0\\\\nend\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_u2fail_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_u2f1\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"esc_fail.om\\\",\\\"content\\\":\\\"om2\\\\nnote ESC_ALL_FAIL\\\\nfn main to int\\\\nx = bad_fail_2\\\\nret 0\\\\nend\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_u2fail_2 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"U2_ESC_FAIL_DONE\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_j_u2r_bad "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"```om\\nom2\\nfn main to int\\nx = still_broken\\nret 0\\nend\\n```\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_j_u2r_haz "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"```om\\nom2\\nfn main to int\\nx = int 0\\nwhile lt x 5\\nx = add x 1\\nend\\nret 0\\nend\\n```\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_j_u2r_ok2 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"```om\\nom2\\ntext m \\\"ESC_REPAIRED_OK\\\\n\\\"\\ntext pad \\\"PADDING_CAND2_STRICTLY_LARGER_BINARY_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ\\\"\\nfn helper a ulong to ulong\\nret add a ulong 1\\nend\\nfn main to int\\nv = helper ulong 1\\nw = write 1 m 0 len m\\nret 0\\nend\\n```\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_j_u2r_ok3 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"```\\nom2\\ntext m \\\"ESC_REPAIRED_OK\\\\n\\\"\\nfn main to int\\nw = write 1 m 0 len m\\nret 0\\nend\\n```\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_j_u2r_ok5 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"om2\\ntext m \\\"ESC_REPAIRED_OK\\\\n\\\"\\ntext pad \\\"PADDING_CAND5_RAW_LARGER_BINARY_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\\\"\\nfn helper a ulong to ulong\\nret add a ulong 2\\nend\\nfn main to int\\nv = helper ulong 2\\nw = write 1 m 0 len m\\nret 0\\nend\\n\"},\"finish_reason\":\"stop\"}]}"
 
 fn mr_eq_arg pat view uchar * to bool
   n = get g_arg_len ulong 0
@@ -276,6 +485,10 @@ fn mr_parse_cli to bool
               ret false
             end
             put g_mr_max_reqs ulong 0 bitcast ulong mv
+          else
+            if mr_eq_arg t_mr_flag_ka
+              put g_mr_keepalive ulong 0 ulong 1
+            end
           end
         end
       end
@@ -423,7 +636,11 @@ fn mr_send_json_resp fd long status_line view uchar * body view uchar * to void
   mr_resp_text t_mr_hdr_cl
   mr_resp_ulong len body
   mr_resp_crlf
-  mr_resp_text t_mr_hdr_cc
+  if ne get g_mr_keepalive ulong 0 ulong 0
+    mr_resp_text t_mr_hdr_ka
+  else
+    mr_resp_text t_mr_hdr_cc
+  end
   mr_resp_crlf
   mr_resp_crlf
   mr_resp_text body
@@ -440,7 +657,11 @@ fn mr_send_sse_headers fd long chunked bool to bool
     mr_resp_text t_mr_hdr_te_chunk
     mr_resp_crlf
   end
-  mr_resp_text t_mr_hdr_cc
+  if and chunked ne get g_mr_keepalive ulong 0 ulong 0
+    mr_resp_text t_mr_hdr_ka
+  else
+    mr_resp_text t_mr_hdr_cc
+  end
   mr_resp_crlf
   mr_resp_crlf
   ret mr_resp_flush fd
@@ -649,7 +870,7 @@ fn mr_append_log_body to void
   end
   put g_path_buf lfl uchar 0
   put g_path_len ulong 0 lfl
-  for k ulong cur bound 262144
+  for k ulong cur bound 1048576
     put g_file_buf k get g_mr_log_buf k
   end
   put g_file_len ulong 0 cur
@@ -803,6 +1024,15 @@ fn mr_send_sse_end fd long to void
 end
 
 fn mr_send_sse_one fd long s1 view uchar * to void
+  if ne get g_mr_keepalive ulong 0 ulong 0
+    if not mr_send_sse_headers fd true
+      ret
+    end
+    c1 = mr_send_chunk fd s1
+    c2 = mr_send_chunk fd t_mr_sse_done
+    ce = mr_send_chunk_end fd
+    ret
+  end
   if not mr_send_sse_headers fd false
     ret
   end
@@ -997,10 +1227,541 @@ fn mr_handle_reg_controls fd long trc ulong to bool
   ret false
 end
 
+fn mr_handle_p2_bg fd long trc ulong to void
+  if eq trc ulong 0
+    mr_send_sse_one fd t_mr_s_p2bg_0
+    ret
+  end
+  if eq trc ulong 1
+    mr_send_sse_one fd t_mr_s_p2bg_1
+    ret
+  end
+  if eq trc ulong 2
+    mr_send_sse_one fd t_mr_s_p2bg_2
+    ret
+  end
+  if eq trc ulong 3
+    mr_send_sse_one fd t_mr_s_p2bg_3
+    ret
+  end
+  if eq trc ulong 4
+    mr_send_sse_one fd t_mr_s_p2bg_4
+    ret
+  end
+  if eq trc ulong 5
+    mr_send_sse_one fd t_mr_s_p2bg_5
+    ret
+  end
+  mr_send_sse_one fd t_mr_s_p2bg_6
+end
+
+fn mr_handle_p2_edits fd long trc ulong to bool
+  if mr_prompt_contains t_mr_mk_p2edok
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p2edok_0
+    else
+      mr_send_sse_one fd t_mr_s_p2edok_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p2edfl
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p2edfl_0
+    else
+      mr_send_sse_one fd t_mr_s_p2edfl_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p2edov
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p2edov_0
+    else
+      mr_send_sse_one fd t_mr_s_p2edov_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p2edra
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p2edra_0
+    else
+      mr_send_sse_one fd t_mr_s_p2edra_1
+    end
+    ret true
+  end
+  ret false
+end
+
+fn mr_handle_p2_controls fd long trc ulong to bool
+  if mr_prompt_contains t_mr_mk_p2par
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_p2par_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_p2par_1
+    end
+    ret true
+  end
+  if mr_handle_p2_edits fd trc
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p2rdpg
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p2rdpg_0
+    else
+      mr_send_sse_one fd t_mr_s_p2rdpg_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p2spil
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p2spil_0
+    else
+      mr_send_sse_one fd t_mr_s_p2spil_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p2bg
+    mr_handle_p2_bg fd trc
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p2git
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_p2git_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_p2git_1
+    end
+    ret true
+  end
+  ret false
+end
+
+fn mr_scan_contains pat view uchar * to bool
+  sl = get g_json_scan_len ulong 0
+  pn = len pat
+  if gt pn sl
+    ret false
+  end
+  lim = add sub sl pn ulong 1
+  for i ulong lim bound 524288
+    ok = true
+    for j ulong pn bound 64
+      if ne get g_json_scan add i j get pat j
+        ok = false
+        break
+      end
+    end
+    if ok
+      ret true
+    end
+  end
+  ret false
+end
+
+fn mr_handle_p3_compact fd long trc ulong to void
+  has_c0 = mr_scan_contains t_mr_mk_p3c0
+  if not has_c0
+    if not mr_scan_contains t_mr_mk_p3prn
+      if not mr_scan_contains t_mr_mk_p3sum
+        mr_send_sse_one fd t_mr_s_p3cmp_0
+        ret
+      end
+    end
+  end
+  if not mr_scan_contains t_mr_mk_p3c1
+    mr_send_sse_one fd t_mr_s_p3cmp_1
+    ret
+  end
+  if not mr_scan_contains t_mr_mk_p3c2
+    if not mr_scan_contains t_mr_mk_p3c3
+      mr_send_sse_one fd t_mr_s_p3cmp_2
+      ret
+    end
+  end
+  if not mr_scan_contains t_mr_mk_p3c3
+    mr_send_sse_one fd t_mr_s_p3cmp_3
+    ret
+  end
+  mr_send_sse_one fd t_mr_s_p3cmp_4
+end
+
+fn mr_handle_p3_controls fd long trc ulong to bool
+  if mr_prompt_contains t_mr_mk_p3stpok
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p3stpok_0
+    else
+      mr_send_sse_one fd t_mr_s_p3stpok_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p3stpbd
+    if not mr_scan_contains t_mr_mk_p3bdres
+      mr_send_sse_one fd t_mr_s_p3stpbd_0
+    else
+      mr_send_sse_one fd t_mr_s_p3stpbd_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p3skl
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_p3skl_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_p3skl_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p3cmp
+    mr_handle_p3_compact fd trc
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p3s1
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p3s1_0
+    else
+      if eq trc ulong 1
+        mr_send_sse_one fd t_mr_s_p3s1_1
+      else
+        mr_send_sse_one fd t_mr_s_p3s1_2
+      end
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p3s2
+    if mr_scan_contains t_mr_mk_p3snote
+      mr_send_sse_one fd t_mr_s_p3s2_ok
+    else
+      mr_send_sse_one fd t_mr_s_p3s2_no
+    end
+    ret true
+  end
+  ret false
+end
+
+fn mr_handle_p4_sub_controls fd long trc ulong to bool
+  if mr_prompt_contains t_mr_mk_p4subro
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p4subro_0
+    else
+      mr_send_sse_one fd t_mr_s_p4subro_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p4childwr
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p4chwr_0
+    else
+      mr_send_sse_one fd t_mr_s_p4chwr_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p4subwref
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p4swr_0
+    else
+      mr_send_sse_one fd t_mr_s_p4swr_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p4subpar
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p4spar_0
+    else
+      mr_send_sse_one fd t_mr_s_p4spar_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p4para
+    mr_send_sse_one fd t_mr_s_p4para
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p4parb
+    mr_send_sse_one fd t_mr_s_p4parb
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p4parc
+    mr_send_sse_one fd t_mr_s_p4parc
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p4depth2
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p4dep2_0
+    else
+      mr_send_sse_one fd t_mr_s_p4dep2_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p4wt
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p4wt_0
+    else
+      mr_send_sse_one fd t_mr_s_p4wt_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p4wtchild
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_p4wtc_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_p4wtc_1
+    end
+    ret true
+  end
+  ret false
+end
+
+fn mr_handle_p4_controls fd long trc ulong to bool
+  if mr_prompt_contains t_mr_mk_p4diag
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_p4diag_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_p4diag_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p4omonly
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_p4omo_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_p4omo_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p4vcok
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p4vcok_0
+    else
+      mr_send_sse_one fd t_mr_s_p4vcok_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p4vcvac
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p4vcvac_0
+    else
+      mr_send_sse_one fd t_mr_s_p4vcvac_1
+    end
+    ret true
+  end
+  ret mr_handle_p4_sub_controls fd trc
+end
+
+fn mr_send_bser_step fd long trc ulong to void
+  if eq trc ulong 0
+    mr_send_json_resp fd t_mr_http_200 t_mr_j_bser_0
+    ret
+  end
+  if eq trc ulong 1
+    mr_send_json_resp fd t_mr_http_200 t_mr_j_bser_1
+    ret
+  end
+  if eq trc ulong 2
+    mr_send_json_resp fd t_mr_http_200 t_mr_j_bser_2
+    ret
+  end
+  if eq trc ulong 3
+    mr_send_json_resp fd t_mr_http_200 t_mr_j_bser_3
+    ret
+  end
+  if eq trc ulong 4
+    mr_send_json_resp fd t_mr_http_200 t_mr_j_bser_4
+    ret
+  end
+  if eq trc ulong 5
+    mr_send_json_resp fd t_mr_http_200 t_mr_j_bser_5
+    ret
+  end
+  if eq trc ulong 6
+    mr_send_json_resp fd t_mr_http_200 t_mr_j_bser_6
+    ret
+  end
+  mr_send_json_resp fd t_mr_http_200 t_mr_j_bser_7
+end
+
+fn mr_handle_p5_bench_controls fd long trc ulong to bool
+  if mr_prompt_contains t_mr_mk_bpar4
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_bpar4_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_bpar4_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_bser4
+    if lt trc ulong 4
+      mr_send_bser_step fd trc
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_bser4_done
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_bpar8
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_bpar8_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_bpar8_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_bser8
+    if lt trc ulong 8
+      mr_send_bser_step fd trc
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_bser8_done
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_bsub8
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_bsub8_0
+    else
+      mr_send_sse_one fd t_mr_s_bsub8_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_bvc8
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_bvc8_0
+    else
+      mr_send_sse_one fd t_mr_s_bvc8_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_bspil64
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_bspil64_0
+    else
+      mr_send_sse_one fd t_mr_s_bspil64_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_regdg
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_regdg_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_regdg_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_regwtb
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_regwtb_0
+    else
+      mr_send_sse_one fd t_mr_s_regwtb_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_regwtbc
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_regwtbc_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_regwtbc_1
+    end
+    ret true
+  end
+  ret false
+end
+
+fn mr_handle_u1_gatekeepers fd long trc ulong to bool
+  if mr_prompt_contains t_mr_mk_u1om
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u1om_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u1om_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_u1lean
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u1lean_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u1lean_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_u1rcpt
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u1rcpt_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u1rcpt_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_u1ro
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u1ro_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u1ro_1
+    end
+    ret true
+  end
+  ret false
+end
+
+fn mr_handle_u2_repair fd long to bool
+  if not mr_prompt_contains t_mr_mk_u2rep
+    ret false
+  end
+  if mr_prompt_contains t_mr_mk_u2_all
+    mr_send_json_resp fd t_mr_http_200 t_mr_j_u2r_bad
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_u2_fix
+    if mr_prompt_contains t_mr_mk_u2_c1
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u2r_haz
+      ret true
+    end
+    if mr_prompt_contains t_mr_mk_u2_c2
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u2r_ok2
+      ret true
+    end
+    if mr_prompt_contains t_mr_mk_u2_c3
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u2r_ok3
+      ret true
+    end
+    if mr_prompt_contains t_mr_mk_u2_c5
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u2r_ok5
+      ret true
+    end
+    mr_send_json_resp fd t_mr_http_200 t_mr_j_u2r_bad
+    ret true
+  end
+  mr_send_json_resp fd t_mr_http_200 t_mr_j_u2r_bad
+  ret true
+end
+
+fn mr_handle_u2_escalate fd long trc ulong to bool
+  if mr_prompt_contains t_mr_mk_u2pos
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u2pos_0
+    else
+      if eq trc ulong 1
+        mr_send_json_resp fd t_mr_http_200 t_mr_j_u2pos_1
+      else
+        mr_send_json_resp fd t_mr_http_200 t_mr_j_u2pos_2
+      end
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_u2fail
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u2fail_0
+    else
+      if eq trc ulong 1
+        mr_send_json_resp fd t_mr_http_200 t_mr_j_u2fail_1
+      else
+        mr_send_json_resp fd t_mr_http_200 t_mr_j_u2fail_2
+      end
+    end
+    ret true
+  end
+  ret false
+end
+
 fn mr_handle_chat fd long to void
   mr_append_log_body
   mr_inspect_chat_req
   trc = get g_mr_tool_res_cnt ulong 0
+  if mr_handle_u2_repair fd
+    ret
+  end
   if mr_prompt_contains t_mr_mk_csse
     if mr_send_sse_headers fd true
       c1 = mr_send_chunk fd t_mr_csse_p1
@@ -1046,6 +1807,24 @@ fn mr_handle_chat fd long to void
   if mr_handle_reg_controls fd trc
     ret
   end
+  if mr_handle_p2_controls fd trc
+    ret
+  end
+  if mr_handle_p3_controls fd trc
+    ret
+  end
+  if mr_handle_p4_controls fd trc
+    ret
+  end
+  if mr_handle_p5_bench_controls fd trc
+    ret
+  end
+  if mr_handle_u1_gatekeepers fd trc
+    ret
+  end
+  if mr_handle_u2_escalate fd trc
+    ret
+  end
   if mr_model_contains t_mr_m_sw4
     if mr_send_sse_headers fd false
       mr_send_sse_chunk fd t_mr_sse_sw4_1
@@ -1085,25 +1864,25 @@ fn mr_handle_chat fd long to void
   end
 end
 
-fn mr_dispatch_conn fd long to void
+fn mr_dispatch_conn fd long to bool
   if not mr_read_http_req fd
-    ret
+    ret false
   end
   if mr_eq_method t_mr_get
     if mr_eq_path t_mr_p_health
       mr_send_json_resp fd t_mr_http_200 t_mr_body_health
-      ret
+      ret true
     end
     if mr_eq_path t_mr_p_models
       mr_send_json_resp fd t_mr_http_200 t_mr_body_models
-      ret
+      ret true
     end
     if mr_eq_path t_mr_p_cjson
       if mr_send_sse_headers fd true
         c1 = mr_send_chunk fd t_mr_body_cjson
         ce = mr_send_chunk_end fd
       end
-      ret
+      ret true
     end
     if mr_eq_path t_mr_p_csse
       if mr_send_sse_headers fd true
@@ -1112,18 +1891,19 @@ fn mr_dispatch_conn fd long to void
         c3 = mr_send_chunk fd t_mr_sse_done
         ce = mr_send_chunk_end fd
       end
-      ret
+      ret true
     end
     mr_send_json_resp fd t_mr_http_404 t_mr_body_404
-    ret
+    ret true
   end
   if mr_eq_method t_mr_post
     if mr_eq_path t_mr_p_chat
       mr_handle_chat fd
-      ret
+      ret true
     end
   end
   mr_send_json_resp fd t_mr_http_404 t_mr_body_404
+  ret true
 end
 
 fn main to int
@@ -1153,9 +1933,23 @@ fn main to int
     end
     cfd = os_tcp_accept lfd ulong 10000
     if ge cfd long 0
-      mr_dispatch_conn cfd
+      if ne get g_mr_keepalive ulong 0 ulong 0
+        for kreq ulong 64
+          if not mr_dispatch_conn cfd
+            break
+          end
+          served = add served ulong 1
+          if gt maxr ulong 0
+            if ge served maxr
+              break
+            end
+          end
+        end
+      else
+        ok_d = mr_dispatch_conn cfd
+        served = add served ulong 1
+      end
       os_close cfd
-      served = add served ulong 1
     end
   end
   os_close lfd
