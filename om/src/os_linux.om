@@ -1655,3 +1655,451 @@ fn os_spawn_tunnel port ulong host view uchar * hlen ulong to long
   put g_tunnel_pid ulong 0 pid
   ret pid
 end
+
+note Phase 2: OS-level parallel pipe/fork/poll primitives
+fn os_pipe_create fds edit long 2 to long
+  pfds = new uchar 8 0
+  if lt pipefds pfds ulong 0 ulong 8 LINUX_O_CLOEXEC long 0
+    put fds ulong 0 long -1
+    put fds ulong 1 long -1
+    ret long -1
+  end
+  put fds ulong 0 os_s32 bitcast long os_u32_le pfds ulong 0
+  put fds ulong 1 os_s32 bitcast long os_u32_le pfds ulong 4
+  ret long 0
+end
+
+fn os_fork to long
+  ret fork
+end
+
+fn os_poll_fds pfd_buf edit uchar * count ulong timeout_ms long to long
+  if eq count ulong 0
+    ret long 0
+  end
+  n = mul count ulong 8
+  if or gt n len pfd_buf gt n ulong 8192
+    ret long -1
+  end
+  iv = long -1
+  if ge timeout_ms long 0
+    clamped = timeout_ms
+    if gt clamped long 9000000000
+      clamped = long 9000000000
+    end
+    iv = mul clamped long 1000000
+  end
+  for step ulong 64
+    r = pollfds pfd_buf ulong 0 n iv
+    if eq r LINUX_EINTR
+      continue
+    end
+    ret r
+  end
+  ret long -1
+end
+
+fn os_wait_pid_blocking pid long exitOut edit long 1 to long
+  st = new uchar 4 0
+  put exitOut ulong 0 long -1
+  if or le pid long 0 gt pid long 2147483647
+    ret long -1
+  end
+  for step ulong 1024
+    wr = waitpid int pid st ulong 0 ulong 4 int 0
+    if eq wr LINUX_EINTR
+      continue
+    end
+    if gt wr long 0
+      put exitOut ulong 0 os_decode_wait_st os_u32_le st ulong 0
+    end
+    ret wr
+  end
+  ret long -1
+end
+
+fn os_write_fd_all fd long buf view uchar * n ulong to long
+  if or lt fd long 0 gt fd long 2147483647
+    ret long -1
+  end
+  if gt n len buf
+    n = len buf
+  end
+  sent = ulong 0
+  while lt sent n bound 1048576
+    rem_b = sub n sent
+    w = write int fd buf sent rem_b
+    if eq w LINUX_EINTR
+      continue
+    end
+    if le w long 0
+      ret long -1
+    end
+    sent = add sent bitcast ulong w
+  end
+  ret long sent
+end
+
+note Phase 2: Managed async background task table (OS_TASK_MAX = 16)
+fn os_task_poll_slot s ulong to void
+  ex_out = new long 1 -1
+  if ge s OS_TASK_MAX
+    ret
+  end
+  if eq get g_task_used s ulong 0
+    ret
+  end
+  if eq get g_task_running s ulong 0
+    ret
+  end
+  pid = get g_task_pid s
+  if le pid long 0
+    put g_task_running s ulong 0
+    ret
+  end
+  wr = os_wait_pid_nohang pid ex_out
+  if gt wr long 0
+    put g_task_running s ulong 0
+    put g_task_exit s get ex_out ulong 0
+    infd = get g_task_in_fd s
+    if ge infd long 0
+      os_close infd
+      put g_task_in_fd s long -1
+    end
+  end
+end
+
+fn os_task_find_slot tid ulong to long
+  if eq tid ulong 0
+    ret long -1
+  end
+  for s ulong OS_TASK_MAX
+    if ne get g_task_used s ulong 0
+      if eq get g_task_id s tid
+        ret long s
+      end
+    end
+  end
+  ret long -1
+end
+
+fn os_task_find_free_slot to long
+  for s ulong OS_TASK_MAX
+    if eq get g_task_used s ulong 0
+      ret long s
+    end
+  end
+  for s2 ulong OS_TASK_MAX
+    os_task_poll_slot s2
+    if eq get g_task_running s2 ulong 0
+      ret long s2
+    end
+  end
+  ret long -1
+end
+
+fn os_task_close_other_fds to void
+  for s ulong OS_TASK_MAX
+    if ne get g_task_used s ulong 0
+      fd = get g_task_in_fd s
+      if gt fd long 2
+        os_close fd
+      end
+    end
+  end
+end
+
+fn os_task_child in_rfd long in_wfd long log_fd long pkt_len ulong env_len ulong to void
+  spg = setpgid int 0 int 0
+  os_close in_wfd
+  os_task_close_other_fds
+  if ne in_rfd long 0
+    d0 = dupfd int in_rfd int 0 int 0
+  end
+  if gt in_rfd long 2
+    os_close in_rfd
+  end
+  if ne log_fd long 1
+    d1 = dupfd int log_fd int 1 int 0
+  end
+  if ne log_fd long 2
+    d2 = dupfd int log_fd int 2 int 0
+  end
+  if gt log_fd long 2
+    os_close log_fd
+  end
+  if gt env_len ulong 0
+    rx = execenv g_os_exec_pkt ulong 0 pkt_len g_os_env_pkt ulong 0 env_len
+  else
+    rx2 = execprog g_os_exec_pkt ulong 0 pkt_len
+  end
+  exit int 127
+end
+
+fn os_task_read_log_into_shell to long
+  plen = get g_path_len ulong 0
+  if or eq plen ulong 0 ge plen OS_PATH_CAP
+    ret long -1
+  end
+  fd = fopen g_path_buf ulong 0 plen or LINUX_O_RDONLY LINUX_O_CLOEXEC int 0
+  if lt fd long 0
+    ret long -1
+  end
+  tot = ulong 0
+  while lt tot OS_SHELL_CAP bound 262144
+    rem_b = sub OS_SHELL_CAP tot
+    k = read int fd g_shell_buf tot rem_b
+    if eq k LINUX_EINTR
+      continue
+    end
+    if le k long 0
+      break
+    end
+    tot = add tot bitcast ulong k
+  end
+  os_close fd
+  put g_shell_len ulong 0 tot
+  ret long tot
+end
+
+fn os_task_copy_meta s ulong cmd_len ulong to void
+  lp_len = get g_path_len ulong 0
+  if ge lp_len OS_TASK_LOG_STRIDE
+    lp_len = sub OS_TASK_LOG_STRIDE ulong 1
+  end
+  lp_base = mul s OS_TASK_LOG_STRIDE
+  for i ulong lp_len bound 512
+    put g_task_log_path add lp_base i get g_path_buf i
+  end
+  put g_task_log_path add lp_base lp_len uchar 0
+  put g_task_log_len s lp_len
+  c_len = cmd_len
+  if ge c_len OS_TASK_CMD_STRIDE
+    c_len = sub OS_TASK_CMD_STRIDE ulong 1
+  end
+  c_base = mul s OS_TASK_CMD_STRIDE
+  for j ulong c_len bound 512
+    put g_task_cmd add c_base j get g_cmd_buf j
+  end
+  put g_task_cmd add c_base c_len uchar 0
+  put g_task_cmd_len s c_len
+end
+
+fn os_task_record_slot s ulong pid long in_wfd long cmd_len ulong to ulong
+  tid = add get g_task_next_id ulong 0 ulong 1
+  put g_task_next_id ulong 0 tid
+  put g_task_used s ulong 1
+  put g_task_id s tid
+  put g_task_pid s pid
+  put g_task_in_fd s in_wfd
+  put g_task_running s ulong 1
+  put g_task_exit s long -1
+  os_task_copy_meta s cmd_len
+  ret tid
+end
+
+fn os_task_wait_window pid long wait_ms ulong ex_out edit long 1 to bool
+  dl = add os_monons mul wait_ms ulong 1000000
+  for step ulong 65536
+    wr = os_wait_pid_nohang pid ex_out
+    if gt wr long 0
+      ret true
+    end
+    if ge os_monons dl
+      ret false
+    end
+    os_sleep_ms ulong 10
+  end
+  ret false
+end
+
+fn os_task_open_log to long
+  plen = get g_path_len ulong 0
+  if or eq plen ulong 0 ge plen OS_PATH_CAP
+    ret long -1
+  end
+  oflags = or LINUX_O_WRONLY or LINUX_O_CREAT or LINUX_O_TRUNC LINUX_O_CLOEXEC
+  ret fopen g_path_buf ulong 0 plen oflags LINUX_MODE_0644
+end
+
+fn os_task_parent_finish slot_u ulong pid long in_wfd long cmd_len ulong wait_ms ulong bg bool to long
+  ex_out = new long 1 -1
+  spg = setpgid int pid int pid
+  if and not bg gt wait_ms ulong 0
+    if os_task_wait_window pid wait_ms ex_out
+      os_close in_wfd
+      put g_shell_exit ulong 0 get ex_out ulong 0
+      put g_shell_timed_out ulong 0 ulong 0
+      rn = os_task_read_log_into_shell
+      ret long 0
+    end
+  end
+  ret long os_task_record_slot slot_u pid in_wfd cmd_len
+end
+
+fn os_task_spawn_g cmd_len ulong wait_ms ulong bg bool to long
+  in_fds = new long 2 -1
+  if or eq cmd_len ulong 0 ge cmd_len OS_CMD_CAP
+    ret long -1
+  end
+  slot_l = os_task_find_free_slot
+  if lt slot_l long 0
+    ret long -1
+  end
+  pkt_len = os_shell_prep_pkt cmd_len
+  if eq pkt_len ulong 0
+    ret long -1
+  end
+  log_fd = os_task_open_log
+  if lt log_fd long 0
+    ret long -1
+  end
+  if lt os_pipe_create in_fds long 0
+    os_close log_fd
+    ret long -1
+  end
+  env_len = os_build_env_pkt
+  pid = fork
+  if lt pid long 0
+    os_close log_fd
+    os_close get in_fds ulong 0
+    os_close get in_fds ulong 1
+    ret long -1
+  end
+  if eq pid long 0
+    os_task_child get in_fds ulong 0 get in_fds ulong 1 log_fd pkt_len env_len
+  end
+  os_close get in_fds ulong 0
+  os_close log_fd
+  ret os_task_parent_finish bitcast ulong slot_l pid get in_fds ulong 1 cmd_len wait_ms bg
+end
+
+fn os_task_write_input tid ulong data view uchar * n ulong to long
+  sl = os_task_find_slot tid
+  if lt sl long 0
+    ret long -1
+  end
+  s = bitcast ulong sl
+  os_task_poll_slot s
+  if eq get g_task_running s ulong 0
+    ret long -2
+  end
+  fd = get g_task_in_fd s
+  if lt fd long 0
+    ret long -2
+  end
+  ret os_write_fd_all fd data n
+end
+
+fn os_task_kill tid ulong to long
+  ex_out = new long 1 -1
+  sl = os_task_find_slot tid
+  if lt sl long 0
+    ret long -1
+  end
+  s = bitcast ulong sl
+  os_task_poll_slot s
+  if eq get g_task_running s ulong 0
+    ret long 0
+  end
+  pid = get g_task_pid s
+  if gt pid long 0
+    k1 = killpid neg int pid LINUX_SIGTERM
+    k2 = killpid int pid LINUX_SIGTERM
+    done = os_task_wait_window pid ulong 250 ex_out
+    if not done
+      k3 = killpid neg int pid LINUX_SIGKILL
+      k4 = killpid int pid LINUX_SIGKILL
+      wr = os_wait_pid_blocking pid ex_out
+    end
+    put g_task_exit s get ex_out ulong 0
+  end
+  put g_task_running s ulong 0
+  infd = get g_task_in_fd s
+  if ge infd long 0
+    os_close infd
+    put g_task_in_fd s long -1
+  end
+  ret long 0
+end
+
+fn os_task_stat_log s ulong to long
+  st = new uchar 128 0
+  if ge s OS_TASK_MAX
+    ret long 0
+  end
+  lp_len = get g_task_log_len s
+  if eq lp_len ulong 0
+    ret long 0
+  end
+  lp_base = mul s OS_TASK_LOG_STRIDE
+  if lt stat g_task_log_path lp_base lp_len st ulong 0 ulong 128 long 0
+    ret long 0
+  end
+  ret bitcast long os_u64_le st ulong 48
+end
+
+fn os_task_read_log_tail s ulong tail_bytes ulong to long
+  st = new uchar 128 0
+  put g_shell_len ulong 0 ulong 0
+  put g_stat_size ulong 0 long 0
+  if ge s OS_TASK_MAX
+    ret long -1
+  end
+  lp_len = get g_task_log_len s
+  if eq lp_len ulong 0
+    ret long -1
+  end
+  lp_base = mul s OS_TASK_LOG_STRIDE
+  fd = fopen g_task_log_path lp_base lp_len or LINUX_O_RDONLY LINUX_O_CLOEXEC int 0
+  if lt fd long 0
+    ret long -1
+  end
+  if lt fstat int fd st ulong 0 ulong 128 long 0
+    os_close fd
+    ret long -1
+  end
+  sz = os_u64_le st ulong 48
+  put g_stat_size ulong 0 bitcast long sz
+  start_pos = ulong 0
+  if and gt tail_bytes ulong 0 gt sz tail_bytes
+    start_pos = sub sz tail_bytes
+  end
+  want = sub sz start_pos
+  if gt want OS_SHELL_CAP
+    start_pos = sub sz OS_SHELL_CAP
+    want = OS_SHELL_CAP
+  end
+  tot = ulong 0
+  while lt tot want bound 262144
+    rem_b = sub want tot
+    k = pread int fd g_shell_buf tot rem_b long add start_pos tot
+    if eq k LINUX_EINTR
+      continue
+    end
+    if le k long 0
+      break
+    end
+    tot = add tot bitcast ulong k
+  end
+  os_close fd
+  put g_shell_len ulong 0 tot
+  ret long tot
+end
+
+fn os_tasks_cleanup_all to void
+  for s ulong OS_TASK_MAX
+    if ne get g_task_used s ulong 0
+      os_task_poll_slot s
+      if ne get g_task_running s ulong 0
+        rk = os_task_kill get g_task_id s
+      else
+        infd = get g_task_in_fd s
+        if ge infd long 0
+          os_close infd
+          put g_task_in_fd s long -1
+        end
+      end
+    end
+  end
+end

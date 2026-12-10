@@ -88,10 +88,24 @@ text ut_msg_pass5 "PASS req_json_serialization\n"
 text ut_msg_pass6 "PASS os_file_and_shell\n"
 text ut_msg_pass7 "PASS os_realpath_symlink\n"
 text ut_msg_pass8 "PASS multi_tool_calls_resp\n"
+text ut_msg_pass9_pre "PASS os_parallel_fanout_speedup (elapsed_ms="
+text ut_msg_pass9_suf " vs 1000ms sequential)\n"
+text ut_msg_pass10 "PASS os_bg_task_lifecycle\n"
+text ut_t9_w0 "W0_OK"
+text ut_t9_w1 "W1_OK"
+text ut_t9_w2 "W2_OK"
+text ut_t9_w3 "W3_OK"
+text ut_t10_log1 "/tmp/om_ut_bg_task1.log"
+text ut_t10_log2 "/tmp/om_ut_bg_task2.log"
+text ut_t10_cmd_bg "read x; echo got:$x; sleep 30"
+text ut_t10_stdin "HELLO_BG\n"
+text ut_t10_exp "got:HELLO_BG\n"
+text ut_t10_cmd_fast "echo FAST_SYNC_OK"
+text ut_t10_exp_fast "FAST_SYNC_OK\n"
 text ut_msg_fail4a "FAIL chunked_decode\n"
 text ut_msg_fail4b "FAIL sse_lines_hdrs\n"
 text ut_msg_fail4c "FAIL tag_sm\n"
-text ut_msg_all_ok "UNIT_TESTS_PASS (8/8)\n"
+text ut_msg_all_ok "UNIT_TESTS_PASS (10/10)\n"
 text ut_msg_fail "UNIT_TESTS_FAIL\n"
 
 fn ut_eq a view uchar * alen ulong b view uchar * blen ulong to bool
@@ -962,7 +976,271 @@ fn ut_test_multi_tool_calls to bool
   ret lt json_parse_resp_tc_at ulong 3 long 0
 end
 
+fn ut_print_ulong v ulong to void
+  buf = new uchar 24 0
+  if eq v ulong 0
+    put buf ulong 0 uchar 48
+    w0 = write 1 buf ulong 0 ulong 1
+    ret
+  end
+  tmp = new uchar 24 0
+  dlen = ulong 0
+  n = v
+  while gt n ulong 0 bound 24
+    put tmp dlen uchar add rem n ulong 10 ulong 48
+    n = div n ulong 10
+    dlen = add dlen ulong 1
+  end
+  for i ulong dlen bound 24
+    put buf i get tmp sub sub dlen ulong 1 i
+  end
+  w1 = write 1 buf ulong 0 dlen
+end
+
+fn ut_t9_worker_send idx ulong wfd long to void
+  os_sleep_ms ulong 250
+  if eq idx ulong 0
+    r0 = os_write_fd_all wfd ut_t9_w0 len ut_t9_w0
+  else
+    if eq idx ulong 1
+      r1 = os_write_fd_all wfd ut_t9_w1 len ut_t9_w1
+    else
+      if eq idx ulong 2
+        r2 = os_write_fd_all wfd ut_t9_w2 len ut_t9_w2
+      else
+        r3 = os_write_fd_all wfd ut_t9_w3 len ut_t9_w3
+      end
+    end
+  end
+  os_close wfd
+  exit int 0
+end
+
+fn ut_t9_check_slot obuf view uchar 64 off ulong exp view uchar * to bool
+  if ne len exp ulong 5
+    ret false
+  end
+  for i ulong 5
+    if ne get obuf add off i get exp i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn ut_t9_drain_slot slot ulong rfds edit long 4 obuf edit uchar 64 olen edit ulong 4 to void
+  rbuf = new uchar 16 0
+  fd = get rfds slot
+  k = read int fd rbuf ulong 0 ulong 16
+  if le k long 0
+    os_close fd
+    put rfds slot long -1
+    ret
+  end
+  uk = bitcast ulong k
+  cur = get olen slot
+  for j ulong uk bound 16
+    if lt cur ulong 16
+      put obuf add mul slot ulong 16 cur get rbuf j
+      cur = add cur ulong 1
+    end
+  end
+  put olen slot cur
+end
+
+fn ut_t9_pack_poll rfds view long 4 pfds edit uchar 32 pmap edit ulong 4 to ulong
+  active = ulong 0
+  for i ulong 4
+    fd = get rfds i
+    if ge fd long 0
+      off = mul active ulong 8
+      os_put_u32_le pfds off bitcast ulong fd
+      os_put_u16_le pfds add off ulong 4 ulong LINUX_POLLIN
+      os_put_u16_le pfds add off ulong 6 ulong 0
+      put pmap active i
+      active = add active ulong 1
+    end
+  end
+  ret active
+end
+
+fn ut_t9_drain_all rfds edit long 4 obuf edit uchar 64 olen edit ulong 4 to bool
+  pfds = new uchar 32 0
+  pmap = new ulong 4 0
+  dl = add os_monons ulong 3000000000
+  for step ulong 4096
+    active = ut_t9_pack_poll rfds pfds pmap
+    if eq active ulong 0
+      ret true
+    end
+    if ge os_monons dl
+      ret false
+    end
+    pr = os_poll_fds pfds active long 50
+    if gt pr long 0
+      for p ulong active bound 4
+        rev = os_u16_le pfds add mul p ulong 8 ulong 6
+        if ne rev ulong 0
+          ut_t9_drain_slot get pmap p rfds obuf olen
+        end
+      end
+    end
+  end
+  ret false
+end
+
+fn ut_t9_verify_all obuf view uchar 64 olen view ulong 4 to bool
+  for i ulong 4
+    if ne get olen i ulong 5
+      ret false
+    end
+  end
+  if not ut_t9_check_slot obuf ulong 0 ut_t9_w0
+    ret false
+  end
+  if not ut_t9_check_slot obuf ulong 16 ut_t9_w1
+    ret false
+  end
+  if not ut_t9_check_slot obuf ulong 32 ut_t9_w2
+    ret false
+  end
+  ret ut_t9_check_slot obuf ulong 48 ut_t9_w3
+end
+
+fn ut_t9_spawn_one i ulong pids edit long 4 rfds edit long 4 to bool
+  fds = new long 2 -1
+  if lt os_pipe_create fds long 0
+    ret false
+  end
+  pid = os_fork
+  if lt pid long 0
+    os_close get fds ulong 0
+    os_close get fds ulong 1
+    ret false
+  end
+  if eq pid long 0
+    os_close get fds ulong 0
+    for prev ulong i bound 4
+      pfd = get rfds prev
+      if ge pfd long 0
+        os_close pfd
+      end
+    end
+    ut_t9_worker_send i get fds ulong 1
+  end
+  os_close get fds ulong 1
+  put pids i pid
+  put rfds i get fds ulong 0
+  ret true
+end
+
+fn ut_test_parallel_fanout elapsed_out edit ulong 1 to bool
+  pids = new long 4 -1
+  rfds = new long 4 -1
+  obuf = new uchar 64 0
+  olen = new ulong 4 0
+  ex = new long 1 -1
+  put elapsed_out ulong 0 ulong 0
+  if not os_platform_is_linux
+    ret true
+  end
+  t0 = os_monons
+  for i ulong 4
+    if not ut_t9_spawn_one i pids rfds
+      ret false
+    end
+  end
+  ok = ut_t9_drain_all rfds obuf olen
+  for r ulong 4
+    wr = os_wait_pid_blocking get pids r ex
+  end
+  el_ms = div sub os_monons t0 ulong 1000000
+  put elapsed_out ulong 0 el_ms
+  if not ok
+    ret false
+  end
+  if or lt el_ms ulong 200 ge el_ms ulong 650
+    ret false
+  end
+  ret ut_t9_verify_all obuf olen
+end
+
+fn ut_shell_buf_eq exp view uchar * to bool
+  if ne get g_shell_len ulong 0 len exp
+    ret false
+  end
+  for i ulong len exp bound 64
+    if ne get g_shell_buf i get exp i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn ut_test_bg_sync_fast to bool
+  if not os_path_set ut_t10_log2
+    ret false
+  end
+  for j ulong len ut_t10_cmd_fast bound 128
+    put g_cmd_buf j get ut_t10_cmd_fast j
+  end
+  tid2 = os_task_spawn_g len ut_t10_cmd_fast ulong 1000 false
+  ru2 = os_unlink_slice ut_t10_log2
+  if ne tid2 long 0
+    ret false
+  end
+  ret ut_shell_buf_eq ut_t10_exp_fast
+end
+
+fn ut_test_bg_tasks to bool
+  if not os_platform_is_linux
+    ret true
+  end
+  if not os_path_set ut_t10_log1
+    ret false
+  end
+  for i ulong len ut_t10_cmd_bg bound 128
+    put g_cmd_buf i get ut_t10_cmd_bg i
+  end
+  tid_l = os_task_spawn_g len ut_t10_cmd_bg ulong 0 true
+  if le tid_l long 0
+    ret false
+  end
+  tid = bitcast ulong tid_l
+  sl = os_task_find_slot tid
+  if lt sl long 0
+    ret false
+  end
+  s = bitcast ulong sl
+  pid = get g_task_pid s
+  running = get g_task_running s
+  if or le pid long 0 eq running ulong 0
+    ret false
+  end
+  if ne os_task_write_input tid ut_t10_stdin len ut_t10_stdin long len ut_t10_stdin
+    rk0 = os_task_kill tid
+    ret false
+  end
+  os_sleep_ms ulong 120
+  rn = os_task_read_log_tail s ulong 4096
+  ok_got = ut_shell_buf_eq ut_t10_exp
+  kr = os_task_kill tid
+  running2 = get g_task_running s
+  ru1 = os_unlink_slice ut_t10_log1
+  if or lt kr long 0 ne running2 ulong 0
+    ret false
+  end
+  if ge os_kill_pid pid ulong 0 long 0
+    ret false
+  end
+  if not ok_got
+    ret false
+  end
+  ret ut_test_bg_sync_fast
+end
+
 fn main to int
+  el_ms = new ulong 1 0
   if not ut_test_json_escape_unescape
     w = write 2 ut_msg_fail 0 len ut_msg_fail
     ret 1
@@ -1003,6 +1281,18 @@ fn main to int
     ret 8
   end
   w8 = write 1 ut_msg_pass8 0 len ut_msg_pass8
-  w9 = write 1 ut_msg_all_ok 0 len ut_msg_all_ok
+  if not ut_test_parallel_fanout el_ms
+    w = write 2 ut_msg_fail 0 len ut_msg_fail
+    ret 9
+  end
+  w9a = write 1 ut_msg_pass9_pre 0 len ut_msg_pass9_pre
+  ut_print_ulong get el_ms ulong 0
+  w9b = write 1 ut_msg_pass9_suf 0 len ut_msg_pass9_suf
+  if not ut_test_bg_tasks
+    w = write 2 ut_msg_fail 0 len ut_msg_fail
+    ret 10
+  end
+  w10 = write 1 ut_msg_pass10 0 len ut_msg_pass10
+  w11 = write 1 ut_msg_all_ok 0 len ut_msg_all_ok
   ret 0
 end

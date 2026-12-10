@@ -15,7 +15,13 @@ const CLI_TC_ID_STRIDE ulong 128
 const CLI_TC_NAME_STRIDE ulong 128
 const CLI_TC_ARGS_STRIDE ulong 16384
 const CLI_TURN_ANS_CAP ulong 262144
-const CLI_TURN_TC_MAX ulong 8
+const CLI_TURN_TC_MAX ulong 16
+const PAR_MAX ulong 16
+const EDIT_MAX_HUNKS ulong 32
+const TOOL_READ_DEFAULT_MAX ulong 32768
+const TOOL_SPILL_THRESH ulong 16384
+const TOOL_SPILL_HEAD ulong 6144
+const TOOL_SPILL_TAIL ulong 4096
 
 note Message role enum
 const MSG_ROLE_USER uchar 1
@@ -107,7 +113,32 @@ global g_glob_rel_len ulong 1
 global g_glob_matches ulong 1
 global g_tool_start_line long 1
 global g_tool_end_line long 1
+global g_tool_byte_off long 1
+global g_tool_max_bytes long 1
+global g_tool_line_nums ulong 1
 global g_tool_flag ulong 1
+
+note Atomic multi-hunk edit_file state and spill-to-disk state
+global g_edit_t_off ulong 32
+global g_edit_t_len ulong 32
+global g_edit_r_off ulong 32
+global g_edit_r_len ulong 32
+global g_edit_mpos ulong 32
+global g_edit_err ulong 32
+global g_edit_order ulong 32
+global g_edit_out uchar 1048576
+global g_spill_seq ulong 1
+global g_spill_path uchar 4096
+global g_spill_path_len ulong 1
+
+note OS-level parallel read-only tool fan-out state
+global g_par_pid long 16
+global g_par_rfd long 16
+global g_par_done ulong 16
+global g_par_got_hdr ulong 16
+global g_par_ok ulong 16
+global g_par_len ulong 16
+global g_par_res uchar 4194304
 
 note Principia and Lean scratch buffers
 global g_pr_stem uchar 256
@@ -148,12 +179,12 @@ global g_turn_reason_len ulong 1
 global g_turn_inline_tc uchar 65536
 global g_turn_inline_tc_len ulong 1
 global g_turn_tc_cnt ulong 1
-global g_turn_tc_id uchar 1024
-global g_turn_tc_id_len ulong 8
-global g_turn_tc_name uchar 1024
-global g_turn_tc_name_len ulong 8
-global g_turn_tc_args uchar 131072
-global g_turn_tc_args_len ulong 8
+global g_turn_tc_id uchar 2048
+global g_turn_tc_id_len ulong 16
+global g_turn_tc_name uchar 2048
+global g_turn_tc_name_len ulong 16
+global g_turn_tc_args uchar 262144
+global g_turn_tc_args_len ulong 16
 global g_last_tc_name uchar 128
 global g_last_tc_name_len ulong 1
 global g_last_tc_args uchar 32768
@@ -169,23 +200,30 @@ global g_models_cnt ulong 1
 global g_turn_msg_buf uchar 1048576
 
 note Compact OpenAI tool schemas (total well under 12288 bytes)
-text t_tool_s_read "{\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"description\":\"Read file lines\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"start_line\":{\"type\":\"integer\"},\"end_line\":{\"type\":\"integer\"}},\"required\":[\"path\"]}}}"
+text t_tool_s_read "{\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"description\":\"Read file lines or byte range\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"start_line\":{\"type\":\"integer\"},\"end_line\":{\"type\":\"integer\"},\"byte_offset\":{\"type\":\"integer\"},\"max_bytes\":{\"type\":\"integer\"},\"line_numbers\":{\"type\":\"boolean\"}},\"required\":[\"path\"]}}}"
 text t_tool_s_write "{\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"description\":\"Write file atomically\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"content\":{\"type\":\"string\"}},\"required\":[\"path\",\"content\"]}}}"
-text t_tool_s_edit "{\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"description\":\"Replace unique target text in file\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"target\":{\"type\":\"string\"},\"replacement\":{\"type\":\"string\"}},\"required\":[\"path\",\"target\",\"replacement\"]}}}"
+text t_tool_s_edit "{\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"description\":\"Atomic single or multi-hunk file edit\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"target\":{\"type\":\"string\"},\"replacement\":{\"type\":\"string\"},\"replace_all\":{\"type\":\"boolean\"},\"edits\":{\"type\":\"array\"}},\"required\":[\"path\"]}}}"
 text t_tool_s_ls "{\"type\":\"function\",\"function\":{\"name\":\"list_dir\",\"description\":\"List directory entries\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}}}}}"
 text t_tool_s_glob "{\"type\":\"function\",\"function\":{\"name\":\"glob_files\",\"description\":\"Find files matching glob\",\"parameters\":{\"type\":\"object\",\"properties\":{\"pattern\":{\"type\":\"string\"},\"dir\":{\"type\":\"string\"}},\"required\":[\"pattern\"]}}}"
 text t_tool_s_grep "{\"type\":\"function\",\"function\":{\"name\":\"grep_search\",\"description\":\"Search text in files\",\"parameters\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\"},\"dir\":{\"type\":\"string\"}},\"required\":[\"query\"]}}}"
-text t_tool_s_sh "{\"type\":\"function\",\"function\":{\"name\":\"run_shell\",\"description\":\"Run shell command\",\"parameters\":{\"type\":\"object\",\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"]}}}"
+text t_tool_s_sh "{\"type\":\"function\",\"function\":{\"name\":\"run_shell\",\"description\":\"Run shell command sync or async\",\"parameters\":{\"type\":\"object\",\"properties\":{\"command\":{\"type\":\"string\"},\"wait_ms\":{\"type\":\"integer\"},\"background\":{\"type\":\"boolean\"}},\"required\":[\"command\"]}}}"
+text t_tool_s_gstat "{\"type\":\"function\",\"function\":{\"name\":\"git_status\",\"description\":\"Show git short status and branch\",\"parameters\":{\"type\":\"object\",\"properties\":{}}}}"
+text t_tool_s_gdiff "{\"type\":\"function\",\"function\":{\"name\":\"git_diff\",\"description\":\"Show git diff optionally staged or by path\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"staged\":{\"type\":\"boolean\"}}}}}"
+text t_tool_s_glog "{\"type\":\"function\",\"function\":{\"name\":\"git_log\",\"description\":\"Show recent git commits oneline\",\"parameters\":{\"type\":\"object\",\"properties\":{\"limit\":{\"type\":\"integer\"},\"path\":{\"type\":\"string\"}}}}}"
+text t_tool_s_tlst "{\"type\":\"function\",\"function\":{\"name\":\"task_list\",\"description\":\"List background tasks\",\"parameters\":{\"type\":\"object\",\"properties\":{}}}}"
+text t_tool_s_tst "{\"type\":\"function\",\"function\":{\"name\":\"task_status\",\"description\":\"Check task status and log tail\",\"parameters\":{\"type\":\"object\",\"properties\":{\"task_id\":{\"type\":\"integer\"},\"tail_bytes\":{\"type\":\"integer\"}},\"required\":[\"task_id\"]}}}"
+text t_tool_s_tin "{\"type\":\"function\",\"function\":{\"name\":\"task_input\",\"description\":\"Write stdin bytes to task\",\"parameters\":{\"type\":\"object\",\"properties\":{\"task_id\":{\"type\":\"integer\"},\"input\":{\"type\":\"string\"}},\"required\":[\"task_id\",\"input\"]}}}"
+text t_tool_s_tkill "{\"type\":\"function\",\"function\":{\"name\":\"task_kill\",\"description\":\"Terminate background task\",\"parameters\":{\"type\":\"object\",\"properties\":{\"task_id\":{\"type\":\"integer\"}},\"required\":[\"task_id\"]}}}"
 text t_tool_s_omcc "{\"type\":\"function\",\"function\":{\"name\":\"omc_compile\",\"description\":\"Compile .om file with omc\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}}}"
 text t_tool_s_omcr "{\"type\":\"function\",\"function\":{\"name\":\"omc_run\",\"description\":\"Compile and run .om file\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}}}"
 text t_tool_s_scan "{\"type\":\"function\",\"function\":{\"name\":\"omega_inspector_scan\",\"description\":\"Strict static hazard scan of .om file\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}}}"
 text t_tool_s_insp "{\"type\":\"function\",\"function\":{\"name\":\"omega_inspector_inspect\",\"description\":\"Dual-world audit of trace or log\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"capsule_out\":{\"type\":\"string\"}},\"required\":[\"path\"]}}}"
 text t_tool_s_bis "{\"type\":\"function\",\"function\":{\"name\":\"omega_inspector_bisect\",\"description\":\"Minimax poset bisect trace\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"capsule_out\":{\"type\":\"string\"}},\"required\":[\"path\"]}}}"
 text t_tool_s_vcap "{\"type\":\"function\",\"function\":{\"name\":\"omega_inspector_verify_capsule\",\"description\":\"Verify 672-byte OMSC01 .omp capsule\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}}}"
-text t_tool_s_lean "{\"type\":\"function\",\"function\":{\"name\":\"lean_verify\",\"description\":\"Verify Lean 4 proof (0 sorry, 0 native_decide, std axioms, neg_ctrl)\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"use_spark\":{\"type\":\"boolean\"}},\"required\":[\"path\"]}}}"
+text t_tool_s_lean "{\"type\":\"function\",\"function\":{\"name\":\"lean_verify\",\"description\":\"Verify Lean 4 proof (0 sorry, std axioms)\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"use_spark\":{\"type\":\"boolean\"}},\"required\":[\"path\"]}}}"
 text t_tool_s_col "{\"type\":\"function\",\"function\":{\"name\":\"collider_run\",\"description\":\"Run Pure-OM collider (pnp, lhc, trace, principia)\",\"parameters\":{\"type\":\"object\",\"properties\":{\"engine\":{\"type\":\"string\"},\"args\":{\"type\":\"string\"},\"stdin_text\":{\"type\":\"string\"}},\"required\":[\"engine\"]}}}"
-text t_tool_s_pgate "{\"type\":\"function\",\"function\":{\"name\":\"principia_gate\",\"description\":\"Check Omega Principia paper (tectonic, sole-author I, capsule, lean, lint)\",\"parameters\":{\"type\":\"object\",\"properties\":{\"stem\":{\"type\":\"string\"},\"tex_path\":{\"type\":\"string\"},\"lean_path\":{\"type\":\"string\"}},\"required\":[\"stem\"]}}}"
-text t_tool_s_ppub "{\"type\":\"function\",\"function\":{\"name\":\"principia_publish\",\"description\":\"Run Omega Principia Zenodo bundle publisher (dry-run by default)\",\"parameters\":{\"type\":\"object\",\"properties\":{\"stem\":{\"type\":\"string\"},\"lean_path\":{\"type\":\"string\"},\"publish_live\":{\"type\":\"boolean\"}},\"required\":[\"stem\",\"lean_path\"]}}}"
+text t_tool_s_pgate "{\"type\":\"function\",\"function\":{\"name\":\"principia_gate\",\"description\":\"Check Omega Principia paper gate\",\"parameters\":{\"type\":\"object\",\"properties\":{\"stem\":{\"type\":\"string\"},\"tex_path\":{\"type\":\"string\"},\"lean_path\":{\"type\":\"string\"}},\"required\":[\"stem\"]}}}"
+text t_tool_s_ppub "{\"type\":\"function\",\"function\":{\"name\":\"principia_publish\",\"description\":\"Publish Omega Principia bundle (dry-run default)\",\"parameters\":{\"type\":\"object\",\"properties\":{\"stem\":{\"type\":\"string\"},\"lean_path\":{\"type\":\"string\"},\"publish_live\":{\"type\":\"boolean\"}},\"required\":[\"stem\",\"lean_path\"]}}}"
 
 note Tool names and argument keys
 text t_tn_read "read_file"
@@ -195,6 +233,13 @@ text t_tn_ls "list_dir"
 text t_tn_glob "glob_files"
 text t_tn_grep "grep_search"
 text t_tn_sh "run_shell"
+text t_tn_gstat "git_status"
+text t_tn_gdiff "git_diff"
+text t_tn_glog "git_log"
+text t_tn_tlst "task_list"
+text t_tn_tst "task_status"
+text t_tn_tin "task_input"
+text t_tn_tkill "task_kill"
 text t_tn_omcc "omc_compile"
 text t_tn_omcr "omc_run"
 text t_tn_scan "omega_inspector_scan"
@@ -209,13 +254,25 @@ text t_tn_ppub "principia_publish"
 text t_ak_path "path"
 text t_ak_sline "start_line"
 text t_ak_eline "end_line"
+text t_ak_boff "byte_offset"
+text t_ak_mbytes "max_bytes"
+text t_ak_lnums "line_numbers"
 text t_ak_content "content"
 text t_ak_target "target"
 text t_ak_repl "replacement"
+text t_ak_edits "edits"
+text t_ak_rall "replace_all"
 text t_ak_pat "pattern"
 text t_ak_dir "dir"
 text t_ak_query "query"
 text t_ak_cmd "command"
+text t_ak_waitms "wait_ms"
+text t_ak_bg "background"
+text t_ak_staged "staged"
+text t_ak_limit "limit"
+text t_ak_tid "task_id"
+text t_ak_tbytes "tail_bytes"
+text t_ak_input "input"
 text t_ak_capout "capsule_out"
 text t_ak_spark "use_spark"
 text t_ak_engine "engine"
@@ -363,6 +420,63 @@ text t_j_dry ",\"dry_run\":"
 text t_j_reason ",\"reason\":\""
 text t_j_out ",\"output\":\""
 text t_j_close "\"}\n"
+
+note Phase 2 JSON keys, scratch paths, and git command fragments
+text t_j_err ",\"error\":\""
+text t_j_fhunks ",\"failed_hunks\":["
+text t_j_fh_idx "{\"index\":"
+text t_j_fh_rsn ",\"reason\":\""
+text t_j_eapp ",\"edits_applied\":"
+text t_j_bytes ",\"bytes\":"
+text t_j_tlines ",\"total_lines\":"
+text t_j_tbytes ",\"total_bytes\":"
+text t_j_sline ",\"start_line\":"
+text t_j_eline ",\"end_line\":"
+text t_j_boff ",\"byte_offset\":"
+text t_j_rbytes ",\"returned_bytes\":"
+text t_j_trunc ",\"truncated\":"
+text t_j_nsline ",\"next_start_line\":"
+text t_j_nboff ",\"next_byte_offset\":"
+text t_j_cont ",\"content\":\""
+text t_j_spilled ",\"spilled\":"
+text t_j_spath ",\"spill_path\":\""
+text t_j_head ",\"head\":\""
+text t_j_tail ",\"tail\":\""
+text t_j_bg ",\"backgrounded\":true,\"task_id\":"
+text t_j_pid ",\"pid\":"
+text t_j_lpath ",\"log_path\":\""
+text t_j_lbytes ",\"log_bytes\":"
+text t_j_tid ",\"task_id\":"
+text t_j_run ",\"running\":"
+text t_j_cmd ",\"command\":\""
+text t_j_tasks ",\"tasks\":["
+text t_j_bw ",\"bytes_written\":"
+text t_j_killed ",\"killed\":true"
+text t_j_end_obj "}\n"
+
+text t_er_empty "empty_target"
+text t_er_nf "not_found"
+text t_er_ambig "ambiguous_multiple_matches"
+text t_er_ovlp "overlapping_span"
+text t_er_miss "missing_field"
+text t_er_valfail "edit_file validation failed"
+text t_er_badedits "edits must be a non-empty array (1..32)"
+text t_er_task_nf "task not found"
+text t_er_task_nr "task not running or stdin closed"
+text t_er_task_sp "failed to spawn background task"
+text t_er_task_wr "failed to write stdin to task"
+
+text t_scr_rel "/.omega-harness/scratch"
+text t_scr_tmp "/tmp/omega-harness-scratch-"
+text t_scr_out_pfx "/out-"
+text t_scr_tsk_pfx "/task-"
+text t_scr_log_ext ".log"
+
+text t_git_st_cmd "git status --short --branch"
+text t_git_df_cmd "git diff"
+text t_git_df_stg " --cached"
+text t_git_lg_cmd "git log --oneline -n "
+text t_git_dashdash " -- "
 
 text t_lean_mathlib "import Mathlib"
 text t_lean_sorry "sorry"

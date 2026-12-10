@@ -449,4 +449,133 @@ fi
 pass "regression: principia_publish refuses live minting with explicit publish-auth reason"
 
 stop_mock_router
+
+echo "=== 8. Phase 2 High-Velocity Tool Engine E2E & Negative Controls ==="
+P2_LOG="$TMP_DIR/mr_p2.jsonl"
+P2_WS="$TMP_DIR/p2_ws"
+mkdir -p "$P2_WS"
+start_mock_router "$P2_LOG"
+BASE_URL="http://127.0.0.1:$MR_PORT"
+
+# 8.1 Parallel 4-way read-only tool fan-out in deterministic order
+printf 'PAR_DATA_0\n' > "$P2_WS/par0.txt"
+printf 'PAR_DATA_1\n' > "$P2_WS/par1.txt"
+printf 'PAR_DATA_2\n' > "$P2_WS/par2.txt"
+printf 'PAR_DATA_3\n' > "$P2_WS/par3.txt"
+par_out="$(cd "$P2_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "P2_PAR_FANOUT" </dev/null)"
+assert_contains "$par_out" "P2_PAR_FANOUT_DONE" "P2_PAR_FANOUT completed"
+par_line="$(tail -n 1 "$P2_LOG")"
+pos0="$(printf '%s' "$par_line" | grep -b -o 'PAR_DATA_0' | head -n 1 | cut -d: -f1)"
+pos1="$(printf '%s' "$par_line" | grep -b -o 'PAR_DATA_1' | head -n 1 | cut -d: -f1)"
+pos2="$(printf '%s' "$par_line" | grep -b -o 'PAR_DATA_2' | head -n 1 | cut -d: -f1)"
+pos3="$(printf '%s' "$par_line" | grep -b -o 'PAR_DATA_3' | head -n 1 | cut -d: -f1)"
+[ -n "$pos0" ] && [ -n "$pos1" ] && [ -n "$pos2" ] && [ -n "$pos3" ] || fail "missing parallel tool outputs in $par_line"
+[ "$pos0" -lt "$pos1" ] && [ "$pos1" -lt "$pos2" ] && [ "$pos2" -lt "$pos3" ] || fail "parallel tool results out of deterministic order ($pos0,$pos1,$pos2,$pos3)"
+pass "phase2: parallel 4-way read-only fan-out preserves deterministic order"
+
+# 8.2 Atomic multi-hunk edit_file (positive, missing-hunk negative control, overlap negative control, replace_all)
+printf 'line1 ALPHA_OLD\nline2 middle\nline3 BETA_OLD\n' > "$P2_WS/multi_ok.txt"
+edok_out="$(cd "$P2_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "P2_EDIT_MULTI_OK" </dev/null)"
+assert_contains "$edok_out" "P2_EDIT_MULTI_OK_DONE" "P2_EDIT_MULTI_OK completed"
+assert_file_contains "$P2_WS/multi_ok.txt" "ALPHA_NEW" "multi_ok hunk 1 applied"
+assert_file_contains "$P2_WS/multi_ok.txt" "BETA_NEW" "multi_ok hunk 2 applied"
+tail_edok="$(tail -n 1 "$P2_LOG")"
+assert_contains "$tail_edok" '\"edits_applied\":2' "multi_ok edits_applied=2"
+
+printf 'line1 ALPHA_KEEP\nline2 safe\n' > "$P2_WS/multi_fail.txt"
+edfl_out="$(cd "$P2_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "P2_EDIT_MULTI_FAIL" </dev/null)"
+assert_contains "$edfl_out" "P2_EDIT_MULTI_FAIL_DONE" "P2_EDIT_MULTI_FAIL completed"
+assert_file_contains "$P2_WS/multi_fail.txt" "ALPHA_KEEP" "negative control: hunk 1 untouched when hunk 2 fails"
+if grep -F -q "MUTATED" "$P2_WS/multi_fail.txt"; then
+  fail "negative control: multi_fail mutated disk despite failing hunk 2!"
+fi
+tail_edfl="$(tail -n 1 "$P2_LOG")"
+assert_contains "$tail_edfl" '\"ok\":false' "multi_fail ok:false"
+assert_contains "$tail_edfl" 'failed_hunks' "multi_fail failed_hunks present"
+assert_contains "$tail_edfl" 'not_found' "multi_fail reason not_found"
+
+printf 'prefix OVERLAP_MID_END suffix\n' > "$P2_WS/multi_ovlp.txt"
+edov_out="$(cd "$P2_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "P2_EDIT_OVERLAP" </dev/null)"
+assert_contains "$edov_out" "P2_EDIT_OVERLAP_DONE" "P2_EDIT_OVERLAP completed"
+assert_file_contains "$P2_WS/multi_ovlp.txt" "OVERLAP_MID_END" "negative control: overlapping hunks wrote zero bytes"
+tail_edov="$(tail -n 1 "$P2_LOG")"
+assert_contains "$tail_edov" '\"ok\":false' "multi_ovlp ok:false"
+assert_contains "$tail_edov" 'overlapping_span' "multi_ovlp reason overlapping_span"
+
+printf 'FOO one FOO two FOO\n' > "$P2_WS/rall.txt"
+edra_out="$(cd "$P2_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "P2_EDIT_RALL" </dev/null)"
+assert_contains "$edra_out" "P2_EDIT_RALL_DONE" "P2_EDIT_RALL completed"
+assert_file_contains "$P2_WS/rall.txt" "BAR one BAR two BAR" "replace_all replaced all 3"
+tail_edra="$(tail -n 1 "$P2_LOG")"
+assert_contains "$tail_edra" '\"edits_applied\":3' "replace_all edits_applied=3"
+pass "phase2: atomic multi-hunk edit_file + negative controls (zero-write on fail/overlap) + replace_all"
+
+# 8.3 Enhanced read_file pagination metadata
+printf 'line_one\nline_two\nline_three\n' > "$P2_WS/page.txt"
+rdpg_out="$(cd "$P2_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "P2_READ_PAGE" </dev/null)"
+assert_contains "$rdpg_out" "P2_READ_PAGE_DONE" "P2_READ_PAGE completed"
+tail_rdpg="$(tail -n 1 "$P2_LOG")"
+assert_contains "$tail_rdpg" '\"total_lines\":3' "read_file total_lines=3"
+assert_contains "$tail_rdpg" '\"truncated\":true' "read_file truncated=true"
+assert_contains "$tail_rdpg" '\"next_byte_offset\":12' "read_file next_byte_offset=12"
+assert_contains "$tail_rdpg" '1: line_one' "read_file line_numbers=true"
+pass "phase2: enhanced read_file pagination (byte_offset, max_bytes, line_numbers, next offsets)"
+
+# 8.4 Zero-silent-truncation spill-to-disk on >20 KiB run_shell output
+spil_out="$(cd "$P2_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "P2_SPILL_SHELL" </dev/null)"
+assert_contains "$spil_out" "P2_SPILL_SHELL_DONE" "P2_SPILL_SHELL completed"
+tail_spil="$(tail -n 1 "$P2_LOG")"
+assert_contains "$tail_spil" '\"spilled\":true' "run_shell spilled:true"
+assert_contains "$tail_spil" '\"total_bytes\":27000' "run_shell total_bytes=27000"
+assert_contains "$tail_spil" 'SPILL_LINE_0001_1234567890' "run_shell spill head preview"
+assert_contains "$tail_spil" 'SPILL_LINE_1000_1234567890' "run_shell spill tail preview"
+spill_file="$(printf '%s' "$tail_spil" | sed -n 's/.*\\"spill_path\\":\\"\([^\\]*\)\\".*/\1/p')"
+[ -n "$spill_file" ] && [ -f "$spill_file" ] || fail "spill_path file missing: $spill_file"
+spill_sz="$(stat -c%s "$spill_file" 2>/dev/null || stat -f%z "$spill_file")"
+[ "$spill_sz" -eq 27000 ] || fail "spill file size expected 27000, got $spill_sz ($spill_file)"
+assert_file_contains "$spill_file" "SPILL_LINE_0001_1234567890" "spill file line 1"
+assert_file_contains "$spill_file" "SPILL_LINE_0500_1234567890" "spill file line 500"
+assert_file_contains "$spill_file" "SPILL_LINE_1000_1234567890" "spill file line 1000"
+pass "phase2: zero-silent-truncation spill-to-disk (27000/27000 bytes preserved on disk)"
+
+# 8.5 First-class async background tasks E2E (spawn -> task_list -> task_input -> task_status -> task_kill)
+bg_out="$(cd "$P2_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "P2_BG_TASKS" </dev/null)"
+assert_contains "$bg_out" "P2_BG_TASKS_DONE" "P2_BG_TASKS completed"
+tail_bg="$(tail -n 1 "$P2_LOG")"
+assert_contains "$tail_bg" '\"backgrounded\":true' "bg task spawned"
+assert_contains "$tail_bg" '\"tasks\":[' "task_list returned array"
+assert_contains "$tail_bg" '\"bytes_written\":12' "task_input wrote 12 bytes"
+assert_contains "$tail_bg" 'BG_GOT:OMEGA_STDIN' "task_status captured stdin echo"
+assert_contains "$tail_bg" '\"killed\":true' "task_kill confirmed"
+bg_pid="$(printf '%s' "$tail_bg" | sed -n 's/.*\\"backgrounded\\":true,\\"task_id\\":1,\\"pid\\":\([0-9][0-9]*\).*/\1/p')"
+[ -n "$bg_pid" ] || fail "could not extract background task pid from log"
+if kill -0 "$bg_pid" >/dev/null 2>&1; then
+  kill -9 "$bg_pid" >/dev/null 2>&1 || true
+  fail "background task pid $bg_pid survived task_kill!"
+fi
+pass "phase2: async background task lifecycle (spawn, list, input, status, kill, pid dead)"
+
+# 8.6 Native read-only git tools (git_status, git_diff, git_log) + --sandbox traversal refusal
+P2_GIT_WS="$TMP_DIR/p2_git_ws"
+mkdir -p "$P2_GIT_WS"
+(
+  cd "$P2_GIT_WS"
+  git init -q
+  git config user.email "test@example.com"
+  git config user.name "Omega Test"
+  printf 'initial_git_line\n' > tracked.txt
+  git add tracked.txt
+  git commit -q -m "P2_INIT_COMMIT"
+  printf 'modified_git_line\n' >> tracked.txt
+)
+git_out="$(cd "$P2_GIT_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --sandbox --yolo -p "P2_GIT_TOOLS" </dev/null)"
+assert_contains "$git_out" "P2_GIT_TOOLS_DONE" "P2_GIT_TOOLS completed"
+tail_git="$(tail -n 1 "$P2_LOG")"
+assert_contains "$tail_git" 'M tracked.txt' "git_status detected modified tracked.txt"
+assert_contains "$tail_git" '+modified_git_line' "git_diff captured modified line"
+assert_contains "$tail_git" 'P2_INIT_COMMIT' "git_log captured commit message"
+assert_contains "$tail_git" 'ERROR: path outside workspace sandbox' "git_diff/git_log refused ../ traversal in --sandbox"
+pass "phase2: native git tools (git_status, git_diff, git_log) + --sandbox traversal refusal"
+
+stop_mock_router
 echo "ALL_TESTS_PASS ($PASS_CNT checks)"

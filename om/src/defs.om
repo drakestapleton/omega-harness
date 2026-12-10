@@ -88,6 +88,9 @@ const LINUX_EAGAIN long -11
 const LINUX_ENOBUFS long -105
 const LINUX_EINPROGRESS long -115
 const LINUX_SOCK_CAP ulong 256
+const OS_TASK_MAX ulong 16
+const OS_TASK_LOG_STRIDE ulong 512
+const OS_TASK_CMD_STRIDE ulong 512
 
 note OS dispatch tables and register windows
 global g_os_rg uchar 128
@@ -132,6 +135,19 @@ global g_os_exec_pkt uchar 65536
 global g_os_env_pkt uchar 4096
 global g_os_env_tmp uchar 4096
 global g_os_ren_pkt uchar 4096
+
+note Managed async background task table (OS_TASK_MAX = 16)
+global g_task_used ulong 16
+global g_task_id ulong 16
+global g_task_pid long 16
+global g_task_in_fd long 16
+global g_task_running ulong 16
+global g_task_exit long 16
+global g_task_log_path uchar 8192
+global g_task_log_len ulong 16
+global g_task_cmd uchar 8192
+global g_task_cmd_len ulong 16
+global g_task_next_id ulong 1
 
 note URL and HTTP buffers
 global g_url_host uchar 256

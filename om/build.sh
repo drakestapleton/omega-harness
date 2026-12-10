@@ -223,6 +223,7 @@ build_q36_chat() {
     "$SRC_DIR/http.om" \
     "$SRC_DIR/tools.om" \
     "$SRC_DIR/principia.om" \
+    "$SRC_DIR/parallel.om" \
     "$SRC_DIR/cli.om"
 }
 
@@ -416,7 +417,7 @@ case "$MODE" in
       build_mock_router
       built=$((built + 1))
     fi
-    if have_files "$SRC_DIR/defs.om" "$SRC_DIR/cli_defs.om" "$OS_SRC" "$SRC_DIR/json.om" "$SRC_DIR/http.om" "$SRC_DIR/tools.om" "$SRC_DIR/principia.om" "$SRC_DIR/cli.om"; then
+    if have_files "$SRC_DIR/defs.om" "$SRC_DIR/cli_defs.om" "$OS_SRC" "$SRC_DIR/json.om" "$SRC_DIR/http.om" "$SRC_DIR/tools.om" "$SRC_DIR/principia.om" "$SRC_DIR/parallel.om" "$SRC_DIR/cli.om"; then
       build_q36_chat
       built=$((built + 1))
     fi

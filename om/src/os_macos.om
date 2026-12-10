@@ -56,6 +56,11 @@ fn os_put_u32_le b edit uchar * o ulong v ulong to void
   end
 end
 
+fn os_put_u16_le b edit uchar * o ulong v ulong to void
+  put b o uchar and v ulong 255
+  put b add o ulong 1 uchar and shr v ulong 8 ulong 255
+end
+
 fn os_call0 idx ulong to long
   os_p64 ulong 120 ulong 0
   ret libcall get g_os_fn idx g_os_rg ulong 0 ulong 128
@@ -1290,4 +1295,62 @@ fn os_spawn_tunnel port ulong host view uchar * hlen ulong to long
   end
   put g_tunnel_pid ulong 0 pid
   ret pid
+end
+
+note Phase 2: Clean macOS stub equivalents for parallel pipe/fork/poll and background tasks
+fn os_pipe_create fds edit long 2 to long
+  put fds ulong 0 long -1
+  put fds ulong 1 long -1
+  ret long -1
+end
+
+fn os_fork to long
+  ret long -1
+end
+
+fn os_poll_fds pfd_buf edit uchar * count ulong timeout_ms long to long
+  ret long -1
+end
+
+fn os_wait_pid_blocking pid long exitOut edit long 1 to long
+  put exitOut ulong 0 long -1
+  ret long -1
+end
+
+fn os_write_fd_all fd long buf view uchar * n ulong to long
+  ret long -1
+end
+
+fn os_task_poll_slot s ulong to void
+  ret
+end
+
+fn os_task_find_slot tid ulong to long
+  ret long -1
+end
+
+fn os_task_spawn_g cmd_len ulong wait_ms ulong bg bool to long
+  ret long -1
+end
+
+fn os_task_write_input tid ulong data view uchar * n ulong to long
+  ret long -1
+end
+
+fn os_task_kill tid ulong to long
+  ret long -1
+end
+
+fn os_task_stat_log s ulong to long
+  ret long 0
+end
+
+fn os_task_read_log_tail s ulong tail_bytes ulong to long
+  put g_shell_len ulong 0 ulong 0
+  put g_stat_size ulong 0 long 0
+  ret long -1
+end
+
+fn os_tasks_cleanup_all to void
+  ret
 end

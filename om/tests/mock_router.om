@@ -85,6 +85,15 @@ text t_mr_mk_cstar "REG_COLL_STAR"
 text t_mr_mk_chash "REG_COLL_HASH"
 text t_mr_mk_omcb "REG_OMC_BAD"
 text t_mr_mk_nsmtc "REG_NONSTREAM_MULTI_TC"
+text t_mr_mk_p2par "P2_PAR_FANOUT"
+text t_mr_mk_p2edok "P2_EDIT_MULTI_OK"
+text t_mr_mk_p2edfl "P2_EDIT_MULTI_FAIL"
+text t_mr_mk_p2edov "P2_EDIT_OVERLAP"
+text t_mr_mk_p2edra "P2_EDIT_RALL"
+text t_mr_mk_p2rdpg "P2_READ_PAGE"
+text t_mr_mk_p2spil "P2_SPILL_SHELL"
+text t_mr_mk_p2bg "P2_BG_TASKS"
+text t_mr_mk_p2git "P2_GIT_TOOLS"
 
 text t_mr_sse_pfx "data: "
 text t_mr_sse_done "data: [DONE]\n\n"
@@ -167,6 +176,39 @@ text t_mr_sse_omcb_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"
 text t_mr_json_mtc_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_nsm_0\",\"type\":\"function\",\"function\":{\"name\":\"list_dir\",\"arguments\":\"{\\\"path\\\":\\\".\\\"}\"}},{\"index\":1,\"id\":\"call_nsm_1\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"multi_a.txt\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
 text t_mr_json_mtc_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"NONSTREAM_PARTIAL_ONLY_1_TOOL\"},\"finish_reason\":\"stop\"}]}"
 text t_mr_json_mtc_2 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"REG_NONSTREAM_MULTI_TC_DONE\"},\"finish_reason\":\"stop\"}]}"
+
+note Phase 2 E2E mock responses
+text t_mr_j_p2par_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_p0\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"par0.txt\\\"}\"}},{\"index\":1,\"id\":\"call_p1\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"par1.txt\\\"}\"}},{\"index\":2,\"id\":\"call_p2\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"par2.txt\\\"}\"}},{\"index\":3,\"id\":\"call_p3\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"par3.txt\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_p2par_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"P2_PAR_FANOUT_DONE\"},\"finish_reason\":\"stop\"}]}"
+
+text t_mr_s_p2edok_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_eok\",\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"path\\\":\\\"multi_ok.txt\\\",\\\"edits\\\":[{\\\"target\\\":\\\"BETA_OLD\\\",\\\"replacement\\\":\\\"BETA_NEW\\\"},{\\\"target\\\":\\\"ALPHA_OLD\\\",\\\"replacement\\\":\\\"ALPHA_NEW\\\"}]}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2edok_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P2_EDIT_MULTI_OK_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_s_p2edfl_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_efl\",\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"path\\\":\\\"multi_fail.txt\\\",\\\"edits\\\":[{\\\"target\\\":\\\"ALPHA_KEEP\\\",\\\"replacement\\\":\\\"MUTATED\\\"},{\\\"target\\\":\\\"DOES_NOT_EXIST\\\",\\\"replacement\\\":\\\"X\\\"}]}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2edfl_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P2_EDIT_MULTI_FAIL_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_s_p2edov_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_eov\",\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"path\\\":\\\"multi_ovlp.txt\\\",\\\"edits\\\":[{\\\"target\\\":\\\"OVERLAP_MID\\\",\\\"replacement\\\":\\\"X\\\"},{\\\"target\\\":\\\"LAP_MID_END\\\",\\\"replacement\\\":\\\"Y\\\"}]}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2edov_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P2_EDIT_OVERLAP_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_s_p2edra_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_era\",\"type\":\"function\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"path\\\":\\\"rall.txt\\\",\\\"target\\\":\\\"FOO\\\",\\\"replacement\\\":\\\"BAR\\\",\\\"replace_all\\\":true}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2edra_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P2_EDIT_RALL_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_s_p2rdpg_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_rdp\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"page.txt\\\",\\\"byte_offset\\\":0,\\\"max_bytes\\\":12,\\\"line_numbers\\\":true}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2rdpg_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P2_READ_PAGE_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_s_p2spil_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_spl\",\"type\":\"function\",\"function\":{\"name\":\"run_shell\",\"arguments\":\"{\\\"command\\\":\\\"seq -f SPILL_LINE_%04.0f_1234567890 1 1000\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2spil_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P2_SPILL_SHELL_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_s_p2bg_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_bg0\",\"type\":\"function\",\"function\":{\"name\":\"run_shell\",\"arguments\":\"{\\\"command\\\":\\\"read line; echo BG_GOT:$line; sleep 30\\\",\\\"background\\\":true}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2bg_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_bg1\",\"type\":\"function\",\"function\":{\"name\":\"task_list\",\"arguments\":\"{}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2bg_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_bg2\",\"type\":\"function\",\"function\":{\"name\":\"task_input\",\"arguments\":\"{\\\"task_id\\\":1,\\\"input\\\":\\\"OMEGA_STDIN\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2bg_3 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_bg3\",\"type\":\"function\",\"function\":{\"name\":\"run_shell\",\"arguments\":\"{\\\"command\\\":\\\"sleep 0.15\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2bg_4 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_bg4\",\"type\":\"function\",\"function\":{\"name\":\"task_status\",\"arguments\":\"{\\\"task_id\\\":1,\\\"tail_bytes\\\":4096}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2bg_5 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_bg5\",\"type\":\"function\",\"function\":{\"name\":\"task_kill\",\"arguments\":\"{\\\"task_id\\\":1}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p2bg_6 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P2_BG_TASKS_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+
+text t_mr_j_p2git_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_g0\",\"type\":\"function\",\"function\":{\"name\":\"git_status\",\"arguments\":\"{}\"}},{\"index\":1,\"id\":\"call_g1\",\"type\":\"function\",\"function\":{\"name\":\"git_diff\",\"arguments\":\"{}\"}},{\"index\":2,\"id\":\"call_g2\",\"type\":\"function\",\"function\":{\"name\":\"git_log\",\"arguments\":\"{\\\"limit\\\":5}\"}},{\"index\":3,\"id\":\"call_g3\",\"type\":\"function\",\"function\":{\"name\":\"git_diff\",\"arguments\":\"{\\\"path\\\":\\\"../outside_secret/secret.txt\\\"}\"}},{\"index\":4,\"id\":\"call_g4\",\"type\":\"function\",\"function\":{\"name\":\"git_log\",\"arguments\":\"{\\\"path\\\":\\\"../outside_secret/secret.txt\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_p2git_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"P2_GIT_TOOLS_DONE\"},\"finish_reason\":\"stop\"}]}"
 
 fn mr_eq_arg pat view uchar * to bool
   n = get g_arg_len ulong 0
@@ -997,6 +1039,113 @@ fn mr_handle_reg_controls fd long trc ulong to bool
   ret false
 end
 
+fn mr_handle_p2_bg fd long trc ulong to void
+  if eq trc ulong 0
+    mr_send_sse_one fd t_mr_s_p2bg_0
+    ret
+  end
+  if eq trc ulong 1
+    mr_send_sse_one fd t_mr_s_p2bg_1
+    ret
+  end
+  if eq trc ulong 2
+    mr_send_sse_one fd t_mr_s_p2bg_2
+    ret
+  end
+  if eq trc ulong 3
+    mr_send_sse_one fd t_mr_s_p2bg_3
+    ret
+  end
+  if eq trc ulong 4
+    mr_send_sse_one fd t_mr_s_p2bg_4
+    ret
+  end
+  if eq trc ulong 5
+    mr_send_sse_one fd t_mr_s_p2bg_5
+    ret
+  end
+  mr_send_sse_one fd t_mr_s_p2bg_6
+end
+
+fn mr_handle_p2_edits fd long trc ulong to bool
+  if mr_prompt_contains t_mr_mk_p2edok
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p2edok_0
+    else
+      mr_send_sse_one fd t_mr_s_p2edok_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p2edfl
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p2edfl_0
+    else
+      mr_send_sse_one fd t_mr_s_p2edfl_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p2edov
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p2edov_0
+    else
+      mr_send_sse_one fd t_mr_s_p2edov_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p2edra
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p2edra_0
+    else
+      mr_send_sse_one fd t_mr_s_p2edra_1
+    end
+    ret true
+  end
+  ret false
+end
+
+fn mr_handle_p2_controls fd long trc ulong to bool
+  if mr_prompt_contains t_mr_mk_p2par
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_p2par_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_p2par_1
+    end
+    ret true
+  end
+  if mr_handle_p2_edits fd trc
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p2rdpg
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p2rdpg_0
+    else
+      mr_send_sse_one fd t_mr_s_p2rdpg_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p2spil
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p2spil_0
+    else
+      mr_send_sse_one fd t_mr_s_p2spil_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p2bg
+    mr_handle_p2_bg fd trc
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p2git
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_p2git_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_p2git_1
+    end
+    ret true
+  end
+  ret false
+end
+
 fn mr_handle_chat fd long to void
   mr_append_log_body
   mr_inspect_chat_req
@@ -1044,6 +1193,9 @@ fn mr_handle_chat fd long to void
     ret
   end
   if mr_handle_reg_controls fd trc
+    ret
+  end
+  if mr_handle_p2_controls fd trc
     ret
   end
   if mr_model_contains t_mr_m_sw4

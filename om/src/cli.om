@@ -1053,6 +1053,7 @@ fn cli_ensure_tunnel to bool
 end
 
 fn cli_cleanup z ulong to void
+  os_tasks_cleanup_all
   tpid = os_get_tunnel_pid
   if gt tpid long 0
     kr = os_kill_pid tpid OS_SIGTERM
@@ -1213,6 +1214,13 @@ fn c_tools_append_code comma bool to bool
   c = c_tools_put_item t_tool_s_glob c
   c = c_tools_put_item t_tool_s_grep c
   c = c_tools_put_item t_tool_s_sh c
+  c = c_tools_put_item t_tool_s_gstat c
+  c = c_tools_put_item t_tool_s_gdiff c
+  c = c_tools_put_item t_tool_s_glog c
+  c = c_tools_put_item t_tool_s_tlst c
+  c = c_tools_put_item t_tool_s_tst c
+  c = c_tools_put_item t_tool_s_tin c
+  c = c_tools_put_item t_tool_s_tkill c
   c = c_tools_put_item t_tool_s_omcc c
   c = c_tools_put_item t_tool_s_omcr c
   ret c
@@ -1341,7 +1349,7 @@ fn cli_hist_push_asst_tc z ulong to void
   if gt add head tcnt CLI_TC_SLOT_CAP
     ret
   end
-  for i ulong tcnt bound 8
+  for i ulong tcnt bound 16
     c_copy_turn_tc_to_slot add head i i
   end
   put g_hist_role cnt MSG_ROLE_ASST_TC
@@ -1426,7 +1434,7 @@ fn c_ser_msg_asst_tc idx ulong need_comma bool to void
   json_out_text t_j_asst_tc_open
   head = get g_hist_tc_head idx
   tcnt = get g_hist_tc_cnt idx
-  for k ulong tcnt bound 8
+  for k ulong tcnt bound 16
     c_ser_tc_slot add head k gt k ulong 0
   end
   json_out_text t_j_asst_tc_close
@@ -1940,7 +1948,7 @@ fn c_turn_collect_all_tcs is_nonstream bool to void
   if gt ucnt CLI_TURN_TC_MAX
     ucnt = CLI_TURN_TC_MAX
   end
-  for ti ulong ucnt bound 8
+  for ti ulong ucnt bound 16
     ar = json_parse_resp_tc_at ti
     if eq ar long 0
       if is_nonstream
@@ -2033,6 +2041,15 @@ fn c_tc_is_readonly name view uchar * nlen ulong args view uchar * alen ulong to
     ret true
   end
   if or t_eq_slice name nlen t_tn_glob len t_tn_glob t_eq_slice name nlen t_tn_grep len t_tn_grep
+    ret true
+  end
+  if or t_eq_slice name nlen t_tn_gstat len t_tn_gstat t_eq_slice name nlen t_tn_gdiff len t_tn_gdiff
+    ret true
+  end
+  if or t_eq_slice name nlen t_tn_glog len t_tn_glog t_eq_slice name nlen t_tn_tlst len t_tn_tlst
+    ret true
+  end
+  if t_eq_slice name nlen t_tn_tst len t_tn_tst
     ret true
   end
   if or t_eq_slice name nlen t_tn_scan len t_tn_scan t_eq_slice name nlen t_tn_vcap len t_tn_vcap
@@ -2154,32 +2171,26 @@ fn c_check_dup_tc_streak idx ulong to bool
   ret false
 end
 
-fn c_exec_one_tool idx ulong to void
+fn c_exec_one_tool_res idx ulong to void
   nm = new uchar 128 0
   ag = new uchar 16384 0
-  id_base = mul idx CLI_TC_ID_STRIDE
-  if eq get g_turn_tc_id_len idx ulong 0
-    for z ulong len t_tc_fallback_id bound 32
-      put g_turn_tc_id add id_base z get t_tc_fallback_id z
-    end
-    put g_turn_tc_id_len idx len t_tc_fallback_id
-  end
   nl = get g_turn_tc_name_len idx
   nb = mul idx CLI_TC_NAME_STRIDE
+  if gt nl CLI_TC_NAME_STRIDE
+    nl = CLI_TC_NAME_STRIDE
+  end
   for a ulong nl bound 128
     put nm a get g_turn_tc_name add nb a
   end
   nl = tools_normalize_name nm nl
   al = get g_turn_tc_args_len idx
   ab = mul idx CLI_TC_ARGS_STRIDE
+  if gt al CLI_TC_ARGS_STRIDE
+    al = CLI_TC_ARGS_STRIDE
+  end
   for b ulong al bound 16384
     put ag b get g_turn_tc_args add ab b
   end
-  c_print_ansi t_ansi_yel
-  t_print t_ui_tool_hdr
-  t_write_fd int 1 nm nl
-  t_print t_ui_nl
-  c_print_ansi t_ansi_clr
   if c_tc_approve nm nl ag al
     d = tools_dispatch_core nm nl ag al
     if eq d long 0
@@ -2189,6 +2200,23 @@ fn c_exec_one_tool idx ulong to void
       end
     end
   end
+end
+
+fn c_finish_one_tool_ui_hist idx ulong to void
+  nm = new uchar 128 0
+  nl = get g_turn_tc_name_len idx
+  nb = mul idx CLI_TC_NAME_STRIDE
+  if gt nl CLI_TC_NAME_STRIDE
+    nl = CLI_TC_NAME_STRIDE
+  end
+  for a ulong nl bound 128
+    put nm a get g_turn_tc_name add nb a
+  end
+  c_print_ansi t_ansi_yel
+  t_print t_ui_tool_hdr
+  t_write_fd int 1 nm nl
+  t_print t_ui_nl
+  c_print_ansi t_ansi_clr
   prev_n = get g_tool_res_len ulong 0
   if ne get g_tool_ok ulong 0 ulong 0
     if gt prev_n ulong 160
@@ -2209,6 +2237,12 @@ fn c_exec_one_tool idx ulong to void
   t_print t_ui_nl
   c_print_ansi t_ansi_clr
   cli_hist_push_tool idx
+end
+
+fn c_exec_one_tool idx ulong to void
+  par_prepare_slot idx
+  c_exec_one_tool_res idx
+  c_finish_one_tool_ui_hist idx
 end
 
 fn cli_run_agent_turn prompt view uchar * plen ulong to bool
@@ -2247,9 +2281,7 @@ fn cli_run_agent_turn prompt view uchar * plen ulong to bool
       ret true
     end
     cli_hist_push_asst_tc ulong 0
-    for k ulong tcnt bound 8
-      c_exec_one_tool k
-    end
+    par_exec_turn_tools tcnt
   end
   t_print t_ui_max_turns
   ret true
