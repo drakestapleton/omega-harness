@@ -37,9 +37,9 @@ There are zero `.py`, `.js`, `.ts`, `.c`, or `.h` source files under `om/`.
 5. `glob_files` — Recursive glob matcher skipping `.git` and build noise.
 6. `grep_search` — Fast workspace search.
 7. `run_shell` — Bounded shell execution with automatic spill-to-disk when output exceeds 16 KiB (`spilled:true`, `spill_path`, head+tail preview, zero silent truncation) and optional async `background:true`.
-8. `git_status` — Native read-only `git status --short --branch`.
-9. `git_diff` — Native read-only `git diff` with `--sandbox` path containment.
-10. `git_log` — Native read-only `git log` with `--sandbox` path containment.
+8. `git_status` — Native read-only `git status --short --branch` (neutralizes `core.fsmonitor`, `core.hooksPath`, `diff.external`, `core.pager`, `core.sshCommand`).
+9. `git_diff` — Native read-only `git diff --no-ext-diff --no-textconv` with hardened git config overrides and `--sandbox` path containment.
+10. `git_log` — Native read-only `git log --no-ext-diff --no-textconv` with hardened git config overrides and `--sandbox` path containment.
 
 ### Async Background Tasks (4)
 11. `task_list` — List active/exited background tasks.
@@ -53,7 +53,7 @@ There are zero `.py`, `.js`, `.ts`, `.c`, or `.h` source files under `om/`.
 17. `verify_candidates` — Compile and test up to 8 `.om` candidates plus 1 negative-control mutant in parallel; rejects vacuous tests (`vacuous_test:true`, `winner_idx:-1`) whenever the mutant passes.
 
 ### Parallel Subagents (2)
-18. `spawn_subagent` — Launch an isolated `q36-chat --subagent` child with `--role`, `mode` (`read-only` or `write`), and optional detached `workspace: "worktree"` (returns captured `worktree_diff` and cleans up temporary worktree).
+18. `spawn_subagent` — Launch an isolated `q36-chat --subagent` child with `--role`, `mode` (`read-only` or `write`), and optional detached `workspace: "worktree"` (stages and captures full patch content including new untracked files, spills diffs >16 KiB to disk before removing the worktree, and keeps the worktree on spill failure).
 19. `spawn_parallel_subagents` — Fan out up to 8 concurrent `q36-chat --subagent` processes in deterministic order.
 
 ### Context, Steps & Lazy Skills (3)
@@ -148,31 +148,33 @@ sh om/bench/run_bench.sh --live --endpoint http://127.0.0.1:18090 --model qwen3.
 
 ## Empirical Benchmark Results
 
-**Provenance (`MEASURED` on NVIDIA DGX Spark, Linux `aarch64`):**
-- **Timestamp:** `2026-12-10T17:11:47Z`
-- **Branch / Base Commit:** `feat/omega-harness-next-gen` @ `5f5f21b03ca9bbd521fffe509202186888cad383`
+**Tier A Provenance (`MEASURED`, `VERIFIED` on NVIDIA DGX Spark, Linux `aarch64`):**
+- **Committed Receipt:** `om/bench/receipt-tier-a.json` (SHA-256: `1698dedc70d9d28128ba5840f9335c85b040868375ac5aeed1405eaf25c2bc9d`)
+- **Timestamp:** `2026-12-10T17:39:57Z`
+- **Branch / Code Commit:** `feat/omega-harness-next-gen` @ `027f19fc4754056d70466f8068951a419904ddc0`
 - **`omc` SHA-256:** `6ac2b1e7bd9b37f8800a0199960f9cb8170707d9fc58f51f3f00125a2d070173` (`om/build/.omc-linux`)
-- **Binary Sizes:** `q36-chat` = `537,560` bytes (static AArch64 ELF, 0 dynamic deps), `mock-router` = `179,052` bytes, `unit-tests` = `157,360` bytes
-- **macOS ARM64 (`Darwin`) Status:** Cross-platform `om/build.sh` and `om/install.sh` implemented; Phase 5 benchmark rerun on Darwin is `NOT_RUN` in this Linux session.
+- **Binary Sizes:** `q36-chat` = `547,044` bytes (static AArch64 ELF, 0 dynamic deps), `mock-router` = `181,512` bytes, `unit-tests` = `158,500` bytes
+- **macOS ARM64 (`Darwin`) Status:** Cross-platform `om/build.sh` and `om/install.sh` implemented; Darwin build/benchmark is `NOT_RUN` on this Linux host.
 
-### Tier A — Deterministic Offline Harness Microbenchmarks (`VERIFIED`)
+### Tier A — Deterministic Offline Harness Microbenchmarks (`VERIFIED`, receipt `om/bench/receipt-tier-a.json`)
 
 | Benchmark | Measured Median | Min / Max | Key Metric / Speedup |
 |---|---:|---:|---|
-| **A1. Cold Startup (`q36-chat --help`, 20 runs)** | **1.622 ms** | 1.064 / 1.976 ms | **11.50x faster** than bare `node -e "process.exit(0)"` (18.654 ms median) |
-| **A2. Parallel vs Serial Tools (4-way, 5 runs)** | **12.134 ms** vs 23.754 ms | par 10.797 / 15.641 ms | **1.96x** speedup (`read_file` + `grep_search` + `list_dir` + `git_status`) |
-| **A2. Parallel vs Serial Tools (8-way, 5 runs)** | **13.699 ms** vs 42.259 ms | par 12.359 / 14.638 ms | **3.09x** speedup (2x each read-only tool) |
-| **A2. OS Parallel Worker Fan-Out (4 x 250 ms, 3 runs)** | **250.000 ms** | 250.000 / 250.000 ms | **4.00x** speedup vs 1000 ms sequential baseline |
-| **A3. Parallel Subagents (3-way, 5 runs)** | **22.226 ms** | 20.104 / 24.021 ms | **7.409 ms/subagent** amortized wall time |
-| **A3. Parallel Subagents (8-way, 5 runs)** | **38.857 ms** | 37.103 / 44.950 ms | **4.857 ms/subagent** amortized wall time |
-| **A4. Speculative `verify_candidates` (8 + 1 mutant, 5 runs)** | **41.935 ms** | 39.755 / 45.742 ms | **190.8 cands/s** (**214.6 compiles+runs/s**), `winner_id=c8_win`, `mutant_rejected=true` |
-| **A5. 20-Turn Keep-Alive & KV Stability (5 runs)** | **76.420 ms** (3.821 ms/turn) | 6.916 / 94.446 ms | `ka_reuses=21`, `kv_hits=19`, `kv_misses=0` (**100.0% KV-prefix stability**); no-KA: 76.578 ms (`ka_reuses=0`) |
-| **A6. 70-Turn Zero-Drop Compaction (140 msgs > 128 cap, 3 runs)** | **312.643 ms** (4.466 ms/turn) | 274.808 / 317.908 ms | `compactions=1`, `ka_reconnects=1`, zero dropped turns verified |
-| **A6. 64 KiB Output Spill-to-Disk (67,200 B, 5 runs)** | **14.311 ms** | 14.177 / 15.395 ms | `67,200 / 67,200` bytes preserved verbatim on disk |
+| **A1. Cold Startup (`q36-chat --help`, 20 runs)** | **1.600 ms** | 1.230 / 1.960 ms | **10.656x faster** than bare `node -e "process.exit(0)"` (17.050 ms median) |
+| **A2. Parallel vs Serial Tools (4-way, 5 runs)** | **12.695 ms** vs 25.266 ms | par 11.560 / 15.788 ms | **1.990x** speedup (`read_file` + `grep_search` + `list_dir` + `git_status`) |
+| **A2. Parallel vs Serial Tools (8-way, 5 runs)** | **13.332 ms** vs 44.824 ms | par 12.829 / 15.895 ms | **3.362x** speedup (2x each read-only tool) |
+| **A2. OS Parallel Worker Fan-Out (4 x 250 ms, 3 runs)** | **250.000 ms** | 250.000 / 250.000 ms | **4.000x** speedup vs 1000 ms sequential baseline |
+| **A3. Parallel Subagents (3-way, 5 runs)** | **26.547 ms** | 22.906 / 33.485 ms | **8.849 ms/subagent** amortized wall time |
+| **A3. Parallel Subagents (8-way, 5 runs)** | **49.821 ms** | 43.636 / 52.198 ms | **6.228 ms/subagent** amortized wall time |
+| **A4. Speculative `verify_candidates` (8 + 1 mutant, 5 runs)** | **63.085 ms** | 52.188 / 68.525 ms | **126.813 cands/s** (**142.665 compiles+runs/s**), `winner_id=c8_win`, `mutant_rejected=true` |
+| **A5. 20-Turn Keep-Alive & KV Stability (5 runs)** | **79.160 ms** (3.958 ms/turn) | 8.027 / 108.970 ms | **1.082x** vs no-KA (85.622 ms, `ka_reuses=0`); KA: `ka_reuses=21`, `kv_hits=19`, `kv_misses=0` (**100.0% KV-prefix stability**) |
+| **A6. 70-Turn Zero-Drop Compaction (140 msgs > 128 cap, 3 runs)** | **298.026 ms** (4.258 ms/turn) | 289.468 / 360.661 ms | `compactions=1`, `ka_reconnects=1`, zero dropped turns verified |
+| **A6. 64 KiB Output Spill-to-Disk (67,200 B, 5 runs)** | **13.765 ms** | 13.594 / 14.994 ms | `67,200 / 67,200` bytes preserved verbatim on disk |
 
-### Tier B — Live Spark GB10 Agentic Coding Evaluation (`MEASURED`, `EXERCISED`)
+### Tier B — Live Spark GB10 Agentic Coding Evaluation (`EXERCISED`, unarchived session measurement)
 
-- **Endpoint / Model:** `http://127.0.0.1:18090`, `qwen3.6-35b-a3b-w4-mtp` (`--think`, `--max-tokens 4096`), VFIO holder PID `254889` untouched, `NVIDIA_MODS=0`, coordinated via `~/handoffs/BOARD.md` CLAIM/RELEASE.
+- **Receipt Provenance:** Run window `2026-12-10T17:11:47Z`..`17:25:05Z` on `feat/omega-harness-next-gen` @ `5f5f21b03ca9bbd521fffe509202186888cad383`, corroborated by `~/handoffs/BOARD.md` CLAIM/RELEASE `omega-harness-p5-bench2`. The raw `om/bench/last_run.json` (gitignored) from that live run was overwritten by a subsequent Tier A rerun, so the table below is recorded as an **unarchived session measurement** rather than a committed JSON receipt. Re-running `sh om/bench/run_bench.sh --live --endpoint http://127.0.0.1:18090 --model qwen3.6-35b-a3b-w4-mtp --out <receipt.json>` on an uncontested endpoint produces a fresh JSON receipt.
+- **Endpoint / Model:** `http://127.0.0.1:18090`, `qwen3.6-35b-a3b-w4-mtp` (`--think`, `--max-tokens 4096`), VFIO holder PID `254889` untouched, `NVIDIA_MODS=0`.
 - **Note on `qwen3.6-35b-a3b-om2`:** Probed first; `qwen3.6-35b-a3b-om2` wraps responses in router-side ```` ```om ```` text and does not emit native OpenAI `tool_calls`. `qwen3.6-35b-a3b-w4-mtp` emits native `tool_calls` cleanly (~56–71 tok/s).
 - **Arms:** **Baseline** = single-turn `--no-tools --max-turns 1` (no `--omega-verify`); **Next-Gen** = `--yolo --omega-verify --omega-only --max-turns 10` (full tools + in-loop compiler diagnostics).
 

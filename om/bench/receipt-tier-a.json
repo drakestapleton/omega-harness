@@ -1,0 +1,61 @@
+{
+  "schema": "omega-harness-bench-v1",
+  "timestamp_utc": "2026-12-10T17:39:57Z",
+  "host_os": "Linux",
+  "host_arch": "aarch64",
+  "git_branch": "feat/omega-harness-next-gen",
+  "git_commit": "027f19fc4754056d70466f8068951a419904ddc0",
+  "omc_sha256": "6ac2b1e7bd9b37f8800a0199960f9cb8170707d9fc58f51f3f00125a2d070173",
+  "binaries": {
+    "q36_chat_bytes": 547044,
+    "mock_router_bytes": 181512,
+    "unit_tests_bytes": 158500
+  },
+  "tier_a": {
+  "cold_startup": {
+    "q36_chat": {"iters": 20, "min_ms": 1.230, "median_ms": 1.600, "mean_ms": 1.603, "max_ms": 1.960},
+    "node_bare": {"iters":20,"min_ms":12.930,"median_ms":17.050,"mean_ms":18.381,"max_ms":24.608},
+    "cli_dist_js": null,
+    "speedup_vs_node_bare": 10.656
+  },
+  "parallel_tool_dispatch": {
+    "iters": 5,
+    "par_4": {"min_ms": 11.560, "median_ms": 12.695, "max_ms": 15.788},
+    "ser_4": {"min_ms": 21.445, "median_ms": 25.266, "max_ms": 28.383},
+    "speedup_4way": 1.990,
+    "par_8": {"min_ms": 12.829, "median_ms": 13.332, "max_ms": 15.895},
+    "ser_8": {"min_ms": 37.521, "median_ms": 44.824, "max_ms": 47.902},
+    "speedup_8way": 3.362,
+    "os_4x250ms_workers": {"iters": 3, "min_ms": 250.000, "median_ms": 250.000, "max_ms": 250.000, "seq_baseline_ms": 1000.000, "speedup": 4.000}
+  },
+  "parallel_subagents": {
+    "iters": 5,
+    "fanout_3": {"min_ms": 22.906, "median_ms": 26.547, "max_ms": 33.485, "amortized_ms_per_subagent": 8.849},
+    "fanout_8": {"min_ms": 43.636, "median_ms": 49.821, "max_ms": 52.198, "amortized_ms_per_subagent": 6.228}
+  },
+  "verify_candidates_8_plus_mutant": {
+    "iters": 5,
+    "candidates": 8,
+    "total_slots_with_mutant": 9,
+    "min_ms": 52.188,
+    "median_ms": 63.085,
+    "max_ms": 68.525,
+    "candidates_per_sec": 126.813,
+    "total_slots_per_sec": 142.665,
+    "winner_id": "c8_win",
+    "mutant_rejected": true
+  },
+  "keepalive_kv_stability_20_turns": {
+    "iters": 5,
+    "turns": 20,
+    "keepalive": {"min_ms": 8.027, "median_ms": 79.160, "max_ms": 108.970, "ms_per_turn": 3.958, "ka_reuses": 21, "kv_hits": 19, "kv_misses": 0, "kv_stability_pct": 100.0},
+    "no_keepalive": {"min_ms": 7.050, "median_ms": 85.622, "max_ms": 90.799, "ms_per_turn": 4.281, "ka_reuses": 0, "kv_hits": 19, "kv_misses": 0},
+    "speedup_keepalive": 1.082
+  },
+  "compaction_and_spill": {
+    "compaction_70_turns": {"iters": 3, "turns": 70, "min_ms": 289.468, "median_ms": 298.026, "max_ms": 360.661, "ms_per_turn": 4.258, "compactions": 1, "ka_reconnects": 1, "zero_drop_verified": true},
+    "spill_64k": {"iters": 5, "bytes": 67200, "min_ms": 13.594, "median_ms": 13.765, "max_ms": 14.994, "disk_exact_match": true}
+  }
+},
+  "tier_b": {"status": "NOT_RUN", "reason": "--live not passed"}
+}
