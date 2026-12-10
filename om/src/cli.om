@@ -1430,6 +1430,7 @@ fn c_tools_append_math comma bool to bool
   c = c_tools_put_item t_tool_s_insp c
   c = c_tools_put_item t_tool_s_bis c
   c = c_tools_put_item t_tool_s_vcap c
+  c = c_tools_put_item t_tool_s_vomrc c
   c = c_tools_put_item t_tool_s_lean c
   c = c_tools_put_item t_tool_s_col c
   c = c_tools_put_item t_tool_s_pgate c
@@ -2298,7 +2299,7 @@ fn c_tc_is_readonly name view uchar * nlen ulong args view uchar * alen ulong to
   if or t_eq_slice name nlen t_tn_scan len t_tn_scan t_eq_slice name nlen t_tn_vcap len t_tn_vcap
     ret true
   end
-  if t_eq_slice name nlen t_tn_rlint len t_tn_rlint
+  if or t_eq_slice name nlen t_tn_rlint len t_tn_rlint t_eq_slice name nlen t_tn_vomrc len t_tn_vomrc
     ret true
   end
   if or t_eq_slice name nlen t_tn_lean len t_tn_lean t_eq_slice name nlen t_tn_pgate len t_tn_pgate

@@ -2327,7 +2327,7 @@ fn os_env_pkt_append env_len ulong kv view uchar * kvlen ulong to ulong
   cnt = ulong 0
   pos = ulong 2
   if ge env_len ulong 2
-    cnt = os_u16_le g_os_env_pkt ulong 0
+    cnt = or ulong get g_os_env_pkt ulong 0 shl ulong get g_os_env_pkt ulong 1 ulong 8
     pos = env_len
   end
   if gt add pos add ulong 2 kvlen ulong 4096

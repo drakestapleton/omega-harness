@@ -140,7 +140,7 @@ fn t_norm_is_exact nm view uchar 128 nlen ulong to bool
   if or t_eq_slice nm nlen t_tn_sub len t_tn_sub or t_eq_slice nm nlen t_tn_psub len t_tn_psub t_eq_slice nm nlen t_tn_vcand len t_tn_vcand
     ret true
   end
-  if t_eq_slice nm nlen t_tn_rlint len t_tn_rlint
+  if or t_eq_slice nm nlen t_tn_rlint len t_tn_rlint t_eq_slice nm nlen t_tn_vomrc len t_tn_vomrc
     ret true
   end
   ret or t_eq_slice nm nlen t_tn_pgate len t_tn_pgate t_eq_slice nm nlen t_tn_ppub len t_tn_ppub
@@ -188,6 +188,9 @@ fn t_norm_near_p2 nm edit uchar 128 nlen ulong to ulong
   end
   if t_near_tool_name nm nlen t_tn_rlint
     ret t_copy_canon nm t_tn_rlint
+  end
+  if t_near_tool_name nm nlen t_tn_vomrc
+    ret t_copy_canon nm t_tn_vomrc
   end
   ret nlen
 end
@@ -1132,7 +1135,30 @@ fn t_path_slice_has_dotgit buf view uchar * n ulong to bool
   ret false
 end
 
+fn t_copy_g_path dst edit uchar * to ulong
+  n = get g_path_len ulong 0
+  if gt n len dst
+    n = len dst
+  end
+  for i ulong n bound 4096
+    put dst i get g_path_buf i
+  end
+  ret n
+end
+
+fn t_copy_g_realpath dst edit uchar * to ulong
+  n = get g_realpath_len ulong 0
+  if gt n len dst
+    n = len dst
+  end
+  for i ulong n bound 4096
+    put dst i get g_realpath_buf i
+  end
+  ret n
+end
+
 fn t_path_targets_dotgit raw view uchar * rlen ulong to bool
+  chk = new uchar 4096 0
   if or eq rlen ulong 0 gt rlen len raw
     ret false
   end
@@ -1148,14 +1174,16 @@ fn t_path_targets_dotgit raw view uchar * rlen ulong to bool
   if not t_normalize_wpath_to_path
     ret false
   end
-  if t_path_slice_has_dotgit g_path_buf get g_path_len ulong 0
+  plen = t_copy_g_path chk
+  if t_path_slice_has_dotgit chk plen
     ret true
   end
   t_save_path_real_check ulong 0
   hit = false
   for step ulong 64
     if ge os_realpath_g long 0
-      if t_path_slice_has_dotgit g_realpath_buf get g_realpath_len ulong 0
+      rplen = t_copy_g_realpath chk
+      if t_path_slice_has_dotgit chk rplen
         hit = true
       end
       break
@@ -3740,6 +3768,182 @@ fn t_dispatch_lint_receipt lim ulong to bool
   ret tool_lint_receipt p_cp pn
 end
 
+fn t_find_oproc_bin is_bare_out edit ulong 1 to ulong
+  put is_bare_out ulong 0 ulong 0
+  pl = t_set_work2_home_rel t_bin_oproc_rel
+  if t_work2_is_reg pl
+    ret pl
+  end
+  bn = len t_bin_oproc_bare
+  for k ulong bn bound 32
+    put g_work_path2 k get t_bin_oproc_bare k
+  end
+  put g_work_path2 bn uchar 0
+  put g_work_path2_len ulong 0 bn
+  put is_bare_out ulong 0 ulong 1
+  ret bn
+end
+
+fn t_vomrc_resolve_pub dst edit uchar * to long
+  plen = get g_omrc_pub_len ulong 0
+  if gt plen ulong 0
+    for i ulong plen bound 4096
+      put dst i get g_omrc_pub i
+    end
+    if not tool_resolve_path dst plen
+      ret long -1
+    end
+    if ne os_stat_kind_g STAT_KIND_REG
+      ret long -2
+    end
+    ret bitcast long t_copy_g_path dst
+  end
+  dl = t_set_work2_home_rel t_def_omrc_pub_rel
+  if not t_work2_is_reg dl
+    ret long -2
+  end
+  for i ulong dl bound 4096
+    put dst i get g_work_path2 i
+  end
+  ret bitcast long dl
+end
+
+fn t_vomrc_append_int to bool
+  ilen = get g_omrc_int_len ulong 0
+  if eq ilen ulong 0
+    ret true
+  end
+  int_cp = new uchar 4096 0
+  for i ulong ilen bound 4096
+    put int_cp i get g_omrc_int i
+  end
+  if not tool_resolve_path int_cp ilen
+    ret false
+  end
+  if ne os_stat_kind_g STAT_KIND_REG
+    ret t_res_set_err t_msg_not_found
+  end
+  rlen = t_copy_g_path int_cp
+  t_cmd_text t_oproc_int_flag
+  t_cmd_sh_quote int_cp rlen
+  ret true
+end
+
+fn t_vomrc_build_cmd omrc_cp view uchar * omrc_len ulong to bool
+  is_bare = new ulong 1 0
+  bin_cp = new uchar 4096 0
+  pub_cp = new uchar 4096 0
+  pr = t_vomrc_resolve_pub pub_cp
+  if eq pr long -1
+    ret false
+  end
+  if lt pr long 0
+    ret t_res_set_err t_msg_not_found
+  end
+  blen = t_find_oproc_bin is_bare
+  for i ulong blen bound 4096
+    put bin_cp i get g_work_path2 i
+  end
+  t_cmd_reset ulong 0
+  t_cmd_sh_quote bin_cp blen
+  t_cmd_text t_oproc_vomrc_args
+  t_cmd_sh_quote omrc_cp omrc_len
+  t_cmd_text t_oproc_pub_flag
+  t_cmd_sh_quote pub_cp bitcast ulong pr
+  if not t_vomrc_append_int
+    ret false
+  end
+  t_cmd_byte uchar 32
+  t_cmd_byte uchar 50
+  t_cmd_byte uchar 62
+  t_cmd_byte uchar 38
+  t_cmd_byte uchar 49
+  if t_cmd_overflowed
+    ret t_res_set_err t_msg_bad_path
+  end
+  ret true
+end
+
+fn tool_verify_omrc raw view uchar * rlen ulong to bool
+  omrc_cp = new uchar 4096 0
+  if not tool_resolve_path raw rlen
+    ret false
+  end
+  if ne os_stat_kind_g STAT_KIND_REG
+    ret t_res_set_err t_msg_not_found
+  end
+  omrc_len = t_copy_g_path omrc_cp
+  if not t_vomrc_build_cmd omrc_cp omrc_len
+    ret false
+  end
+  sn = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 15000
+  ex = get g_shell_exit ulong 0
+  okv = eq ex long 0
+  if okv
+    t_res_reset ulong 1
+  else
+    t_res_reset ulong 0
+  end
+  t_res_text t_j_ok_open
+  t_res_bool okv
+  t_res_text t_j_path_f
+  for i ulong omrc_len bound 4096
+    t_res_json_byte get omrc_cp i
+  end
+  t_res_byte uchar 34
+  t_res_text t_j_ext_rc
+  t_res_long ex
+  t_res_text t_j_out
+  ol = get g_shell_len ulong 0
+  if gt ol ulong 2048
+    ol = ulong 2048
+  end
+  for i ulong ol bound 2048
+    t_res_json_byte get g_shell_buf i
+  end
+  t_res_byte uchar 34
+  t_res_text t_j_end_obj
+  ret okv
+end
+
+fn t_dispatch_verify_omrc lim ulong to bool
+  p_cp = new uchar 4096 0
+  put g_omrc_pub_len ulong 0 ulong 0
+  put g_omrc_int_len ulong 0 ulong 0
+  pp = json_find_key ulong 0 lim t_ak_path
+  if lt pp long 0
+    ret t_res_set_err t_msg_missing_arg
+  end
+  if le json_extract_str bitcast ulong pp lim long 0
+    ret t_res_set_err t_msg_bad_path
+  end
+  pn = t_copy_json_val_to_wpath2
+  for i ulong pn bound 4096
+    put p_cp i get g_work_path2 i
+  end
+  kp = json_find_key ulong 0 lim t_ak_pubkey
+  if ge kp long 0
+    if gt json_extract_str bitcast ulong kp lim long 0
+      pubn = t_copy_json_val_to_wpath2
+      for i ulong pubn bound 4096
+        put g_omrc_pub i get g_work_path2 i
+      end
+      put g_omrc_pub_len ulong 0 pubn
+    end
+  end
+  ip = json_find_key ulong 0 lim t_ak_intent
+  if ge ip long 0
+    if gt json_extract_str bitcast ulong ip lim long 0
+      intn = t_copy_json_val_to_wpath2
+      for i ulong intn bound 4096
+        put g_omrc_int i get g_work_path2 i
+      end
+      put g_omrc_int_len ulong 0 intn
+    end
+  end
+  ret tool_verify_omrc p_cp pn
+end
+
 fn tool_omc_compile raw view uchar * rlen ulong run_after bool to bool
   ret oml_tool_omc_compile raw rlen run_after
 end
@@ -4219,6 +4423,10 @@ fn t_dispatch_core_p2 name view uchar * nlen ulong lim ulong to long
   end
   if t_eq_slice name nlen t_tn_rlint len t_tn_rlint
     okv = t_dispatch_lint_receipt lim
+    ret long 1
+  end
+  if t_eq_slice name nlen t_tn_vomrc len t_tn_vomrc
+    okv = t_dispatch_verify_omrc lim
     ret long 1
   end
   ret long 0

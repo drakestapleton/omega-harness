@@ -407,6 +407,12 @@ text t_bin_omc_linux_rel "/om/build/.omc-linux"
 text t_bin_omc_bare "omc"
 text t_bin_insp_rel "/.local/bin/omega-inspector"
 text t_bin_insp_bare "omega-inspector"
+text t_bin_oproc_rel "/.local/bin/omega-proc"
+text t_bin_oproc_bare "omega-proc"
+text t_def_omrc_pub_rel "/.config/omega-engine/omrc_engine.pub"
+text t_oproc_vomrc_args " verify-omrc "
+text t_oproc_pub_flag " --pubkey "
+text t_oproc_int_flag " --intent "
 text t_bin_rlint_rel "/.local/bin/omega-receipt-lint"
 text t_bin_rlint_bare "omega-receipt-lint"
 text t_bin_lean_rel "/.local/bin/lean"
@@ -999,18 +1005,26 @@ global g_sub_diff_spill_len ulong 8
 global g_sub_exe uchar 4096
 global g_sub_exe_len ulong 1
 global g_sub_tmp_arg uchar 16384
+global g_omrc_pub uchar 4096
+global g_omrc_pub_len ulong 1
+global g_omrc_int uchar 4096
+global g_omrc_int_len ulong 1
 
 note Phase 4 compact OpenAI tool schemas
 text t_tool_s_sub "{\"type\":\"function\",\"function\":{\"name\":\"spawn_subagent\",\"description\":\"Spawn isolated child subagent\",\"parameters\":{\"type\":\"object\",\"properties\":{\"role\":{\"type\":\"string\"},\"prompt\":{\"type\":\"string\"},\"model\":{\"type\":\"string\"},\"mode\":{\"type\":\"string\"},\"workspace\":{\"type\":\"string\"},\"max_turns\":{\"type\":\"integer\"}},\"required\":[\"role\",\"prompt\"]}}}"
 text t_tool_s_psub "{\"type\":\"function\",\"function\":{\"name\":\"spawn_parallel_subagents\",\"description\":\"Spawn up to 8 parallel subagents\",\"parameters\":{\"type\":\"object\",\"properties\":{\"tasks\":{\"type\":\"array\"}},\"required\":[\"tasks\"]}}}"
 text t_tool_s_vcand "{\"type\":\"function\",\"function\":{\"name\":\"verify_candidates\",\"description\":\"Parallel compile/run up to 8 .om candidates with optional mutant check\",\"parameters\":{\"type\":\"object\",\"properties\":{\"candidates\":{\"type\":\"array\",\"description\":\"1..8 items: {id,code} e.g. {\\\"id\\\":\\\"c1\\\",\\\"code\\\":\\\"om2\\\\n...\\\"} or {\\\"id\\\":\\\"c1\\\",\\\"path\\\":\\\"a.om\\\"}\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"},\"path\":{\"type\":\"string\"}},\"required\":[\"id\"]}},\"stdin\":{\"type\":\"string\"},\"expected_stdout\":{\"type\":\"string\",\"description\":\"Exact expected stdout\"},\"expected_exit\":{\"type\":\"integer\",\"description\":\"Expected exit code (default 0)\"},\"mutant_code\":{\"type\":\"string\",\"description\":\"Broken .om negative control\"},\"test_cmd\":{\"type\":\"string\",\"description\":\"Shell check using $CAND_BIN\"}},\"required\":[\"candidates\"]}}}"
 text t_tool_s_rlint "{\"type\":\"function\",\"function\":{\"name\":\"lint_receipt\",\"description\":\"Audit receipt (.md/.json) across Lean, GPU, FHE, STARK rules\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}}}"
+text t_tool_s_vomrc "{\"type\":\"function\",\"function\":{\"name\":\"verify_omrc\",\"description\":\"Verify 512B Ed25519 OMRC01 proof capsule via omega-proc\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"pubkey\":{\"type\":\"string\"},\"intent\":{\"type\":\"string\"}},\"required\":[\"path\"]}}}"
 
 note Phase 4 tool names, arg keys, CLI flags, slash commands
 text t_tn_sub "spawn_subagent"
 text t_tn_psub "spawn_parallel_subagents"
 text t_tn_vcand "verify_candidates"
 text t_tn_rlint "lint_receipt"
+text t_tn_vomrc "verify_omrc"
+text t_ak_pubkey "pubkey"
+text t_ak_intent "intent"
 
 text t_ak_role "role"
 text t_ak_prompt "prompt"

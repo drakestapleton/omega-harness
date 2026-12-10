@@ -680,7 +680,7 @@ pass "phase3: lazy skills auto-discovery (list_skills, load_skill pagination, pa
 P3_CMP_LOG="$TMP_DIR/p3_cmp.log"
 stop_mock_router
 start_mock_router "$P3_CMP_LOG" --keepalive
-cmp_out="$(cd "$P3_WS" && printf 'P3_COMPACT_SPILL\nFollow up one\n/status\n/compact\nFINAL_MANUAL_COMPACT_OK\n/status\n/quit\n' | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo --compact-bytes 19900 --repl)"
+cmp_out="$(cd "$P3_WS" && printf 'P3_COMPACT_SPILL\nFollow up one\n/status\n/compact\nFINAL_MANUAL_COMPACT_OK\n/status\n/quit\n' | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo --compact-bytes 20200 --repl)"
 assert_contains "$cmp_out" "P3_COMPACT_SPILL_DONE" "P3_COMPACT_SPILL completed"
 assert_contains "$cmp_out" "Compacted history:" "manual /compact ran"
 assert_file_contains "$P3_CMP_LOG" "[pruned tool output:" "stage 1 stale tool output pruning fired automatically"

@@ -193,6 +193,18 @@ fn ut_eq a view uchar * alen ulong b view uchar * blen ulong to bool
   ret true
 end
 
+fn ut_eq_cwd exp view uchar * to bool
+  if ne get g_cwd_len ulong 0 len exp
+    ret false
+  end
+  for i ulong len exp bound 4096
+    if ne get g_cwd_buf i get exp i
+      ret false
+    end
+  end
+  ret true
+end
+
 fn ut_eq_sse_reason exp view uchar * to bool
   if ne get g_sse_delta_reason_len ulong 0 len exp
     ret false
@@ -1562,7 +1574,7 @@ fn ut_test_self_exe_and_chdir to bool
     ret false
   end
   gl1 = os_getcwd
-  ok_tmp = ut_eq g_cwd_buf get g_cwd_len ulong 0 ut_t13_tmp len ut_t13_tmp
+  ok_tmp = ut_eq_cwd ut_t13_tmp
   rc_rest = os_chdir orig_cwd orig_len
   if ne rc_rest long 0
     ret false

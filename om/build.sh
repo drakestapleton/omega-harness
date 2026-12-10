@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 # Pure seeded-Omega cross-platform build script for omega-harness/om
-# (Linux AArch64 static ELF via omc; Darwin ARM64 Mach-O via @ng a64 macho).
+# (Linux AArch64 & x86-64 static ELF via omc; Darwin ARM64 Mach-O via @ng a64 macho).
 set -eu
 
 OM_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
@@ -12,6 +12,7 @@ BIN_DIR="$OM_ROOT/bin"
 mkdir -p "$BUILD_DIR" "$BIN_DIR"
 
 HOST_OS="$(uname -s)"
+HOST_ARCH="$(uname -m)"
 MODE="${1:-all}"
 
 file_size() {
@@ -22,11 +23,31 @@ file_size() {
   fi
 }
 
+sha256_file() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1"
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$1"
+  else
+    echo "ERROR: neither sha256sum nor shasum found" >&2
+    exit 1
+  fi
+}
+
 case "$HOST_OS" in
   Linux)
+    case "$HOST_ARCH" in
+      x86_64|amd64)
+        NATIVE_TARGET="x86linux"
+        ;;
+      *)
+        NATIVE_TARGET="a64linux"
+        ;;
+    esac
     OS_SRC="$SRC_DIR/os_linux.om"
     ;;
   Darwin)
+    NATIVE_TARGET="a64macos"
     OS_SRC="$SRC_DIR/os_macos.om"
     ;;
   *)
@@ -35,50 +56,73 @@ case "$HOST_OS" in
     ;;
 esac
 
-ensure_omc_linux() {
+ensure_omc_host() {
   if [ -n "${OMC:-}" ] && [ -x "$OMC" ]; then
     OMC_BIN="$OMC"
     return 0
   fi
-  if [ -x "$BUILD_DIR/.omc-linux" ]; then
-    OMC_BIN="$BUILD_DIR/.omc-linux"
-    return 0
+  if [ "$HOST_OS" = "Linux" ]; then
+    if [ -x "$BUILD_DIR/.omc-linux" ]; then
+      OMC_BIN="$BUILD_DIR/.omc-linux"
+      return 0
+    fi
+    if command -v omc >/dev/null 2>&1; then
+      OMC_BIN="$(command -v omc)"
+      return 0
+    fi
+    mv_git="${OMEGA_MV_GIT:-$HOME/git/omega-mv.git}"
+    if [ -d "$mv_git" ]; then
+      git -C "$mv_git" show main:seed/out/omc > "$BUILD_DIR/.omc-linux.tmp"
+      chmod +x "$BUILD_DIR/.omc-linux.tmp"
+      mv -f "$BUILD_DIR/.omc-linux.tmp" "$BUILD_DIR/.omc-linux"
+      OMC_BIN="$BUILD_DIR/.omc-linux"
+      echo "EXTRACTED $OMC_BIN ($(file_size "$OMC_BIN") bytes)"
+      return 0
+    fi
+    mv_dir="${OMEGA_MV_DIR:-$HOME/workspace/omega-mv}"
+    if [ -x "$mv_dir/seed/out/omc" ]; then
+      OMC_BIN="$mv_dir/seed/out/omc"
+      return 0
+    fi
+    echo "ERROR: Linux omc not found (set OMC, place om/build/.omc-linux, or have ~/git/omega-mv.git)" >&2
+    exit 1
+  else
+    if [ -x "$HOME/.local/bin/omc" ]; then
+      OMC_BIN="$HOME/.local/bin/omc"
+      return 0
+    fi
+    if command -v omc >/dev/null 2>&1; then
+      OMC_BIN="$(command -v omc)"
+      return 0
+    fi
+    echo "ERROR: Darwin omc not found (set OMC or install ~/.local/bin/omc)" >&2
+    exit 1
   fi
-  if command -v omc >/dev/null 2>&1; then
-    OMC_BIN="$(command -v omc)"
-    return 0
-  fi
-  mv_git="${OMEGA_MV_GIT:-$HOME/git/omega-mv.git}"
-  if [ -d "$mv_git" ]; then
-    git -C "$mv_git" show main:seed/out/omc > "$BUILD_DIR/.omc-linux.tmp"
-    chmod +x "$BUILD_DIR/.omc-linux.tmp"
-    mv -f "$BUILD_DIR/.omc-linux.tmp" "$BUILD_DIR/.omc-linux"
-    OMC_BIN="$BUILD_DIR/.omc-linux"
-    echo "EXTRACTED $OMC_BIN ($(file_size "$OMC_BIN") bytes)"
-    return 0
-  fi
-  mv_dir="${OMEGA_MV_DIR:-$HOME/workspace/omega-mv}"
-  if [ -x "$mv_dir/seed/out/omc" ]; then
-    OMC_BIN="$mv_dir/seed/out/omc"
-    return 0
-  fi
-  echo "ERROR: Linux omc not found (set OMC, place om/build/.omc-linux, or have ~/git/omega-mv.git)" >&2
-  exit 1
 }
 
-compile_omc_linux() {
-  out_bin="$1"
-  shift
-  ensure_omc_linux
+compile_omc_target() {
+  target_kind="$1"
+  out_bin="$2"
+  shift 2
+  ensure_omc_host
 
   tag="$(basename "$out_bin")"
   tmp_src="$BUILD_DIR/.${tag}.src.om.tmp"
   tmp_bin="${out_bin}.tmp"
 
-  {
-    printf 'om2\n'
-    cat "$@"
-  } > "$tmp_src"
+  if [ "$target_kind" = "x86linux" ]; then
+    {
+      printf 'target x86linux\nom2\n'
+      cat "$@"
+    } > "$tmp_src"
+    desc="omc x86_64 linux static"
+  else
+    {
+      printf 'om2\n'
+      cat "$@"
+    } > "$tmp_src"
+    desc="omc a64 linux static"
+  fi
 
   set +e
   "$OMC_BIN" < "$tmp_src" > "$tmp_bin"
@@ -87,42 +131,83 @@ compile_omc_linux() {
   rm -f "$tmp_src"
   if [ "$rc" -ne 0 ]; then
     rm -f "$tmp_bin"
-    echo "ERROR: omc failed for $out_bin (rc=$rc)" >&2
+    echo "ERROR: omc ($target_kind) failed for $out_bin (rc=$rc)" >&2
     exit "$rc"
   fi
 
   chmod +x "$tmp_bin"
   sz="$(file_size "$tmp_bin")"
   mv -f "$tmp_bin" "$out_bin"
-  echo "BUILT $out_bin (${sz} bytes, omc a64 linux static)"
+  echo "BUILT $out_bin (${sz} bytes, $desc)"
 }
 
-ensure_ng_macos() {
-  NG_BIN="${NG_BIN:-$BUILD_DIR/.ng-macos}"
+ensure_ng_host() {
+  if [ "$HOST_OS" = "Linux" ]; then
+    NG_BIN="${NG_BIN:-$BUILD_DIR/.ng-linux}"
+  else
+    NG_BIN="${NG_BIN:-$BUILD_DIR/.ng-macos}"
+  fi
   if [ -x "$NG_BIN" ]; then
     return 0
   fi
-  omc_bin="${OMC:-$HOME/.local/bin/omc}"
+
+  ensure_omc_host
+  mv_git="${OMEGA_MV_GIT:-$HOME/git/omega-mv.git}"
   mv_dir="${OMEGA_MV_DIR:-$HOME/workspace/omega-mv}"
-  if [ ! -x "$omc_bin" ]; then
-    echo "ERROR: omc not executable at $omc_bin" >&2
-    exit 1
-  fi
-  if [ ! -f "$mv_dir/seed/ng/ng.units" ]; then
-    echo "ERROR: missing $mv_dir/seed/ng/ng.units (set OMEGA_MV_DIR or NG_BIN)" >&2
-    exit 1
-  fi
   tmp_ng_src="$BUILD_DIR/.ng_bootstrap.om.tmp"
-  {
-    printf 'target a64macos\n'
-    while read -r _ p; do
-      [ -n "$p" ] && cat "$mv_dir/$p"
-    done < "$mv_dir/seed/ng/ng.units"
-  } > "$tmp_ng_src"
-  "$omc_bin" < "$tmp_ng_src" > "$NG_BIN.tmp"
+
+  if [ -n "${OMEGA_MV_DIR:-}" ] && [ -f "$OMEGA_MV_DIR/seed/ng/ng.units" ]; then
+    {
+      if [ "$HOST_OS" = "Darwin" ]; then
+        printf 'target a64macos\n'
+      elif [ "$NATIVE_TARGET" = "x86linux" ]; then
+        printf 'target x86linux\n'
+      fi
+      while read -r _ p || [ -n "${p:-}" ]; do
+        [ -n "${p:-}" ] && cat "$OMEGA_MV_DIR/$p"
+      done < "$OMEGA_MV_DIR/seed/ng/ng.units"
+    } > "$tmp_ng_src"
+  elif [ -d "$mv_git" ] && git -C "$mv_git" cat-file -e main:seed/ng/ng.units 2>/dev/null; then
+    {
+      if [ "$HOST_OS" = "Darwin" ]; then
+        printf 'target a64macos\n'
+      elif [ "$NATIVE_TARGET" = "x86linux" ]; then
+        printf 'target x86linux\n'
+      fi
+      git -C "$mv_git" show main:seed/ng/ng.units | while read -r _ p || [ -n "${p:-}" ]; do
+        [ -n "${p:-}" ] && git -C "$mv_git" show "main:$p"
+      done
+    } > "$tmp_ng_src"
+  elif [ -f "$mv_dir/seed/ng/ng.units" ]; then
+    {
+      if [ "$HOST_OS" = "Darwin" ]; then
+        printf 'target a64macos\n'
+      elif [ "$NATIVE_TARGET" = "x86linux" ]; then
+        printf 'target x86linux\n'
+      fi
+      while read -r _ p || [ -n "${p:-}" ]; do
+        [ -n "${p:-}" ] && cat "$mv_dir/$p"
+      done < "$mv_dir/seed/ng/ng.units"
+    } > "$tmp_ng_src"
+  else
+    echo "ERROR: missing seed/ng/ng.units in OMEGA_MV_GIT ($mv_git) or OMEGA_MV_DIR ($mv_dir); set NG_BIN" >&2
+    exit 1
+  fi
+
+  set +e
+  "$OMC_BIN" < "$tmp_ng_src" > "$NG_BIN.tmp"
+  rc=$?
+  set -e
   rm -f "$tmp_ng_src"
+  if [ "$rc" -ne 0 ]; then
+    rm -f "$NG_BIN.tmp"
+    echo "ERROR: failed to bootstrap ng ($NG_BIN) via $OMC_BIN (rc=$rc)" >&2
+    exit "$rc"
+  fi
   chmod +x "$NG_BIN.tmp"
-  codesign --force --sign - "$NG_BIN.tmp" >/dev/null 2>&1
+  if [ "$HOST_OS" = "Darwin" ]; then
+    codesign --force --sign - "$NG_BIN.tmp" >/dev/null 2>&1
+  fi
   mv -f "$NG_BIN.tmp" "$NG_BIN"
   echo "BOOTSTRAPPED $NG_BIN ($(file_size "$NG_BIN") bytes)"
 }
@@ -130,7 +215,7 @@ ensure_ng_macos() {
 compile_ng_macos() {
   out_bin="$1"
   shift
-  ensure_ng_macos
+  ensure_ng_host
 
   tag="$(basename "$out_bin")"
   tmp_src="$BUILD_DIR/.${tag}.src.om.tmp"
@@ -175,18 +260,47 @@ compile_ng_macos() {
   fi
 
   chmod +x "$tmp_bin"
-  codesign --force --sign - "$tmp_bin" >/dev/null 2>&1
+  if [ "$HOST_OS" = "Darwin" ]; then
+    codesign --force --sign - "$tmp_bin" >/dev/null 2>&1
+  fi
   sz="$(file_size "$tmp_bin")"
   mv -f "$tmp_bin" "$out_bin"
   echo "BUILT $out_bin (${sz} bytes, @ng a64 macho)"
 }
 
+compile_for_target() {
+  t_kind="$1"
+  shift
+  case "$t_kind" in
+    a64linux)
+      compile_omc_target a64linux "$@"
+      ;;
+    x86linux)
+      compile_omc_target x86linux "$@"
+      ;;
+    a64macos)
+      compile_ng_macos "$@"
+      ;;
+    *)
+      echo "ERROR: unknown build target: $t_kind" >&2
+      exit 2
+      ;;
+  esac
+}
+
+os_src_for_target() {
+  case "$1" in
+    a64macos)
+      printf '%s\n' "$SRC_DIR/os_macos.om"
+      ;;
+    *)
+      printf '%s\n' "$SRC_DIR/os_linux.om"
+      ;;
+  esac
+}
+
 compile_target() {
-  if [ "$HOST_OS" = "Linux" ]; then
-    compile_omc_linux "$@"
-  else
-    compile_ng_macos "$@"
-  fi
+  compile_for_target "$NATIVE_TARGET" "$@"
 }
 
 have_files() {
@@ -196,31 +310,40 @@ have_files() {
   return 0
 }
 
-build_unit_tests() {
-  compile_target "$BIN_DIR/unit-tests" \
+build_unit_tests_for() {
+  t_kind="$1"
+  suf="$2"
+  t_os="$(os_src_for_target "$t_kind")"
+  compile_for_target "$t_kind" "$BIN_DIR/unit-tests${suf}" \
     "$SRC_DIR/defs.om" \
     "$SRC_DIR/cli_defs.om" \
-    "$OS_SRC" \
+    "$t_os" \
     "$SRC_DIR/json.om" \
     "$SRC_DIR/http.om" \
     "$SRC_DIR/gatekeepers.om" \
     "$TEST_DIR/unit_tests.om"
 }
 
-build_mock_router() {
-  compile_target "$BIN_DIR/mock-router" \
+build_mock_router_for() {
+  t_kind="$1"
+  suf="$2"
+  t_os="$(os_src_for_target "$t_kind")"
+  compile_for_target "$t_kind" "$BIN_DIR/mock-router${suf}" \
     "$SRC_DIR/defs.om" \
-    "$OS_SRC" \
+    "$t_os" \
     "$SRC_DIR/json.om" \
     "$SRC_DIR/http.om" \
     "$TEST_DIR/mock_router.om"
 }
 
-build_q36_chat() {
-  compile_target "$BIN_DIR/q36-chat" \
+build_q36_chat_for() {
+  t_kind="$1"
+  suf="$2"
+  t_os="$(os_src_for_target "$t_kind")"
+  compile_for_target "$t_kind" "$BIN_DIR/q36-chat${suf}" \
     "$SRC_DIR/defs.om" \
     "$SRC_DIR/cli_defs.om" \
-    "$OS_SRC" \
+    "$t_os" \
     "$SRC_DIR/json.om" \
     "$SRC_DIR/http.om" \
     "$SRC_DIR/tools.om" \
@@ -231,6 +354,42 @@ build_q36_chat() {
     "$SRC_DIR/parallel.om" \
     "$SRC_DIR/context.om" \
     "$SRC_DIR/cli.om"
+}
+
+build_suite_for() {
+  t_kind="$1"
+  suf="$2"
+  build_unit_tests_for "$t_kind" "$suf"
+  build_mock_router_for "$t_kind" "$suf"
+  build_q36_chat_for "$t_kind" "$suf"
+}
+
+write_cross_checksums() {
+  tmp_sums="$BIN_DIR/SHA256SUMS.txt.tmp"
+  (
+    cd "$BIN_DIR"
+    for f in \
+      q36-chat-a64linux q36-chat-x86linux q36-chat-a64macos \
+      unit-tests-a64linux unit-tests-x86linux unit-tests-a64macos \
+      mock-router-a64linux mock-router-x86linux mock-router-a64macos
+    do
+      sha256_file "$f"
+    done
+  ) > "$tmp_sums"
+  mv -f "$tmp_sums" "$BIN_DIR/SHA256SUMS.txt"
+  echo "WROTE $BIN_DIR/SHA256SUMS.txt (9 artifacts)"
+}
+
+build_unit_tests() {
+  build_unit_tests_for "$NATIVE_TARGET" ""
+}
+
+build_mock_router() {
+  build_mock_router_for "$NATIVE_TARGET" ""
+}
+
+build_q36_chat() {
+  build_q36_chat_for "$NATIVE_TARGET" ""
 }
 
 build_m1_smoke() {
@@ -413,6 +572,21 @@ case "$MODE" in
   q36-chat)
     build_q36_chat
     ;;
+  a64linux)
+    build_suite_for a64linux -a64linux
+    ;;
+  x86linux)
+    build_suite_for x86linux -x86linux
+    ;;
+  a64macos)
+    build_suite_for a64macos -a64macos
+    ;;
+  cross)
+    build_suite_for a64linux -a64linux
+    build_suite_for x86linux -x86linux
+    build_suite_for a64macos -a64macos
+    write_cross_checksums
+    ;;
   all)
     built=0
     if have_files "$SRC_DIR/defs.om" "$SRC_DIR/cli_defs.om" "$OS_SRC" "$SRC_DIR/json.om" "$SRC_DIR/http.om" "$SRC_DIR/gatekeepers.om" "$TEST_DIR/unit_tests.om"; then
@@ -432,7 +606,7 @@ case "$MODE" in
     fi
     ;;
   *)
-    echo "Usage: $0 [all|m1-smoke|unit-tests|mock-router|q36-chat]" >&2
+    echo "Usage: $0 [all|a64linux|x86linux|a64macos|cross|m1-smoke|unit-tests|mock-router|q36-chat]" >&2
     exit 2
     ;;
 esac
