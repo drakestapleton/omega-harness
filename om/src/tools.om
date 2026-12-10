@@ -1113,9 +1113,9 @@ fn t_path_slice_has_dotgit buf view uchar * n ulong to bool
     seg_len = sub i seg_s
     if eq seg_len ulong 4
       if eq get buf seg_s uchar 46
-        if eq get buf add seg_s ulong 1 uchar 103
-          if eq get buf add seg_s ulong 2 uchar 105
-            if eq get buf add seg_s ulong 3 uchar 116
+        if eq t_to_lower get buf add seg_s ulong 1 uchar 103
+          if eq t_to_lower get buf add seg_s ulong 2 uchar 105
+            if eq t_to_lower get buf add seg_s ulong 3 uchar 116
               ret true
             end
           end
@@ -2754,9 +2754,170 @@ fn t_cmd_append_ulong v ulong to void
   end
 end
 
-fn tool_git_status to bool
+fn t_git_filt_byte c uchar to bool
+  p = get g_git_filt_len ulong 0
+  if ge p GIT_FILT_CAP
+    ret false
+  end
+  put g_git_filt_args p c
+  put g_git_filt_len ulong 0 add p ulong 1
+  ret true
+end
+
+fn t_git_filt_text s view uchar * to bool
+  n = len s
+  for i ulong n bound 64
+    if not t_git_filt_byte get s i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn t_git_key_char_ok c uchar to bool
+  if ge c uchar 65
+    if le c uchar 90
+      ret true
+    end
+  end
+  if ge c uchar 97
+    if le c uchar 122
+      ret true
+    end
+  end
+  if ge c uchar 48
+    if le c uchar 57
+      ret true
+    end
+  end
+  if or eq c uchar 46 eq c uchar 95
+    ret true
+  end
+  ret eq c uchar 45
+end
+
+fn t_git_shell_key_ends_req start ulong klen ulong to bool
+  rlen = len t_git_filt_req
+  if lt klen rlen
+    ret false
+  end
+  off = sub add start klen rlen
+  for i ulong rlen bound 16
+    if ne t_to_lower get g_shell_buf add off i get t_git_filt_req i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn t_git_shell_key_starts_filt start ulong klen ulong to bool
+  plen = len t_git_filt_pfx
+  if le klen plen
+    ret false
+  end
+  for i ulong plen bound 16
+    if ne t_to_lower get g_shell_buf add start i get t_git_filt_pfx i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn t_git_emit_one_filter_key start ulong klen ulong to bool
+  if or eq klen ulong 0 gt klen ulong 4096
+    ret false
+  end
+  if not t_git_shell_key_starts_filt start klen
+    ret false
+  end
+  for i ulong klen bound 4096
+    c = get g_shell_buf add start i
+    if not t_git_key_char_ok c
+      ret false
+    end
+  end
+  if not t_git_filt_text t_git_filt_c
+    ret false
+  end
+  for j ulong klen bound 4096
+    if not t_git_filt_byte get g_shell_buf add start j
+      ret false
+    end
+  end
+  if t_git_shell_key_ends_req start klen
+    ret t_git_filt_text t_git_filt_eqf
+  end
+  ret t_git_filt_text t_git_filt_eq
+end
+
+fn t_git_parse_filter_keys slen ulong to bool
+  if eq slen ulong 0
+    ret true
+  end
+  if ge slen OS_SHELL_CAP
+    ret false
+  end
+  if ne get g_shell_buf sub slen ulong 1 uchar 0
+    ret false
+  end
+  start = ulong 0
+  for i ulong slen bound 262144
+    if eq get g_shell_buf i uchar 0
+      klen = sub i start
+      if not t_git_emit_one_filter_key start klen
+        ret false
+      end
+      start = add i ulong 1
+    end
+  end
+  ret eq start slen
+end
+
+fn t_git_probe_filters use_path_buf bool to bool
+  put g_git_filt_len ulong 0 ulong 0
   t_cmd_reset ulong 0
+  t_cmd_text t_git_cfg_pre
+  if use_path_buf
+    t_cmd_text t_git_wt_c
+    t_cmd_sh_quote_path ulong 0
+    t_cmd_byte uchar 32
+  end
+  t_cmd_text t_git_cfg_qry
+  if t_cmd_overflowed
+    ret false
+  end
+  sn = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 10000
+  if or lt sn long 0 ne get g_shell_timed_out ulong 0 ulong 0
+    ret false
+  end
+  ex = get g_shell_exit ulong 0
+  slen = get g_shell_len ulong 0
+  if eq ex long 1
+    if eq slen ulong 0
+      ret true
+    end
+    ret false
+  end
+  if ne ex long 0
+    ret false
+  end
+  ret t_git_parse_filter_keys slen
+end
+
+fn t_git_append_safe_prefix z ulong to void
   t_cmd_text t_git_safe_pfx
+  fn_len = get g_git_filt_len ulong 0
+  for i ulong fn_len bound 16384
+    t_cmd_byte get g_git_filt_args i
+  end
+end
+
+fn tool_git_status to bool
+  if not t_git_probe_filters false
+    ret t_res_set_err t_msg_git_filt_ref
+  end
+  t_cmd_reset ulong 0
+  t_git_append_safe_prefix ulong 0
   t_cmd_text t_git_st_cmd
   if t_cmd_overflowed
     ret t_res_set_err t_msg_cmd_ovf
@@ -2785,8 +2946,11 @@ fn tool_git_diff raw view uchar * rlen ulong staged bool to bool
       ret false
     end
   end
+  if not t_git_probe_filters false
+    ret t_res_set_err t_msg_git_filt_ref
+  end
   t_cmd_reset ulong 0
-  t_cmd_text t_git_safe_pfx
+  t_git_append_safe_prefix ulong 0
   t_cmd_text t_git_df_cmd
   if staged
     t_cmd_text t_git_df_stg
@@ -2827,8 +2991,11 @@ fn tool_git_log limit_in long raw view uchar * rlen ulong to bool
   if gt lim_u ulong 100
     lim_u = ulong 100
   end
+  if not t_git_probe_filters false
+    ret t_res_set_err t_msg_git_filt_ref
+  end
   t_cmd_reset ulong 0
-  t_cmd_text t_git_safe_pfx
+  t_git_append_safe_prefix ulong 0
   t_cmd_text t_git_lg_cmd
   t_cmd_append_ulong lim_u
   if gt rlen ulong 0

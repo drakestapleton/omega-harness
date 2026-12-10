@@ -233,8 +233,18 @@ fn sub_wt_create s ulong to bool
     put g_sub_spawn_err s ulong 1
     ret false
   end
+  if not t_git_probe_filters false
+    put g_sub_spawn_err s ulong 1
+    put g_sub_exit s long -1
+    ob0 = mul s SUB_OUT_STRIDE
+    for fi ulong len t_msg_git_filt_ref bound 64
+      put g_sub_out add ob0 fi get t_msg_git_filt_ref fi
+    end
+    put g_sub_out_len s len t_msg_git_filt_ref
+    ret false
+  end
   t_cmd_reset ulong 0
-  t_cmd_text t_git_safe_pfx
+  t_git_append_safe_prefix ulong 0
   t_cmd_text t_git_wt_add
   t_cmd_sh_quote_path ulong 0
   t_cmd_text t_git_wt_head
@@ -249,7 +259,7 @@ fn sub_wt_create s ulong to bool
     ret false
   end
   sn = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 15000
-  if ne get g_shell_exit ulong 0 long 0
+  if or lt sn long 0 or ne get g_shell_timed_out ulong 0 ulong 0 ne get g_shell_exit ulong 0 long 0
     sub_copy_shell_to_slot_out s
     put g_sub_spawn_err s ulong 1
     put g_sub_exit s get g_shell_exit ulong 0
@@ -315,22 +325,48 @@ fn sub_spill_wt_diff s ulong dn ulong to bool
   ret true
 end
 
+fn sub_wt_remove s ulong to void
+  if not t_git_probe_filters false
+    put g_sub_diff_spill_err s ulong 1
+    ret
+  end
+  sub_load_wt_path s
+  t_cmd_reset ulong 0
+  t_git_append_safe_prefix ulong 0
+  t_cmd_text t_git_wt_rm
+  t_cmd_sh_quote_path ulong 0
+  if t_cmd_overflowed
+    put g_sub_diff_spill_err s ulong 1
+    ret
+  end
+  sn2 = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 15000
+end
+
 fn sub_wt_capture_and_clean s ulong to void
   wl = get g_sub_wt_len s
   if eq wl ulong 0
     ret
   end
   sub_load_wt_path s
+  if not t_git_probe_filters true
+    put g_sub_diff_spill_err s ulong 1
+    db0 = mul s SUB_DIFF_STRIDE
+    for ei ulong len t_msg_git_filt_ref bound 64
+      put g_sub_diff add db0 ei get t_msg_git_filt_ref ei
+    end
+    put g_sub_diff_len s len t_msg_git_filt_ref
+    ret
+  end
   t_cmd_reset ulong 0
-  t_cmd_text t_git_safe_pfx
+  t_git_append_safe_prefix ulong 0
   t_cmd_text t_git_wt_c
   t_cmd_sh_quote_path ulong 0
   t_cmd_text t_git_wt_adda
-  t_cmd_text t_git_safe_pfx
+  t_git_append_safe_prefix ulong 0
   t_cmd_text t_git_wt_c
   t_cmd_sh_quote_path ulong 0
   t_cmd_text t_git_wt_st
-  t_cmd_text t_git_safe_pfx
+  t_git_append_safe_prefix ulong 0
   t_cmd_text t_git_wt_c
   t_cmd_sh_quote_path ulong 0
   t_cmd_text t_git_wt_df
@@ -342,6 +378,10 @@ fn sub_wt_capture_and_clean s ulong to void
   dn = get g_shell_len ulong 0
   put g_sub_diff_total s dn
   keep_wt = ne get g_sub_keep_wt s ulong 0
+  if or lt sn long 0 or ne get g_shell_timed_out ulong 0 ulong 0 ne get g_shell_exit ulong 0 long 0
+    put g_sub_diff_spill_err s ulong 1
+    keep_wt = true
+  end
   prev_n = dn
   if gt dn SUB_DIFF_STRIDE
     prev_n = SUB_DIFF_STRIDE
@@ -361,14 +401,7 @@ fn sub_wt_capture_and_clean s ulong to void
   end
   put g_sub_diff_len s prev_n
   if not keep_wt
-    sub_load_wt_path s
-    t_cmd_reset ulong 0
-    t_cmd_text t_git_safe_pfx
-    t_cmd_text t_git_wt_rm
-    t_cmd_sh_quote_path ulong 0
-    if not t_cmd_overflowed
-      sn2 = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 15000
-    end
+    sub_wt_remove s
   end
 end
 
@@ -756,6 +789,14 @@ fn sub_emit_wt_diff_fields s ulong to void
   if ne get g_sub_diff_spill_err s ulong 0
     t_res_text t_j_wtd_kept
     t_res_bool true
+    if gt get g_sub_wt_len s ulong 0
+      t_res_text t_j_wt_path
+      wb = mul s SUB_WT_STRIDE
+      for w ulong get g_sub_wt_len s bound 512
+        t_res_json_byte get g_sub_wt_dir add wb w
+      end
+      t_res_byte uchar 34
+    end
     if eq get g_sub_diff_spilled s ulong 0
       t_res_text t_j_wtd_tot
       t_res_ulong get g_sub_diff_total s

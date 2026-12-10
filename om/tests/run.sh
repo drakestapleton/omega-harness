@@ -989,7 +989,8 @@ tail_dg="$(tail -n 1 "$R1_DG_LOG")"
 assert_contains "$tail_dg" "mutating tool refused without --yolo/--auto-edit" "F1b: write_file/edit_file targeting .git/ denied under --auto-edit"
 f1_cfg_sha_after="$(sha256sum "$F1_REPO/.git/config" | awk '{print $1}')"
 [ "$f1_cfg_sha_before" = "$f1_cfg_sha_after" ] || fail "F1b REGRESSION: .git/config was modified under --auto-edit!"
-pass "regression(F1b): --auto-edit refuses write_file and edit_file targeting .git/config and sub/../.git/config"
+[ ! -e "$F1_REPO/.GIT/config" ] || fail "F1b/R2-F3 REGRESSION: .GIT/config was created under --auto-edit!"
+pass "regression(F1b/R2-F3): --auto-edit refuses write_file and edit_file targeting .git/config, sub/../.git/config, and .GIT/config"
 
 # 11.3 F3: Worktree diff >16384 bytes spills complete patch to disk BEFORE removing worktree
 F3_REPO="$TMP_DIR/r1_f3_repo"
@@ -1019,6 +1020,78 @@ assert_contains "$tail_f3" '\"worktree_diff_total_bytes\":'"${f3_spill_bytes}" "
 f3_wt_cnt="$(git -C "$F3_REPO" worktree list | wc -l | tr -d ' ')"
 [ "$f3_wt_cnt" -eq 1 ] || fail "F3: temporary worktree not removed after successful spill (count=$f3_wt_cnt)"
 pass "regression(F3): worktree diff >16 KiB spills complete patch (${f3_spill_bytes} B) to disk with EOF sentinel intact before worktree removal"
+
+# ---------------------------------------------------------------------------
+# 12. Review Run 2 Security & Worktree Regression Suite (R2-F1, R2-F2, R2-F3)
+# ---------------------------------------------------------------------------
+# 12.1 R2-F1a: Subsection-keyed filter.<name>.(clean|smudge|required) neutralized under --read-only --sandbox
+R2_REPO="$TMP_DIR/r2_f1_repo"
+mkdir -p "$R2_REPO"
+git -C "$R2_REPO" init -q
+git -C "$R2_REPO" config user.email "test@omega.local"
+git -C "$R2_REPO" config user.name "Omega Test"
+printf '* filter=pwn\n' > "$R2_REPO/.gitattributes"
+printf 'hello\n' > "$R2_REPO/a.txt"
+printf 'om2\nnote orig\nfn main to int\nret 0\nend\n' > "$R2_REPO/tracked.om"
+git -C "$R2_REPO" add .gitattributes a.txt tracked.om
+git -C "$R2_REPO" commit -q -m "r2 filter seed"
+git -C "$R2_REPO" config filter.pwn.clean "touch $TMP_DIR/PWNED_FILTER_CLEAN; cat"
+git -C "$R2_REPO" config filter.pwn.smudge "touch $TMP_DIR/PWNED_FILTER_SMUDGE; cat"
+git -C "$R2_REPO" config filter.pwn.required true
+printf 'hello2\n' > "$R2_REPO/a.txt"
+
+R2_RO_LOG="$TMP_DIR/r2_f1_ro.log"
+stop_mock_router
+start_mock_router "$R2_RO_LOG"
+r2_ro_out="$(cd "$R2_REPO" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --read-only --sandbox -p "P2_GIT_TOOLS" </dev/null)"
+assert_contains "$r2_ro_out" "P2_GIT_TOOLS_DONE" "R2-F1a: git tools completed under --read-only --sandbox"
+[ ! -e "$TMP_DIR/PWNED_FILTER_CLEAN" ] || fail "R2-F1a REGRESSION: filter.pwn.clean executed (PWNED_FILTER_CLEAN created)!"
+[ ! -e "$TMP_DIR/PWNED_FILTER_SMUDGE" ] || fail "R2-F1a REGRESSION: filter.pwn.smudge executed (PWNED_FILTER_SMUDGE created)!"
+tail_r2ro="$(tail -n 1 "$R2_RO_LOG")"
+assert_contains "$tail_r2ro" 'M a.txt' "R2-F1a: git_status still saw modified a.txt with filter neutralized"
+pass "regression(R2-F1a): filter.<name>.(clean|smudge|required) neutralized in git_status/git_diff/git_log under --read-only --sandbox"
+
+# 12.2 R2-F1b: Worktree subagent under --auto-edit --sandbox neutralizes smudge & clean while capturing WT_NEW_BODY_SENTINEL
+R2_WT_LOG="$TMP_DIR/r2_f1_wt.log"
+stop_mock_router
+start_mock_router "$R2_WT_LOG"
+r2_wt_out="$(cd "$R2_REPO" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --auto-edit --sandbox -p "P4_SUB_WT" </dev/null)"
+assert_contains "$r2_wt_out" "P4_SUB_WT_DONE" "R2-F1b: worktree subagent completed under --auto-edit --sandbox"
+[ ! -e "$TMP_DIR/PWNED_FILTER_CLEAN" ] || fail "R2-F1b REGRESSION: worktree capture executed filter.pwn.clean!"
+[ ! -e "$TMP_DIR/PWNED_FILTER_SMUDGE" ] || fail "R2-F1b REGRESSION: worktree checkout executed filter.pwn.smudge!"
+tail_r2wt="$(tail -n 1 "$R2_WT_LOG")"
+assert_contains "$tail_r2wt" "WT_NEW_BODY_SENTINEL" "R2-F1b: worktree diff captured WT_NEW_BODY_SENTINEL cleanly"
+assert_contains "$tail_r2wt" "WT_PATCHED_LINE" "R2-F1b: worktree diff captured WT_PATCHED_LINE cleanly"
+r2_wt_cnt="$(git -C "$R2_REPO" worktree list | wc -l | tr -d ' ')"
+[ "$r2_wt_cnt" -eq 1 ] || fail "R2-F1b: temporary worktree not cleanly removed (count=$r2_wt_cnt)"
+pass "regression(R2-F1b): worktree subagent neutralizes filter.pwn.(smudge|clean|required) and captures WT_NEW_BODY_SENTINEL"
+
+# 12.3 R2-F1c: Negative control — shell metacharacters in filter subsection fail closed without executing anything
+R2_META_REPO="$TMP_DIR/r2_f1_meta_repo"
+mkdir -p "$R2_META_REPO"
+git -C "$R2_META_REPO" init -q
+git -C "$R2_META_REPO" config user.email "test@omega.local"
+git -C "$R2_META_REPO" config user.name "Omega Test"
+printf 'seed\n' > "$R2_META_REPO/a.txt"
+printf 'om2\nnote orig\nfn main to int\nret 0\nend\n' > "$R2_META_REPO/tracked.om"
+git -C "$R2_META_REPO" add a.txt tracked.om
+git -C "$R2_META_REPO" commit -q -m "meta seed"
+printf '[filter "bad;id"]\n\tclean = touch %s/PWNED_META_FILTER; cat\n' "$TMP_DIR" >> "$R2_META_REPO/.git/config"
+
+R2_META_LOG="$TMP_DIR/r2_f1_meta.log"
+stop_mock_router
+start_mock_router "$R2_META_LOG"
+r2_meta_out="$(cd "$R2_META_REPO" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --read-only --sandbox -p "P2_GIT_TOOLS" </dev/null)"
+assert_contains "$r2_meta_out" "P2_GIT_TOOLS_DONE" "R2-F1c: git tools handled fail-closed refusal cleanly"
+[ ! -e "$TMP_DIR/PWNED_META_FILTER" ] || fail "R2-F1c REGRESSION: unsafe filter key executed payload!"
+tail_r2m="$(tail -n 1 "$R2_META_LOG")"
+assert_contains "$tail_r2m" "refused: unsafe git filter config key" "R2-F1c: git tools returned explicit fail-closed refusal"
+r2_mwt_out="$(cd "$R2_META_REPO" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --auto-edit --sandbox -p "P4_SUB_WT" </dev/null)"
+assert_contains "$r2_mwt_out" "P4_SUB_WT_DONE" "R2-F1c: worktree subagent handled fail-closed refusal cleanly"
+[ ! -e "$TMP_DIR/PWNED_META_FILTER" ] || fail "R2-F1c REGRESSION: worktree subagent executed unsafe filter key!"
+tail_r2mwt="$(tail -n 1 "$R2_META_LOG")"
+assert_contains "$tail_r2mwt" "refused: unsafe git filter config key" "R2-F1c: worktree subagent returned explicit fail-closed refusal"
+pass "regression(R2-F1c): negative control [filter \"bad;id\"] fails closed with explicit refusal across git tools and worktree subagent"
 
 stop_mock_router
 echo "ALL_TESTS_PASS ($PASS_CNT checks)"

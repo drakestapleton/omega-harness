@@ -2364,7 +2364,11 @@ fn c_eprint_args_preview args view uchar * alen ulong to void
   end
   for i ulong lim bound 160
     c = get args i
-    if lt c uchar 32
+    is_ctrl = or lt c uchar 32 eq c uchar 127
+    if and ge c uchar 128 le c uchar 159
+      is_ctrl = true
+    end
+    if is_ctrl
       put pbuf i uchar 32
     else
       put pbuf i c
