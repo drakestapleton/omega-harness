@@ -199,6 +199,7 @@ have_files() {
 build_unit_tests() {
   compile_target "$BIN_DIR/unit-tests" \
     "$SRC_DIR/defs.om" \
+    "$SRC_DIR/cli_defs.om" \
     "$OS_SRC" \
     "$SRC_DIR/json.om" \
     "$SRC_DIR/http.om" \
@@ -414,7 +415,7 @@ case "$MODE" in
     ;;
   all)
     built=0
-    if have_files "$SRC_DIR/defs.om" "$OS_SRC" "$SRC_DIR/json.om" "$SRC_DIR/http.om" "$SRC_DIR/gatekeepers.om" "$TEST_DIR/unit_tests.om"; then
+    if have_files "$SRC_DIR/defs.om" "$SRC_DIR/cli_defs.om" "$OS_SRC" "$SRC_DIR/json.om" "$SRC_DIR/http.om" "$SRC_DIR/gatekeepers.om" "$TEST_DIR/unit_tests.om"; then
       build_unit_tests
       built=$((built + 1))
     fi

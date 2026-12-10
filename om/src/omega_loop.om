@@ -1099,6 +1099,8 @@ fn oml_decode_and_emit_result ex long comp_failed bool to bool
       oml_extract_snippet_g eline
     end
   end
+  put g_oml_err_code ulong 0 ecode
+  put g_oml_err_line ulong 0 eline
   put g_oml_exit ulong 0 ex
   if okv
     put g_oml_ok ulong 0 ulong 1
@@ -1265,6 +1267,980 @@ fn oml_run_auto_inspector_on_src rc_out edit long 1 to bool
   ret true
 end
 
+note =======================================================================
+note Upgrade #2: Per-File Compile Failure Streak & Parallel Repair Escalation
+note =======================================================================
+
+fn oml_fail_streak_reset to void
+  put g_omc_fail_len ulong 0 ulong 0
+  put g_omc_fail_streak ulong 0 ulong 0
+end
+
+fn oml_fail_path_matches to bool
+  sn = get g_oml_src_len ulong 0
+  fl = get g_omc_fail_len ulong 0
+  if or eq sn ulong 0 ne sn fl
+    ret false
+  end
+  for i ulong sn bound 4096
+    if ne get g_oml_src_path i get g_omc_fail_path i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn oml_fail_streak_record to ulong
+  if oml_fail_path_matches
+    ns = add get g_omc_fail_streak ulong 0 ulong 1
+    put g_omc_fail_streak ulong 0 ns
+    ret ns
+  end
+  sn = get g_oml_src_len ulong 0
+  if ge sn OS_PATH_CAP
+    sn = sub OS_PATH_CAP ulong 1
+  end
+  for i ulong sn bound 4096
+    put g_omc_fail_path i get g_oml_src_path i
+  end
+  put g_omc_fail_path sn uchar 0
+  put g_omc_fail_len ulong 0 sn
+  put g_omc_fail_streak ulong 0 ulong 1
+  ret ulong 1
+end
+
+fn oml_should_escalate streak ulong to bool
+  if lt streak ulong 2
+    ret false
+  end
+  if eq get g_cfg_omega_verify ulong 0 ulong 0
+    ret false
+  end
+  if ne get g_cfg_no_escalate ulong 0 ulong 0
+    ret false
+  end
+  if ne get g_cfg_subagent ulong 0 ulong 0
+    ret false
+  end
+  ret os_platform_is_linux
+end
+
+fn esc_snapshot_failure to bool
+  dl = get g_oml_out_len ulong 0
+  if gt dl ulong 4096
+    dl = ulong 4096
+  end
+  for i ulong dl bound 4096
+    put g_esc_orig_diag i get g_oml_out_buf i
+  end
+  put g_esc_orig_diag_len ulong 0 dl
+  sl = get g_oml_snip_len ulong 0
+  if gt sl ulong 2048
+    sl = ulong 2048
+  end
+  for j ulong sl bound 2048
+    put g_esc_orig_snip j get g_oml_snip_buf j
+  end
+  put g_esc_orig_snip_len ulong 0 sl
+  put g_esc_orig_code ulong 0 get g_oml_err_code ulong 0
+  put g_esc_orig_line ulong 0 get g_oml_err_line ulong 0
+  oml_path_set_from_oml_src
+  fl = os_read_file_g
+  if le fl long 0
+    ret false
+  end
+  n = bitcast ulong fl
+  if gt n ESC_CAND_CAP
+    n = ESC_CAND_CAP
+  end
+  for k ulong n bound 32768
+    put g_esc_orig_src k get g_file_buf k
+  end
+  put g_esc_orig_len ulong 0 n
+  ret true
+end
+
+fn esc_build_scratch_path dst edit uchar 4096 idx ulong ext view uchar * to ulong
+  if not t_ensure_scratch_dir
+    ret ulong 0
+  end
+  t_path_append_text t_scr_esc_pfx
+  pid = os_getpid
+  if gt pid long 0
+    t_path_append_ulong bitcast ulong pid
+  else
+    t_path_append_byte uchar 48
+  end
+  t_path_append_byte uchar 45
+  t_path_append_ulong idx
+  t_path_append_text ext
+  pn = get g_path_len ulong 0
+  for i ulong pn bound 4096
+    put dst i get g_path_buf i
+  end
+  put dst pn uchar 0
+  ret pn
+end
+
+fn esc_load_slot_path is_bin bool s ulong to ulong
+  base = mul s ESC_PATH_STRIDE
+  n = ulong 0
+  if is_bin
+    n = get g_esc_bin_len s
+    for i ulong n bound 512
+      put g_path_buf i get g_esc_bin_path add base i
+    end
+  else
+    n = get g_esc_src_len s
+    for j ulong n bound 512
+      put g_path_buf j get g_esc_src_path add base j
+    end
+  end
+  put g_path_buf n uchar 0
+  put g_path_len ulong 0 n
+  ret n
+end
+
+fn esc_close_prev_rfds cnt ulong to void
+  for p ulong cnt bound 8
+    rfd = get g_esc_rfd p
+    if ge rfd long 0
+      os_close rfd
+    end
+  end
+end
+
+fn esc_json_sys_msg to void
+  json_out_text t_req_msg_role
+  json_out_quoted_text t_role_sys
+  json_out_text t_req_msg_cont
+  json_out_byte uchar 34
+  for a ulong len t_sys_om2_primer bound 2048
+    json_out_escape_byte get t_sys_om2_primer a
+  end
+  json_out_escape_byte uchar 10
+  json_out_escape_byte uchar 10
+  for b ulong len t_esc_sys_instr bound 1024
+    json_out_escape_byte get t_esc_sys_instr b
+  end
+  json_out_byte uchar 34
+  json_out_byte uchar 125
+end
+
+fn esc_json_escape_tool_res to void
+  rn = get g_tool_res_len ulong 0
+  if gt rn ulong 512
+    rn = ulong 512
+  end
+  for i ulong rn bound 512
+    json_out_escape_byte get g_tool_res i
+  end
+end
+
+fn esc_json_user_err_snip to void
+  ec = get g_esc_orig_code ulong 0
+  if ge ec long 1
+    if le ec long 30
+      for d ulong len t_esc_u_mean bound 32
+        json_out_escape_byte get t_esc_u_mean d
+      end
+      t_res_reset ulong 0
+      oml_emit_err_meaning ec
+      esc_json_escape_tool_res
+      for e ulong len t_esc_u_fix bound 32
+        json_out_escape_byte get t_esc_u_fix e
+      end
+      t_res_reset ulong 0
+      oml_emit_err_fix ec
+      esc_json_escape_tool_res
+    end
+  end
+  sl = get g_esc_orig_snip_len ulong 0
+  if gt sl ulong 0
+    for f ulong len t_esc_u_snip bound 32
+      json_out_escape_byte get t_esc_u_snip f
+    end
+    for g ulong sl bound 2048
+      json_out_escape_byte get g_esc_orig_snip g
+    end
+  end
+end
+
+fn esc_json_user_msg idx ulong to void
+  json_out_byte uchar 44
+  json_out_text t_req_msg_role
+  json_out_quoted_text t_role_usr
+  json_out_text t_req_msg_cont
+  json_out_byte uchar 34
+  for a ulong len t_esc_u_hdr bound 64
+    json_out_escape_byte get t_esc_u_hdr a
+  end
+  json_out_escape_byte add uchar 48 uchar and idx ulong 7
+  for b ulong len t_esc_u_diag bound 64
+    json_out_escape_byte get t_esc_u_diag b
+  end
+  dl = get g_esc_orig_diag_len ulong 0
+  for c ulong dl bound 4096
+    json_out_escape_byte get g_esc_orig_diag c
+  end
+  esc_json_user_err_snip
+  for h ulong len t_esc_u_src bound 32
+    json_out_escape_byte get t_esc_u_src h
+  end
+  srcl = get g_esc_orig_len ulong 0
+  for k ulong srcl bound 32768
+    json_out_escape_byte get g_esc_orig_src k
+  end
+  for m ulong len t_esc_u_foot bound 64
+    json_out_escape_byte get t_esc_u_foot m
+  end
+  json_out_byte uchar 34
+  json_out_byte uchar 125
+end
+
+fn esc_build_repair_req_json idx ulong to long
+  m_cp = new uchar 256 0
+  mn = get g_cfg_model_len ulong 0
+  if gt mn ulong 256
+    mn = ulong 256
+  end
+  for i ulong mn bound 256
+    put m_cp i get g_cfg_model i
+  end
+  json_out_reset
+  json_out_text t_req_m_open
+  json_out_quoted m_cp mn
+  json_out_text t_req_stream
+  json_out_bool false
+  json_out_text t_req_max
+  json_out_ulong ulong 2048
+  json_out_text t_req_think
+  json_out_bool false
+  json_out_text t_req_temp
+  json_out_byte add uchar 50 uchar and idx ulong 7
+  json_out_text t_req_msgs
+  esc_json_sys_msg
+  esc_json_user_msg idx
+  json_out_byte uchar 93
+  json_out_byte uchar 125
+  ret http_check_req_ceiling get g_json_out_len ulong 0
+end
+
+fn esc_llm_child_write_ans wfd long to void
+  raw = new uchar 32768 0
+  ans = new uchar 32768 0
+  cl = get g_sse_delta_content_len ulong 0
+  if eq cl ulong 0
+    ret
+  end
+  if gt cl ESC_CAND_CAP
+    cl = ESC_CAND_CAP
+  end
+  for i ulong cl bound 32768
+    put raw i get g_sse_delta_content i
+  end
+  tag_filter_reset
+  tag_filter_feed raw cl
+  pos = ulong 0
+  a1 = get g_tag_out_ans_len ulong 0
+  for j ulong a1 bound 32768
+    if lt pos ESC_CAND_CAP
+      put ans pos get g_tag_out_ans j
+      pos = add pos ulong 1
+    end
+  end
+  tag_filter_flush
+  a2 = get g_tag_out_ans_len ulong 0
+  for k ulong a2 bound 32768
+    if lt pos ESC_CAND_CAP
+      put ans pos get g_tag_out_ans k
+      pos = add pos ulong 1
+    end
+  end
+  if gt pos ulong 0
+    wr = os_write_fd_all wfd ans pos
+  end
+end
+
+fn esc_llm_child idx ulong wfd long to void
+  esc_close_prev_rfds idx
+  os_setpgid_self
+  http_set_keepalive false
+  if lt esc_build_repair_req_json idx long 0
+    os_close wfd
+    exit int 1
+  end
+  cli_set_endpoint_path t_p_chat
+  fd = http_post_open_parsed ulong 55000
+  if lt fd long 0
+    os_close wfd
+    exit int 2
+  end
+  if ne get g_http_status ulong 0 long 200
+    os_close fd
+    os_close wfd
+    exit int 3
+  end
+  br = http_read_full_body fd
+  http_finish_response fd
+  if le br long 0
+    os_close wfd
+    exit int 4
+  end
+  if lt json_parse_resp_completion long 0
+    os_close wfd
+    exit int 5
+  end
+  esc_llm_child_write_ans wfd
+  os_close wfd
+  exit int 0
+end
+
+fn esc_spawn_llm_slot idx ulong to void
+  fds = new long 2 -1
+  put g_esc_pid idx long -1
+  put g_esc_rfd idx long -1
+  put g_esc_done idx ulong 1
+  put g_esc_cand_len idx ulong 0
+  if lt os_pipe_create fds long 0
+    ret
+  end
+  rfd = get fds ulong 0
+  wfd = get fds ulong 1
+  pid = os_fork
+  if lt pid long 0
+    os_close rfd
+    os_close wfd
+    ret
+  end
+  if eq pid long 0
+    os_close rfd
+    esc_llm_child idx wfd
+  end
+  os_close wfd
+  put g_esc_pid idx pid
+  put g_esc_rfd idx rfd
+  put g_esc_done idx ulong 0
+end
+
+fn esc_build_poll_table cnt ulong pfds edit uchar 64 pmap edit ulong 8 to ulong
+  active = ulong 0
+  for s ulong cnt bound 8
+    if eq get g_esc_done s ulong 0
+      rfd = get g_esc_rfd s
+      if ge rfd long 0
+        off = mul active ulong 8
+        os_put_u32_le pfds off bitcast ulong rfd
+        os_put_u16_le pfds add off ulong 4 ulong LINUX_POLLIN
+        os_put_u16_le pfds add off ulong 6 ulong 0
+        put pmap active s
+        active = add active ulong 1
+      else
+        put g_esc_done s ulong 1
+      end
+    end
+  end
+  ret active
+end
+
+fn esc_kill_remaining cnt ulong to void
+  for s ulong cnt bound 8
+    if eq get g_esc_done s ulong 0
+      pid = get g_esc_pid s
+      if gt pid long 0
+        os_kill_pg pid ulong LINUX_SIGKILL
+      end
+      rfd = get g_esc_rfd s
+      if ge rfd long 0
+        os_close rfd
+        put g_esc_rfd s long -1
+      end
+      put g_esc_done s ulong 1
+    end
+  end
+end
+
+fn esc_drain_llm_slot s ulong to void
+  rbuf = new uchar 4096 0
+  rfd = get g_esc_rfd s
+  if lt rfd long 0
+    put g_esc_done s ulong 1
+    ret
+  end
+  k = read int rfd rbuf ulong 0 ulong 4096
+  if or eq k LINUX_EINTR eq k LINUX_EAGAIN
+    ret
+  end
+  if le k long 0
+    os_close rfd
+    put g_esc_rfd s long -1
+    put g_esc_done s ulong 1
+    ret
+  end
+  uk = bitcast ulong k
+  cur = get g_esc_cand_len s
+  base = mul s ESC_CAND_CAP
+  for j ulong uk bound 4096
+    if lt cur ESC_CAND_CAP
+      put g_esc_cand add base cur get rbuf j
+      cur = add cur ulong 1
+    end
+  end
+  put g_esc_cand_len s cur
+end
+
+fn esc_drain_discard_slot s ulong to void
+  rbuf = new uchar 4096 0
+  rfd = get g_esc_rfd s
+  if lt rfd long 0
+    put g_esc_done s ulong 1
+    ret
+  end
+  k = read int rfd rbuf ulong 0 ulong 4096
+  if or eq k LINUX_EINTR eq k LINUX_EAGAIN
+    ret
+  end
+  if le k long 0
+    os_close rfd
+    put g_esc_rfd s long -1
+    put g_esc_done s ulong 1
+  end
+end
+
+fn esc_drain_insp_slot s ulong to void
+  rbuf = new uchar 4096 0
+  rfd = get g_esc_rfd s
+  if lt rfd long 0
+    put g_esc_done s ulong 1
+    ret
+  end
+  k = read int rfd rbuf ulong 0 ulong 4096
+  if or eq k LINUX_EINTR eq k LINUX_EAGAIN
+    ret
+  end
+  if le k long 0
+    os_close rfd
+    put g_esc_rfd s long -1
+    put g_esc_done s ulong 1
+    ret
+  end
+  uk = bitcast ulong k
+  cur = get g_esc_insp_len s
+  base = mul s ESC_INSP_STRIDE
+  for j ulong uk bound 4096
+    if lt cur ESC_INSP_STRIDE
+      put g_esc_insp_out add base cur get rbuf j
+      cur = add cur ulong 1
+    end
+  end
+  put g_esc_insp_len s cur
+end
+
+fn esc_poll_all cnt ulong mode ulong timeout_ms ulong to void
+  pfds = new uchar 64 0
+  pmap = new ulong 8 0
+  dl = add os_monons mul timeout_ms ulong 1000000
+  for step ulong 65536
+    active = esc_build_poll_table cnt pfds pmap
+    if eq active ulong 0
+      break
+    end
+    now = os_monons
+    if ge now dl
+      esc_kill_remaining cnt
+      break
+    end
+    rem_ms = div sub dl now ulong 1000000
+    if eq rem_ms ulong 0
+      rem_ms = ulong 1
+    end
+    if gt rem_ms ulong 100
+      rem_ms = ulong 100
+    end
+    pr = os_poll_fds pfds active long rem_ms
+    if gt pr long 0
+      for p ulong active bound 8
+        rev = os_u16_le pfds add mul p ulong 8 ulong 6
+        if ne rev ulong 0
+          sl = get pmap p
+          if eq mode ulong 0
+            esc_drain_llm_slot sl
+          else
+            if eq mode ulong 1
+              esc_drain_discard_slot sl
+            else
+              esc_drain_insp_slot sl
+            end
+          end
+        end
+      end
+    end
+  end
+end
+
+fn esc_reap_all cnt ulong phase ulong to void
+  ex_out = new long 1 -1
+  for s ulong cnt bound 8
+    pid = get g_esc_pid s
+    if gt pid long 0
+      wr = os_wait_pid_blocking pid ex_out
+      ex = get ex_out ulong 0
+      if eq phase ulong 1
+        put g_esc_c_exit s ex
+        if eq ex long 0
+          bn = esc_load_slot_path true s
+          sk = os_stat_kind_g
+          if gt get g_stat_size ulong 0 long 0
+            put g_esc_bin_bytes s bitcast ulong get g_stat_size ulong 0
+          end
+        end
+      else
+        if eq phase ulong 2
+          put g_esc_insp_rc s ex
+        end
+      end
+    end
+  end
+end
+
+fn esc_write_cand_scratch s ulong clean view uchar 32768 ext_n ulong to void
+  tmp_p = new uchar 4096 0
+  tmp_b = new uchar 4096 0
+  spn = esc_build_scratch_path tmp_p s t_scr_om_ext
+  if eq spn ulong 0
+    ret
+  end
+  if ge spn ESC_PATH_STRIDE
+    ret
+  end
+  for k ulong ext_n bound 32768
+    put g_file_buf k get clean k
+  end
+  put g_file_len ulong 0 ext_n
+  if lt os_write_file_g ext_n long 0
+    ret
+  end
+  bpn = esc_build_scratch_path tmp_b s t_scr_bin_ext
+  if eq bpn ulong 0
+    ret
+  end
+  if ge bpn ESC_PATH_STRIDE
+    ret
+  end
+  pbase = mul s ESC_PATH_STRIDE
+  for a ulong spn bound 512
+    put g_esc_src_path add pbase a get tmp_p a
+  end
+  put g_esc_src_path add pbase spn uchar 0
+  put g_esc_src_len s spn
+  for b ulong bpn bound 512
+    put g_esc_bin_path add pbase b get tmp_b b
+  end
+  put g_esc_bin_path add pbase bpn uchar 0
+  put g_esc_bin_len s bpn
+end
+
+fn esc_prepare_cand_file s ulong to void
+  raw = new uchar 32768 0
+  clean = new uchar 32768 0
+  put g_esc_src_len s ulong 0
+  put g_esc_bin_len s ulong 0
+  put g_esc_c_exit s long -1
+  put g_esc_bin_bytes s ulong 0
+  put g_esc_insp_ok s ulong 0
+  put g_esc_insp_rc s long -1
+  cl = get g_esc_cand_len s
+  if eq cl ulong 0
+    ret
+  end
+  if gt cl ESC_CAND_CAP
+    cl = ESC_CAND_CAP
+  end
+  base = mul s ESC_CAND_CAP
+  for i ulong cl bound 32768
+    put raw i get g_esc_cand add base i
+  end
+  ext_n = om_extract_code_fence raw cl clean
+  if eq ext_n ulong 0
+    put g_esc_cand_len s ulong 0
+    ret
+  end
+  for j ulong ext_n bound 32768
+    put g_esc_cand add base j get clean j
+  end
+  put g_esc_cand_len s ext_n
+  esc_write_cand_scratch s clean ext_n
+end
+
+fn esc_spawn_compile_slot s ulong pkt_len ulong env_len ulong to void
+  fds = new long 2 -1
+  put g_esc_pid s long -1
+  put g_esc_rfd s long -1
+  put g_esc_done s ulong 1
+  if eq get g_esc_src_len s ulong 0
+    ret
+  end
+  if eq get g_esc_bin_len s ulong 0
+    ret
+  end
+  sn = esc_load_slot_path false s
+  src_fd = os_open_file_rdonly_g
+  if lt src_fd long 0
+    ret
+  end
+  bn = esc_load_slot_path true s
+  bin_fd = os_open_file_wronly_trunc_g LINUX_MODE_0755
+  if lt bin_fd long 0
+    os_close src_fd
+    ret
+  end
+  if lt os_pipe_create fds long 0
+    os_close src_fd
+    os_close bin_fd
+    ret
+  end
+  pid = os_fork
+  if lt pid long 0
+    os_close src_fd
+    os_close bin_fd
+    os_close get fds ulong 0
+    os_close get fds ulong 1
+    ret
+  end
+  if eq pid long 0
+    esc_close_prev_rfds s
+    oml_compile_child src_fd bin_fd get fds ulong 0 get fds ulong 1 pkt_len env_len
+  end
+  os_close src_fd
+  os_close bin_fd
+  os_close get fds ulong 1
+  put g_esc_pid s pid
+  put g_esc_rfd s get fds ulong 0
+  put g_esc_done s ulong 0
+end
+
+fn esc_parallel_compile cnt ulong omc_len ulong to void
+  omc_cp = new uchar 4096 0
+  for i ulong omc_len bound 4096
+    put omc_cp i get g_work_path2 i
+  end
+  pkt_len = os_pkt_push_slice ulong 2 omc_cp omc_len
+  if eq pkt_len ulong 0
+    ret
+  end
+  os_pkt_finish ulong 1
+  env_len = os_env_pkt_append os_build_env_pkt t_env_omcdiag len t_env_omcdiag
+  for s ulong cnt bound 8
+    esc_spawn_compile_slot s pkt_len env_len
+  end
+  esc_poll_all cnt ulong 1 ulong 30000
+  esc_reap_all cnt ulong 1
+end
+
+fn esc_prep_insp_pkt_direct insp_cp view uchar 4096 ilen ulong s ulong to ulong
+  src_cp = new uchar 512 0
+  sn = get g_esc_src_len s
+  base = mul s ESC_PATH_STRIDE
+  for i ulong sn bound 512
+    put src_cp i get g_esc_src_path add base i
+  end
+  pos = os_pkt_push_slice ulong 2 insp_cp ilen
+  pos = os_pkt_push_slice pos t_oi_arg_scan len t_oi_arg_scan
+  pos = os_pkt_push_slice pos src_cp sn
+  pos = os_pkt_push_slice pos t_oi_arg_strict len t_oi_arg_strict
+  pos = os_pkt_push_slice pos t_oi_arg_json len t_oi_arg_json
+  if eq pos ulong 0
+    ret ulong 0
+  end
+  os_pkt_finish ulong 5
+  ret pos
+end
+
+fn esc_prep_insp_pkt_shell s ulong to ulong
+  cmd_cp = new uchar 2048 0
+  sn = esc_load_slot_path false s
+  t_cmd_reset ulong 0
+  t_cmd_text t_sh_cmdv_pre
+  t_cmd_text t_bin_insp_bare
+  t_cmd_text t_sh_cmdv_mid
+  t_cmd_text t_bin_insp_bare
+  t_cmd_text t_oi_scan_args
+  t_cmd_sh_quote_path ulong 0
+  t_cmd_text t_oi_json_strict
+  t_cmd_text t_sh_cmdv_end
+  if t_cmd_overflowed
+    ret ulong 0
+  end
+  cl = get g_cmd_len ulong 0
+  if gt cl ulong 2048
+    ret ulong 0
+  end
+  for i ulong cl bound 2048
+    put cmd_cp i get g_cmd_buf i
+  end
+  pos = os_pkt_push_slice ulong 2 t_os_bin_sh len t_os_bin_sh
+  pos = os_pkt_push_slice pos t_os_dash_c len t_os_dash_c
+  pos = os_pkt_push_slice pos cmd_cp cl
+  if eq pos ulong 0
+    ret ulong 0
+  end
+  os_pkt_finish ulong 3
+  ret pos
+end
+
+fn esc_spawn_insp_slot s ulong insp_cp view uchar 4096 ilen ulong direct bool env_len ulong to void
+  fds = new long 2 -1
+  put g_esc_pid s long -1
+  put g_esc_rfd s long -1
+  put g_esc_done s ulong 1
+  put g_esc_insp_len s ulong 0
+  if ne get g_esc_c_exit s long 0
+    ret
+  end
+  pkt_len = ulong 0
+  if direct
+    pkt_len = esc_prep_insp_pkt_direct insp_cp ilen s
+  else
+    pkt_len = esc_prep_insp_pkt_shell s
+  end
+  if eq pkt_len ulong 0
+    ret
+  end
+  in_fd = os_open_devnull false
+  if lt os_pipe_create fds long 0
+    if ge in_fd long 0
+      os_close in_fd
+    end
+    ret
+  end
+  pid = os_fork
+  if lt pid long 0
+    if ge in_fd long 0
+      os_close in_fd
+    end
+    os_close get fds ulong 0
+    os_close get fds ulong 1
+    ret
+  end
+  if eq pid long 0
+    esc_close_prev_rfds s
+    oml_run_child in_fd get fds ulong 0 get fds ulong 1 pkt_len env_len
+  end
+  if ge in_fd long 0
+    os_close in_fd
+  end
+  os_close get fds ulong 1
+  put g_esc_pid s pid
+  put g_esc_rfd s get fds ulong 0
+  put g_esc_done s ulong 0
+end
+
+fn esc_eval_insp_slot s ulong to void
+  if ne get g_esc_c_exit s long 0
+    put g_esc_insp_ok s ulong 0
+    ret
+  end
+  ex = get g_esc_insp_rc s
+  if eq ex long 127
+    put g_esc_insp_ok s ulong 1
+    ret
+  end
+  if ne ex long 0
+    put g_esc_insp_ok s ulong 0
+    ret
+  end
+  il = get g_esc_insp_len s
+  if gt il ESC_INSP_STRIDE
+    il = ESC_INSP_STRIDE
+  end
+  base = mul s ESC_INSP_STRIDE
+  for i ulong il bound 4096
+    put g_shell_buf i get g_esc_insp_out add base i
+  end
+  put g_shell_len ulong 0 il
+  if oml_insp_json_has_hazard il
+    put g_esc_insp_ok s ulong 0
+  else
+    put g_esc_insp_ok s ulong 2
+  end
+end
+
+fn esc_mark_insp_fallback cnt ulong to void
+  for s ulong cnt bound 8
+    if eq get g_esc_c_exit s long 0
+      put g_esc_insp_ok s ulong 1
+    else
+      put g_esc_insp_ok s ulong 0
+    end
+  end
+end
+
+fn esc_parallel_inspect cnt ulong to void
+  insp_cp = new uchar 4096 0
+  ilen = oml_find_inspector_bin
+  if eq ilen ulong 0
+    esc_mark_insp_fallback cnt
+    ret
+  end
+  for i ulong ilen bound 4096
+    put insp_cp i get g_work_path2 i
+  end
+  direct = oml_omc_has_slash ilen
+  if direct
+    for j ulong ilen bound 4096
+      put g_path_buf j get insp_cp j
+    end
+    put g_path_buf ilen uchar 0
+    put g_path_len ulong 0 ilen
+    if ne os_stat_kind_g STAT_KIND_REG
+      esc_mark_insp_fallback cnt
+      ret
+    end
+  end
+  env_len = os_build_env_pkt
+  for s ulong cnt bound 8
+    esc_spawn_insp_slot s insp_cp ilen direct env_len
+  end
+  esc_poll_all cnt ulong 2 ulong 15000
+  esc_reap_all cnt ulong 2
+  for r ulong cnt bound 8
+    esc_eval_insp_slot r
+  end
+end
+
+fn esc_cleanup_temp_files cnt ulong to void
+  for s ulong cnt bound 8
+    if gt get g_esc_bin_len s ulong 0
+      bn = esc_load_slot_path true s
+      ru1 = os_unlink_g
+    end
+    if gt get g_esc_src_len s ulong 0
+      sn = esc_load_slot_path false s
+      ru2 = os_unlink_g
+    end
+  end
+end
+
+fn esc_pick_winner cnt ulong to long
+  best_idx = long -1
+  best_tier = ulong 0
+  best_sz = ulong 18446744073709551615
+  passed = ulong 0
+  for s ulong cnt bound 8
+    if eq get g_esc_c_exit s long 0
+      tier = get g_esc_insp_ok s
+      if gt tier ulong 0
+        passed = add passed ulong 1
+        sz = get g_esc_bin_bytes s
+        better = false
+        if lt best_idx long 0
+          better = true
+        else
+          if gt tier best_tier
+            better = true
+          else
+            if and eq tier best_tier lt sz best_sz
+              better = true
+            end
+          end
+        end
+        if better
+          best_idx = long s
+          best_tier = tier
+          best_sz = sz
+        end
+      end
+    end
+  end
+  put g_esc_passed ulong 0 passed
+  put g_esc_winner ulong 0 best_idx
+  if ge best_idx long 0
+    put g_esc_win_bytes ulong 0 best_sz
+  else
+    put g_esc_win_bytes ulong 0 ulong 0
+  end
+  ret best_idx
+end
+
+fn esc_write_winner_atomic widx ulong to bool
+  wlen = get g_esc_cand_len widx
+  if or eq wlen ulong 0 gt wlen ESC_CAND_CAP
+    ret false
+  end
+  base = mul widx ESC_CAND_CAP
+  for i ulong wlen bound 32768
+    put g_file_buf i get g_esc_cand add base i
+  end
+  put g_file_len ulong 0 wlen
+  oml_path_set_from_oml_src
+  ret ge os_write_file_g wlen long 0
+end
+
+fn om_auto_escalate_repair to bool
+  if not os_platform_is_linux
+    ret false
+  end
+  k = get g_cfg_escalate_k ulong 0
+  if eq k ulong 0
+    k = ESC_MAX
+  end
+  if gt k ESC_MAX
+    k = ESC_MAX
+  end
+  put g_esc_tried ulong 0 k
+  put g_esc_passed ulong 0 ulong 0
+  put g_esc_winner ulong 0 long -1
+  put g_esc_win_bytes ulong 0 ulong 0
+  if not esc_snapshot_failure
+    ret false
+  end
+  omc_len = t_find_omc_bin
+  if or eq omc_len ulong 0 not oml_omc_has_slash omc_len
+    ret false
+  end
+  http_ka_close
+  for s ulong k bound 8
+    esc_spawn_llm_slot s
+  end
+  esc_poll_all k ulong 0 ulong 60000
+  esc_reap_all k ulong 0
+  for s2 ulong k bound 8
+    esc_prepare_cand_file s2
+  end
+  omc_len2 = t_find_omc_bin
+  if and gt omc_len2 ulong 0 oml_omc_has_slash omc_len2
+    esc_parallel_compile k omc_len2
+    esc_parallel_inspect k
+  end
+  esc_cleanup_temp_files k
+  widx = esc_pick_winner k
+  if lt widx long 0
+    ret false
+  end
+  if not esc_write_winner_atomic bitcast ulong widx
+    put g_esc_passed ulong 0 ulong 0
+    put g_esc_winner ulong 0 long -1
+    put g_esc_win_bytes ulong 0 ulong 0
+    ret false
+  end
+  oml_fail_streak_reset
+  ret true
+end
+
+fn oml_emit_escalate_fields won bool to void
+  t_res_text t_j_aesc
+  t_res_ulong get g_esc_tried ulong 0
+  t_res_text t_j_esc_pass
+  t_res_ulong get g_esc_passed ulong 0
+  if won
+    t_res_text t_j_esc_win
+    t_res_long get g_esc_winner ulong 0
+    t_res_text t_j_acomp_esc
+    t_res_ulong get g_esc_win_bytes ulong 0
+    t_res_byte uchar 125
+  end
+end
+
 fn oml_append_auto_compile_current_path to void
   insp_rc = new long 1 -1
   pn = get g_path_len ulong 0
@@ -1276,6 +2252,21 @@ fn oml_append_auto_compile_current_path to void
   t_res_text t_j_acomp
   okc = oml_exec_and_emit_diag false
   comp_ex = get g_oml_exit ulong 0
+  final_okc = okc
+  final_cex = comp_ex
+  if okc
+    oml_fail_streak_reset
+  else
+    streak = oml_fail_streak_record
+    if oml_should_escalate streak
+      esc_won = om_auto_escalate_repair
+      oml_emit_escalate_fields esc_won
+      if esc_won
+        final_okc = true
+        final_cex = long 0
+      end
+    end
+  end
   oki = oml_run_auto_inspector_on_src insp_rc
   irc = get insp_rc ulong 0
   t_res_text t_j_ainsp
@@ -1289,13 +2280,13 @@ fn oml_append_auto_compile_current_path to void
   t_res_byte uchar 125
   t_res_text t_j_agate
   t_res_text t_j_kind_om
-  t_res_bool and okc oki
+  t_res_bool and final_okc oki
   t_res_text t_j_comp_ok
-  t_res_bool okc
+  t_res_bool final_okc
   t_res_text t_j_insp_ok
   t_res_bool oki
   t_res_text t_j_cexit
-  t_res_long comp_ex
+  t_res_long final_cex
   t_res_text t_j_iexit
   t_res_long irc
   t_res_byte uchar 125

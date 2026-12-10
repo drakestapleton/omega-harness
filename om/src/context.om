@@ -68,7 +68,35 @@ fn ctx_fnv_slice h ulong s view uchar * n ulong to ulong
   ret cur
 end
 
+fn ctx_fnv_sys_prefix h ulong base_txt view uchar * slen_out edit ulong 1 to ulong
+  cur = h
+  sl = ulong 0
+  rl = get g_cfg_role_len ulong 0
+  if gt rl ulong 0
+    if gt rl ulong 256
+      rl = ulong 256
+    end
+    cur = ctx_fnv_slice cur t_ui_role_pre len t_ui_role_pre
+    for r ulong rl bound 256
+      cur = ctx_fnv_step cur get g_cfg_role r
+    end
+    cur = ctx_fnv_slice cur t_ui_role_sep len t_ui_role_sep
+    sl = add add len t_ui_role_pre rl len t_ui_role_sep
+  end
+  cur = ctx_fnv_slice cur base_txt len base_txt
+  sl = add sl len base_txt
+  if ne get g_cfg_omega_verify ulong 0 ulong 0
+    cur = ctx_fnv_step cur uchar 10
+    cur = ctx_fnv_step cur uchar 10
+    cur = ctx_fnv_slice cur t_sys_om2_primer len t_sys_om2_primer
+    sl = add add sl ulong 2 len t_sys_om2_primer
+  end
+  put slen_out ulong 0 sl
+  ret cur
+end
+
 fn ctx_prefix_hash to ulong
+  slen_out = new ulong 1 0
   h = FNV64_OFFSET
   mn = get g_cfg_model_len ulong 0
   if gt mn ulong 256
@@ -78,14 +106,13 @@ fn ctx_prefix_hash to ulong
     h = ctx_fnv_step h get g_cfg_model i
   end
   h = ctx_fnv_step h uchar 31
-  sys_len = ulong 0
+  has_role = gt get g_cfg_role_len ulong 0 ulong 0
+  has_primer = ne get g_cfg_omega_verify ulong 0 ulong 0
   if ne get g_cfg_math ulong 0 ulong 0
-    h = ctx_fnv_slice h t_sys_math len t_sys_math
-    sys_len = len t_sys_math
+    h = ctx_fnv_sys_prefix h t_sys_math slen_out
   else
-    if gt get g_tools_json_len ulong 0 ulong 0
-      h = ctx_fnv_slice h t_sys_code len t_sys_code
-      sys_len = len t_sys_code
+    if or gt get g_tools_json_len ulong 0 ulong 0 or has_role has_primer
+      h = ctx_fnv_sys_prefix h t_sys_code slen_out
     end
   end
   h = ctx_fnv_step h uchar 31
@@ -96,7 +123,7 @@ fn ctx_prefix_hash to ulong
   for j ulong tn bound 16384
     h = ctx_fnv_step h get g_tools_json j
   end
-  put g_kv_prefix_len ulong 0 add add mn sys_len tn
+  put g_kv_prefix_len ulong 0 add add mn get slen_out ulong 0 tn
   ret h
 end
 

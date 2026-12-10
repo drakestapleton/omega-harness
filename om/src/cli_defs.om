@@ -358,6 +358,7 @@ text t_ak_name "name"
 note System prompts
 text t_sys_code "You are a local Pure Seeded-Omega (OM-2) engineering assistant running against Spark VFIO. Use the provided tools carefully, keep .om code compliant with strict omega-inspector rules (bounded loops, zero recursion, <=6 param slots), and verify edits before finishing."
 text t_sys_math "You are a local Pure Seeded-Omega (OM-2) & Omega Principia mathematics exploration and formal verification agent. Replace cloud Gemini locally: explore conjectures, build pure OM-2 witnesses, check them with omega_inspector_scan and omc_run, prove theorems in Lean 4 via lean_verify with 0 sorry, 0 native_decide, standard axioms [propext, Classical.choice, Quot.sound], and >=3 broken-model negative controls (neg_ctrl_*), run collider_run (pnp/lhc/trace/principia) and omega_inspector_verify_capsule, enforce strict sole-author first-person singular voice (I/my/me, zero we/our/us) and OVERFULL_HBOX: 0 via principia_gate, and default principia_publish strictly to dry-run unless explicitly authorized."
+text t_sys_om2_primer "[OM-2 ISA PRIMER]\nFirst line: om2. Top-level (BEFORE first fn): text S \"lit\" (\\n \\t \\\\ \\\" only), global G T N, const C T V, struct S f1 T1 ... end.\nFn: fn NAME p1 T1 ... to R ... end (NO parens/commas/semicolons/colons; <=6 param slots, view/edit T * =2; <=16 live regs - split helpers; zero recursion).\nPrefix ops only: add/sub/mul/div/rem/lt/le/gt/ge/eq/ne/and/or/xor/shl/shr/rotr/rotl a b (NO infix). and/or are EAGER: nest if instead of short-circuiting!\nTypes: uchar/ushort/uint/ulong, byte/short/int/long, bool, f32/f64, void. Explicit casts & literals (ulong 0, uchar 48, long -1; bare nums need type context; ret 0 in fn main to int).\nArrays: a = new ulong 64 0 (outermost block of fn, literal/const N), get a i, put a i v, len a. NEVER pass a global as an arg (err 19).\nLoops/If: for i ulong N bound 1000000 ... end; while cond bound 1000000 ... end (NO unbounded while!). if c ... else ... end (no else if). Comments: note ...\nTemplate:\nom2\nglobal ob uchar 32\nfn putu v ulong to void\n  p = ulong 32\n  x = v\n  if eq x ulong 0\n    p = ulong 31\n    put ob p uchar 48\n  end\n  while gt x ulong 0 bound 32\n    p = sub p ulong 1\n    put ob p uchar add rem x ulong 10 ulong 48\n    x = div x ulong 10\n  end\n  w = write 1 ob p sub ulong 32 p\nend\nfn main to int\n  putu ulong 42\n  ret 0\nend\nHost words (ret long): read/write/fopen/fclose/stat/lstat/cwd/fork/pipefds/pollfds/execenv/socknew/connect/monons.\nHarness os_* (73 fns): os_read_file_g/os_write_file_g/os_run_shell_g/os_tcp_*/os_task_*."
 
 note Default values and environment variable names
 text t_def_url "http://127.0.0.1:18090"
@@ -443,7 +444,7 @@ text t_eng_prin "principia"
 note Common error, UI, and help strings
 text t_ver_str "q36-chat 2.0.0 (pure seeded-Omega @ng a64 macho)\n"
 text t_banner_1 "Omega Multi-Model Router (Pure Seeded-Omega Zero-CUDA, Spark GB10)\n"
-text t_help_txt "Usage: q36-chat [options] [prompt...]\n\nOptions:\n  --url, -e <url>         Router URL (default http://127.0.0.1:18090)\n  -m, --model <id|alias>  Model ID or alias (w4-mtp, swarm-4, swarm-8, w4, fp8, inkling, cpu)\n  --spark-host <host>     SSH host for tunnel & Spark Lean (default spark)\n  --principia-dir <dir>   Omega Principia root (default ~/workspace/omega-principia)\n  -p, --prompt <text>     Single-shot non-interactive prompt\n  --think / --no-think    Toggle enable_thinking (default off)\n  --math                  Enable Omega Principia math & Lean verification mode\n  --tools <scope>         all | code | math | off (default all)\n  --no-tools              Disable tool schemas\n  -y, --yolo              Approve all tool executions automatically\n  --auto-edit             Auto-approve file edits (prompt/refuse shell)\n  --sandbox               Restrict file tools to starting workspace directory\n  --omega-verify          Auto-gate .om, .lean, and receipt files on write_file/edit_file in-loop\n  --omega-only            Enable --omega-verify and restrict writes to .om & NOTES.md\n  --subagent              Non-interactive structured subagent mode\n  --role <name>           Prepend role directive to system prompt\n  --read-only             Enforce read-only tool dispatch\n  --subagent-depth <N>    Subagent recursion depth guard (refuses spawn at >=2)\n  --cwd <dir>             Chdir into <dir> before initializing workspace\n  --publish-live          Allow live Zenodo minting in principia_publish\n  --max-tokens <N>        Max completion tokens (default 8192)\n  --max-turns <N>         Max agent tool turns (default 16)\n  --compact-bytes <N>     Auto-compaction byte threshold (default 360000)\n  --no-keepalive          Disable HTTP/1.1 keep-alive connection reuse\n  --resume <name>         Resume saved session from .omega-harness/sessions/\n  --session <name>        Auto-save session on turn completion\n  --no-tunnel             Do not auto-spawn SSH tunnel\n  --status, --health      Query GET /health and exit\n  --models                Query GET /v1/models and exit\n  --pin                   Show pinned omega-mv commit & omc sha256 from PIN\n  --skills                List omega-harness skills\n  -v, --version           Print version and exit\n  -h, --help              Print this help and exit\n\nREPL Commands:\n  /help /health /status /models /model <id|1-N|alias> /think [on|off] /tools [all|code|math|off]\n  /math [on|off] /mode [prompt|auto-edit|yolo] /verify [on|off] /max <N> /compact /save [name]\n  /resume [name] /steps /clear /history /quit /exit /skills /skill <name> /pin /compile <file.om>\n  /run <file.om> /inspect-scan <file.om> /inspect <file> /bisect <file> /verify-capsule <file.omp>\n  /lean <file.lean> /pnp <cmd> /collide [args] /principia <stem> [tex] [lean]\n  /publish <stem> <lean> [--live]\n"
+text t_help_txt "Usage: q36-chat [options] [prompt...]\n\nOptions:\n  --url, -e <url>         Router URL (default http://127.0.0.1:18090)\n  -m, --model <id|alias>  Model ID or alias (w4-mtp, swarm-4, swarm-8, w4, fp8, inkling, cpu)\n  --spark-host <host>     SSH host for tunnel & Spark Lean (default spark)\n  --principia-dir <dir>   Omega Principia root (default ~/workspace/omega-principia)\n  -p, --prompt <text>     Single-shot non-interactive prompt\n  --think / --no-think    Toggle enable_thinking (default off)\n  --math                  Enable Omega Principia math & Lean verification mode\n  --tools <scope>         all | code | math | off (default all)\n  --no-tools              Disable tool schemas\n  -y, --yolo              Approve all tool executions automatically\n  --auto-edit             Auto-approve file edits (prompt/refuse shell)\n  --sandbox               Restrict file tools to starting workspace directory\n  --omega-verify          Auto-gate .om, .lean, and receipt files on write_file/edit_file in-loop\n  --omega-only            Enable --omega-verify and restrict writes to .om & NOTES.md\n  --no-escalate           Disable automatic parallel repair escalation on repeat .om compile failure\n  --escalate-k <N>        Number of parallel repair candidates on escalation (1..8, default 8)\n  --subagent              Non-interactive structured subagent mode\n  --role <name>           Prepend role directive to system prompt\n  --read-only             Enforce read-only tool dispatch\n  --subagent-depth <N>    Subagent recursion depth guard (refuses spawn at >=2)\n  --cwd <dir>             Chdir into <dir> before initializing workspace\n  --publish-live          Allow live Zenodo minting in principia_publish\n  --max-tokens <N>        Max completion tokens (default 8192)\n  --max-turns <N>         Max agent tool turns (default 16)\n  --compact-bytes <N>     Auto-compaction byte threshold (default 360000)\n  --no-keepalive          Disable HTTP/1.1 keep-alive connection reuse\n  --resume <name>         Resume saved session from .omega-harness/sessions/\n  --session <name>        Auto-save session on turn completion\n  --no-tunnel             Do not auto-spawn SSH tunnel\n  --status, --health      Query GET /health and exit\n  --models                Query GET /v1/models and exit\n  --pin                   Show pinned omega-mv commit & omc sha256 from PIN\n  --skills                List omega-harness skills\n  -v, --version           Print version and exit\n  -h, --help              Print this help and exit\n\nREPL Commands:\n  /help /health /status /models /model <id|1-N|alias> /think [on|off] /tools [all|code|math|off]\n  /math [on|off] /mode [prompt|auto-edit|yolo] /verify [on|off] /max <N> /compact /save [name]\n  /resume [name] /steps /clear /history /quit /exit /skills /skill <name> /pin /compile <file.om>\n  /run <file.om> /inspect-scan <file.om> /inspect <file> /bisect <file> /verify-capsule <file.omp>\n  /lean <file.lean> /pnp <cmd> /collide [args] /principia <stem> [tex] [lean]\n  /publish <stem> <lean> [--live]\n"
 text t_repl_cmds "Commands: /help, /models, /model <id|1-N|alias>, /think, /tools, /math, /mode, /clear, /quit\n"
 text t_err_url "ERROR: invalid URL (expected http://host[:port][/path])\n"
 text t_err_ceil "ERROR: outgoing request exceeds 500 KiB Spark ceiling; use /clear or shorter input.\n"
@@ -865,6 +866,8 @@ const CAND_OUT_STRIDE ulong 8192
 note Phase 4 CLI config globals
 global g_cfg_omega_verify ulong 1
 global g_cfg_omega_only ulong 1
+global g_cfg_no_escalate ulong 1
+global g_cfg_escalate_k ulong 1
 global g_cfg_subagent ulong 1
 global g_cfg_read_only ulong 1
 global g_cfg_subagent_depth ulong 1
@@ -872,6 +875,44 @@ global g_cfg_role uchar 256
 global g_cfg_role_len ulong 1
 global g_cfg_cwd uchar 4096
 global g_cfg_cwd_len ulong 1
+
+note Upgrade #2 per-file compile failure streak and parallel repair escalation globals
+const ESC_MAX ulong 8
+const ESC_CAND_CAP ulong 32768
+const ESC_PATH_STRIDE ulong 512
+const ESC_INSP_STRIDE ulong 4096
+
+global g_omc_fail_path uchar 4096
+global g_omc_fail_len ulong 1
+global g_omc_fail_streak ulong 1
+
+global g_esc_pid long 8
+global g_esc_rfd long 8
+global g_esc_done ulong 8
+global g_esc_cand uchar 262144
+global g_esc_cand_len ulong 8
+global g_esc_src_path uchar 4096
+global g_esc_src_len ulong 8
+global g_esc_bin_path uchar 4096
+global g_esc_bin_len ulong 8
+global g_esc_c_exit long 8
+global g_esc_bin_bytes ulong 8
+global g_esc_insp_ok ulong 8
+global g_esc_insp_rc long 8
+global g_esc_insp_out uchar 32768
+global g_esc_insp_len ulong 8
+global g_esc_orig_src uchar 32768
+global g_esc_orig_len ulong 1
+global g_esc_orig_diag uchar 4096
+global g_esc_orig_diag_len ulong 1
+global g_esc_orig_snip uchar 2048
+global g_esc_orig_snip_len ulong 1
+global g_esc_orig_code long 1
+global g_esc_orig_line long 1
+global g_esc_tried ulong 1
+global g_esc_passed ulong 1
+global g_esc_winner long 1
+global g_esc_win_bytes ulong 1
 
 note Phase 4 Omega-loop compiler diagnostics and speculative candidate globals
 global g_oml_seq ulong 1
@@ -962,7 +1003,7 @@ global g_sub_tmp_arg uchar 16384
 note Phase 4 compact OpenAI tool schemas
 text t_tool_s_sub "{\"type\":\"function\",\"function\":{\"name\":\"spawn_subagent\",\"description\":\"Spawn isolated child subagent\",\"parameters\":{\"type\":\"object\",\"properties\":{\"role\":{\"type\":\"string\"},\"prompt\":{\"type\":\"string\"},\"model\":{\"type\":\"string\"},\"mode\":{\"type\":\"string\"},\"workspace\":{\"type\":\"string\"},\"max_turns\":{\"type\":\"integer\"}},\"required\":[\"role\",\"prompt\"]}}}"
 text t_tool_s_psub "{\"type\":\"function\",\"function\":{\"name\":\"spawn_parallel_subagents\",\"description\":\"Spawn up to 8 parallel subagents\",\"parameters\":{\"type\":\"object\",\"properties\":{\"tasks\":{\"type\":\"array\"}},\"required\":[\"tasks\"]}}}"
-text t_tool_s_vcand "{\"type\":\"function\",\"function\":{\"name\":\"verify_candidates\",\"description\":\"Parallel compile/verify .om candidates with optional mutant check\",\"parameters\":{\"type\":\"object\",\"properties\":{\"candidates\":{\"type\":\"array\"},\"stdin\":{\"type\":\"string\"},\"expected_stdout\":{\"type\":\"string\"},\"expected_exit\":{\"type\":\"integer\"},\"test_cmd\":{\"type\":\"string\"},\"mutant_code\":{\"type\":\"string\"}},\"required\":[\"candidates\"]}}}"
+text t_tool_s_vcand "{\"type\":\"function\",\"function\":{\"name\":\"verify_candidates\",\"description\":\"Parallel compile/run up to 8 .om candidates with optional mutant check\",\"parameters\":{\"type\":\"object\",\"properties\":{\"candidates\":{\"type\":\"array\",\"description\":\"1..8 items: {id,code} e.g. {\\\"id\\\":\\\"c1\\\",\\\"code\\\":\\\"om2\\\\n...\\\"} or {\\\"id\\\":\\\"c1\\\",\\\"path\\\":\\\"a.om\\\"}\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"},\"path\":{\"type\":\"string\"}},\"required\":[\"id\"]}},\"stdin\":{\"type\":\"string\"},\"expected_stdout\":{\"type\":\"string\",\"description\":\"Exact expected stdout\"},\"expected_exit\":{\"type\":\"integer\",\"description\":\"Expected exit code (default 0)\"},\"mutant_code\":{\"type\":\"string\",\"description\":\"Broken .om negative control\"},\"test_cmd\":{\"type\":\"string\",\"description\":\"Shell check using $CAND_BIN\"}},\"required\":[\"candidates\"]}}}"
 text t_tool_s_rlint "{\"type\":\"function\",\"function\":{\"name\":\"lint_receipt\",\"description\":\"Audit receipt (.md/.json) across Lean, GPU, FHE, STARK rules\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}}}"
 
 note Phase 4 tool names, arg keys, CLI flags, slash commands
@@ -991,6 +1032,8 @@ text t_ak_mut "mutant_code"
 
 text t_fl_omver "--omega-verify"
 text t_fl_omonly "--omega-only"
+text t_fl_noesc "--no-escalate"
+text t_fl_esck "--escalate-k"
 text t_fl_sub "--subagent"
 text t_fl_role "--role"
 text t_fl_ro "--read-only"
@@ -1054,6 +1097,23 @@ text t_j_bbytes ",\"binary_bytes\":"
 text t_j_acomp ",\"auto_compile\":"
 text t_j_ainsp ",\"auto_inspector\":"
 text t_j_agate ",\"auto_gate\":"
+text t_j_aesc ",\"auto_escalated\":true,\"escalate_tried\":"
+text t_j_esc_pass ",\"escalate_passed\":"
+text t_j_esc_win ",\"escalate_winner_idx\":"
+text t_j_acomp_esc ",\"auto_compile_after_escalate\":{\"ok\":true,\"binary_bytes\":"
+text t_scr_esc_pfx "/esc-"
+text t_req_temp ",\"temperature\":0."
+text t_esc_sys_instr "You are repairing a failing Seeded-Omega (OM-2) program. Reply with ONLY the complete corrected OM-2 source code (no prose or explanation). First line must be om2, every loop must have an explicit bound, <=16 live regs, <=6 param slots, zero recursion, and every text/const/global/struct must precede the first fn."
+text t_esc_u_hdr "[OM2_AUTO_REPAIR candidate="
+text t_esc_u_diag "]\nCompiler diagnostics (OMC_DIAGNOSTICS=2):\n"
+text t_esc_u_mean "\nError meaning: "
+text t_esc_u_fix "\nFix hint: "
+text t_esc_u_snip "\nFailing lines:\n"
+text t_esc_u_src "\nFailing OM-2 source:\n"
+text t_esc_u_foot "\nReply with ONLY the corrected OM-2 source code."
+text t_oi_arg_scan "scan"
+text t_oi_arg_strict "--strict"
+text t_oi_arg_json "--json"
 text t_j_kind_om "{\"kind\":\"om\",\"ok\":"
 text t_j_kind_lean "{\"kind\":\"lean\",\"ok\":"
 text t_j_kind_rcpt "{\"kind\":\"receipt\",\"ok\":"

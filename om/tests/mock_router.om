@@ -355,6 +355,28 @@ text t_mr_j_u1rcpt_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assista
 text t_mr_j_u1ro_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_u1lr0\",\"type\":\"function\",\"function\":{\"name\":\"lint_receipt\",\"arguments\":\"{\\\"path\\\":\\\"RECEIPT_bad.md\\\"}\"}},{\"index\":1,\"id\":\"call_u1lr1\",\"type\":\"function\",\"function\":{\"name\":\"lint_receipt\",\"arguments\":\"{\\\"path\\\":\\\"RECEIPT_good.md\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
 text t_mr_j_u1ro_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"U1_LINT_RO_DONE\"},\"finish_reason\":\"stop\"}]}"
 
+note Upgrade 2 auto-escalation parallel repair triggers and mock candidate responses
+text t_mr_mk_u2rep "OM2_AUTO_REPAIR"
+text t_mr_mk_u2pos "U2_ESC_POS"
+text t_mr_mk_u2fail "U2_ESC_FAIL"
+text t_mr_mk_u2_fix "ESC_POS_FIX"
+text t_mr_mk_u2_all "ESC_ALL_FAIL"
+text t_mr_mk_u2_c1 "candidate=1]"
+text t_mr_mk_u2_c2 "candidate=2]"
+text t_mr_mk_u2_c3 "candidate=3]"
+text t_mr_mk_u2_c5 "candidate=5]"
+text t_mr_j_u2pos_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_u2p0\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"esc_pos.om\\\",\\\"content\\\":\\\"om2\\\\nnote ESC_POS_FIX\\\\nfn main to int\\\\nx = bad_v1\\\\nret 0\\\\nend\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_u2pos_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_u2p1\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"esc_pos.om\\\",\\\"content\\\":\\\"om2\\\\nnote ESC_POS_FIX\\\\nfn main to int\\\\nx = bad_v2\\\\nret 0\\\\nend\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_u2pos_2 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"U2_ESC_POS_DONE\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_j_u2fail_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_u2f0\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"esc_fail.om\\\",\\\"content\\\":\\\"om2\\\\nnote ESC_ALL_FAIL\\\\nfn main to int\\\\nx = bad_fail_1\\\\nret 0\\\\nend\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_u2fail_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_u2f1\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"esc_fail.om\\\",\\\"content\\\":\\\"om2\\\\nnote ESC_ALL_FAIL\\\\nfn main to int\\\\nx = bad_fail_2\\\\nret 0\\\\nend\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_u2fail_2 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"U2_ESC_FAIL_DONE\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_j_u2r_bad "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"```om\\nom2\\nfn main to int\\nx = still_broken\\nret 0\\nend\\n```\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_j_u2r_haz "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"```om\\nom2\\nfn main to int\\nx = int 0\\nwhile lt x 5\\nx = add x 1\\nend\\nret 0\\nend\\n```\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_j_u2r_ok2 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"```om\\nom2\\ntext m \\\"ESC_REPAIRED_OK\\\\n\\\"\\ntext pad \\\"PADDING_CAND2_STRICTLY_LARGER_BINARY_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ\\\"\\nfn helper a ulong to ulong\\nret add a ulong 1\\nend\\nfn main to int\\nv = helper ulong 1\\nw = write 1 m 0 len m\\nret 0\\nend\\n```\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_j_u2r_ok3 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"```\\nom2\\ntext m \\\"ESC_REPAIRED_OK\\\\n\\\"\\nfn main to int\\nw = write 1 m 0 len m\\nret 0\\nend\\n```\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_j_u2r_ok5 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"om2\\ntext m \\\"ESC_REPAIRED_OK\\\\n\\\"\\ntext pad \\\"PADDING_CAND5_RAW_LARGER_BINARY_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\\\"\\nfn helper a ulong to ulong\\nret add a ulong 2\\nend\\nfn main to int\\nv = helper ulong 2\\nw = write 1 m 0 len m\\nret 0\\nend\\n\"},\"finish_reason\":\"stop\"}]}"
+
 fn mr_eq_arg pat view uchar * to bool
   n = get g_arg_len ulong 0
   if ne n len pat
@@ -1673,10 +1695,73 @@ fn mr_handle_u1_gatekeepers fd long trc ulong to bool
   ret false
 end
 
+fn mr_handle_u2_repair fd long to bool
+  if not mr_prompt_contains t_mr_mk_u2rep
+    ret false
+  end
+  if mr_prompt_contains t_mr_mk_u2_all
+    mr_send_json_resp fd t_mr_http_200 t_mr_j_u2r_bad
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_u2_fix
+    if mr_prompt_contains t_mr_mk_u2_c1
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u2r_haz
+      ret true
+    end
+    if mr_prompt_contains t_mr_mk_u2_c2
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u2r_ok2
+      ret true
+    end
+    if mr_prompt_contains t_mr_mk_u2_c3
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u2r_ok3
+      ret true
+    end
+    if mr_prompt_contains t_mr_mk_u2_c5
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u2r_ok5
+      ret true
+    end
+    mr_send_json_resp fd t_mr_http_200 t_mr_j_u2r_bad
+    ret true
+  end
+  mr_send_json_resp fd t_mr_http_200 t_mr_j_u2r_bad
+  ret true
+end
+
+fn mr_handle_u2_escalate fd long trc ulong to bool
+  if mr_prompt_contains t_mr_mk_u2pos
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u2pos_0
+    else
+      if eq trc ulong 1
+        mr_send_json_resp fd t_mr_http_200 t_mr_j_u2pos_1
+      else
+        mr_send_json_resp fd t_mr_http_200 t_mr_j_u2pos_2
+      end
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_u2fail
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_u2fail_0
+    else
+      if eq trc ulong 1
+        mr_send_json_resp fd t_mr_http_200 t_mr_j_u2fail_1
+      else
+        mr_send_json_resp fd t_mr_http_200 t_mr_j_u2fail_2
+      end
+    end
+    ret true
+  end
+  ret false
+end
+
 fn mr_handle_chat fd long to void
   mr_append_log_body
   mr_inspect_chat_req
   trc = get g_mr_tool_res_cnt ulong 0
+  if mr_handle_u2_repair fd
+    ret
+  end
   if mr_prompt_contains t_mr_mk_csse
     if mr_send_sse_headers fd true
       c1 = mr_send_chunk fd t_mr_csse_p1
@@ -1735,6 +1820,9 @@ fn mr_handle_chat fd long to void
     ret
   end
   if mr_handle_u1_gatekeepers fd trc
+    ret
+  end
+  if mr_handle_u2_escalate fd trc
     ret
   end
   if mr_model_contains t_mr_m_sw4

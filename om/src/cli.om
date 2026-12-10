@@ -493,6 +493,10 @@ fn cli_init_defaults z ulong to void
   put g_cfg_publish_live ulong 0 ulong 0
   put g_cfg_omega_verify ulong 0 ulong 0
   put g_cfg_omega_only ulong 0 ulong 0
+  put g_cfg_no_escalate ulong 0 ulong 0
+  put g_cfg_escalate_k ulong 0 ESC_MAX
+  put g_omc_fail_len ulong 0 ulong 0
+  put g_omc_fail_streak ulong 0 ulong 0
   put g_cfg_subagent ulong 0 ulong 0
   put g_cfg_read_only ulong 0 ulong 0
   put g_cfg_subagent_depth ulong 0 ulong 0
@@ -837,6 +841,19 @@ fn c_parse_value_flag_d idx ulong argc ulong stepOut edit ulong 1 to long
     put stepOut ulong 0 ulong 2
     ret long 1
   end
+  if c_arg_eq idx t_fl_esck
+    nl4 = c_arg_read_next idx argc
+    if lt nl4 long 0
+      ret nl4
+    end
+    vk = c_parse_ulong_arg bitcast ulong nl4 ok
+    if or ne get ok ulong 0 ulong 1 or eq vk ulong 0 gt vk ESC_MAX
+      ret long -1
+    end
+    put g_cfg_escalate_k ulong 0 vk
+    put stepOut ulong 0 ulong 2
+    ret long 1
+  end
   ret long 0
 end
 
@@ -938,6 +955,10 @@ fn c_parse_bool_flag_b idx ulong to long
   if c_arg_eq idx t_fl_omonly
     put g_cfg_omega_only ulong 0 ulong 1
     put g_cfg_omega_verify ulong 0 ulong 1
+    ret long 1
+  end
+  if c_arg_eq idx t_fl_noesc
+    put g_cfg_no_escalate ulong 0 ulong 1
     ret long 1
   end
   if c_arg_eq idx t_fl_sub
@@ -1674,23 +1695,32 @@ fn c_ser_msg_idx idx ulong need_comma bool to void
   json_out_byte uchar 125
 end
 
-fn c_ser_sys_msg_with_role base_txt view uchar * to void
+fn c_ser_sys_msg base_txt view uchar * has_role bool has_primer bool to void
   json_out_text t_req_msg_role
   json_out_quoted_text t_role_sys
   json_out_text t_req_msg_cont
   json_out_byte uchar 34
-  for a ulong len t_ui_role_pre bound 32
-    json_out_escape_byte get t_ui_role_pre a
-  end
-  rl = get g_cfg_role_len ulong 0
-  for b ulong rl bound 256
-    json_out_escape_byte get g_cfg_role b
-  end
-  for c ulong len t_ui_role_sep bound 16
-    json_out_escape_byte get t_ui_role_sep c
+  if has_role
+    for a ulong len t_ui_role_pre bound 32
+      json_out_escape_byte get t_ui_role_pre a
+    end
+    rl = get g_cfg_role_len ulong 0
+    for b ulong rl bound 256
+      json_out_escape_byte get g_cfg_role b
+    end
+    for c ulong len t_ui_role_sep bound 16
+      json_out_escape_byte get t_ui_role_sep c
+    end
   end
   for d ulong len base_txt bound 2048
     json_out_escape_byte get base_txt d
+  end
+  if has_primer
+    json_out_escape_byte uchar 10
+    json_out_escape_byte uchar 10
+    for e ulong len t_sys_om2_primer bound 2048
+      json_out_escape_byte get t_sys_om2_primer e
+    end
   end
   json_out_byte uchar 34
   json_out_byte uchar 125
@@ -1708,20 +1738,13 @@ fn cli_serialize_request to long
   tlen = cli_build_tools_json
   need_c = false
   has_role = gt get g_cfg_role_len ulong 0 ulong 0
+  has_primer = ne get g_cfg_omega_verify ulong 0 ulong 0
   if ne get g_cfg_math ulong 0 ulong 0
-    if has_role
-      c_ser_sys_msg_with_role t_sys_math
-    else
-      http_req_add_msg_text t_role_sys t_sys_math false
-    end
+    c_ser_sys_msg t_sys_math has_role has_primer
     need_c = true
   else
-    if or gt tlen ulong 0 has_role
-      if has_role
-        c_ser_sys_msg_with_role t_sys_code
-      else
-        http_req_add_msg_text t_role_sys t_sys_code false
-      end
+    if or gt tlen ulong 0 or has_role has_primer
+      c_ser_sys_msg t_sys_code has_role has_primer
       need_c = true
     end
   end

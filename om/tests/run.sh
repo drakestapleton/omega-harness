@@ -680,7 +680,7 @@ pass "phase3: lazy skills auto-discovery (list_skills, load_skill pagination, pa
 P3_CMP_LOG="$TMP_DIR/p3_cmp.log"
 stop_mock_router
 start_mock_router "$P3_CMP_LOG" --keepalive
-cmp_out="$(cd "$P3_WS" && printf 'P3_COMPACT_SPILL\nFollow up one\n/status\n/compact\nFINAL_MANUAL_COMPACT_OK\n/status\n/quit\n' | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo --compact-bytes 19400 --repl)"
+cmp_out="$(cd "$P3_WS" && printf 'P3_COMPACT_SPILL\nFollow up one\n/status\n/compact\nFINAL_MANUAL_COMPACT_OK\n/status\n/quit\n' | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo --compact-bytes 19900 --repl)"
 assert_contains "$cmp_out" "P3_COMPACT_SPILL_DONE" "P3_COMPACT_SPILL completed"
 assert_contains "$cmp_out" "Compacted history:" "manual /compact ran"
 assert_file_contains "$P3_CMP_LOG" "[pruned tool output:" "stage 1 stale tool output pruning fired automatically"
@@ -709,7 +709,7 @@ auto_in="$(
   done
   printf 'FINAL_ZERO_DROP_SENTINEL\n/status\n/quit\n'
 )"
-auto_out="$(cd "$P3_WS" && printf '%s' "$auto_in" | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --compact-bytes 8200 --repl)"
+auto_out="$(cd "$P3_WS" && printf '%s' "$auto_in" | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --compact-bytes 8650 --repl)"
 auto_tail="$(tail -n 1 "$P3_AUTO_LOG")"
 assert_contains "$auto_tail" "[Compacted Session Summary]" "auto stage 2 compaction fired without /compact"
 assert_contains "$auto_tail" "FINAL_ZERO_DROP_SENTINEL" "zero-drop: newest turn preserved under auto compaction"
@@ -1176,6 +1176,125 @@ assert_contains "$tail_u1pure" 'GPU_XID_NONZERO' "pure-OM offline linter enforce
 assert_contains "$tail_u1pure" 'FHE_WEAK_PARAMS_NO_PROTOTYPE_TAG' "pure-OM offline linter enforced FHE rule without external binary"
 assert_contains "$tail_u1pure" 'STARK_SOUNDNESS_BELOW_100_BITS' "pure-OM offline linter enforced STARK rule without external binary"
 pass "upgrade1(receipt): inline receipt auto_gate (write+edit) + parallel read-only lint_receipt + zero-dep pure-OM 4-domain enforcement"
+
+# ---------------------------------------------------------------------------
+# 14. Upgrade #2: Invariant <1.5 KiB OM-2 Primer + 8-Candidate Auto-Escalation
+# ---------------------------------------------------------------------------
+echo "=== 14. Upgrade #2 OM-2 Primer, KV Stability & 8-Candidate Auto-Escalation ==="
+U2_WS="$TMP_DIR/u2_esc_ws"
+mkdir -p "$U2_WS"
+
+# 14.1 --omega-verify injects <1.5 KiB OM-2 primer in system message & keeps kv_hits>=2, kv_misses=0
+U2_KV_LOG="$TMP_DIR/u2_kv.log"
+stop_mock_router
+start_mock_router "$U2_KV_LOG" --keepalive
+u2_kv_out="$(cd "$U2_WS" && printf 'Primer turn 1\nPrimer turn 2\nPrimer turn 3\n/status\n/quit\n' | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --omega-verify --repl)"
+u2_st="$(printf '%s\n' "$u2_kv_out" | grep 'status: model=' | head -n 1)"
+assert_contains "$u2_st" "kv_hits=2" "U2 primer multi-turn kv_hits=2"
+assert_contains "$u2_st" "kv_misses=0" "U2 primer multi-turn kv_misses=0"
+u2_tbytes="$(printf '%s' "$u2_st" | sed -n 's/.*tools_bytes=\([0-9][0-9]*\).*/\1/p')"
+[ -n "$u2_tbytes" ] && [ "$u2_tbytes" -gt 0 ] && [ "$u2_tbytes" -le 12288 ] || fail "U2 tools_bytes out of budget: $u2_tbytes"
+u2_r1="$(sed -n '1p' "$U2_KV_LOG")"
+assert_contains "$u2_r1" "[OM-2 ISA PRIMER]" "U2 --omega-verify injects OM-2 primer in system message"
+assert_contains "$u2_r1" "fn putu v ulong to void" "U2 primer includes putu template"
+assert_contains "$u2_r1" "os_read_file_g" "U2 primer includes os_* harness contract"
+assert_contains "$u2_r1" '"items":{"type":"object","properties":{"id":{"type":"string"},"code":{"type":"string"},"path":{"type":"string"}}' "U2 verify_candidates schema includes explicit items object"
+u2_p1="$(sed -n '1p' "$U2_KV_LOG" | sed 's/{"role":"user".*//')"
+u2_p2="$(sed -n '2p' "$U2_KV_LOG" | sed 's/{"role":"user".*//')"
+u2_p3="$(sed -n '3p' "$U2_KV_LOG" | sed 's/{"role":"user".*//')"
+[ "$u2_p1" = "$u2_p2" ] && [ "$u2_p2" = "$u2_p3" ] || fail "U2 --omega-verify system prefix drifted across turns!"
+# Negative control: without --omega-verify, primer is NOT injected
+U2_NOPR_LOG="$TMP_DIR/u2_noprimer.log"
+stop_mock_router
+start_mock_router "$U2_NOPR_LOG"
+u2_nopr_out="$(cd "$U2_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" -p "Plain turn without verify" </dev/null)"
+if grep -q "OM-2 ISA PRIMER" "$U2_NOPR_LOG"; then
+  fail "negative control: OM-2 primer injected when --omega-verify was NOT active!"
+fi
+pass "upgrade2(primer): --omega-verify injects <1.5 KiB OM-2 primer, preserves kv_hits=2 kv_misses=0, tools_bytes=$u2_tbytes <= 12288"
+
+# 14.2 2-failure auto-escalation positive test (8 parallel repair candidates, fence stripping, strict inspector filtering, atomic repair)
+U2_POS_WS="$TMP_DIR/u2_pos_ws"
+mkdir -p "$U2_POS_WS"
+U2_POS_LOG="$TMP_DIR/u2_pos.log"
+stop_mock_router
+start_mock_router "$U2_POS_LOG" --keepalive
+u2_pos_out="$(cd "$U2_POS_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo --omega-verify -p "U2_ESC_POS" </dev/null)"
+assert_contains "$u2_pos_out" "U2_ESC_POS_DONE" "U2 positive escalation turn completed"
+u2_pos_turn2="$(sed -n '2p' "$U2_POS_LOG")"
+assert_contains "$u2_pos_turn2" '\"auto_compile\":{\"ok\":false' "U2 Turn 1 recorded initial compile failure (streak=1)"
+case "$u2_pos_turn2" in
+  *auto_escalated*) fail "U2 Turn 1 (streak=1) must NOT trigger auto-escalation!" ;;
+esac
+esc_cnt="$(grep -c "OM2_AUTO_REPAIR" "$U2_POS_LOG" || true)"
+[ "$esc_cnt" -eq 8 ] || fail "U2 expected 8 parallel OM2_AUTO_REPAIR requests, got $esc_cnt"
+for temp_d in 2 3 4 5 6 7 8 9; do
+  grep -q "\"temperature\":0.${temp_d}" "$U2_POS_LOG" || fail "U2 missing temperature 0.${temp_d} in repair fan-out"
+done
+grep -q '"stream":false,"max_tokens":2048,"enable_thinking":false' "$U2_POS_LOG" || fail "U2 repair requests missing stream:false/max_tokens:2048/enable_thinking:false"
+u2_pos_final="$(tail -n 1 "$U2_POS_LOG")"
+assert_contains "$u2_pos_final" '\"auto_escalated\":true,\"escalate_tried\":8,\"escalate_passed\":3,\"escalate_winner_idx\":3,\"auto_compile_after_escalate\":{\"ok\":true,\"binary_bytes\":' "U2 positive escalation picked smallest strict-clean winner (idx=3, passed=3/8)"
+assert_contains "$u2_pos_final" '\"auto_gate\":{\"kind\":\"om\",\"ok\":true,\"compile_ok\":true,\"inspector_ok\":true,\"compile_exit\":0,\"inspector_exit\":0}' "U2 repaired file passed post-escalation inspector & auto_gate"
+# Verify repaired esc_pos.om compiles, passes strict inspector, and executes cleanly!
+OMC_BIN="${OMC:-$OM_ROOT/build/.omc-linux}"
+"$INSP_BIN" scan "$U2_POS_WS/esc_pos.om" --strict --json >/dev/null || fail "U2 repaired esc_pos.om failed omega-inspector --strict"
+"$OMC_BIN" < "$U2_POS_WS/esc_pos.om" > "$TMP_DIR/esc_pos.bin" || fail "U2 repaired esc_pos.om failed omc compile"
+chmod +x "$TMP_DIR/esc_pos.bin"
+esc_run_out="$("$TMP_DIR/esc_pos.bin")"
+[ "$esc_run_out" = "ESC_REPAIRED_OK" ] || fail "U2 repaired esc_pos.bin stdout mismatch: $esc_run_out"
+rm -f "$TMP_DIR/esc_pos.bin"
+pass "upgrade2(escalate-pos): 2-fail streak triggered 8-way parallel repair, filtered inspector hazard, atomically wrote compiling & runnable winner"
+
+# 14.3 2-failure auto-escalation negative control (all 8 broken -> file untouched, escalate_passed=0)
+U2_FAIL_WS="$TMP_DIR/u2_fail_ws"
+mkdir -p "$U2_FAIL_WS"
+U2_FAIL_LOG="$TMP_DIR/u2_fail.log"
+stop_mock_router
+start_mock_router "$U2_FAIL_LOG"
+u2_fail_out="$(cd "$U2_FAIL_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo --omega-verify -p "U2_ESC_FAIL" </dev/null)"
+assert_contains "$u2_fail_out" "U2_ESC_FAIL_DONE" "U2 all-fail escalation turn completed"
+esc_fail_cnt="$(grep -c "OM2_AUTO_REPAIR" "$U2_FAIL_LOG" || true)"
+[ "$esc_fail_cnt" -eq 8 ] || fail "U2 negative control expected 8 OM2_AUTO_REPAIR requests, got $esc_fail_cnt"
+u2_fail_final="$(tail -n 1 "$U2_FAIL_LOG")"
+assert_contains "$u2_fail_final" '\"auto_escalated\":true,\"escalate_tried\":8,\"escalate_passed\":0' "U2 all-fail reported auto_escalated:true, escalate_passed:0"
+case "$u2_fail_final" in
+  *auto_compile_after_escalate*) fail "U2 all-fail must NOT emit auto_compile_after_escalate!" ;;
+esac
+u2_fail_disk="$(cat "$U2_FAIL_WS/esc_fail.om")"
+assert_contains "$u2_fail_disk" "bad_fail_2" "U2 all-fail left original esc_fail.om untouched on disk"
+pass "upgrade2(escalate-neg): 8/8 broken candidates report escalate_passed=0 and leave target file untouched"
+
+# 14.4 --no-escalate suppresses escalation even on 2 consecutive failures
+U2_NOESC_WS="$TMP_DIR/u2_noesc_ws"
+mkdir -p "$U2_NOESC_WS"
+U2_NOESC_LOG="$TMP_DIR/u2_noesc.log"
+stop_mock_router
+start_mock_router "$U2_NOESC_LOG"
+u2_noesc_out="$(cd "$U2_NOESC_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo --omega-verify --no-escalate -p "U2_ESC_POS" </dev/null)"
+assert_contains "$u2_noesc_out" "U2_ESC_POS_DONE" "U2 --no-escalate turn completed"
+if grep -q "OM2_AUTO_REPAIR" "$U2_NOESC_LOG"; then
+  fail "negative control: --no-escalate still sent OM2_AUTO_REPAIR requests!"
+fi
+if grep -q "auto_escalated" "$U2_NOESC_LOG"; then
+  fail "negative control: --no-escalate still emitted auto_escalated!"
+fi
+u2_noesc_disk="$(cat "$U2_NOESC_WS/esc_pos.om")"
+assert_contains "$u2_noesc_disk" "bad_v2" "U2 --no-escalate left esc_pos.om unrepaired"
+pass "upgrade2(no-escalate): --no-escalate suppresses parallel repair on 2-failure streak"
+
+# 14.5 --escalate-k 4 limits parallel repair fan-out cleanly to 4 candidates
+U2_K4_WS="$TMP_DIR/u2_k4_ws"
+mkdir -p "$U2_K4_WS"
+U2_K4_LOG="$TMP_DIR/u2_k4.log"
+stop_mock_router
+start_mock_router "$U2_K4_LOG"
+u2_k4_out="$(cd "$U2_K4_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo --omega-verify --escalate-k 4 -p "U2_ESC_POS" </dev/null)"
+assert_contains "$u2_k4_out" "U2_ESC_POS_DONE" "U2 --escalate-k 4 turn completed"
+esc_k4_cnt="$(grep -c "OM2_AUTO_REPAIR" "$U2_K4_LOG" || true)"
+[ "$esc_k4_cnt" -eq 4 ] || fail "U2 --escalate-k 4 expected 4 repair requests, got $esc_k4_cnt"
+u2_k4_final="$(tail -n 1 "$U2_K4_LOG")"
+assert_contains "$u2_k4_final" '\"auto_escalated\":true,\"escalate_tried\":4,\"escalate_passed\":2,\"escalate_winner_idx\":3' "U2 --escalate-k 4 reported escalate_tried=4, passed=2, winner=3"
+pass "upgrade2(escalate-k): --escalate-k 4 fans out to 4 parallel candidates and repairs atomically"
 
 stop_mock_router
 echo "ALL_TESTS_PASS ($PASS_CNT checks)"

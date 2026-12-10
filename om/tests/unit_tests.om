@@ -99,6 +99,23 @@ text ut_msg_pass15 "PASS cmd_buf_overflow_alarm\n"
 text ut_msg_pass16 "PASS gk_path_detection\n"
 text ut_msg_pass17 "PASS gk_lean_comment_aware_scan\n"
 text ut_msg_pass18 "PASS gk_receipt_4domain_linter\n"
+text ut_msg_pass19 "PASS u2_om2_primer_and_vcand_schema\n"
+text ut_msg_pass20 "PASS u2_extract_code_fence\n"
+text ut_t19_putu "putu"
+text ut_t19_om2 "om2"
+text ut_t19_bound "bound"
+text ut_t19_struct "struct"
+text ut_t19_osrf "os_read_file_g"
+text ut_t19_items "\"items\""
+text ut_t19_expout "\"expected_stdout\""
+text ut_t19_expex "\"expected_exit\""
+text ut_t19_mut "\"mutant_code\""
+text ut_t19_tcmd "\"test_cmd\""
+text ut_t20_exp "om2\nfn main to int\nret 0\nend\n"
+text ut_t20_f1 "```om\nom2\nfn main to int\nret 0\nend\n```"
+text ut_t20_f2 "```\nom2\nfn main to int\nret 0\nend\n```\n"
+text ut_t20_f3 "Fixed source:\n```omega\nom2\nfn main to int\nret 0\nend\n```\nDone."
+text ut_t20_raw "om2\nfn main to int\nret 0\nend\n"
 text ut_t16_r1 "RECEIPT.md"
 text ut_t16_r2 "RECEIPT_bad.md"
 text ut_t16_r3 "evidence/gpu_Receipt.JSON"
@@ -161,7 +178,7 @@ text ut_t10_exp_fast "FAST_SYNC_OK\n"
 text ut_msg_fail4a "FAIL chunked_decode\n"
 text ut_msg_fail4b "FAIL sse_lines_hdrs\n"
 text ut_msg_fail4c "FAIL tag_sm\n"
-text ut_msg_all_ok "UNIT_TESTS_PASS (18/18)\n"
+text ut_msg_all_ok "UNIT_TESTS_PASS (20/20)\n"
 text ut_msg_fail "UNIT_TESTS_FAIL\n"
 
 fn ut_eq a view uchar * alen ulong b view uchar * blen ulong to bool
@@ -1793,6 +1810,90 @@ fn ut_test_gk_receipt_4domains to bool
   ret gk_find_has_slice t_gk_c_stark_weak len t_gk_c_stark_weak
 end
 
+fn ut_slice_contains hay view uchar * hlen ulong pat view uchar * to bool
+  pn = len pat
+  if eq pn ulong 0
+    ret true
+  end
+  if gt pn hlen
+    ret false
+  end
+  lim = add sub hlen pn ulong 1
+  for i ulong lim bound 4096
+    ok = true
+    for j ulong pn bound 128
+      if ne get hay add i j get pat j
+        ok = false
+        break
+      end
+    end
+    if ok
+      ret true
+    end
+  end
+  ret false
+end
+
+fn ut_test_om2_primer to bool
+  pl = len t_sys_om2_primer
+  if le pl ulong 400
+    ret false
+  end
+  if ge pl ulong 1500
+    ret false
+  end
+  if not ut_slice_contains t_sys_om2_primer pl ut_t19_putu
+    ret false
+  end
+  if not ut_slice_contains t_sys_om2_primer pl ut_t19_om2
+    ret false
+  end
+  if not ut_slice_contains t_sys_om2_primer pl ut_t19_bound
+    ret false
+  end
+  if not ut_slice_contains t_sys_om2_primer pl ut_t19_struct
+    ret false
+  end
+  if not ut_slice_contains t_sys_om2_primer pl ut_t19_osrf
+    ret false
+  end
+  vl = len t_tool_s_vcand
+  if ge vl ulong 1024
+    ret false
+  end
+  if not ut_slice_contains t_tool_s_vcand vl ut_t19_items
+    ret false
+  end
+  if not ut_slice_contains t_tool_s_vcand vl ut_t19_expout
+    ret false
+  end
+  if not ut_slice_contains t_tool_s_vcand vl ut_t19_expex
+    ret false
+  end
+  if not ut_slice_contains t_tool_s_vcand vl ut_t19_mut
+    ret false
+  end
+  ret ut_slice_contains t_tool_s_vcand vl ut_t19_tcmd
+end
+
+fn ut_test_code_fence to bool
+  dst = new uchar 256 0
+  n1 = om_extract_code_fence ut_t20_f1 len ut_t20_f1 dst
+  if not ut_eq dst n1 ut_t20_exp len ut_t20_exp
+    ret false
+  end
+  n2 = om_extract_code_fence ut_t20_f2 len ut_t20_f2 dst
+  if not ut_eq dst n2 ut_t20_exp len ut_t20_exp
+    ret false
+  end
+  n3 = om_extract_code_fence ut_t20_f3 len ut_t20_f3 dst
+  if not ut_eq dst n3 ut_t20_exp len ut_t20_exp
+    ret false
+  end
+  n4 = om_extract_code_fence ut_t20_raw len ut_t20_raw dst
+  ret ut_eq dst n4 ut_t20_exp len ut_t20_exp
+end
+
 fn main to int
   el_ms = new ulong 1 0
   if not ut_test_json_escape_unescape
@@ -1887,6 +1988,16 @@ fn main to int
     ret 18
   end
   w = write 1 ut_msg_pass18 0 len ut_msg_pass18
+  if not ut_test_om2_primer
+    w = write 2 ut_msg_fail 0 len ut_msg_fail
+    ret 19
+  end
+  w = write 1 ut_msg_pass19 0 len ut_msg_pass19
+  if not ut_test_code_fence
+    w = write 2 ut_msg_fail 0 len ut_msg_fail
+    ret 20
+  end
+  w = write 1 ut_msg_pass20 0 len ut_msg_pass20
   w = write 1 ut_msg_all_ok 0 len ut_msg_all_ok
   ret 0
 end

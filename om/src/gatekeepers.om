@@ -1558,3 +1558,83 @@ fn gk_lint_receipt_buf buf view uchar * blen ulong to ulong
   put g_file_len ulong 0 n
   ret gk_lint_receipt_g n
 end
+
+note === 4. Pure-OM Markdown Code Fence Extractor (for parallel repair candidates) ===
+
+fn om_find_triple_tick src view uchar * start ulong n ulong to long
+  if lt n ulong 3
+    ret long -1
+  end
+  lim = sub n ulong 2
+  if ge start lim
+    ret long -1
+  end
+  cnt = sub lim start
+  for off ulong cnt bound 65536
+    i = add start off
+    if eq get src i uchar 96
+      if eq get src add i ulong 1 uchar 96
+        if eq get src add i ulong 2 uchar 96
+          ret long i
+        end
+      end
+    end
+  end
+  ret long -1
+end
+
+fn om_find_nl_from src view uchar * start ulong n ulong to long
+  if ge start n
+    ret long -1
+  end
+  rem_h = sub n start
+  for k ulong rem_h bound 256
+    p = add start k
+    if eq get src p uchar 10
+      ret long p
+    end
+  end
+  ret long -1
+end
+
+fn om_find_fence_span src view uchar * n ulong s_out edit ulong 1 e_out edit ulong 1 to void
+  put s_out ulong 0 ulong 0
+  put e_out ulong 0 n
+  open_p = om_find_triple_tick src ulong 0 n
+  if lt open_p long 0
+    ret
+  end
+  nl_p = om_find_nl_from src add bitcast ulong open_p ulong 3 n
+  if lt nl_p long 0
+    ret
+  end
+  start_p = add bitcast ulong nl_p ulong 1
+  put s_out ulong 0 start_p
+  close_p = om_find_triple_tick src start_p n
+  if ge close_p long 0
+    put e_out ulong 0 bitcast ulong close_p
+  end
+end
+
+fn om_extract_code_fence src view uchar * slen ulong dst edit uchar * to ulong
+  s_out = new ulong 1 0
+  e_out = new ulong 1 0
+  n = slen
+  if gt n len src
+    n = len src
+  end
+  om_find_fence_span src n s_out e_out
+  start_p = get s_out ulong 0
+  end_p = get e_out ulong 0
+  out_n = ulong 0
+  if gt end_p start_p
+    out_n = sub end_p start_p
+  end
+  if gt out_n len dst
+    out_n = len dst
+  end
+  for j ulong out_n bound 65536
+    put dst j get src add start_p j
+  end
+  ret out_n
+end
