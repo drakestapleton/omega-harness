@@ -480,6 +480,10 @@ fn cli_init_defaults z ulong to void
     end
   end
   put g_cfg_max_turns ulong 0 ulong 16
+  put g_cfg_compact_thresh ulong 0 CLI_COMPACT_THRESH
+  put g_cfg_no_keepalive ulong 0 ulong 0
+  put g_cfg_session_len ulong 0 ulong 0
+  put g_cfg_resume_len ulong 0 ulong 0
   put g_cfg_think ulong 0 ulong 0
   put g_cfg_math ulong 0 ulong 0
   put g_cfg_tools_scope ulong 0 TOOLS_SCOPE_ALL
@@ -487,6 +491,17 @@ fn cli_init_defaults z ulong to void
   put g_cfg_sandbox ulong 0 ulong 0
   put g_cfg_no_tunnel ulong 0 ulong 0
   put g_cfg_publish_live ulong 0 ulong 0
+  put g_cfg_omega_verify ulong 0 ulong 0
+  put g_cfg_omega_only ulong 0 ulong 0
+  put g_cfg_no_escalate ulong 0 ulong 0
+  put g_cfg_escalate_k ulong 0 ESC_MAX
+  put g_omc_fail_len ulong 0 ulong 0
+  put g_omc_fail_streak ulong 0 ulong 0
+  put g_cfg_subagent ulong 0 ulong 0
+  put g_cfg_read_only ulong 0 ulong 0
+  put g_cfg_subagent_depth ulong 0 ulong 0
+  put g_cfg_role_len ulong 0 ulong 0
+  put g_cfg_cwd_len ulong 0 ulong 0
   col = ulong 0
   if os_isatty long 1
     enc = os_getenv t_env_nocolor
@@ -705,13 +720,158 @@ fn c_parse_value_flag_b idx ulong argc ulong stepOut edit ulong 1 to long
   ret long 0
 end
 
+fn c_set_session_arg n ulong is_resume bool to bool
+  buf = new uchar 128 0
+  if or eq n ulong 0 gt n ulong 64
+    t_eprint t_er_bad_sess_nm
+    ret false
+  end
+  for i ulong n bound 64
+    put buf i get g_arg_buf i
+  end
+  if not ctx_valid_name buf n
+    t_eprint t_er_bad_sess_nm
+    ret false
+  end
+  if is_resume
+    for j ulong n bound 64
+      put g_cfg_resume_name j get buf j
+    end
+    put g_cfg_resume_name n uchar 0
+    put g_cfg_resume_len ulong 0 n
+    ret true
+  end
+  for k ulong n bound 64
+    put g_cfg_session_name k get buf k
+  end
+  put g_cfg_session_name n uchar 0
+  put g_cfg_session_len ulong 0 n
+  ret true
+end
+
+fn c_parse_value_flag_c idx ulong argc ulong stepOut edit ulong 1 to long
+  ok = new ulong 1 0
+  if c_arg_eq idx t_fl_cbytes
+    nl = c_arg_read_next idx argc
+    if lt nl long 0
+      ret nl
+    end
+    v = c_parse_ulong_arg bitcast ulong nl ok
+    if eq get ok ulong 0 ulong 0
+      ret long -1
+    end
+    if lt v ulong 512
+      ret long -1
+    end
+    put g_cfg_compact_thresh ulong 0 v
+    put stepOut ulong 0 ulong 2
+    ret long 1
+  end
+  if c_arg_eq idx t_fl_resume
+    nl = c_arg_read_next idx argc
+    if lt nl long 0
+      ret nl
+    end
+    if not c_set_session_arg bitcast ulong nl true
+      ret long -3
+    end
+    put stepOut ulong 0 ulong 2
+    ret long 1
+  end
+  if c_arg_eq idx t_fl_session
+    nl = c_arg_read_next idx argc
+    if lt nl long 0
+      ret nl
+    end
+    if not c_set_session_arg bitcast ulong nl false
+      ret long -3
+    end
+    put stepOut ulong 0 ulong 2
+    ret long 1
+  end
+  ret long 0
+end
+
+fn c_parse_value_flag_d idx ulong argc ulong stepOut edit ulong 1 to long
+  ok = new ulong 1 0
+  if c_arg_eq idx t_fl_role
+    nl = c_arg_read_next idx argc
+    if lt nl long 0
+      ret nl
+    end
+    unl = bitcast ulong nl
+    if ge unl ulong 255
+      unl = ulong 255
+    end
+    for i ulong unl bound 256
+      put g_cfg_role i get g_arg_buf i
+    end
+    put g_cfg_role unl uchar 0
+    put g_cfg_role_len ulong 0 unl
+    put stepOut ulong 0 ulong 2
+    ret long 1
+  end
+  if c_arg_eq idx t_fl_sdepth
+    nl2 = c_arg_read_next idx argc
+    if lt nl2 long 0
+      ret nl2
+    end
+    v = c_parse_ulong_arg bitcast ulong nl2 ok
+    if or ne get ok ulong 0 ulong 1 gt v ulong 16
+      ret long -1
+    end
+    put g_cfg_subagent_depth ulong 0 v
+    put stepOut ulong 0 ulong 2
+    ret long 1
+  end
+  if c_arg_eq idx t_fl_cwd
+    nl3 = c_arg_read_next idx argc
+    if lt nl3 long 0
+      ret nl3
+    end
+    unl3 = bitcast ulong nl3
+    if or eq unl3 ulong 0 ge unl3 OS_PATH_CAP
+      ret long -1
+    end
+    for j ulong unl3 bound 4096
+      put g_cfg_cwd j get g_arg_buf j
+    end
+    put g_cfg_cwd unl3 uchar 0
+    put g_cfg_cwd_len ulong 0 unl3
+    put stepOut ulong 0 ulong 2
+    ret long 1
+  end
+  if c_arg_eq idx t_fl_esck
+    nl4 = c_arg_read_next idx argc
+    if lt nl4 long 0
+      ret nl4
+    end
+    vk = c_parse_ulong_arg bitcast ulong nl4 ok
+    if or ne get ok ulong 0 ulong 1 or eq vk ulong 0 gt vk ESC_MAX
+      ret long -1
+    end
+    put g_cfg_escalate_k ulong 0 vk
+    put stepOut ulong 0 ulong 2
+    ret long 1
+  end
+  ret long 0
+end
+
 fn c_parse_value_flag idx ulong argc ulong stepOut edit ulong 1 to long
   put stepOut ulong 0 ulong 1
   ra = c_parse_value_flag_a idx argc stepOut
   if ne ra long 0
     ret ra
   end
-  ret c_parse_value_flag_b idx argc stepOut
+  rb = c_parse_value_flag_b idx argc stepOut
+  if ne rb long 0
+    ret rb
+  end
+  rc = c_parse_value_flag_c idx argc stepOut
+  if ne rc long 0
+    ret rc
+  end
+  ret c_parse_value_flag_d idx argc stepOut
 end
 
 fn c_parse_bool_flag_a idx ulong to long
@@ -755,6 +915,11 @@ fn c_parse_bool_flag_b idx ulong to long
     put g_cfg_no_tunnel ulong 0 ulong 1
     ret long 1
   end
+  if c_arg_eq idx t_fl_noka
+    put g_cfg_no_keepalive ulong 0 ulong 1
+    http_set_keepalive false
+    ret long 1
+  end
   if c_arg_eq idx t_fl_repl
     put g_cfg_force_repl ulong 0 ulong 1
     ret long 1
@@ -781,6 +946,28 @@ fn c_parse_bool_flag_b idx ulong to long
   end
   if c_match_flag_two idx t_fl_h t_fl_help
     put g_cfg_action ulong 0 ulong 6
+    ret long 1
+  end
+  if c_arg_eq idx t_fl_omver
+    put g_cfg_omega_verify ulong 0 ulong 1
+    ret long 1
+  end
+  if c_arg_eq idx t_fl_omonly
+    put g_cfg_omega_only ulong 0 ulong 1
+    put g_cfg_omega_verify ulong 0 ulong 1
+    ret long 1
+  end
+  if c_arg_eq idx t_fl_noesc
+    put g_cfg_no_escalate ulong 0 ulong 1
+    ret long 1
+  end
+  if c_arg_eq idx t_fl_sub
+    put g_cfg_subagent ulong 0 ulong 1
+    put g_cfg_color ulong 0 ulong 0
+    ret long 1
+  end
+  if c_arg_eq idx t_fl_ro
+    put g_cfg_read_only ulong 0 ulong 1
     ret long 1
   end
   ret long 0
@@ -891,6 +1078,9 @@ fn cli_parse_args to bool
         continue
       end
       rv = c_parse_value_flag i argc step_out
+      if eq rv long -3
+        ret false
+      end
       if eq rv long -2
         t_eprint t_msg_arg_ovf
         ret false
@@ -1046,16 +1236,18 @@ fn cli_ensure_tunnel to bool
       ret true
     end
   end
-  kr = os_kill_pid pid DARWIN_SIGTERM
+  kr = os_kill_pid pid OS_SIGTERM
   os_set_tunnel_pid long -1
   t_eprint t_err_conn
   ret false
 end
 
 fn cli_cleanup z ulong to void
+  http_ka_close
+  os_tasks_cleanup_all
   tpid = os_get_tunnel_pid
   if gt tpid long 0
-    kr = os_kill_pid tpid DARWIN_SIGTERM
+    kr = os_kill_pid tpid OS_SIGTERM
     os_set_tunnel_pid long -1
   end
 end
@@ -1213,8 +1405,22 @@ fn c_tools_append_code comma bool to bool
   c = c_tools_put_item t_tool_s_glob c
   c = c_tools_put_item t_tool_s_grep c
   c = c_tools_put_item t_tool_s_sh c
+  c = c_tools_put_item t_tool_s_gstat c
+  c = c_tools_put_item t_tool_s_gdiff c
+  c = c_tools_put_item t_tool_s_glog c
+  c = c_tools_put_item t_tool_s_tlst c
+  c = c_tools_put_item t_tool_s_tst c
+  c = c_tools_put_item t_tool_s_tin c
+  c = c_tools_put_item t_tool_s_tkill c
   c = c_tools_put_item t_tool_s_omcc c
   c = c_tools_put_item t_tool_s_omcr c
+  c = c_tools_put_item t_tool_s_steps c
+  c = c_tools_put_item t_tool_s_lskl c
+  c = c_tools_put_item t_tool_s_gskl c
+  c = c_tools_put_item t_tool_s_sub c
+  c = c_tools_put_item t_tool_s_psub c
+  c = c_tools_put_item t_tool_s_vcand c
+  c = c_tools_put_item t_tool_s_rlint c
   ret c
 end
 
@@ -1224,6 +1430,7 @@ fn c_tools_append_math comma bool to bool
   c = c_tools_put_item t_tool_s_insp c
   c = c_tools_put_item t_tool_s_bis c
   c = c_tools_put_item t_tool_s_vcap c
+  c = c_tools_put_item t_tool_s_vomrc c
   c = c_tools_put_item t_tool_s_lean c
   c = c_tools_put_item t_tool_s_col c
   c = c_tools_put_item t_tool_s_pgate c
@@ -1262,6 +1469,7 @@ fn cli_hist_clear z ulong to void
 end
 
 fn cli_hist_push_text role uchar s view uchar * slen ulong to void
+  ctx_ensure_hist_room ulong 1 ulong 0 slen
   cnt = get g_hist_cnt ulong 0
   if ge cnt CLI_HIST_CAP
     ret
@@ -1332,8 +1540,9 @@ fn c_copy_turn_tc_to_slot dst_slot ulong src_idx ulong to void
 end
 
 fn cli_hist_push_asst_tc z ulong to void
-  cnt = get g_hist_cnt ulong 0
   tcnt = get g_turn_tc_cnt ulong 0
+  ctx_ensure_hist_room ulong 1 tcnt ulong 0
+  cnt = get g_hist_cnt ulong 0
   head = get g_tc_cnt ulong 0
   if ge cnt CLI_HIST_CAP
     ret
@@ -1341,7 +1550,7 @@ fn cli_hist_push_asst_tc z ulong to void
   if gt add head tcnt CLI_TC_SLOT_CAP
     ret
   end
-  for i ulong tcnt bound 8
+  for i ulong tcnt bound 16
     c_copy_turn_tc_to_slot add head i i
   end
   put g_hist_role cnt MSG_ROLE_ASST_TC
@@ -1354,10 +1563,11 @@ fn cli_hist_push_asst_tc z ulong to void
 end
 
 fn cli_hist_push_tool src_idx ulong to void
+  rlen = get g_tool_res_len ulong 0
+  ctx_ensure_hist_room ulong 1 ulong 1 rlen
   cnt = get g_hist_cnt ulong 0
   head = get g_tc_cnt ulong 0
   off = get g_hist_data_len ulong 0
-  rlen = get g_tool_res_len ulong 0
   if or ge cnt CLI_HIST_CAP ge head CLI_TC_SLOT_CAP
     ret
   end
@@ -1426,7 +1636,7 @@ fn c_ser_msg_asst_tc idx ulong need_comma bool to void
   json_out_text t_j_asst_tc_open
   head = get g_hist_tc_head idx
   tcnt = get g_hist_tc_cnt idx
-  for k ulong tcnt bound 8
+  for k ulong tcnt bound 16
     c_ser_tc_slot add head k gt k ulong 0
   end
   json_out_text t_j_asst_tc_close
@@ -1486,6 +1696,37 @@ fn c_ser_msg_idx idx ulong need_comma bool to void
   json_out_byte uchar 125
 end
 
+fn c_ser_sys_msg base_txt view uchar * has_role bool has_primer bool to void
+  json_out_text t_req_msg_role
+  json_out_quoted_text t_role_sys
+  json_out_text t_req_msg_cont
+  json_out_byte uchar 34
+  if has_role
+    for a ulong len t_ui_role_pre bound 32
+      json_out_escape_byte get t_ui_role_pre a
+    end
+    rl = get g_cfg_role_len ulong 0
+    for b ulong rl bound 256
+      json_out_escape_byte get g_cfg_role b
+    end
+    for c ulong len t_ui_role_sep bound 16
+      json_out_escape_byte get t_ui_role_sep c
+    end
+  end
+  for d ulong len base_txt bound 2048
+    json_out_escape_byte get base_txt d
+  end
+  if has_primer
+    json_out_escape_byte uchar 10
+    json_out_escape_byte uchar 10
+    for e ulong len t_sys_om2_primer bound 2048
+      json_out_escape_byte get t_sys_om2_primer e
+    end
+  end
+  json_out_byte uchar 34
+  json_out_byte uchar 125
+end
+
 fn cli_serialize_request to long
   m_cp = new uchar 256 0
   t_cp = new uchar 16384 0
@@ -1497,17 +1738,19 @@ fn cli_serialize_request to long
   http_req_begin_json part m_cp 0 mn true get g_cfg_max_tokens ulong 0 think_b
   tlen = cli_build_tools_json
   need_c = false
+  has_role = gt get g_cfg_role_len ulong 0 ulong 0
+  has_primer = ne get g_cfg_omega_verify ulong 0 ulong 0
   if ne get g_cfg_math ulong 0 ulong 0
-    http_req_add_msg_text t_role_sys t_sys_math false
+    c_ser_sys_msg t_sys_math has_role has_primer
     need_c = true
   else
-    if gt tlen ulong 0
-      http_req_add_msg_text t_role_sys t_sys_code false
+    if or gt tlen ulong 0 or has_role has_primer
+      c_ser_sys_msg t_sys_code has_role has_primer
       need_c = true
     end
   end
   hcnt = get g_hist_cnt ulong 0
-  for idx ulong hcnt bound 64
+  for idx ulong hcnt bound 128
     c_ser_msg_idx idx need_c
     need_c = true
   end
@@ -1849,8 +2092,9 @@ fn c_feed_tag_from_sse_content cn ulong to void
 end
 
 fn c_emit_stream_outputs th_hdr edit ulong 1 chunks_out edit ulong 1 to void
+  quiet = ne get g_cfg_subagent ulong 0 ulong 0
   rn = get g_sse_delta_reason_len ulong 0
-  if gt rn ulong 0
+  if and gt rn ulong 0 not quiet
     c_print_think_hdr th_hdr
     c_write_sse_reason_fd int 1 rn
   end
@@ -1858,14 +2102,16 @@ fn c_emit_stream_outputs th_hdr edit ulong 1 chunks_out edit ulong 1 to void
   if gt cn ulong 0
     c_feed_tag_from_sse_content cn
     tn = get g_tag_out_think_len ulong 0
-    if gt tn ulong 0
+    if and gt tn ulong 0 not quiet
       c_print_think_hdr th_hdr
       c_write_tag_think_fd int 1 tn
     end
     an = get g_tag_out_ans_len ulong 0
     if gt an ulong 0
-      c_close_think_hdr th_hdr
-      c_write_tag_ans_fd int 1 an
+      if not quiet
+        c_close_think_hdr th_hdr
+        c_write_tag_ans_fd int 1 an
+      end
       c_turn_append_ans_tag ulong 0
       put chunks_out ulong 0 add get chunks_out ulong 0 ulong 1
     end
@@ -1898,6 +2144,9 @@ fn c_print_tel_tps n_tok ulong st ulong ttft_ns ulong t_end_ns ulong to void
 end
 
 fn c_print_telemetry chunks ulong t_end_ns ulong to void
+  if ne get g_cfg_subagent ulong 0 ulong 0
+    ret
+  end
   c_print_ansi t_ansi_dim
   t_print t_ui_nl_br
   c_write_cfg_model_fd int 1
@@ -1940,7 +2189,7 @@ fn c_turn_collect_all_tcs is_nonstream bool to void
   if gt ucnt CLI_TURN_TC_MAX
     ucnt = CLI_TURN_TC_MAX
   end
-  for ti ulong ucnt bound 8
+  for ti ulong ucnt bound 16
     ar = json_parse_resp_tc_at ti
     if eq ar long 0
       if is_nonstream
@@ -1992,7 +2241,7 @@ fn c_stream_single_response fd long to void
     c_turn_append_inline_tc get g_tag_out_tc_len ulong 0
   end
   c_close_think_hdr th_hdr
-  os_close fd
+  http_finish_response fd
   c_print_telemetry get chunks ulong 0 os_monons
   c_turn_try_parse_inline_tc ulong 0
 end
@@ -2035,7 +2284,22 @@ fn c_tc_is_readonly name view uchar * nlen ulong args view uchar * alen ulong to
   if or t_eq_slice name nlen t_tn_glob len t_tn_glob t_eq_slice name nlen t_tn_grep len t_tn_grep
     ret true
   end
+  if or t_eq_slice name nlen t_tn_gstat len t_tn_gstat t_eq_slice name nlen t_tn_gdiff len t_tn_gdiff
+    ret true
+  end
+  if or t_eq_slice name nlen t_tn_glog len t_tn_glog t_eq_slice name nlen t_tn_tlst len t_tn_tlst
+    ret true
+  end
+  if t_eq_slice name nlen t_tn_tst len t_tn_tst
+    ret true
+  end
+  if or t_eq_slice name nlen t_tn_steps len t_tn_steps or t_eq_slice name nlen t_tn_lskl len t_tn_lskl t_eq_slice name nlen t_tn_gskl len t_tn_gskl
+    ret true
+  end
   if or t_eq_slice name nlen t_tn_scan len t_tn_scan t_eq_slice name nlen t_tn_vcap len t_tn_vcap
+    ret true
+  end
+  if or t_eq_slice name nlen t_tn_rlint len t_tn_rlint t_eq_slice name nlen t_tn_vomrc len t_tn_vomrc
     ret true
   end
   if or t_eq_slice name nlen t_tn_lean len t_tn_lean t_eq_slice name nlen t_tn_pgate len t_tn_pgate
@@ -2055,10 +2319,51 @@ fn c_tc_is_readonly name view uchar * nlen ulong args view uchar * alen ulong to
   if t_eq_slice name nlen t_tn_col len t_tn_col
     ret c_tc_col_args_is_readonly args alen
   end
+  if t_eq_slice name nlen t_tn_sub len t_tn_sub
+    ret sub_single_args_is_ro args alen
+  end
+  if t_eq_slice name nlen t_tn_psub len t_tn_psub
+    ret sub_parallel_args_is_ro args alen
+  end
   ret false
 end
 
-fn c_tc_is_edit name view uchar * nlen ulong to bool
+fn c_tc_key_targets_dotgit args view uchar * alen ulong key view uchar * to bool
+  pbuf = new uchar 4096 0
+  json_scan_set_slice args alen
+  lim = get g_json_scan_len ulong 0
+  kp = json_find_key ulong 0 lim key
+  if lt kp long 0
+    ret false
+  end
+  pl = json_extract_str bitcast ulong kp lim
+  if le pl long 0
+    ret false
+  end
+  upl = bitcast ulong pl
+  if ge upl ulong 4096
+    ret true
+  end
+  for i ulong upl bound 4096
+    put pbuf i get g_json_val i
+  end
+  ret t_path_targets_dotgit pbuf upl
+end
+
+fn c_tc_args_targets_dotgit name view uchar * nlen ulong args view uchar * alen ulong to bool
+  if or t_eq_slice name nlen t_tn_write len t_tn_write t_eq_slice name nlen t_tn_edit len t_tn_edit
+    ret c_tc_key_targets_dotgit args alen t_ak_path
+  end
+  if or t_eq_slice name nlen t_tn_insp len t_tn_insp t_eq_slice name nlen t_tn_bis len t_tn_bis
+    ret c_tc_key_targets_dotgit args alen t_ak_capout
+  end
+  ret false
+end
+
+fn c_tc_is_edit name view uchar * nlen ulong args view uchar * alen ulong to bool
+  if c_tc_args_targets_dotgit name nlen args alen
+    ret false
+  end
   if t_eq_slice name nlen t_tn_write len t_tn_write
     ret true
   end
@@ -2068,20 +2373,66 @@ fn c_tc_is_edit name view uchar * nlen ulong to bool
   if t_eq_slice name nlen t_tn_insp len t_tn_insp
     ret true
   end
-  ret t_eq_slice name nlen t_tn_bis len t_tn_bis
+  if t_eq_slice name nlen t_tn_bis len t_tn_bis
+    ret true
+  end
+  if t_eq_slice name nlen t_tn_sub len t_tn_sub
+    ret true
+  end
+  ret t_eq_slice name nlen t_tn_psub len t_tn_psub
+end
+
+fn c_eprint_args_preview args view uchar * alen ulong to void
+  pbuf = new uchar 168 0
+  lim = alen
+  trunc = false
+  if gt lim ulong 160
+    lim = ulong 160
+    trunc = true
+  end
+  for i ulong lim bound 160
+    c = get args i
+    is_ctrl = or lt c uchar 32 eq c uchar 127
+    if and ge c uchar 128 le c uchar 159
+      is_ctrl = true
+    end
+    if is_ctrl
+      put pbuf i uchar 32
+    else
+      put pbuf i c
+    end
+  end
+  out_n = lim
+  if trunc
+    put pbuf out_n uchar 46
+    put pbuf add out_n ulong 1 uchar 46
+    put pbuf add out_n ulong 2 uchar 46
+    out_n = add out_n ulong 3
+  end
+  t_write_fd int 2 pbuf out_n
 end
 
 fn c_tc_approve name view uchar * nlen ulong args view uchar * alen ulong to bool
   ans = new uchar 16 0
-  if c_tc_is_readonly name nlen args alen
+  is_ro = c_tc_is_readonly name nlen args alen
+  if ne get g_cfg_read_only ulong 0 ulong 0
+    if not is_ro
+      okv_ro = t_res_set_err t_ui_ro_refused
+      ret false
+    end
+    ret true
+  end
+  if is_ro
     ret true
   end
   ap = get g_cfg_approval ulong 0
   if eq ap APPROVE_YOLO
     ret true
   end
-  if and eq ap APPROVE_AUTO_EDIT c_tc_is_edit name nlen
-    ret true
+  if eq ap APPROVE_AUTO_EDIT
+    if c_tc_is_edit name nlen args alen
+      ret true
+    end
   end
   if not os_isatty long 0
     okv = t_res_set_err t_ui_refused
@@ -2089,7 +2440,9 @@ fn c_tc_approve name view uchar * nlen ulong args view uchar * alen ulong to boo
   end
   t_eprint t_ui_approve1
   t_write_fd int 2 name nlen
-  t_eprint t_ui_approve2
+  t_eprint t_ui_approve_lp
+  c_eprint_args_preview args alen
+  t_eprint t_ui_approve_rp
   r = read 0 ans ulong 0 ulong 15
   if le r long 0
     okv2 = t_res_set_err t_ui_declined
@@ -2154,32 +2507,26 @@ fn c_check_dup_tc_streak idx ulong to bool
   ret false
 end
 
-fn c_exec_one_tool idx ulong to void
+fn c_exec_one_tool_res idx ulong to void
   nm = new uchar 128 0
   ag = new uchar 16384 0
-  id_base = mul idx CLI_TC_ID_STRIDE
-  if eq get g_turn_tc_id_len idx ulong 0
-    for z ulong len t_tc_fallback_id bound 32
-      put g_turn_tc_id add id_base z get t_tc_fallback_id z
-    end
-    put g_turn_tc_id_len idx len t_tc_fallback_id
-  end
   nl = get g_turn_tc_name_len idx
   nb = mul idx CLI_TC_NAME_STRIDE
+  if gt nl CLI_TC_NAME_STRIDE
+    nl = CLI_TC_NAME_STRIDE
+  end
   for a ulong nl bound 128
     put nm a get g_turn_tc_name add nb a
   end
   nl = tools_normalize_name nm nl
   al = get g_turn_tc_args_len idx
   ab = mul idx CLI_TC_ARGS_STRIDE
+  if gt al CLI_TC_ARGS_STRIDE
+    al = CLI_TC_ARGS_STRIDE
+  end
   for b ulong al bound 16384
     put ag b get g_turn_tc_args add ab b
   end
-  c_print_ansi t_ansi_yel
-  t_print t_ui_tool_hdr
-  t_write_fd int 1 nm nl
-  t_print t_ui_nl
-  c_print_ansi t_ansi_clr
   if c_tc_approve nm nl ag al
     d = tools_dispatch_core nm nl ag al
     if eq d long 0
@@ -2189,6 +2536,27 @@ fn c_exec_one_tool idx ulong to void
       end
     end
   end
+end
+
+fn c_finish_one_tool_ui_hist idx ulong to void
+  nm = new uchar 128 0
+  if ne get g_cfg_subagent ulong 0 ulong 0
+    cli_hist_push_tool idx
+    ret
+  end
+  nl = get g_turn_tc_name_len idx
+  nb = mul idx CLI_TC_NAME_STRIDE
+  if gt nl CLI_TC_NAME_STRIDE
+    nl = CLI_TC_NAME_STRIDE
+  end
+  for a ulong nl bound 128
+    put nm a get g_turn_tc_name add nb a
+  end
+  c_print_ansi t_ansi_yel
+  t_print t_ui_tool_hdr
+  t_write_fd int 1 nm nl
+  t_print t_ui_nl
+  c_print_ansi t_ansi_clr
   prev_n = get g_tool_res_len ulong 0
   if ne get g_tool_ok ulong 0 ulong 0
     if gt prev_n ulong 160
@@ -2211,16 +2579,59 @@ fn c_exec_one_tool idx ulong to void
   cli_hist_push_tool idx
 end
 
+fn c_exec_one_tool idx ulong to void
+  par_prepare_slot idx
+  c_exec_one_tool_res idx
+  c_finish_one_tool_ui_hist idx
+end
+
+fn c_auto_save_session z ulong to void
+  sbuf = new uchar 128 0
+  sn = get g_cfg_session_len ulong 0
+  if eq sn ulong 0
+    ret
+  end
+  if gt sn ulong 64
+    sn = ulong 64
+  end
+  for i ulong sn bound 64
+    put sbuf i get g_cfg_session_name i
+  end
+  ok = ctx_save_session sbuf sn
+end
+
+fn c_subagent_flush_answer z ulong to void
+  if eq get g_cfg_subagent ulong 0 ulong 0
+    ret
+  end
+  an = get g_turn_ans_len ulong 0
+  if gt an ulong 0
+    sent = ulong 0
+    while lt sent an bound 262144
+      rem_b = sub an sent
+      w = write 1 g_turn_ans sent rem_b
+      if le w long 0
+        break
+      end
+      sent = add sent bitcast ulong w
+    end
+    if ne get g_turn_ans sub an ulong 1 uchar 10
+      t_print t_ui_nl
+    end
+  end
+end
+
 fn cli_run_agent_turn prompt view uchar * plen ulong to bool
   cli_hist_push_text MSG_ROLE_USER prompt plen
   put g_dup_tc_streak ulong 0 ulong 0
   max_t = get g_cfg_max_turns ulong 0
   for turn ulong max_t bound 128
-    rc_s = cli_serialize_request
+    rc_s = ctx_maybe_compact
     if lt rc_s long 0
       t_eprint t_err_ceil
       ret false
     end
+    hpfx = ctx_record_prefix_hash
     cli_set_endpoint_path t_p_chat
     fd = http_post_open_parsed ulong 300000
     if lt fd long 0
@@ -2229,7 +2640,7 @@ fn cli_run_agent_turn prompt view uchar * plen ulong to bool
     end
     if ne get g_http_status ulong 0 long 200
       br = http_read_full_body fd
-      os_close fd
+      http_finish_response fd
       t_eprint t_ui_http_err
       c_write_http_resp_fd int 2
       t_eprint t_ui_nl
@@ -2238,20 +2649,28 @@ fn cli_run_agent_turn prompt view uchar * plen ulong to bool
     c_stream_single_response fd
     tcnt = get g_turn_tc_cnt ulong 0
     if eq tcnt ulong 0
+      c_subagent_flush_answer ulong 0
       cli_hist_push_turn_ans ulong 0
+      c_auto_save_session ulong 0
       ret true
     end
     if c_check_dup_tc_streak ulong 0
-      t_print t_ui_loop_guard
+      if eq get g_cfg_subagent ulong 0 ulong 0
+        t_print t_ui_loop_guard
+      end
+      c_subagent_flush_answer ulong 0
       cli_hist_push_turn_ans ulong 0
+      c_auto_save_session ulong 0
       ret true
     end
     cli_hist_push_asst_tc ulong 0
-    for k ulong tcnt bound 8
-      c_exec_one_tool k
-    end
+    par_exec_turn_tools tcnt
   end
-  t_print t_ui_max_turns
+  if eq get g_cfg_subagent ulong 0 ulong 0
+    t_print t_ui_max_turns
+  end
+  c_subagent_flush_answer ulong 0
+  c_auto_save_session ulong 0
   ret true
 end
 
@@ -2734,6 +3153,114 @@ fn c_repl_print_banner z ulong to void
   t_print t_ui_nl
 end
 
+fn c_repl_get_sess_name r_s ulong rlen ulong dst edit uchar 128 to ulong
+  if gt rlen ulong 0
+    n = rlen
+    if gt n ulong 127
+      n = ulong 127
+    end
+    for i ulong n bound 128
+      put dst i get g_repl_line add r_s i
+    end
+    ret n
+  end
+  sn = get g_cfg_session_len ulong 0
+  if gt sn ulong 0
+    if gt sn ulong 64
+      sn = ulong 64
+    end
+    for j ulong sn bound 64
+      put dst j get g_cfg_session_name j
+    end
+    ret sn
+  end
+  dn = len t_sess_def
+  for k ulong dn bound 32
+    put dst k get t_sess_def k
+  end
+  ret dn
+end
+
+fn c_repl_handle_slash_p3 c0s ulong c0e ulong r_s ulong r_e ulong to long
+  sbuf = new uchar 128 0
+  rlen = sub r_e r_s
+  if c_repl_tok_eq c0s c0e t_sl_status
+    ctx_print_status
+    ret long 1
+  end
+  if c_repl_tok_eq c0s c0e t_sl_steps
+    ctx_render_steps int 1
+    ret long 1
+  end
+  if c_repl_tok_eq c0s c0e t_sl_compact
+    before = get g_hist_cnt ulong 0
+    p_ok = ctx_prune_stale_tools
+    c_ok = ctx_compact_history true
+    after = get g_hist_cnt ulong 0
+    t_print t_ui_compacted
+    c_print_ulong before
+    t_print t_ui_arrow
+    c_print_ulong after
+    t_print t_ui_msgs_suf
+    ret long 1
+  end
+  if c_repl_tok_eq c0s c0e t_sl_save
+    sn = c_repl_get_sess_name r_s rlen sbuf
+    if not ctx_valid_name sbuf sn
+      t_eprint t_er_bad_sess_nm
+      ret long 1
+    end
+    if ctx_save_session sbuf sn
+      t_print t_ui_sess_saved
+      t_write_fd int 1 sbuf sn
+      t_print t_ui_nl
+    else
+      t_eprint t_er_sess_save
+    end
+    ret long 1
+  end
+  if c_repl_tok_eq c0s c0e t_sl_resume
+    sn2 = c_repl_get_sess_name r_s rlen sbuf
+    if not ctx_valid_name sbuf sn2
+      t_eprint t_er_bad_sess_nm
+      ret long 1
+    end
+    if ctx_load_session sbuf sn2
+      t_print t_ui_sess_resumed
+      t_write_fd int 1 sbuf sn2
+      t_print t_ui_nl
+    else
+      t_eprint t_er_sess_load
+    end
+    ret long 1
+  end
+  if c_repl_tok_eq c0s c0e t_sl_verify
+    nv = ulong 1
+    if ne get g_cfg_omega_verify ulong 0 ulong 0
+      nv = ulong 0
+    end
+    if gt rlen ulong 0
+      if c_repl_tok_eq r_s r_e t_s_on
+        nv = ulong 1
+      else
+        if c_repl_tok_eq r_s r_e t_s_off
+          nv = ulong 0
+        end
+      end
+    end
+    put g_cfg_omega_verify ulong 0 nv
+    t_print t_ui_omver_eq
+    if ne nv ulong 0
+      t_print t_s_on
+    else
+      t_print t_s_off
+    end
+    t_print t_ui_nl
+    ret long 1
+  end
+  ret long 0
+end
+
 fn c_repl_dispatch_line n ulong to long
   s = c_repl_skip_ws ulong 0 n
   if ge s n
@@ -2761,6 +3288,10 @@ fn c_repl_dispatch_line n ulong to long
   rb2 = c_repl_handle_slash_b2 s c0e r_s e
   if ne rb2 long 0
     ret rb2
+  end
+  rp3 = c_repl_handle_slash_p3 s c0e r_s e
+  if ne rp3 long 0
+    ret rp3
   end
   if eq get g_repl_line s uchar 47
     t_print t_ui_unk_cmd
@@ -2838,14 +3369,64 @@ fn c_run_action act ulong to int
   ret int 1
 end
 
+fn c_resume_cli_session to bool
+  sbuf = new uchar 128 0
+  rn = get g_cfg_resume_len ulong 0
+  if eq rn ulong 0
+    ret true
+  end
+  if gt rn ulong 64
+    ret false
+  end
+  for i ulong rn bound 64
+    put sbuf i get g_cfg_resume_name i
+  end
+  if not ctx_load_session sbuf rn
+    t_eprint t_er_sess_load
+    ret false
+  end
+  ret true
+end
+
+fn c_apply_cli_cwd to bool
+  dir_cp = new uchar 4096 0
+  cl = get g_cfg_cwd_len ulong 0
+  if eq cl ulong 0
+    ret true
+  end
+  for i ulong cl bound 4096
+    put dir_cp i get g_cfg_cwd i
+  end
+  if lt os_chdir dir_cp cl long 0
+    t_eprint t_ui_cwd_err
+    ret false
+  end
+  gl = os_getcwd
+  cn = get g_cwd_len ulong 0
+  for j ulong cn bound 4096
+    put g_ws_root j get g_cwd_buf j
+  end
+  put g_ws_root cn uchar 0
+  put g_ws_root_len ulong 0 cn
+  put g_ws_real_len ulong 0 ulong 0
+  t_ensure_ws_real ulong 0
+  ret true
+end
+
 fn main to int
   pr_cp = new uchar 524288 0
   cli_init_defaults ulong 0
   if not cli_parse_args
     ret int 2
   end
+  if not c_apply_cli_cwd
+    ret int 2
+  end
   if not cli_parse_cfg_url
     ret int 2
+  end
+  if not c_resume_cli_session
+    ret int 1
   end
   act = get g_cfg_action ulong 0
   if gt act ulong 0
@@ -2867,6 +3448,9 @@ fn main to int
     if ok
       ret int 0
     end
+    ret int 1
+  end
+  if ne get g_cfg_subagent ulong 0 ulong 0
     ret int 1
   end
   can_repl = os_isatty long 0
