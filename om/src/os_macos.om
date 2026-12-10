@@ -372,6 +372,10 @@ fn os_tcp_apply_timeouts fd long timeout_ms ulong to void
   end
 end
 
+fn os_tcp_set_timeout fd long timeout_ms ulong to void
+  os_tcp_apply_timeouts fd timeout_ms
+end
+
 fn os_tcp_do_connect fd long port ulong ip4 view uchar 4 to long
   sa = new uchar 16 0
   put sa ulong 0 uchar 16

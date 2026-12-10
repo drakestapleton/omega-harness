@@ -85,9 +85,10 @@ check_binary_purity() {
 
 start_mock_router() {
   log_file="$1"
+  shift
   port_file="$TMP_DIR/mr.port"
   rm -f "$port_file" "$log_file"
-  "$BIN_DIR/mock-router" --port 0 --port-file "$port_file" --log-file "$log_file" >"$TMP_DIR/mr.stdout" 2>"$TMP_DIR/mr.stderr" &
+  "$BIN_DIR/mock-router" --port 0 --port-file "$port_file" --log-file "$log_file" "$@" >"$TMP_DIR/mr.stdout" 2>"$TMP_DIR/mr.stderr" &
   MR_PID=$!
   i=0
   while [ ! -s "$port_file" ] && [ "$i" -lt 60 ]; do
@@ -97,6 +98,7 @@ start_mock_router() {
   [ -s "$port_file" ] || fail "mock-router did not write port file"
   MR_PORT="$(tr -d ' \r\n' < "$port_file")"
   [ -n "$MR_PORT" ] || fail "empty mock-router port"
+  BASE_URL="http://127.0.0.1:$MR_PORT"
 }
 
 stop_mock_router() {
@@ -576,6 +578,203 @@ assert_contains "$tail_git" '+modified_git_line' "git_diff captured modified lin
 assert_contains "$tail_git" 'P2_INIT_COMMIT' "git_log captured commit message"
 assert_contains "$tail_git" 'ERROR: path outside workspace sandbox' "git_diff/git_log refused ../ traversal in --sandbox"
 pass "phase2: native git tools (git_status, git_diff, git_log) + --sandbox traversal refusal"
+
+stop_mock_router
+
+echo "=== 9. Phase 3 KV-Cache Context Engine, Compaction, Sessions, Steps & Lazy Skills ==="
+P3_WS="$TMP_DIR/p3_ws"
+mkdir -p "$P3_WS/skills/phase3-demo"
+cat > "$P3_WS/skills/phase3-demo/SKILL.md" << 'EOF'
+---
+name: phase3-demo
+description: Phase 3 demo skill summary
+---
+# Phase 3 Demo Skill
+LINE_01 alpha
+LINE_02 beta
+LINE_03 gamma
+LINE_04 delta
+LINE_05 epsilon
+LINE_06 zeta
+LINE_07 eta
+LINE_08 theta
+LINE_09 iota
+LINE_10 omega_tail
+EOF
+
+# 9.1 KV-prefix 64-bit hash byte-invariance + HTTP/1.1 keep-alive socket reuse + tools JSON budget
+P3_KA_LOG="$TMP_DIR/p3_ka.log"
+start_mock_router "$P3_KA_LOG" --keepalive
+
+kv_out="$(cd "$P3_WS" && printf 'Turn one stable\nP3_STEPS_OK\n/status\n/model fp8\nTurn after switch\n/status\n/quit\n' | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --repl)"
+assert_contains "$kv_out" "P3_STEPS_OK_DONE" "p3 kv/steps turn completed"
+st_line1="$(printf '%s\n' "$kv_out" | grep 'status: model=' | head -n 1)"
+st_line2="$(printf '%s\n' "$kv_out" | grep 'status: model=' | tail -n 1)"
+assert_contains "$st_line1" "kv_hits=2" "kv prefix hits=2 across 3 invariant requests"
+assert_contains "$st_line1" "kv_misses=0" "kv prefix misses=0 before model switch"
+assert_contains "$st_line2" "kv_misses=1" "kv prefix misses=1 after /model switch"
+
+pfx1="$(printf '%s' "$st_line1" | sed -n 's/.*kv_prefix=\(0x[0-9a-f]*\).*/\1/p')"
+pfx2="$(printf '%s' "$st_line2" | sed -n 's/.*kv_prefix=\(0x[0-9a-f]*\).*/\1/p')"
+[ -n "$pfx1" ] && [ -n "$pfx2" ] && [ "$pfx1" != "$pfx2" ] || fail "expected kv_prefix hash change on model switch ($pfx1 vs $pfx2)"
+
+tools_b="$(printf '%s' "$st_line1" | sed -n 's/.*tools_bytes=\([0-9][0-9]*\).*/\1/p')"
+[ -n "$tools_b" ] && [ "$tools_b" -gt 0 ] && [ "$tools_b" -le 12288 ] || fail "tools_bytes out of budget: $tools_b"
+
+ka_reuses="$(printf '%s' "$st_line1" | sed -n 's/.*ka_reuses=\([0-9][0-9]*\).*/\1/p')"
+[ -n "$ka_reuses" ] && [ "$ka_reuses" -ge 2 ] || fail "expected ka_reuses >= 2 on keep-alive router, got $ka_reuses ($st_line1)"
+
+# Verify byte-for-byte identical model+system prefix and tools suffix across the first 3 logged requests
+r1_pre="$(sed -n '1p' "$P3_KA_LOG" | sed 's/{"role":"user".*//')"
+r2_pre="$(sed -n '2p' "$P3_KA_LOG" | sed 's/{"role":"user".*//')"
+r3_pre="$(sed -n '3p' "$P3_KA_LOG" | sed 's/{"role":"user".*//')"
+[ "$r1_pre" = "$r2_pre" ] && [ "$r2_pre" = "$r3_pre" ] || fail "KV system prefix mutated across turns!"
+r1_tls="$(sed -n '1p' "$P3_KA_LOG" | sed 's/.*"tools"://')"
+r2_tls="$(sed -n '2p' "$P3_KA_LOG" | sed 's/.*"tools"://')"
+r3_tls="$(sed -n '3p' "$P3_KA_LOG" | sed 's/.*"tools"://')"
+[ "$r1_tls" = "$r2_tls" ] && [ "$r2_tls" = "$r3_tls" ] || fail "KV tools suffix mutated across turns!"
+
+# Verify --no-keepalive disables socket reuse
+noka_out="$(cd "$P3_WS" && printf 'Turn noka\n/status\n/quit\n' | "$Q36_BIN" --no-tunnel --no-keepalive --url "$BASE_URL" --repl)"
+assert_contains "$noka_out" "ka_reuses=0" "--no-keepalive has ka_reuses=0"
+pass "phase3: KV-prefix 64-bit hash invariance + HTTP/1.1 keep-alive reuse (tools_bytes=$tools_b <= 12288, ka_reuses=$ka_reuses)"
+
+# 9.2 Structured Step Tracker (update_steps + /steps + invalid status negative control)
+stp_out="$(cd "$P3_WS" && printf 'P3_STEPS_OK\n/steps\nP3_STEPS_BAD\n/steps\n/quit\n' | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --repl)"
+assert_contains "$stp_out" "P3_STEPS_OK_DONE" "P3_STEPS_OK completed"
+assert_contains "$stp_out" "[x] Step done" "step icon done"
+assert_contains "$stp_out" "[*] Step active" "step icon in_progress"
+assert_contains "$stp_out" "[ ] Step wait" "step icon pending"
+assert_contains "$stp_out" "[-] Step skip" "step icon skipped"
+assert_contains "$stp_out" "[!] Step fail" "step icon failed"
+assert_contains "$stp_out" "P3_STEPS_BAD_DONE" "P3_STEPS_BAD completed"
+assert_file_contains "$P3_KA_LOG" '\"count\":5,\"in_progress\":1,\"done\":1' "update_steps ok summary JSON"
+assert_file_contains "$P3_KA_LOG" 'each step needs non-empty title and valid status' "negative control: invalid step status rejected"
+# Verify previous valid steps survived invalid update_steps call (count occurrences of '[x] Step done' >= 3: render + 2 /steps)
+done_hits="$(printf '%s\n' "$stp_out" | grep -F -c '[x] Step done')"
+[ "$done_hits" -ge 3 ] || fail "invalid update_steps clobbered existing steps (done_hits=$done_hits)"
+pass "phase3: structured step tracker (update_steps, 5 status icons, /steps, invalid-status atomic refusal)"
+
+# 9.3 Lazy Skills Auto-Discovery (list_skills + load_skill pagination + parallel batch + traversal refusal)
+P3_SKL_LOG="$TMP_DIR/p3_skl.log"
+stop_mock_router
+start_mock_router "$P3_SKL_LOG" --keepalive
+skl_out="$(cd "$P3_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" -p "P3_SKILLS_PAR" </dev/null)"
+assert_contains "$skl_out" "P3_SKILLS_PAR_DONE" "P3_SKILLS_PAR completed without --yolo"
+tail_skl="$(tail -n 1 "$P3_SKL_LOG")"
+assert_contains "$tail_skl" 'phase3-demo' "list_skills found phase3-demo"
+assert_contains "$tail_skl" 'Phase 3 demo skill summary' "list_skills extracted frontmatter description"
+assert_contains "$tail_skl" 'LINE_01 alpha' "load_skill returned start_line..end_line content"
+assert_contains "$tail_skl" 'invalid skill name' "negative control: load_skill refused ../etc/passwd traversal"
+if printf '%s' "$tail_skl" | grep -F -q 'LINE_10 omega_tail'; then
+  fail "load_skill pagination leaked line 10 past end_line=6!"
+fi
+p_sk0="$(printf '%s' "$tail_skl" | grep -b -o 'Phase 3 demo skill summary' | head -n 1 | cut -d: -f1)"
+p_sk1="$(printf '%s' "$tail_skl" | grep -b -o 'LINE_01 alpha' | head -n 1 | cut -d: -f1)"
+p_sk2="$(printf '%s' "$tail_skl" | grep -b -o 'invalid skill name' | head -n 1 | cut -d: -f1)"
+[ -n "$p_sk0" ] && [ -n "$p_sk1" ] && [ -n "$p_sk2" ] || fail "missing parallel skills tool outputs"
+[ "$p_sk0" -lt "$p_sk1" ] && [ "$p_sk1" -lt "$p_sk2" ] || fail "parallel skills batch out of order"
+pass "phase3: lazy skills auto-discovery (list_skills, load_skill pagination, parallel fan-out, ../ traversal refusal)"
+
+# 9.4 Two-Stage Automatic Compaction + /compact + Zero Silent Drop
+P3_CMP_LOG="$TMP_DIR/p3_cmp.log"
+stop_mock_router
+start_mock_router "$P3_CMP_LOG" --keepalive
+cmp_out="$(cd "$P3_WS" && printf 'P3_COMPACT_SPILL\nFollow up one\n/status\n/compact\nFINAL_MANUAL_COMPACT_OK\n/status\n/quit\n' | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo --compact-bytes 18400 --repl)"
+assert_contains "$cmp_out" "P3_COMPACT_SPILL_DONE" "P3_COMPACT_SPILL completed"
+assert_contains "$cmp_out" "Compacted history:" "manual /compact ran"
+assert_file_contains "$P3_CMP_LOG" "[pruned tool output:" "stage 1 stale tool output pruning fired automatically"
+assert_file_contains "$P3_CMP_LOG" "spill_path=" "stage 1 preserved spill_path stub"
+assert_file_contains "$P3_CMP_LOG" "[Compacted Session Summary]" "stage 2 rolling compaction summary emitted"
+assert_file_contains "$P3_CMP_LOG" "p3_tracked.txt" "summary captured tracked files"
+assert_file_contains "$P3_CMP_LOG" "Ship Phase 3" "summary captured active steps"
+tail_cmp="$(tail -n 1 "$P3_CMP_LOG")"
+assert_contains "$tail_cmp" "FINAL_MANUAL_COMPACT_OK" "zero-drop: newest turn preserved after /compact"
+assert_contains "$tail_cmp" "[Compacted Session Summary]" "summary retained at history head"
+cmp_st="$(printf '%s\n' "$cmp_out" | grep 'status: model=' | tail -n 1)"
+prn_cnt="$(printf '%s' "$cmp_st" | sed -n 's/.*pruned_tools=\([0-9][0-9]*\).*/\1/p')"
+cmp_cnt="$(printf '%s' "$cmp_st" | sed -n 's/.*compactions=\([0-9][0-9]*\).*/\1/p')"
+[ -n "$prn_cnt" ] && [ "$prn_cnt" -ge 1 ] || fail "expected pruned_tools >= 1, got $prn_cnt ($cmp_st)"
+[ -n "$cmp_cnt" ] && [ "$cmp_cnt" -ge 1 ] || fail "expected compactions >= 1, got $cmp_cnt ($cmp_st)"
+
+# Negative control: automatic Stage 2 rolling compaction under low --compact-bytes (NO manual /compact) never drops newest turns
+P3_AUTO_LOG="$TMP_DIR/p3_auto_cmp.log"
+stop_mock_router
+start_mock_router "$P3_AUTO_LOG" --keepalive
+auto_in="$(
+  i=1
+  while [ "$i" -le 12 ]; do
+    printf 'Auto turn %d payload_padding_abcdefghijklmnopqrstuvwxyz_0123456789_padding_payload\n' "$i"
+    i=$((i + 1))
+  done
+  printf 'FINAL_ZERO_DROP_SENTINEL\n/status\n/quit\n'
+)"
+auto_out="$(cd "$P3_WS" && printf '%s' "$auto_in" | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --compact-bytes 7200 --repl)"
+auto_tail="$(tail -n 1 "$P3_AUTO_LOG")"
+assert_contains "$auto_tail" "[Compacted Session Summary]" "auto stage 2 compaction fired without /compact"
+assert_contains "$auto_tail" "FINAL_ZERO_DROP_SENTINEL" "zero-drop: newest turn preserved under auto compaction"
+auto_st="$(printf '%s\n' "$auto_out" | grep 'status: model=' | tail -n 1)"
+auto_cmp_cnt="$(printf '%s' "$auto_st" | sed -n 's/.*compactions=\([0-9][0-9]*\).*/\1/p')"
+[ -n "$auto_cmp_cnt" ] && [ "$auto_cmp_cnt" -ge 1 ] || fail "expected automatic compactions >= 1, got $auto_cmp_cnt ($auto_st)"
+pass "phase3: two-stage rolling compaction (auto stale tool prune + auto summary fold + /compact + zero silent drop)"
+
+# 9.5 Persistent Resumable Sessions (Cross-Process Round-Trip + --session Auto-Save + Traversal Refusal)
+P3_SESS_LOG="$TMP_DIR/p3_sess.log"
+stop_mock_router
+start_mock_router "$P3_SESS_LOG" --keepalive
+p1_out="$(cd "$P3_WS" && printf 'P3_SESS_STEP\n/save demo\n/save ../evil\n/quit\n' | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo --repl 2>&1)"
+assert_contains "$p1_out" "P3_SESS_STEP_DONE" "session process 1 completed"
+assert_contains "$p1_out" "Saved session: demo" "process 1 saved demo"
+assert_contains "$p1_out" "ERROR: invalid session name" "negative control: /save ../evil refused"
+[ -f "$P3_WS/.omega-harness/sessions/demo.json" ] || fail "demo.json not created"
+[ ! -f "$P3_WS/.omega-harness/evil.json" ] || fail "path traversal wrote evil.json!"
+
+# Process 2: fresh binary invocation with --resume demo (verifies history + ASST_TC + TOOL + steps + mode restored)
+p2_out="$(cd "$P3_WS" && printf '/steps\n/history\nP3_SESS_CONT\n/quit\n' | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --resume demo --repl)"
+assert_contains "$p2_out" "[x] Alpha step" "process 2 restored done step"
+assert_contains "$p2_out" "[*] Beta step" "process 2 restored in_progress step"
+assert_contains "$p2_out" "P3_SESS_CONT_VERIFIED" "process 2 sent restored ASST_TC+TOOL history to router"
+
+# Process 3: --session auto-save on turn completion
+p3_out="$(cd "$P3_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --session auto_demo -p "hello autosave" </dev/null)"
+assert_contains "$p3_out" "NO_THINK_ANSWER_OK" "autosave turn succeeded"
+[ -f "$P3_WS/.omega-harness/sessions/auto_demo.json" ] || fail "--session auto_demo.json not auto-saved"
+
+# Negative control: --resume ../evil and --session ../evil refused nonzero
+set +e
+bad_res="$(cd "$P3_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --resume "../evil" -p "x" </dev/null 2>&1)"
+bad_res_rc=$?
+bad_ses="$(cd "$P3_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --session "../evil" -p "x" </dev/null 2>&1)"
+bad_ses_rc=$?
+set -e
+[ "$bad_res_rc" -ne 0 ] || fail "--resume ../evil should fail nonzero"
+[ "$bad_ses_rc" -ne 0 ] || fail "--session ../evil should fail nonzero"
+assert_contains "$bad_res" "ERROR: invalid session name" "--resume ../evil diagnostic"
+assert_contains "$bad_ses" "ERROR: invalid session name" "--session ../evil diagnostic"
+pass "phase3: persistent resumable sessions (cross-process --resume, /save, --session auto-save, ../ traversal refusal)"
+
+# 9.6 Over-CLI_HIST_CAP (70 turns = 140 messages > 128) zero-drop compaction + keep-alive reconnect E2E
+P3_CAP_LOG="$TMP_DIR/p3_cap.log"
+stop_mock_router
+start_mock_router "$P3_CAP_LOG" --keepalive
+cap_in="$(
+  i=1
+  while [ "$i" -le 69 ]; do
+    printf 'cap_turn_%d\n' "$i"
+    i=$((i + 1))
+  done
+  printf 'OVER_CAP_TURN_70_SENTINEL\n/status\n/quit\n'
+)"
+cap_out="$(cd "$P3_WS" && printf '%s' "$cap_in" | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --repl)"
+cap_tail="$(tail -n 1 "$P3_CAP_LOG")"
+assert_contains "$cap_tail" "[Compacted Session Summary]" "over-CLI_HIST_CAP triggered automatic rolling compaction"
+assert_contains "$cap_tail" "OVER_CAP_TURN_70_SENTINEL" "zero-drop: turn 70 (>128 messages) never silently dropped"
+cap_st="$(printf '%s\n' "$cap_out" | grep 'status: model=' | tail -n 1)"
+cap_cmp="$(printf '%s' "$cap_st" | sed -n 's/.*compactions=\([0-9][0-9]*\).*/\1/p')"
+cap_rec="$(printf '%s' "$cap_st" | sed -n 's/.*ka_reconnects=\([0-9][0-9]*\).*/\1/p')"
+[ -n "$cap_cmp" ] && [ "$cap_cmp" -ge 1 ] || fail "expected over-cap compactions >= 1, got $cap_cmp ($cap_st)"
+[ -n "$cap_rec" ] && [ "$cap_rec" -ge 1 ] || fail "expected transparent keep-alive reconnect >= 1 after 64-req server close, got $cap_rec ($cap_st)"
+pass "phase3: over-CLI_HIST_CAP (70 turns / 140 msgs > 128) zero-drop compaction + transparent keep-alive reconnect"
 
 stop_mock_router
 echo "ALL_TESTS_PASS ($PASS_CNT checks)"

@@ -17,6 +17,9 @@ fn par_name_is_ro nm view uchar 128 nl ulong to bool
   if or t_eq_slice nm nl t_tn_tst len t_tn_tst t_eq_slice nm nl t_tn_scan len t_tn_scan
     ret true
   end
+  if or t_eq_slice nm nl t_tn_lskl len t_tn_lskl t_eq_slice nm nl t_tn_gskl len t_tn_gskl
+    ret true
+  end
   ret t_eq_slice nm nl t_tn_vcap len t_tn_vcap
 end
 

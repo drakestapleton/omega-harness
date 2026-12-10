@@ -61,6 +61,7 @@ const LINUX_SOL_SOCKET int 1
 const LINUX_SO_REUSEADDR int 2
 const LINUX_IPPROTO_TCP int 6
 const LINUX_TCP_NODELAY int 1
+const LINUX_MSG_NOSIGNAL int 16384
 const LINUX_POLLIN int 1
 const LINUX_POLLOUT int 4
 const LINUX_POLLERR int 8
@@ -166,6 +167,16 @@ global g_http_is_chunked ulong 1
 global g_http_is_sse ulong 1
 global g_http_content_len long 1
 global g_http_alarm ulong 1
+global g_http_no_keepalive ulong 1
+global g_http_ka_open ulong 1
+global g_http_ka_fd long 1
+global g_http_ka_host uchar 256
+global g_http_ka_host_len ulong 1
+global g_http_ka_port ulong 1
+global g_http_resp_close ulong 1
+global g_http_ka_reuses ulong 1
+global g_http_ka_reconnects ulong 1
+global g_sse_sock_dead ulong 1
 
 note Incremental HTTP / SSE stream state
 global g_sse_raw uchar 65536
@@ -301,6 +312,10 @@ text t_http_post "POST "
 text t_http_v11 " HTTP/1.1"
 text t_http_host_h "Host: "
 text t_http_conn_close "Connection: close"
+text t_http_conn_ka "Connection: keep-alive"
+text t_http_hdr_conn "connection"
+text t_http_hdr_close "close"
+text t_http_hdr_ka "keep-alive"
 text t_http_ctype_json "Content-Type: application/json"
 text t_http_accept_sse "Accept: text/event-stream, application/json"
 text t_http_clen_h "Content-Length: "

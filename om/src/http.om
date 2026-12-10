@@ -332,7 +332,11 @@ fn http_build_req_hdr is_post bool body_len ulong to void
     http_hdr_ulong body_len
     http_hdr_crlf
   end
-  http_hdr_text t_http_conn_close
+  if eq get g_http_no_keepalive ulong 0 ulong 0
+    http_hdr_text t_http_conn_ka
+  else
+    http_hdr_text t_http_conn_close
+  end
   http_hdr_crlf
   http_hdr_crlf
 end
@@ -465,6 +469,11 @@ fn http_hdr_scan_line ls ulong le_pos ulong to void
       put g_http_content_len ulong 0 cl
     end
   end
+  if http_hdr_ci_match ls colon t_http_hdr_conn
+    if http_hdr_ci_contains vs le_pos t_http_hdr_close
+      put g_http_resp_close ulong 0 ulong 1
+    end
+  end
 end
 
 fn http_parse_headers to void
@@ -472,6 +481,7 @@ fn http_parse_headers to void
   put g_http_is_chunked ulong 0 ulong 0
   put g_http_is_sse ulong 0 ulong 0
   put g_http_content_len ulong 0 long -1
+  put g_http_resp_close ulong 0 ulong 0
   hn = get g_http_hdr_len ulong 0
   ls = ulong 0
   for i ulong hn bound 16384
@@ -495,6 +505,7 @@ fn http_reset_stream_state to void
   put g_sse_chunk_rem ulong 0 long -1
   put g_sse_chunk_crlf ulong 0 ulong 0
   put g_sse_eof ulong 0 ulong 0
+  put g_sse_sock_dead ulong 0 ulong 0
   put g_sse_body_read ulong 0 ulong 0
   put g_sse_nonstream_emitted ulong 0 ulong 0
   put g_sse_first_tok ulong 0 ulong 0
@@ -557,6 +568,7 @@ fn http_raw_next_byte fd long to long
   k = os_tcp_recv_raw fd ulong 0 HTTP_SSE_CAP
   if le k long 0
     put g_sse_eof ulong 0 ulong 1
+    put g_sse_sock_dead ulong 0 ulong 1
     ret long -1
   end
   put g_sse_raw_len ulong 0 bitcast ulong k
@@ -627,6 +639,27 @@ fn http_consume_chunk_crlf fd long to bool
   ret true
 end
 
+fn http_consume_chunk_trailers fd long to void
+  for line_n ulong 64
+    line_bytes = ulong 0
+    for ch_n ulong 1024
+      c = http_raw_next_byte fd
+      if lt c long 0
+        ret
+      end
+      if eq c long 10
+        if eq line_bytes ulong 0
+          ret
+        end
+        break
+      end
+      if ne c long 13
+        line_bytes = add line_bytes ulong 1
+      end
+    end
+  end
+end
+
 fn http_stream_next_byte fd long to long
   if eq get g_http_is_chunked ulong 0 ulong 0
     cl = get g_http_content_len ulong 0
@@ -652,7 +685,12 @@ fn http_stream_next_byte fd long to long
       rem_c = get g_sse_chunk_rem ulong 0
       if lt rem_c long 0
         csz = http_read_chunk_size fd
-        if le csz long 0
+        if lt csz long 0
+          put g_sse_eof ulong 0 ulong 1
+          ret long -1
+        end
+        if eq csz long 0
+          http_consume_chunk_trailers fd
           put g_sse_eof ulong 0 ulong 1
           ret long -1
         end
@@ -704,27 +742,151 @@ fn http_connect_url_host timeout_ms ulong to long
   ret os_tcp_connect host hlen port timeout_ms
 end
 
-fn http_get_parsed timeout_ms ulong to long
-  fd = http_connect_url_host timeout_ms
+fn http_ka_close to void
+  if ne get g_http_ka_open ulong 0 ulong 0
+    fd = get g_http_ka_fd ulong 0
+    if ge fd long 0
+      os_close fd
+    end
+    put g_http_ka_open ulong 0 ulong 0
+    put g_http_ka_fd ulong 0 long -1
+  end
+end
+
+fn http_set_keepalive enabled bool to void
+  if enabled
+    put g_http_no_keepalive ulong 0 ulong 0
+  else
+    put g_http_no_keepalive ulong 0 ulong 1
+    http_ka_close
+  end
+end
+
+fn http_ka_matches_url to bool
+  if eq get g_http_ka_open ulong 0 ulong 0
+    ret false
+  end
+  if lt get g_http_ka_fd ulong 0 long 0
+    ret false
+  end
+  if ne get g_http_ka_port ulong 0 get g_url_port ulong 0
+    ret false
+  end
+  hlen = get g_url_host_len ulong 0
+  if ne get g_http_ka_host_len ulong 0 hlen
+    ret false
+  end
+  for i ulong hlen bound 256
+    if ne get g_http_ka_host i get g_url_host i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn http_ka_store fd long to void
+  http_ka_close
+  hlen = get g_url_host_len ulong 0
+  if or eq hlen ulong 0 ge hlen ulong 256
+    os_close fd
+    ret
+  end
+  for i ulong hlen bound 256
+    put g_http_ka_host i get g_url_host i
+  end
+  put g_http_ka_host_len ulong 0 hlen
+  put g_http_ka_port ulong 0 get g_url_port ulong 0
+  put g_http_ka_fd ulong 0 fd
+  put g_http_ka_open ulong 0 ulong 1
+end
+
+fn http_ka_take timeout_ms ulong reused_out edit ulong 1 to long
+  put reused_out ulong 0 ulong 0
+  if eq get g_http_no_keepalive ulong 0 ulong 0
+    if http_ka_matches_url
+      fd = get g_http_ka_fd ulong 0
+      put g_http_ka_open ulong 0 ulong 0
+      put g_http_ka_fd ulong 0 long -1
+      os_tcp_set_timeout fd timeout_ms
+      put reused_out ulong 0 ulong 1
+      ret fd
+    end
+  end
+  http_ka_close
+  ret http_connect_url_host timeout_ms
+end
+
+fn http_finish_response fd long to void
   if lt fd long 0
-    ret long -1
+    ret
   end
-  http_build_req_hdr false ulong 0
-  sh = os_tcp_send_hdr fd ulong 0 get g_http_hdr_len ulong 0
-  if lt sh long 0
+  if or ne get g_http_no_keepalive ulong 0 ulong 0 ne get g_http_resp_close ulong 0 ulong 0
     os_close fd
-    ret long -1
+    ret
   end
-  if lt http_read_headers fd long 0
+  if ne get g_sse_sock_dead ulong 0 ulong 0
     os_close fd
+    ret
+  end
+  is_ch = ne get g_http_is_chunked ulong 0 ulong 0
+  cl = get g_http_content_len ulong 0
+  if and not is_ch lt cl long 0
+    os_close fd
+    ret
+  end
+  if eq get g_sse_eof ulong 0 ulong 0
+    for drain ulong 4096
+      b = http_stream_next_byte fd
+      if lt b long 0
+        break
+      end
+    end
+  end
+  if eq get g_sse_eof ulong 0 ulong 0
+    os_close fd
+    ret
+  end
+  if ne get g_sse_sock_dead ulong 0 ulong 0
+    os_close fd
+    ret
+  end
+  if ne get g_sse_raw_pos ulong 0 get g_sse_raw_len ulong 0
+    os_close fd
+    ret
+  end
+  http_ka_store fd
+end
+
+fn http_get_parsed timeout_ms ulong to long
+  reused = new ulong 1 0
+  for attempt ulong 2
+    fd = http_ka_take timeout_ms reused
+    if lt fd long 0
+      ret long -1
+    end
+    http_build_req_hdr false ulong 0
+    sh = os_tcp_send_hdr fd ulong 0 get g_http_hdr_len ulong 0
+    if ge sh long 0
+      if ge http_read_headers fd long 0
+        if ne get reused ulong 0 ulong 0
+          put g_http_ka_reuses ulong 0 add get g_http_ka_reuses ulong 0 ulong 1
+        end
+        br = http_read_full_body fd
+        http_finish_response fd
+        if lt br long 0
+          ret long -1
+        end
+        ret long 0
+      end
+    end
+    os_close fd
+    if and ne get reused ulong 0 ulong 0 eq attempt ulong 0
+      put g_http_ka_reconnects ulong 0 add get g_http_ka_reconnects ulong 0 ulong 1
+      continue
+    end
     ret long -1
   end
-  br = http_read_full_body fd
-  os_close fd
-  if lt br long 0
-    ret long -1
-  end
-  ret long 0
+  ret long -1
 end
 
 fn http_get_url url view uchar * timeout_ms ulong to long
@@ -756,31 +918,38 @@ fn http_get host view uchar * port ulong path view uchar * timeout_ms ulong to l
 end
 
 fn http_post_open_parsed timeout_ms ulong to long
+  reused = new ulong 1 0
   blen = get g_json_out_len ulong 0
   if lt http_check_req_ceiling blen long 0
     ret long -2
   end
   put g_sse_start_ns ulong 0 os_monons
-  fd = http_connect_url_host timeout_ms
-  if lt fd long 0
-    ret long -1
-  end
-  http_build_req_hdr true blen
-  sh = os_tcp_send_hdr fd ulong 0 get g_http_hdr_len ulong 0
-  if lt sh long 0
+  for attempt ulong 2
+    fd = http_ka_take timeout_ms reused
+    if lt fd long 0
+      ret long -1
+    end
+    http_build_req_hdr true blen
+    sh = os_tcp_send_hdr fd ulong 0 get g_http_hdr_len ulong 0
+    if ge sh long 0
+      sb = os_tcp_send_json fd ulong 0 blen
+      if ge sb long 0
+        if ge http_read_headers fd long 0
+          if ne get reused ulong 0 ulong 0
+            put g_http_ka_reuses ulong 0 add get g_http_ka_reuses ulong 0 ulong 1
+          end
+          ret fd
+        end
+      end
+    end
     os_close fd
+    if and ne get reused ulong 0 ulong 0 eq attempt ulong 0
+      put g_http_ka_reconnects ulong 0 add get g_http_ka_reconnects ulong 0 ulong 1
+      continue
+    end
     ret long -1
   end
-  sb = os_tcp_send_json fd ulong 0 blen
-  if lt sb long 0
-    os_close fd
-    ret long -1
-  end
-  if lt http_read_headers fd long 0
-    os_close fd
-    ret long -1
-  end
-  ret fd
+  ret long -1
 end
 
 fn http_post_open_url url view uchar * timeout_ms ulong to long

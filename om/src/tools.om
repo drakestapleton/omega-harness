@@ -122,6 +122,9 @@ fn t_norm_is_exact nm view uchar 128 nlen ulong to bool
   if or t_eq_slice nm nlen t_tn_sh len t_tn_sh or t_eq_slice nm nlen t_tn_omcc len t_tn_omcc t_eq_slice nm nlen t_tn_omcr len t_tn_omcr
     ret true
   end
+  if or t_eq_slice nm nlen t_tn_steps len t_tn_steps or t_eq_slice nm nlen t_tn_lskl len t_tn_lskl t_eq_slice nm nlen t_tn_gskl len t_tn_gskl
+    ret true
+  end
   if or t_eq_slice nm nlen t_tn_gstat len t_tn_gstat or t_eq_slice nm nlen t_tn_gdiff len t_tn_gdiff t_eq_slice nm nlen t_tn_glog len t_tn_glog
     ret true
   end
@@ -158,6 +161,15 @@ fn t_norm_near_p2 nm edit uchar 128 nlen ulong to ulong
   end
   if t_near_tool_name nm nlen t_tn_tkill
     ret t_copy_canon nm t_tn_tkill
+  end
+  if t_near_tool_name nm nlen t_tn_steps
+    ret t_copy_canon nm t_tn_steps
+  end
+  if t_near_tool_name nm nlen t_tn_lskl
+    ret t_copy_canon nm t_tn_lskl
+  end
+  if t_near_tool_name nm nlen t_tn_gskl
+    ret t_copy_canon nm t_tn_gskl
   end
   ret nlen
 end
@@ -3571,7 +3583,56 @@ fn t_dispatch_omc lim ulong run_after bool to bool
   ret tool_omc_compile p_cp pn run_after
 end
 
+fn t_dispatch_load_skill lim ulong to bool
+  nm_cp = new uchar 128 0
+  ok = new long 1 0
+  np = json_find_key ulong 0 lim t_ak_name
+  if lt np long 0
+    ret ctx_step_err t_er_bad_skill_nm
+  end
+  nl = json_extract_str bitcast ulong np lim
+  if le nl long 0
+    ret ctx_step_err t_er_bad_skill_nm
+  end
+  unl = bitcast ulong nl
+  if gt unl ulong 128
+    ret ctx_step_err t_er_bad_skill_nm
+  end
+  for i ulong unl bound 128
+    put nm_cp i get g_json_val i
+  end
+  sl = long 1
+  sp = json_find_key ulong 0 lim t_ak_sline
+  if ge sp long 0
+    sv = json_extract_long bitcast ulong sp lim ok
+    if eq get ok ulong 0 long 1
+      sl = sv
+    end
+  end
+  el = long 0
+  ep = json_find_key ulong 0 lim t_ak_eline
+  if ge ep long 0
+    ev = json_extract_long bitcast ulong ep lim ok
+    if eq get ok ulong 0 long 1
+      el = ev
+    end
+  end
+  ret tool_load_skill nm_cp unl sl el
+end
+
 fn t_dispatch_core_p2 name view uchar * nlen ulong lim ulong to long
+  if t_eq_slice name nlen t_tn_steps len t_tn_steps
+    okv = tool_update_steps lim
+    ret long 1
+  end
+  if t_eq_slice name nlen t_tn_lskl len t_tn_lskl
+    okv = tool_list_skills
+    ret long 1
+  end
+  if t_eq_slice name nlen t_tn_gskl len t_tn_gskl
+    okv = t_dispatch_load_skill lim
+    ret long 1
+  end
   if t_eq_slice name nlen t_tn_gstat len t_tn_gstat
     okv = tool_git_status
     ret long 1

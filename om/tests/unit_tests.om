@@ -91,6 +91,17 @@ text ut_msg_pass8 "PASS multi_tool_calls_resp\n"
 text ut_msg_pass9_pre "PASS os_parallel_fanout_speedup (elapsed_ms="
 text ut_msg_pass9_suf " vs 1000ms sequential)\n"
 text ut_msg_pass10 "PASS os_bg_task_lifecycle\n"
+text ut_msg_pass11 "PASS http_keepalive_reuse\n"
+text ut_msg_pass12 "PASS http_keepalive_reconnect\n"
+text ut_t11_ok1 "OK1!"
+text ut_t11_ok2 "OK2!"
+text ut_t12_drp1 "DRP1"
+text ut_t12_rec2 "REC2"
+text ut_t11_r1_pre "HTTP/1.1 200 OK"
+text ut_t11_r1_cl "Content-Length: 4"
+text ut_t11_r1_ka "Connection: keep-alive"
+text ut_t11_r1_cc "Connection: close"
+text ut_t11_path "/ka"
 text ut_t9_w0 "W0_OK"
 text ut_t9_w1 "W1_OK"
 text ut_t9_w2 "W2_OK"
@@ -105,7 +116,7 @@ text ut_t10_exp_fast "FAST_SYNC_OK\n"
 text ut_msg_fail4a "FAIL chunked_decode\n"
 text ut_msg_fail4b "FAIL sse_lines_hdrs\n"
 text ut_msg_fail4c "FAIL tag_sm\n"
-text ut_msg_all_ok "UNIT_TESTS_PASS (10/10)\n"
+text ut_msg_all_ok "UNIT_TESTS_PASS (12/12)\n"
 text ut_msg_fail "UNIT_TESTS_FAIL\n"
 
 fn ut_eq a view uchar * alen ulong b view uchar * blen ulong to bool
@@ -1239,6 +1250,231 @@ fn ut_test_bg_tasks to bool
   ret ut_test_bg_sync_fast
 end
 
+fn ut_ka_read_req fd long to bool
+  tot = ulong 0
+  for step ulong 256
+    if ge tot ulong 4096
+      ret false
+    end
+    k = os_tcp_recv_req fd tot sub ulong 4096 tot
+    if le k long 0
+      ret false
+    end
+    tot = add tot bitcast ulong k
+    if ge tot ulong 4
+      lim = sub tot ulong 3
+      for i ulong lim bound 4096
+        if eq get g_http_req i uchar 13
+          if eq get g_http_req add i ulong 1 uchar 10
+            if eq get g_http_req add i ulong 2 uchar 13
+              if eq get g_http_req add i ulong 3 uchar 10
+                ret true
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  ret false
+end
+
+fn ut_ka_put_resp s view uchar * to void
+  pos = get g_http_resp_len ulong 0
+  for i ulong len s bound 128
+    put g_http_resp pos get s i
+    pos = add pos ulong 1
+  end
+  put g_http_resp_len ulong 0 pos
+end
+
+fn ut_ka_put_crlf to void
+  pos = get g_http_resp_len ulong 0
+  put g_http_resp pos uchar 13
+  put g_http_resp add pos ulong 1 uchar 10
+  put g_http_resp_len ulong 0 add pos ulong 2
+end
+
+fn ut_ka_send_resp fd long body view uchar * keep_open bool to bool
+  put g_http_resp_len ulong 0 ulong 0
+  ut_ka_put_resp ut_t11_r1_pre
+  ut_ka_put_crlf
+  ut_ka_put_resp ut_t11_r1_cl
+  ut_ka_put_crlf
+  if keep_open
+    ut_ka_put_resp ut_t11_r1_ka
+  else
+    ut_ka_put_resp ut_t11_r1_cc
+  end
+  ut_ka_put_crlf
+  ut_ka_put_crlf
+  ut_ka_put_resp body
+  n = get g_http_resp_len ulong 0
+  ret ge os_tcp_send_resp fd ulong 0 n long 0
+end
+
+fn ut_ka_resp_eq exp view uchar * to bool
+  if ne get g_http_resp_len ulong 0 len exp
+    ret false
+  end
+  for i ulong len exp bound 64
+    if ne get g_http_resp i get exp i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn ut_ka_reuse_child lfd long to void
+  cfd = os_tcp_accept lfd ulong 5000
+  os_close lfd
+  if lt cfd long 0
+    exit int 1
+  end
+  if not ut_ka_read_req cfd
+    os_close cfd
+    exit int 2
+  end
+  if not ut_ka_send_resp cfd ut_t11_ok1 true
+    os_close cfd
+    exit int 3
+  end
+  if not ut_ka_read_req cfd
+    os_close cfd
+    exit int 4
+  end
+  if not ut_ka_send_resp cfd ut_t11_ok2 true
+    os_close cfd
+    exit int 5
+  end
+  os_close cfd
+  exit int 0
+end
+
+fn ut_ka_get_and_eq port ulong exp view uchar * to bool
+  r = http_get ut_t3_h_lh port ut_t11_path ulong 3000
+  if ne r long 0
+    ret false
+  end
+  ret ut_ka_resp_eq exp
+end
+
+fn ut_test_http_keepalive_reuse to bool
+  ex = new long 1 -1
+  if not os_platform_is_linux
+    ret true
+  end
+  lfd = os_tcp_listen ulong 0
+  if lt lfd long 0
+    ret false
+  end
+  port = os_tcp_sockport lfd
+  if le port long 0
+    os_close lfd
+    ret false
+  end
+  pid = os_fork
+  if lt pid long 0
+    os_close lfd
+    ret false
+  end
+  if eq pid long 0
+    ut_ka_reuse_child lfd
+  end
+  os_close lfd
+  http_ka_close
+  http_set_keepalive true
+  put g_http_ka_reuses ulong 0 ulong 0
+  put g_http_ka_reconnects ulong 0 ulong 0
+  ok1 = ut_ka_get_and_eq bitcast ulong port ut_t11_ok1
+  ok2 = ut_ka_get_and_eq bitcast ulong port ut_t11_ok2
+  reuses = get g_http_ka_reuses ulong 0
+  http_ka_close
+  wr = os_wait_pid_blocking pid ex
+  if not ok1
+    ret false
+  end
+  if not ok2
+    ret false
+  end
+  if ne reuses ulong 1
+    ret false
+  end
+  ret eq get ex ulong 0 long 0
+end
+
+fn ut_ka_drop_child lfd long to void
+  cfd1 = os_tcp_accept lfd ulong 5000
+  if lt cfd1 long 0
+    os_close lfd
+    exit int 1
+  end
+  if not ut_ka_read_req cfd1
+    os_close cfd1
+    os_close lfd
+    exit int 2
+  end
+  s1 = ut_ka_send_resp cfd1 ut_t12_drp1 true
+  os_close cfd1
+  cfd2 = os_tcp_accept lfd ulong 5000
+  os_close lfd
+  if lt cfd2 long 0
+    exit int 3
+  end
+  if not ut_ka_read_req cfd2
+    os_close cfd2
+    exit int 4
+  end
+  s2 = ut_ka_send_resp cfd2 ut_t12_rec2 false
+  os_close cfd2
+  exit int 0
+end
+
+fn ut_test_http_keepalive_reconnect to bool
+  ex = new long 1 -1
+  if not os_platform_is_linux
+    ret true
+  end
+  lfd = os_tcp_listen ulong 0
+  if lt lfd long 0
+    ret false
+  end
+  port = os_tcp_sockport lfd
+  if le port long 0
+    os_close lfd
+    ret false
+  end
+  pid = os_fork
+  if lt pid long 0
+    os_close lfd
+    ret false
+  end
+  if eq pid long 0
+    ut_ka_drop_child lfd
+  end
+  os_close lfd
+  http_ka_close
+  http_set_keepalive true
+  put g_http_ka_reuses ulong 0 ulong 0
+  put g_http_ka_reconnects ulong 0 ulong 0
+  ok1 = ut_ka_get_and_eq bitcast ulong port ut_t12_drp1
+  os_sleep_ms ulong 40
+  ok2 = ut_ka_get_and_eq bitcast ulong port ut_t12_rec2
+  reconn = get g_http_ka_reconnects ulong 0
+  http_ka_close
+  wr = os_wait_pid_blocking pid ex
+  if not ok1
+    ret false
+  end
+  if not ok2
+    ret false
+  end
+  if ne reconn ulong 1
+    ret false
+  end
+  ret eq get ex ulong 0 long 0
+end
+
 fn main to int
   el_ms = new ulong 1 0
   if not ut_test_json_escape_unescape
@@ -1292,7 +1528,17 @@ fn main to int
     w = write 2 ut_msg_fail 0 len ut_msg_fail
     ret 10
   end
-  w10 = write 1 ut_msg_pass10 0 len ut_msg_pass10
-  w11 = write 1 ut_msg_all_ok 0 len ut_msg_all_ok
+  w = write 1 ut_msg_pass10 0 len ut_msg_pass10
+  if not ut_test_http_keepalive_reuse
+    w = write 2 ut_msg_fail 0 len ut_msg_fail
+    ret 11
+  end
+  w = write 1 ut_msg_pass11 0 len ut_msg_pass11
+  if not ut_test_http_keepalive_reconnect
+    w = write 2 ut_msg_fail 0 len ut_msg_fail
+    ret 12
+  end
+  w = write 1 ut_msg_pass12 0 len ut_msg_pass12
+  w = write 1 ut_msg_all_ok 0 len ut_msg_all_ok
   ret 0
 end

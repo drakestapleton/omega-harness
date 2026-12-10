@@ -256,6 +256,10 @@ fn os_fd_set_timeout fd long timeout_ms ulong to void
   end
 end
 
+fn os_tcp_set_timeout fd long timeout_ms ulong to void
+  os_fd_set_timeout fd timeout_ms
+end
+
 fn os_fd_get_timeout fd long to ulong
   if or lt fd long 0 gt fd long 2147483647
     ret ulong 30000
@@ -431,7 +435,7 @@ fn os_tcp_send_slice fd long buf view uchar * n ulong to long
   sent = ulong 0
   while lt sent n bound 1048576
     rem_b = sub n sent
-    w = send int fd buf sent rem_b int 0
+    w = send int fd buf sent rem_b LINUX_MSG_NOSIGNAL
     if gt w long 0
       sent = add sent bitcast ulong w
       continue
@@ -462,7 +466,7 @@ fn os_tcp_send_hdr fd long off ulong n ulong to long
   sent = ulong 0
   while lt sent n bound 65536
     rem_b = sub n sent
-    w = send int fd g_http_hdr add off sent rem_b int 0
+    w = send int fd g_http_hdr add off sent rem_b LINUX_MSG_NOSIGNAL
     if gt w long 0
       sent = add sent bitcast ulong w
       continue
@@ -493,7 +497,7 @@ fn os_tcp_send_json fd long off ulong n ulong to long
   sent = ulong 0
   while lt sent n bound 1048576
     rem_b = sub n sent
-    w = send int fd g_json_out add off sent rem_b int 0
+    w = send int fd g_json_out add off sent rem_b LINUX_MSG_NOSIGNAL
     if gt w long 0
       sent = add sent bitcast ulong w
       continue
@@ -524,7 +528,7 @@ fn os_tcp_send_resp fd long off ulong n ulong to long
   sent = ulong 0
   while lt sent n bound 2097152
     rem_b = sub n sent
-    w = send int fd g_http_resp add off sent rem_b int 0
+    w = send int fd g_http_resp add off sent rem_b LINUX_MSG_NOSIGNAL
     if gt w long 0
       sent = add sent bitcast ulong w
       continue

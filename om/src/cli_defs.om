@@ -8,9 +8,9 @@ const CLI_TOOL_RES_CAP ulong 262144
 const CLI_WORK_CAP ulong 262144
 const CLI_GLOB_Q_CAP ulong 131072
 const CLI_PROMPT_CAP ulong 524288
-const CLI_HIST_CAP ulong 64
+const CLI_HIST_CAP ulong 128
 const CLI_HIST_DATA_CAP ulong 1048576
-const CLI_TC_SLOT_CAP ulong 128
+const CLI_TC_SLOT_CAP ulong 256
 const CLI_TC_ID_STRIDE ulong 128
 const CLI_TC_NAME_STRIDE ulong 128
 const CLI_TC_ARGS_STRIDE ulong 16384
@@ -22,6 +22,23 @@ const TOOL_READ_DEFAULT_MAX ulong 32768
 const TOOL_SPILL_THRESH ulong 16384
 const TOOL_SPILL_HEAD ulong 6144
 const TOOL_SPILL_TAIL ulong 4096
+const CLI_COMPACT_THRESH ulong 360000
+const CLI_PRUNE_TOOL_MIN ulong 2048
+const CLI_PRUNE_KEEP_TAIL ulong 4
+const CLI_COMPACT_KEEP_TAIL ulong 6
+const CLI_STEPS_MAX ulong 24
+const CLI_STEP_TITLE_STRIDE ulong 160
+const CLI_SKILLS_MAX ulong 128
+const CLI_SKILL_NAME_STRIDE ulong 128
+const FNV64_OFFSET ulong 14695981039346656037
+const FNV64_PRIME ulong 1099511628211
+
+note Step tracker status enum
+const STEP_PENDING uchar 0
+const STEP_IN_PROG uchar 1
+const STEP_DONE uchar 2
+const STEP_SKIPPED uchar 3
+const STEP_FAILED uchar 4
 
 note Message role enum
 const MSG_ROLE_USER uchar 1
@@ -76,6 +93,12 @@ global g_cfg_script_mode ulong 1
 global g_cfg_script_pos ulong 1
 global g_cfg_action ulong 1
 global g_cfg_num_buf uchar 32
+global g_cfg_compact_thresh ulong 1
+global g_cfg_no_keepalive ulong 1
+global g_cfg_session_name uchar 128
+global g_cfg_session_len ulong 1
+global g_cfg_resume_name uchar 128
+global g_cfg_resume_len ulong 1
 
 note Workspace root and resolved path scratch buffers
 global g_ws_root uchar 4096
@@ -158,18 +181,57 @@ note Conversation history arena
 global g_hist_cnt ulong 1
 global g_hist_data uchar 1048576
 global g_hist_data_len ulong 1
-global g_hist_role uchar 64
-global g_hist_off ulong 64
-global g_hist_len ulong 64
-global g_hist_tc_head ulong 64
-global g_hist_tc_cnt ulong 64
+global g_hist_role uchar 128
+global g_hist_off ulong 128
+global g_hist_len ulong 128
+global g_hist_tc_head ulong 128
+global g_hist_tc_cnt ulong 128
 global g_tc_cnt ulong 1
-global g_tc_id uchar 16384
-global g_tc_id_len ulong 128
-global g_tc_name uchar 16384
-global g_tc_name_len ulong 128
-global g_tc_args uchar 2097152
-global g_tc_args_len ulong 128
+global g_tc_id uchar 32768
+global g_tc_id_len ulong 256
+global g_tc_name uchar 32768
+global g_tc_name_len ulong 256
+global g_tc_args uchar 4194304
+global g_tc_args_len ulong 256
+
+note Phase 3: KV-prefix stability, rolling compaction, step tracker, sessions, lazy skills
+global g_kv_prefix_hash ulong 1
+global g_kv_prefix_valid ulong 1
+global g_kv_prefix_hits ulong 1
+global g_kv_prefix_misses ulong 1
+global g_kv_prefix_len ulong 1
+global g_ctx_compactions ulong 1
+global g_ctx_pruned_tools ulong 1
+global g_ctx_tmp_data uchar 1048576
+global g_ctx_tmp_role uchar 128
+global g_ctx_tmp_off ulong 128
+global g_ctx_tmp_len ulong 128
+global g_ctx_tmp_tc_head ulong 128
+global g_ctx_tmp_tc_cnt ulong 128
+global g_ctx_tmp_tc_id uchar 32768
+global g_ctx_tmp_tc_id_len ulong 256
+global g_ctx_tmp_tc_name uchar 32768
+global g_ctx_tmp_tc_name_len ulong 256
+global g_ctx_tmp_tc_args uchar 4194304
+global g_ctx_tmp_tc_args_len ulong 256
+global g_ctx_sum_buf uchar 32768
+global g_ctx_sum_len ulong 1
+global g_ctx_file_seen uchar 4096
+global g_ctx_file_seen_len ulong 1
+global g_ctx_sess_buf uchar 1048576
+global g_ctx_sess_len ulong 1
+global g_steps_cnt ulong 1
+global g_steps_status uchar 24
+global g_steps_title uchar 3840
+global g_steps_tlen ulong 24
+global g_steps_tmp_status uchar 24
+global g_steps_tmp_title uchar 3840
+global g_steps_tmp_tlen ulong 24
+global g_skill_seen uchar 16384
+global g_skill_seen_len ulong 128
+global g_skill_seen_cnt ulong 1
+global g_skill_dir_copy uchar 131072
+global g_skill_dir_len ulong 1
 
 note Current turn SSE accumulation and loop detection
 global g_turn_ans uchar 262144
@@ -216,6 +278,9 @@ text t_tool_s_tin "{\"type\":\"function\",\"function\":{\"name\":\"task_input\",
 text t_tool_s_tkill "{\"type\":\"function\",\"function\":{\"name\":\"task_kill\",\"description\":\"Terminate background task\",\"parameters\":{\"type\":\"object\",\"properties\":{\"task_id\":{\"type\":\"integer\"}},\"required\":[\"task_id\"]}}}"
 text t_tool_s_omcc "{\"type\":\"function\",\"function\":{\"name\":\"omc_compile\",\"description\":\"Compile .om file with omc\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}}}"
 text t_tool_s_omcr "{\"type\":\"function\",\"function\":{\"name\":\"omc_run\",\"description\":\"Compile and run .om file\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}}}"
+text t_tool_s_steps "{\"type\":\"function\",\"function\":{\"name\":\"update_steps\",\"description\":\"Update task checklist steps\",\"parameters\":{\"type\":\"object\",\"properties\":{\"steps\":{\"type\":\"array\"}},\"required\":[\"steps\"]}}}"
+text t_tool_s_lskl "{\"type\":\"function\",\"function\":{\"name\":\"list_skills\",\"description\":\"List available skills and descriptions\",\"parameters\":{\"type\":\"object\",\"properties\":{}}}}"
+text t_tool_s_gskl "{\"type\":\"function\",\"function\":{\"name\":\"load_skill\",\"description\":\"Load skill instructions by name\",\"parameters\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"start_line\":{\"type\":\"integer\"},\"end_line\":{\"type\":\"integer\"}},\"required\":[\"name\"]}}}"
 text t_tool_s_scan "{\"type\":\"function\",\"function\":{\"name\":\"omega_inspector_scan\",\"description\":\"Strict static hazard scan of .om file\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}}}"
 text t_tool_s_insp "{\"type\":\"function\",\"function\":{\"name\":\"omega_inspector_inspect\",\"description\":\"Dual-world audit of trace or log\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"capsule_out\":{\"type\":\"string\"}},\"required\":[\"path\"]}}}"
 text t_tool_s_bis "{\"type\":\"function\",\"function\":{\"name\":\"omega_inspector_bisect\",\"description\":\"Minimax poset bisect trace\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"capsule_out\":{\"type\":\"string\"}},\"required\":[\"path\"]}}}"
@@ -242,6 +307,9 @@ text t_tn_tin "task_input"
 text t_tn_tkill "task_kill"
 text t_tn_omcc "omc_compile"
 text t_tn_omcr "omc_run"
+text t_tn_steps "update_steps"
+text t_tn_lskl "list_skills"
+text t_tn_gskl "load_skill"
 text t_tn_scan "omega_inspector_scan"
 text t_tn_insp "omega_inspector_inspect"
 text t_tn_bis "omega_inspector_bisect"
@@ -282,6 +350,10 @@ text t_ak_stem "stem"
 text t_ak_tex "tex_path"
 text t_ak_lean "lean_path"
 text t_ak_publive "publish_live"
+text t_ak_steps "steps"
+text t_ak_title "title"
+text t_ak_status "status"
+text t_ak_name "name"
 
 note System prompts
 text t_sys_code "You are a local Pure Seeded-Omega (OM-2) engineering assistant running against Spark VFIO. Use the provided tools carefully, keep .om code compliant with strict omega-inspector rules (bounded loops, zero recursion, <=6 param slots), and verify edits before finishing."
@@ -341,7 +413,10 @@ text t_bin_tectonic "/opt/homebrew/bin/tectonic"
 text t_rel_reftsv "/data/reference.tsv"
 text t_rel_pin "/PIN"
 text t_rel_skills "/skills"
+text t_rel_agents_skills "/.agents/skills"
 text t_rel_skillmd "/SKILL.md"
+text t_rel_sessions "/.omega-harness/sessions"
+text t_ext_json ".json"
 text t_rel_rlint "/cli/dist/receipt-lint-cli.js"
 text t_rel_pubsh "/publish_bundle.sh"
 text t_rel_colsh "/run_collider.sh"
@@ -363,7 +438,7 @@ text t_eng_prin "principia"
 note Common error, UI, and help strings
 text t_ver_str "q36-chat 2.0.0 (pure seeded-Omega @ng a64 macho)\n"
 text t_banner_1 "Omega Multi-Model Router (Pure Seeded-Omega Zero-CUDA, Spark GB10)\n"
-text t_help_txt "Usage: q36-chat [options] [prompt...]\n\nOptions:\n  --url, -e <url>         Router URL (default http://127.0.0.1:18090)\n  -m, --model <id|alias>  Model ID or alias (w4-mtp, swarm-4, swarm-8, w4, fp8, inkling, cpu)\n  --spark-host <host>     SSH host for tunnel & Spark Lean (default spark)\n  --principia-dir <dir>   Omega Principia root (default ~/workspace/omega-principia)\n  -p, --prompt <text>     Single-shot non-interactive prompt\n  --think / --no-think    Toggle enable_thinking (default off)\n  --math                  Enable Omega Principia math & Lean verification mode\n  --tools <scope>         all | code | math | off (default all)\n  --no-tools              Disable tool schemas\n  -y, --yolo              Approve all tool executions automatically\n  --auto-edit             Auto-approve file edits (prompt/refuse shell)\n  --sandbox               Restrict file tools to starting workspace directory\n  --publish-live          Allow live Zenodo minting in principia_publish\n  --max-tokens <N>        Max completion tokens (default 8192)\n  --max-turns <N>         Max agent tool turns (default 16)\n  --no-tunnel             Do not auto-spawn SSH tunnel\n  --status, --health      Query GET /health and exit\n  --models                Query GET /v1/models and exit\n  --pin                   Show pinned omega-mv commit & omc sha256 from PIN\n  --skills                List omega-harness skills\n  -v, --version           Print version and exit\n  -h, --help              Print this help and exit\n\nREPL Commands:\n  /help /health /models /model <id|1-N|alias> /think [on|off] /tools [all|code|math|off]\n  /math [on|off] /mode [prompt|auto-edit|yolo] /max <N> /clear /history /quit /exit\n  /skills /skill <name> /pin /compile <file.om> /run <file.om>\n  /inspect-scan <file.om> /inspect <file> /bisect <file> /verify-capsule <file.omp>\n  /lean <file.lean> /pnp <cmd> /collide [args] /principia <stem> [tex] [lean]\n  /publish <stem> <lean> [--live]\n"
+text t_help_txt "Usage: q36-chat [options] [prompt...]\n\nOptions:\n  --url, -e <url>         Router URL (default http://127.0.0.1:18090)\n  -m, --model <id|alias>  Model ID or alias (w4-mtp, swarm-4, swarm-8, w4, fp8, inkling, cpu)\n  --spark-host <host>     SSH host for tunnel & Spark Lean (default spark)\n  --principia-dir <dir>   Omega Principia root (default ~/workspace/omega-principia)\n  -p, --prompt <text>     Single-shot non-interactive prompt\n  --think / --no-think    Toggle enable_thinking (default off)\n  --math                  Enable Omega Principia math & Lean verification mode\n  --tools <scope>         all | code | math | off (default all)\n  --no-tools              Disable tool schemas\n  -y, --yolo              Approve all tool executions automatically\n  --auto-edit             Auto-approve file edits (prompt/refuse shell)\n  --sandbox               Restrict file tools to starting workspace directory\n  --publish-live          Allow live Zenodo minting in principia_publish\n  --max-tokens <N>        Max completion tokens (default 8192)\n  --max-turns <N>         Max agent tool turns (default 16)\n  --compact-bytes <N>     Auto-compaction byte threshold (default 360000)\n  --no-keepalive          Disable HTTP/1.1 keep-alive connection reuse\n  --resume <name>         Resume saved session from .omega-harness/sessions/\n  --session <name>        Auto-save session on turn completion\n  --no-tunnel             Do not auto-spawn SSH tunnel\n  --status, --health      Query GET /health and exit\n  --models                Query GET /v1/models and exit\n  --pin                   Show pinned omega-mv commit & omc sha256 from PIN\n  --skills                List omega-harness skills\n  -v, --version           Print version and exit\n  -h, --help              Print this help and exit\n\nREPL Commands:\n  /help /health /status /models /model <id|1-N|alias> /think [on|off] /tools [all|code|math|off]\n  /math [on|off] /mode [prompt|auto-edit|yolo] /max <N> /compact /save [name] /resume [name]\n  /steps /clear /history /quit /exit /skills /skill <name> /pin /compile <file.om> /run <file.om>\n  /inspect-scan <file.om> /inspect <file> /bisect <file> /verify-capsule <file.omp>\n  /lean <file.lean> /pnp <cmd> /collide [args] /principia <stem> [tex] [lean]\n  /publish <stem> <lean> [--live]\n"
 text t_repl_cmds "Commands: /help, /models, /model <id|1-N|alias>, /think, /tools, /math, /mode, /clear, /quit\n"
 text t_err_url "ERROR: invalid URL (expected http://host[:port][/path])\n"
 text t_err_ceil "ERROR: outgoing request exceeds 500 KiB Spark ceiling; use /clear or shorter input.\n"
@@ -525,6 +600,10 @@ text t_fl_prompt "--prompt"
 text t_fl_tools "--tools"
 text t_fl_maxtok "--max-tokens"
 text t_fl_maxtrn "--max-turns"
+text t_fl_cbytes "--compact-bytes"
+text t_fl_noka "--no-keepalive"
+text t_fl_resume "--resume"
+text t_fl_session "--session"
 text t_fl_think "--think"
 text t_fl_nothink "--no-think"
 text t_fl_math "--math"
@@ -562,6 +641,11 @@ text t_sl_mode "/mode"
 text t_sl_max "/max"
 text t_sl_clear "/clear"
 text t_sl_history "/history"
+text t_sl_status "/status"
+text t_sl_compact "/compact"
+text t_sl_save "/save"
+text t_sl_resume "/resume"
+text t_sl_steps "/steps"
 text t_sl_skills "/skills"
 text t_sl_skill "/skill"
 text t_sl_pin "/pin"
@@ -652,3 +736,92 @@ text t_tex_td_pre "TD=/tmp/q36t_"
 text t_tex_td_mk "; mkdir -p \"$TD\" && "
 text t_tex_td_args " -p -o \"$TD\" "
 text t_tex_td_post " 2>&1; rc=$?; rm -rf \"$TD\"; exit $rc"
+
+note Phase 3: Context compaction, sessions, step tracker, and lazy skills strings
+text t_st_pending "pending"
+text t_st_inprog "in_progress"
+text t_st_done "done"
+text t_st_skipped "skipped"
+text t_st_failed "failed"
+text t_ic_pending "[ ] "
+text t_ic_inprog "[*] "
+text t_ic_done "[x] "
+text t_ic_skipped "[-] "
+text t_ic_failed "[!] "
+text t_ui_no_steps "(no steps)\n"
+text t_ui_steps_hdr "Steps:\n"
+text t_j_cnt ",\"count\":"
+text t_j_inprog ",\"in_progress\":"
+text t_j_done ",\"done\":"
+text t_j_skills ",\"skills\":["
+text t_j_sk_name "{\"name\":\""
+text t_j_sk_desc "\",\"description\":\""
+text t_j_sk_end "\"}"
+text t_j_nm_fld ",\"name\":\""
+text t_er_bad_steps "steps must be an array (0..24)"
+text t_er_bad_step_item "each step needs non-empty title and valid status"
+text t_er_bad_skill_nm "invalid skill name"
+text t_er_skill_nf "skill not found"
+text t_er_bad_sess_nm "ERROR: invalid session name (allowed: [a-zA-Z0-9_-])\n"
+text t_er_sess_save "ERROR: failed to save session\n"
+text t_er_sess_load "ERROR: failed to load session\n"
+text t_ui_sess_saved "Saved session: "
+text t_ui_sess_resumed "Resumed session: "
+text t_ui_compacted "Compacted history: "
+text t_ui_arrow " -> "
+text t_ui_msgs_suf " messages\n"
+text t_sess_def "default"
+text t_pruned_pre "[pruned tool output: "
+text t_pruned_mid " bytes; spill_path="
+text t_pruned_end " bytes]"
+text t_spill_needle "\"spill_path\":\""
+text t_sum_hdr "[Compacted Session Summary]\n"
+text t_sum_goal "Goal: "
+text t_sum_files "Files: "
+text t_sum_tools "Tools: "
+text t_sum_steps "Steps:\n"
+text t_sum_cnt "Compacted_messages: "
+text t_ok_tag "(ok)"
+text t_err_tag "(err)"
+text t_sess_k_ver "version"
+text t_sess_k_model "model"
+text t_sess_k_mode "mode"
+text t_sess_k_think "think"
+text t_sess_k_math "math"
+text t_sess_k_tscope "tools_scope"
+text t_sess_k_steps "steps"
+text t_sess_k_msgs "messages"
+text t_sess_k_role "role"
+text t_sess_k_tcid "tool_call_id"
+text t_sess_k_tcalls "tool_calls"
+text t_sess_open "{\"version\":1,\"model\":"
+text t_sess_mode ",\"mode\":"
+text t_sess_think ",\"think\":"
+text t_sess_math ",\"math\":"
+text t_sess_tscope ",\"tools_scope\":"
+text t_sess_steps ",\"steps\":["
+text t_sess_msgs "],\"messages\":["
+text t_sess_st_open "{\"title\":"
+text t_sess_st_stat ",\"status\":"
+text t_sess_m_role "{\"role\":"
+text t_sess_m_cont ",\"content\":"
+text t_sess_m_tcid ",\"tool_call_id\":"
+text t_sess_m_tcs ",\"tool_calls\":["
+text t_sess_tc_open "{\"id\":"
+text t_sess_tc_nm ",\"name\":"
+text t_sess_tc_ag ",\"arguments\":"
+text t_sk_fm_delim "---"
+text t_sk_fm_name "name:"
+text t_sk_fm_desc "description:"
+text t_st_kv_pre "status: model="
+text t_st_kv_msgs " messages="
+text t_st_kv_bytes " req_bytes="
+text t_st_kv_tbytes " tools_bytes="
+text t_st_kv_pfx " kv_prefix=0x"
+text t_st_kv_hits " kv_hits="
+text t_st_kv_miss " kv_misses="
+text t_st_kv_ka " ka_reuses="
+text t_st_kv_rec " ka_reconnects="
+text t_st_kv_cmp " compactions="
+text t_st_kv_prn " pruned_tools="
+text t_st_kv_stp " steps="

@@ -1,7 +1,7 @@
 note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 note om/tests/mock_router.om -- Pure seeded OM-2 loopback HTTP/1.1 + SSE mock router.
 
-const MR_LOG_CAP ulong 262144
+const MR_LOG_CAP ulong 1048576
 
 global g_mr_port ulong 1
 global g_mr_max_reqs ulong 1
@@ -9,7 +9,7 @@ global g_mr_port_file uchar 4096
 global g_mr_port_flen ulong 1
 global g_mr_log_file uchar 4096
 global g_mr_log_flen ulong 1
-global g_mr_log_buf uchar 262144
+global g_mr_log_buf uchar 1048576
 global g_mr_log_len ulong 1
 global g_mr_method uchar 16
 global g_mr_method_len ulong 1
@@ -26,12 +26,14 @@ global g_mr_has_tools ulong 1
 global g_mr_hdr_len ulong 1
 global g_mr_body_len ulong 1
 global g_mr_clen long 1
+global g_mr_keepalive ulong 1
 global g_mr_num_tmp uchar 32
 
 text t_mr_flag_port "--port"
 text t_mr_flag_pfile "--port-file"
 text t_mr_flag_lfile "--log-file"
 text t_mr_flag_maxr "--max-reqs"
+text t_mr_flag_ka "--keepalive"
 text t_mr_listen_pfx "MOCK_ROUTER_LISTENING 127.0.0.1:"
 text t_mr_get "GET"
 text t_mr_post "POST"
@@ -48,6 +50,7 @@ text t_mr_hdr_ct_json "Content-Type: application/json"
 text t_mr_hdr_ct_sse "Content-Type: text/event-stream"
 text t_mr_hdr_te_chunk "Transfer-Encoding: chunked"
 text t_mr_hdr_cc "Connection: close"
+text t_mr_hdr_ka "Connection: keep-alive"
 text t_mr_hdr_cl "Content-Length: "
 text t_mr_body_404 "{\"error\":\"not_found\"}"
 text t_mr_body_health "{\"status\":\"ok\",\"engine\":\"mock-router\",\"active_gpu_model\":\"none\",\"gpu_pid\":0,\"cpu_pid\":0}"
@@ -94,6 +97,20 @@ text t_mr_mk_p2rdpg "P2_READ_PAGE"
 text t_mr_mk_p2spil "P2_SPILL_SHELL"
 text t_mr_mk_p2bg "P2_BG_TASKS"
 text t_mr_mk_p2git "P2_GIT_TOOLS"
+text t_mr_mk_p3stpok "P3_STEPS_OK"
+text t_mr_mk_p3stpbd "P3_STEPS_BAD"
+text t_mr_mk_p3skl "P3_SKILLS_PAR"
+text t_mr_mk_p3cmp "P3_COMPACT_SPILL"
+text t_mr_mk_p3s1 "P3_SESS_STEP"
+text t_mr_mk_p3s2 "P3_SESS_CONT"
+text t_mr_mk_p3snote "sess_note.txt"
+text t_mr_mk_p3bdres "each step needs"
+text t_mr_mk_p3c0 "P3_SPILL_"
+text t_mr_mk_p3prn "[pruned tool output:"
+text t_mr_mk_p3sum "[Compacted Session Summary]"
+text t_mr_mk_p3c1 "p3_tracked.txt"
+text t_mr_mk_p3c2 "hello_p3"
+text t_mr_mk_p3c3 "Ship Phase 3"
 
 text t_mr_sse_pfx "data: "
 text t_mr_sse_done "data: [DONE]\n\n"
@@ -210,6 +227,24 @@ text t_mr_s_p2bg_6 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P2
 text t_mr_j_p2git_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_g0\",\"type\":\"function\",\"function\":{\"name\":\"git_status\",\"arguments\":\"{}\"}},{\"index\":1,\"id\":\"call_g1\",\"type\":\"function\",\"function\":{\"name\":\"git_diff\",\"arguments\":\"{}\"}},{\"index\":2,\"id\":\"call_g2\",\"type\":\"function\",\"function\":{\"name\":\"git_log\",\"arguments\":\"{\\\"limit\\\":5}\"}},{\"index\":3,\"id\":\"call_g3\",\"type\":\"function\",\"function\":{\"name\":\"git_diff\",\"arguments\":\"{\\\"path\\\":\\\"../outside_secret/secret.txt\\\"}\"}},{\"index\":4,\"id\":\"call_g4\",\"type\":\"function\",\"function\":{\"name\":\"git_log\",\"arguments\":\"{\\\"path\\\":\\\"../outside_secret/secret.txt\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
 text t_mr_j_p2git_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"P2_GIT_TOOLS_DONE\"},\"finish_reason\":\"stop\"}]}"
 
+note Phase 3 E2E mock responses
+text t_mr_s_p3stpok_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_st0\",\"type\":\"function\",\"function\":{\"name\":\"update_steps\",\"arguments\":\"{\\\"steps\\\":[{\\\"title\\\":\\\"Step done\\\",\\\"status\\\":\\\"done\\\"},{\\\"title\\\":\\\"Step active\\\",\\\"status\\\":\\\"in_progress\\\"},{\\\"title\\\":\\\"Step wait\\\",\\\"status\\\":\\\"pending\\\"},{\\\"title\\\":\\\"Step skip\\\",\\\"status\\\":\\\"skipped\\\"},{\\\"title\\\":\\\"Step fail\\\",\\\"status\\\":\\\"failed\\\"}]}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p3stpok_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P3_STEPS_OK_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_s_p3stpbd_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_stb\",\"type\":\"function\",\"function\":{\"name\":\"update_steps\",\"arguments\":\"{\\\"steps\\\":[{\\\"title\\\":\\\"Bad step\\\",\\\"status\\\":\\\"bogus\\\"}]}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p3stpbd_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P3_STEPS_BAD_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_j_p3skl_0 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_sk0\",\"type\":\"function\",\"function\":{\"name\":\"list_skills\",\"arguments\":\"{}\"}},{\"index\":1,\"id\":\"call_sk1\",\"type\":\"function\",\"function\":{\"name\":\"load_skill\",\"arguments\":\"{\\\"name\\\":\\\"phase3-demo\\\",\\\"start_line\\\":1,\\\"end_line\\\":6}\"}},{\"index\":2,\"id\":\"call_sk2\",\"type\":\"function\",\"function\":{\"name\":\"load_skill\",\"arguments\":\"{\\\"name\\\":\\\"../etc/passwd\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
+text t_mr_j_p3skl_1 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"P3_SKILLS_PAR_DONE\"},\"finish_reason\":\"stop\"}]}"
+text t_mr_s_p3cmp_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_c0\",\"type\":\"function\",\"function\":{\"name\":\"run_shell\",\"arguments\":\"{\\\"command\\\":\\\"seq -f P3_SPILL_%04.0f_1234567890 1 900\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p3cmp_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_c1\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"p3_tracked.txt\\\",\\\"content\\\":\\\"hello_p3\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p3cmp_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_c2\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"p3_tracked.txt\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p3cmp_3 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_c3\",\"type\":\"function\",\"function\":{\"name\":\"update_steps\",\"arguments\":\"{\\\"steps\\\":[{\\\"title\\\":\\\"Ship Phase 3\\\",\\\"status\\\":\\\"in_progress\\\"}]}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p3cmp_4 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P3_COMPACT_SPILL_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_s_p3s1_0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_ss0\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"sess_note.txt\\\",\\\"content\\\":\\\"persisted\\\\n\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p3s1_1 "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_ss1\",\"type\":\"function\",\"function\":{\"name\":\"update_steps\",\"arguments\":\"{\\\"steps\\\":[{\\\"title\\\":\\\"Alpha step\\\",\\\"status\\\":\\\"done\\\"},{\\\"title\\\":\\\"Beta step\\\",\\\"status\\\":\\\"in_progress\\\"}]}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"
+text t_mr_s_p3s1_2 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P3_SESS_STEP_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_s_p3s2_ok "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P3_SESS_CONT_VERIFIED\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_s_p3s2_no "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"P3_SESS_CONT_MISSING\"},\"finish_reason\":\"stop\"}]}\n\n"
+
 fn mr_eq_arg pat view uchar * to bool
   n = get g_arg_len ulong 0
   if ne n len pat
@@ -318,6 +353,10 @@ fn mr_parse_cli to bool
               ret false
             end
             put g_mr_max_reqs ulong 0 bitcast ulong mv
+          else
+            if mr_eq_arg t_mr_flag_ka
+              put g_mr_keepalive ulong 0 ulong 1
+            end
           end
         end
       end
@@ -465,7 +504,11 @@ fn mr_send_json_resp fd long status_line view uchar * body view uchar * to void
   mr_resp_text t_mr_hdr_cl
   mr_resp_ulong len body
   mr_resp_crlf
-  mr_resp_text t_mr_hdr_cc
+  if ne get g_mr_keepalive ulong 0 ulong 0
+    mr_resp_text t_mr_hdr_ka
+  else
+    mr_resp_text t_mr_hdr_cc
+  end
   mr_resp_crlf
   mr_resp_crlf
   mr_resp_text body
@@ -482,7 +525,11 @@ fn mr_send_sse_headers fd long chunked bool to bool
     mr_resp_text t_mr_hdr_te_chunk
     mr_resp_crlf
   end
-  mr_resp_text t_mr_hdr_cc
+  if and chunked ne get g_mr_keepalive ulong 0 ulong 0
+    mr_resp_text t_mr_hdr_ka
+  else
+    mr_resp_text t_mr_hdr_cc
+  end
   mr_resp_crlf
   mr_resp_crlf
   ret mr_resp_flush fd
@@ -691,7 +738,7 @@ fn mr_append_log_body to void
   end
   put g_path_buf lfl uchar 0
   put g_path_len ulong 0 lfl
-  for k ulong cur bound 262144
+  for k ulong cur bound 1048576
     put g_file_buf k get g_mr_log_buf k
   end
   put g_file_len ulong 0 cur
@@ -845,6 +892,15 @@ fn mr_send_sse_end fd long to void
 end
 
 fn mr_send_sse_one fd long s1 view uchar * to void
+  if ne get g_mr_keepalive ulong 0 ulong 0
+    if not mr_send_sse_headers fd true
+      ret
+    end
+    c1 = mr_send_chunk fd s1
+    c2 = mr_send_chunk fd t_mr_sse_done
+    ce = mr_send_chunk_end fd
+    ret
+  end
   if not mr_send_sse_headers fd false
     ret
   end
@@ -1146,6 +1202,107 @@ fn mr_handle_p2_controls fd long trc ulong to bool
   ret false
 end
 
+fn mr_scan_contains pat view uchar * to bool
+  sl = get g_json_scan_len ulong 0
+  pn = len pat
+  if gt pn sl
+    ret false
+  end
+  lim = add sub sl pn ulong 1
+  for i ulong lim bound 524288
+    ok = true
+    for j ulong pn bound 64
+      if ne get g_json_scan add i j get pat j
+        ok = false
+        break
+      end
+    end
+    if ok
+      ret true
+    end
+  end
+  ret false
+end
+
+fn mr_handle_p3_compact fd long trc ulong to void
+  has_c0 = mr_scan_contains t_mr_mk_p3c0
+  if not has_c0
+    if not mr_scan_contains t_mr_mk_p3prn
+      if not mr_scan_contains t_mr_mk_p3sum
+        mr_send_sse_one fd t_mr_s_p3cmp_0
+        ret
+      end
+    end
+  end
+  if not mr_scan_contains t_mr_mk_p3c1
+    mr_send_sse_one fd t_mr_s_p3cmp_1
+    ret
+  end
+  if not mr_scan_contains t_mr_mk_p3c2
+    if not mr_scan_contains t_mr_mk_p3c3
+      mr_send_sse_one fd t_mr_s_p3cmp_2
+      ret
+    end
+  end
+  if not mr_scan_contains t_mr_mk_p3c3
+    mr_send_sse_one fd t_mr_s_p3cmp_3
+    ret
+  end
+  mr_send_sse_one fd t_mr_s_p3cmp_4
+end
+
+fn mr_handle_p3_controls fd long trc ulong to bool
+  if mr_prompt_contains t_mr_mk_p3stpok
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p3stpok_0
+    else
+      mr_send_sse_one fd t_mr_s_p3stpok_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p3stpbd
+    if not mr_scan_contains t_mr_mk_p3bdres
+      mr_send_sse_one fd t_mr_s_p3stpbd_0
+    else
+      mr_send_sse_one fd t_mr_s_p3stpbd_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p3skl
+    if eq trc ulong 0
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_p3skl_0
+    else
+      mr_send_json_resp fd t_mr_http_200 t_mr_j_p3skl_1
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p3cmp
+    mr_handle_p3_compact fd trc
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p3s1
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_s_p3s1_0
+    else
+      if eq trc ulong 1
+        mr_send_sse_one fd t_mr_s_p3s1_1
+      else
+        mr_send_sse_one fd t_mr_s_p3s1_2
+      end
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_p3s2
+    if mr_scan_contains t_mr_mk_p3snote
+      mr_send_sse_one fd t_mr_s_p3s2_ok
+    else
+      mr_send_sse_one fd t_mr_s_p3s2_no
+    end
+    ret true
+  end
+  ret false
+end
+
 fn mr_handle_chat fd long to void
   mr_append_log_body
   mr_inspect_chat_req
@@ -1198,6 +1355,9 @@ fn mr_handle_chat fd long to void
   if mr_handle_p2_controls fd trc
     ret
   end
+  if mr_handle_p3_controls fd trc
+    ret
+  end
   if mr_model_contains t_mr_m_sw4
     if mr_send_sse_headers fd false
       mr_send_sse_chunk fd t_mr_sse_sw4_1
@@ -1237,25 +1397,25 @@ fn mr_handle_chat fd long to void
   end
 end
 
-fn mr_dispatch_conn fd long to void
+fn mr_dispatch_conn fd long to bool
   if not mr_read_http_req fd
-    ret
+    ret false
   end
   if mr_eq_method t_mr_get
     if mr_eq_path t_mr_p_health
       mr_send_json_resp fd t_mr_http_200 t_mr_body_health
-      ret
+      ret true
     end
     if mr_eq_path t_mr_p_models
       mr_send_json_resp fd t_mr_http_200 t_mr_body_models
-      ret
+      ret true
     end
     if mr_eq_path t_mr_p_cjson
       if mr_send_sse_headers fd true
         c1 = mr_send_chunk fd t_mr_body_cjson
         ce = mr_send_chunk_end fd
       end
-      ret
+      ret true
     end
     if mr_eq_path t_mr_p_csse
       if mr_send_sse_headers fd true
@@ -1264,18 +1424,19 @@ fn mr_dispatch_conn fd long to void
         c3 = mr_send_chunk fd t_mr_sse_done
         ce = mr_send_chunk_end fd
       end
-      ret
+      ret true
     end
     mr_send_json_resp fd t_mr_http_404 t_mr_body_404
-    ret
+    ret true
   end
   if mr_eq_method t_mr_post
     if mr_eq_path t_mr_p_chat
       mr_handle_chat fd
-      ret
+      ret true
     end
   end
   mr_send_json_resp fd t_mr_http_404 t_mr_body_404
+  ret true
 end
 
 fn main to int
@@ -1305,9 +1466,23 @@ fn main to int
     end
     cfd = os_tcp_accept lfd ulong 10000
     if ge cfd long 0
-      mr_dispatch_conn cfd
+      if ne get g_mr_keepalive ulong 0 ulong 0
+        for kreq ulong 64
+          if not mr_dispatch_conn cfd
+            break
+          end
+          served = add served ulong 1
+          if gt maxr ulong 0
+            if ge served maxr
+              break
+            end
+          end
+        end
+      else
+        ok_d = mr_dispatch_conn cfd
+        served = add served ulong 1
+      end
       os_close cfd
-      served = add served ulong 1
     end
   end
   os_close lfd
