@@ -5,6 +5,8 @@ description: "Write or migrate Blackwell GB10 GPU planners, QMD packers, and SM1
 
 # Pure OM-2 Blackwell GPU Migration & Verification
 
+> **Standing Rule (Drake 2026-12-11) — Zero Python Prototyping & Native Pure-OM-2 Launchers Only:** Never rapid-prototype GPU kernels, benchmarks, harnesses, or launch wrappers in Python. Build kernels, host runners, and launchers directly in pure seeded `.om` (`omc`). When an external competition harness requires a `.py` entry point, keep Python strictly a minimal FFI boundary calling compiled native Pure-OM-2 machine code (zero per-call Python `ctypes` argument packing or dispatch on the hot path).
+
 ## Placement & Binding
 1. Put new pure OM-2 GPU units in `om/gpu/` (do **not** edit pinned `gpu/nvidia/om/*`, which `gpu/runtime/INVENTORY.tsv` hashes against CUDApp).
 2. Add each new unit to `UNITS` in `om/units.sh`; add to `FS_UNITS` **only** if a consumer is in `GPU_FS_SRCS` (`mk/omega-gpu-engine.mk`).
