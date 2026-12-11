@@ -10,10 +10,10 @@ const CLI_GLOB_Q_CAP ulong 131072
 const CLI_PROMPT_CAP ulong 524288
 const CLI_HIST_CAP ulong 128
 const CLI_HIST_DATA_CAP ulong 1048576
-const CLI_TC_SLOT_CAP ulong 256
+const CLI_TC_SLOT_CAP ulong 128
 const CLI_TC_ID_STRIDE ulong 128
 const CLI_TC_NAME_STRIDE ulong 128
-const CLI_TC_ARGS_STRIDE ulong 16384
+const CLI_TC_ARGS_STRIDE ulong 131072
 const CLI_TURN_ANS_CAP ulong 262144
 const CLI_TURN_TC_MAX ulong 16
 const PAR_MAX ulong 16
@@ -56,6 +56,7 @@ note Approval policy enum
 const APPROVE_PROMPT ulong 0
 const APPROVE_AUTO_EDIT ulong 1
 const APPROVE_YOLO ulong 2
+const APPROVE_CONTRACT ulong 3
 
 note CLI configuration globals
 global g_cfg_url uchar 1024
@@ -81,6 +82,11 @@ global g_cfg_think ulong 1
 global g_cfg_math ulong 1
 global g_cfg_tools_scope ulong 1
 global g_cfg_approval ulong 1
+global g_cli_set_approval ulong 1
+global g_cli_set_model ulong 1
+global g_cli_set_think ulong 1
+global g_cli_set_math ulong 1
+global g_cli_set_tools ulong 1
 global g_cfg_sandbox ulong 1
 global g_cfg_no_tunnel ulong 1
 global g_cfg_publish_live ulong 1
@@ -97,6 +103,7 @@ global g_cfg_compact_thresh ulong 1
 global g_cfg_no_keepalive ulong 1
 global g_cfg_session_name uchar 128
 global g_cfg_session_len ulong 1
+global g_cfg_no_session ulong 1
 global g_cfg_resume_name uchar 128
 global g_cfg_resume_len ulong 1
 
@@ -187,12 +194,12 @@ global g_hist_len ulong 128
 global g_hist_tc_head ulong 128
 global g_hist_tc_cnt ulong 128
 global g_tc_cnt ulong 1
-global g_tc_id uchar 32768
-global g_tc_id_len ulong 256
-global g_tc_name uchar 32768
-global g_tc_name_len ulong 256
-global g_tc_args uchar 4194304
-global g_tc_args_len ulong 256
+global g_tc_id uchar 16384
+global g_tc_id_len ulong 128
+global g_tc_name uchar 16384
+global g_tc_name_len ulong 128
+global g_tc_args uchar 16777216
+global g_tc_args_len ulong 128
 
 note Phase 3: KV-prefix stability, rolling compaction, step tracker, sessions, lazy skills
 global g_kv_prefix_hash ulong 1
@@ -208,12 +215,12 @@ global g_ctx_tmp_off ulong 128
 global g_ctx_tmp_len ulong 128
 global g_ctx_tmp_tc_head ulong 128
 global g_ctx_tmp_tc_cnt ulong 128
-global g_ctx_tmp_tc_id uchar 32768
-global g_ctx_tmp_tc_id_len ulong 256
-global g_ctx_tmp_tc_name uchar 32768
-global g_ctx_tmp_tc_name_len ulong 256
-global g_ctx_tmp_tc_args uchar 4194304
-global g_ctx_tmp_tc_args_len ulong 256
+global g_ctx_tmp_tc_id uchar 16384
+global g_ctx_tmp_tc_id_len ulong 128
+global g_ctx_tmp_tc_name uchar 16384
+global g_ctx_tmp_tc_name_len ulong 128
+global g_ctx_tmp_tc_args uchar 16777216
+global g_ctx_tmp_tc_args_len ulong 128
 global g_ctx_sum_buf uchar 32768
 global g_ctx_sum_len ulong 1
 global g_ctx_file_seen uchar 4096
@@ -238,19 +245,24 @@ global g_turn_ans uchar 262144
 global g_turn_ans_len ulong 1
 global g_turn_reason uchar 262144
 global g_turn_reason_len ulong 1
-global g_turn_inline_tc uchar 65536
+global g_turn_inline_tc uchar 524288
 global g_turn_inline_tc_len ulong 1
+global g_turn_inline_tc_ovf ulong 1
 global g_turn_tc_cnt ulong 1
 global g_turn_tc_id uchar 2048
 global g_turn_tc_id_len ulong 16
 global g_turn_tc_name uchar 2048
 global g_turn_tc_name_len ulong 16
-global g_turn_tc_args uchar 262144
+global g_turn_tc_args uchar 2097152
 global g_turn_tc_args_len ulong 16
+global g_turn_tc_args_ovf ulong 16
 global g_last_tc_name uchar 128
 global g_last_tc_name_len ulong 1
-global g_last_tc_args uchar 32768
+global g_last_tc_args uchar 131072
 global g_last_tc_args_len ulong 1
+global g_last_tc_hash ulong 1
+global g_last_tc_valid ulong 1
+global g_tc_uid_seq ulong 1
 global g_dup_tc_streak ulong 1
 global g_repl_line uchar 65536
 global g_repl_line_len ulong 1
@@ -364,7 +376,7 @@ note Default values and environment variable names
 text t_def_url "http://127.0.0.1:18090"
 text t_def_host "127.0.0.1"
 text t_def_port "18090"
-text t_def_model "qwen3.6-35b-a3b-w4-mtp"
+text t_def_model "qwen4-35b-a3b-nvfp4"
 text t_def_spark "spark"
 text t_def_pdir_rel "/workspace/omega-principia"
 text t_def_hdir_rel "/workspace/omega-harness"
@@ -386,6 +398,11 @@ text t_env_lean_bin "LEAN_BIN"
 text t_env_rlint "OMEGA_RECEIPT_LINT"
 
 note Model aliases and tool-omission model IDs
+text t_al_q4 "q4"
+text t_al_qwen4 "qwen4"
+text t_al_nvfp4 "nvfp4"
+text t_m_q4 "qwen4-35b-a3b-nvfp4"
+text t_al_om2 "om2"
 text t_al_w4m "w4-mtp"
 text t_m_w4m "qwen3.6-35b-a3b-w4-mtp"
 text t_al_sw4 "swarm-4"
@@ -448,9 +465,9 @@ text t_eng_trace "trace"
 text t_eng_prin "principia"
 
 note Common error, UI, and help strings
-text t_ver_str "q36-chat 2.0.0 (pure seeded-Omega @ng a64 macho)\n"
-text t_banner_1 "Omega Multi-Model Router (Pure Seeded-Omega Zero-CUDA, Spark GB10)\n"
-text t_help_txt "Usage: q36-chat [options] [prompt...]\n\nOptions:\n  --url, -e <url>         Router URL (default http://127.0.0.1:18090)\n  -m, --model <id|alias>  Model ID or alias (w4-mtp, swarm-4, swarm-8, w4, fp8, inkling, cpu)\n  --spark-host <host>     SSH host for tunnel & Spark Lean (default spark)\n  --principia-dir <dir>   Omega Principia root (default ~/workspace/omega-principia)\n  -p, --prompt <text>     Single-shot non-interactive prompt\n  --think / --no-think    Toggle enable_thinking (default off)\n  --math                  Enable Omega Principia math & Lean verification mode\n  --tools <scope>         all | code | math | off (default all)\n  --no-tools              Disable tool schemas\n  -y, --yolo              Approve all tool executions automatically\n  --auto-edit             Auto-approve file edits (prompt/refuse shell)\n  --sandbox               Restrict file tools to starting workspace directory\n  --omega-verify          Auto-gate .om, .lean, and receipt files on write_file/edit_file in-loop\n  --omega-only            Enable --omega-verify and restrict writes to .om & NOTES.md\n  --no-escalate           Disable automatic parallel repair escalation on repeat .om compile failure\n  --escalate-k <N>        Number of parallel repair candidates on escalation (1..8, default 8)\n  --subagent              Non-interactive structured subagent mode\n  --role <name>           Prepend role directive to system prompt\n  --read-only             Enforce read-only tool dispatch\n  --subagent-depth <N>    Subagent recursion depth guard (refuses spawn at >=2)\n  --cwd <dir>             Chdir into <dir> before initializing workspace\n  --publish-live          Allow live Zenodo minting in principia_publish\n  --max-tokens <N>        Max completion tokens (default 8192)\n  --max-turns <N>         Max agent tool turns (default 16)\n  --compact-bytes <N>     Auto-compaction byte threshold (default 360000)\n  --no-keepalive          Disable HTTP/1.1 keep-alive connection reuse\n  --resume <name>         Resume saved session from .omega-harness/sessions/\n  --session <name>        Auto-save session on turn completion\n  --no-tunnel             Do not auto-spawn SSH tunnel\n  --status, --health      Query GET /health and exit\n  --models                Query GET /v1/models and exit\n  --pin                   Show pinned omega-mv commit & omc sha256 from PIN\n  --skills                List omega-harness skills\n  -v, --version           Print version and exit\n  -h, --help              Print this help and exit\n\nREPL Commands:\n  /help /health /status /models /model <id|1-N|alias> /think [on|off] /tools [all|code|math|off]\n  /math [on|off] /mode [prompt|auto-edit|yolo] /verify [on|off] /max <N> /compact /save [name]\n  /resume [name] /steps /clear /history /quit /exit /skills /skill <name> /pin /compile <file.om>\n  /run <file.om> /inspect-scan <file.om> /inspect <file> /bisect <file> /verify-capsule <file.omp>\n  /lean <file.lean> /pnp <cmd> /collide [args] /principia <stem> [tex] [lean]\n  /publish <stem> <lean> [--live]\n"
+text t_ver_str "omega 2.1.0 (pure seeded-Omega sovereign agent CLI)\n"
+text t_banner_1 "Omega Sovereign Agent CLI (Pure Seeded-Omega Zero-CUDA, Qwen4-35B-A3B Spark GB10)\n"
+text t_help_txt "Usage: omega [options] [prompt...]\n\nOptions:\n  --url, -e <url>         Router URL (default http://127.0.0.1:18090)\n  -m, --model <id|alias>  Model ID or alias (q4, qwen4, nvfp4, om2, cpu, swarm-4, swarm-8, w4-mtp, fp8)\n  --spark-host <host>     SSH host for tunnel & Spark Lean (default spark)\n  --principia-dir <dir>   Omega Principia root (default ~/workspace/omega-principia)\n  -p, --prompt <text>     Single-shot non-interactive prompt\n  --think / --no-think    Toggle enable_thinking (default on)\n  --math                  Enable Omega Principia math & Lean verification mode\n  --tools <scope>         all | code | math | off (default code; all with --math)\n  --no-tools              Disable tool schemas\n  -c, --contract          Operator contract autonomy (default on interactive TTY)\n  --prompt-mode           Prompt interactively before mutating tools\n  --auto-edit             Auto-approve file edits (prompt/refuse shell)\n  -y, --yolo              Approve mutating/destructive tools automatically (hard blocks still enforced)\n  --sandbox               Restrict file tools to starting workspace directory\n  --omega-verify          Auto-gate .om, .lean, and receipt files on write_file/edit_file in-loop\n  --omega-only            Enable --omega-verify and restrict writes to .om & NOTES.md\n  --no-escalate           Disable automatic parallel repair escalation on repeat .om compile failure\n  --escalate-k <N>        Number of parallel repair candidates on escalation (1..8, default 8)\n  --subagent              Non-interactive structured subagent mode\n  --role <name>           Prepend role directive to system prompt\n  --read-only             Enforce read-only tool dispatch\n  --subagent-depth <N>    Subagent recursion depth guard (refuses spawn at >=2)\n  --cwd <dir>             Chdir into <dir> before initializing workspace\n  --publish-live          Allow live Zenodo minting in principia_publish\n  --max-tokens <N>        Max completion tokens (default 8192)\n  --max-turns <N>         Max agent tool turns (default 64)\n  --compact-bytes <N>     Auto-compaction byte threshold (default 360000)\n  --no-keepalive          Disable HTTP/1.1 keep-alive connection reuse\n  -r, --resume [name]     Resume saved session from .omega-harness/sessions/ (default last)\n  --session <name>        Auto-save session name on turn completion (default last)\n  --no-session            Disable automatic session persistence\n  --no-tunnel             Do not auto-spawn SSH tunnel\n  --status, --health      Query GET /health and exit\n  --models                Query GET /v1/models and exit\n  --pin                   Show pinned omega-mv commit & omc sha256 from PIN\n  --skills                List omega-harness skills\n  -v, --version           Print version and exit\n  -h, --help              Print this help and exit\n\nREPL Commands:\n  /help /health /status /models /model <id|1-N|alias> /think [on|off] /tools [all|code|math|off]\n  /math [on|off] /mode [contract|prompt|auto-edit|yolo] /verify [on|off] /max <N> /compact /save [name]\n  /resume [name] /steps /clear /history /quit /exit /skills /skill <name> /pin /compile <file.om>\n  /run <file.om> /inspect-scan <file.om> /inspect <file> /bisect <file> /verify-capsule <file.omp>\n  /lean <file.lean> /pnp <cmd> /collide [args] /principia <stem> [tex] [lean]\n  /publish <stem> <lean> [--live]\n"
 text t_repl_cmds "Commands: /help, /models, /model <id|1-N|alias>, /think, /tools, /math, /mode, /clear, /quit\n"
 text t_err_url "ERROR: invalid URL (expected http://host[:port][/path])\n"
 text t_err_ceil "ERROR: outgoing request exceeds 500 KiB Spark ceiling; use /clear or shorter input.\n"
@@ -468,6 +485,7 @@ text t_s_on "on"
 text t_s_prompt "prompt"
 text t_s_autoedit "auto-edit"
 text t_s_yolo "yolo"
+text t_s_contract "contract"
 text t_s_data "data"
 text t_s_id "id"
 text t_s_choices "choices"
@@ -491,6 +509,9 @@ text t_msg_unk_tool "ERROR: unknown tool\n"
 text t_msg_bad_args "ERROR: invalid characters in args\n"
 text t_msg_pub_refused "ERROR: live Zenodo publishing requires --publish-live or interactive confirmation\n"
 text t_msg_arg_ovf "ERROR: prompt or argument exceeds capacity / 500 KiB ceiling\n"
+text t_msg_tc_arg_ovf "ERROR: tool arguments exceed 128 KiB capacity; split into smaller edits\n"
+text t_msg_hard_blocked "ERROR: HARD SAFETY BLOCK: command touches UEFI/SPI/NVRAM, quarantined kernel module, raw disk wipe, or pkill -f\n"
+text t_msg_repl_ovf "ERROR: input exceeds 64 KiB REPL line limit; turn not sent.\n"
 text t_msg_trunc "\n...[truncated]\n"
 
 text t_j_ok_open "{\"ok\":"
@@ -628,8 +649,13 @@ text t_fl_maxtok "--max-tokens"
 text t_fl_maxtrn "--max-turns"
 text t_fl_cbytes "--compact-bytes"
 text t_fl_noka "--no-keepalive"
+text t_fl_r_short "-r"
 text t_fl_resume "--resume"
 text t_fl_session "--session"
+text t_fl_nosess "--no-session"
+text t_fl_c_short "-c"
+text t_fl_contract "--contract"
+text t_fl_pmode "--prompt-mode"
 text t_fl_think "--think"
 text t_fl_nothink "--no-think"
 text t_fl_math "--math"
@@ -732,10 +758,19 @@ text t_ui_skill_nf "skill not found\n"
 text t_ui_mode_p "mode=prompt\n"
 text t_ui_mode_a "mode=auto-edit\n"
 text t_ui_mode_y "mode=yolo\n"
+text t_ui_mode_c "mode=contract\n"
+text t_ui_cancelled "\n^C [turn cancelled]\n"
+text t_hist_cancelled "[turn cancelled by user]"
+text t_bpaste_on_suf "[?2004h"
+text t_bpaste_off_suf "[?2004l"
+text t_tc_uid_pfx "call_om_"
+text t_sess_last "last"
+text t_reap_ssh_p1 "for p in $(lsof -nP -tiTCP:"
+text t_reap_ssh_p2 " -sTCP:LISTEN -a -c ssh 2>/dev/null); do kill -TERM \"$p\" 2>/dev/null || true; done"
 text t_ui_use_pub "usage: /publish <stem> <lean> [--live]\n"
 text t_ui_use_prin "usage: /principia <stem> [tex] [lean]\n"
 text t_ui_use_tools "usage: /tools [all|code|math|off]\n"
-text t_ui_use_mode "usage: /mode [prompt|auto-edit|yolo]\n"
+text t_ui_use_mode "usage: /mode [contract|prompt|auto-edit|yolo]\n"
 text t_ui_use_max "usage: /max 8192\n"
 text t_ui_approve1 "Approve tool "
 text t_ui_approve2 "? [y/N]: "
@@ -748,8 +783,85 @@ text t_j_tc_id_open "{\"id\":"
 text t_j_asst_tc_open "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":["
 text t_j_asst_tc_close "]}"
 text t_xml_fn_open "<function="
+text t_xml_fn_close "</function>"
 text t_xml_param_open "<parameter="
 text t_xml_param_close "</parameter>"
+
+note Hard guardrail & destructive command patterns
+text t_hb_efiboot "efibootmgr"
+text t_hb_efivars "efivars"
+text t_hb_bootefi "/boot/efi"
+text t_hb_flashrom "flashrom"
+text t_hb_fwupd "fwupdmgr"
+text t_hb_mtd "/dev/mtd"
+text t_hb_spidev "/dev/spidev"
+text t_hb_nvram "nvram"
+text t_hb_diskutil "diskutil"
+text t_hb_erasedisk "erasedisk"
+text t_hb_erasevol "erasevolume"
+text t_hb_partdisk "partitiondisk"
+text t_hb_delcont "deletecontainer"
+text t_hb_zerodisk "zerodisk"
+text t_hb_secerase "secureerase"
+text t_hb_insmod "insmod"
+text t_hb_modprobe "modprobe"
+text t_hb_aiengpu1 "aien_gpu"
+text t_hb_aiengpu2 "aien-gpu"
+text t_hb_nvidiako "nvidia.ko"
+text t_hb_nvidia "nvidia"
+text t_hb_ko_ext ".ko"
+text t_hb_mkfs "mkfs"
+text t_hb_newfs "newfs_"
+text t_hb_parted "parted"
+text t_hb_fdisk "fdisk"
+text t_hb_gdisk "gdisk"
+text t_hb_sgdisk "sgdisk"
+text t_hb_wipefs "wipefs"
+text t_hb_blkdisc "blkdiscard"
+text t_hb_shred "shred"
+text t_hb_dd "dd"
+text t_hb_ofeq "of="
+text t_hb_tee "tee"
+text t_hb_cp "cp"
+text t_hb_mv "mv"
+text t_hb_trunc "truncate"
+text t_hb_devnvme "/dev/nvme"
+text t_hb_devsd "/dev/sd"
+text t_hb_devvd "/dev/vd"
+text t_hb_devxvd "/dev/xvd"
+text t_hb_devmmc "/dev/mmcblk"
+text t_hb_devdisk "/dev/disk"
+text t_hb_devrdisk "/dev/rdisk"
+text t_hb_pkill "pkill"
+text t_hb_full "--full"
+text t_dc_rm "rm"
+text t_dc_rec "--recursive"
+text t_dc_tmp_pfx "/tmp/"
+text t_dc_bld1 "build/"
+text t_dc_bld2 "./build/"
+text t_dc_scr ".omega-harness/scratch/"
+text t_dc_git "git"
+text t_dc_gitdir "--git-dir"
+text t_dc_worktree "--work-tree"
+text t_dc_ns "--namespace"
+text t_dc_supfx "--super-prefix"
+text t_dc_cfgenv "--config-env"
+text t_dc_reset "reset"
+text t_dc_hard "--hard"
+text t_dc_clean "clean"
+text t_dc_force "--force"
+text t_dc_fwlease "--force-with-lease"
+text t_dc_fwlease_eq "--force-with-lease="
+text t_dc_fifinc "--force-if-includes"
+text t_dc_push "push"
+text t_dc_branch "branch"
+text t_dc_delete "--delete"
+text t_dc_dashD "-D"
+text t_dc_dashf "-f"
+text t_dc_checkout "checkout"
+text t_dc_restore "restore"
+text t_gk_err_big_rcpt "RECEIPT_FILE_UNREADABLE_OR_OVERSIZE"
+text t_gk_err_big_lean "file_exceeds_1mib_scan_limit"
 
 note omc_compile shell command fragments and Tectonic prefix
 text t_om_sh_pre "OUT="
@@ -760,6 +872,11 @@ text t_om_sh_redir " > \"$OUT\" 2> \"$ERR\"; rc=$?; cat \"$ERR\" 2>/dev/null; "
 text t_om_sh_run "if [ $rc -eq 0 ]; then chmod +x \"$OUT\" && codesign -s - -f \"$OUT\" >/dev/null 2>&1 && \"$OUT\" 2>&1; rc=$?; fi; "
 text t_om_sh_run_linux "if [ $rc -eq 0 ]; then chmod +x \"$OUT\" && \"$OUT\" 2>&1; rc=$?; fi; "
 text t_om_sh_exit "exit $rc"
+text t_om_macos_hdr "target a64macos\n"
+text t_bin_codesign "/usr/bin/codesign"
+text t_cs_dash_s "-s"
+text t_cs_dash "-"
+text t_cs_dash_f "-f"
 text t_tex_td_pre "TD=/tmp/q36t_"
 text t_tex_td_mk "; mkdir -p \"$TD\" && "
 text t_tex_td_args " -p -o \"$TD\" "
@@ -944,6 +1061,7 @@ global g_cand_id_len ulong 9
 global g_cand_src uchar 4608
 global g_cand_src_len ulong 9
 global g_cand_src_tmp ulong 9
+global g_cand_prep_hdr ulong 9
 global g_cand_bin uchar 4608
 global g_cand_bin_len ulong 9
 global g_cand_pid long 9

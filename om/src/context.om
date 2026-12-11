@@ -671,10 +671,10 @@ fn ctx_sum_try_file_slot slot ulong fcnt ulong to ulong
   end
   ab = mul slot CLI_TC_ARGS_STRIDE
   al = get g_tc_args_len slot
-  if gt al ulong 16384
-    al = ulong 16384
+  if gt al ulong 131072
+    al = ulong 131072
   end
-  for a ulong al bound 16384
+  for a ulong al bound 131072
     put g_json_scan a get g_tc_args add ab a
   end
   put g_json_scan_len ulong 0 al
@@ -863,7 +863,7 @@ fn ctx_copy_tc_slot_to_tmp dst_s ulong src_s ulong to void
   if gt al CLI_TC_ARGS_STRIDE
     al = CLI_TC_ARGS_STRIDE
   end
-  for c ulong al bound 16384
+  for c ulong al bound 131072
     put g_ctx_tmp_tc_args add ag_d c get g_tc_args add ag_s c
   end
   put g_ctx_tmp_tc_args_len dst_s al
@@ -884,14 +884,14 @@ fn ctx_copy_tmp_tc_one s ulong to void
   put g_tc_name_len s nl
   ag_b = mul s CLI_TC_ARGS_STRIDE
   al = get g_ctx_tmp_tc_args_len s
-  for c ulong al bound 16384
+  for c ulong al bound 131072
     put g_tc_args add ag_b c get g_ctx_tmp_tc_args add ag_b c
   end
   put g_tc_args_len s al
 end
 
 fn ctx_copy_tmp_tc_back ntc ulong to void
-  for s ulong ntc bound 256
+  for s ulong ntc bound 128
     ctx_copy_tmp_tc_one s
   end
   put g_tc_cnt ulong 0 ntc
@@ -1242,7 +1242,7 @@ fn ctx_fbuf_write_tc slot ulong need_comma bool to void
   ctx_fbuf_byte uchar 34
   ag_b = mul slot CLI_TC_ARGS_STRIDE
   al = get g_tc_args_len slot
-  for c ulong al bound 16384
+  for c ulong al bound 131072
     ctx_fbuf_esc_byte get g_tc_args add ag_b c
   end
   ctx_fbuf_byte uchar 34
@@ -1322,7 +1322,10 @@ fn ctx_save_session name view uchar * nlen ulong to bool
   ctx_fbuf_byte uchar 93
   ctx_fbuf_byte uchar 125
   ctx_fbuf_byte uchar 10
-  ret eq os_write_file_g get g_file_len ulong 0 long 0
+  if ne os_write_file_0600_g get g_file_len ulong 0 long 0
+    ret false
+  end
+  ret true
 end
 
 fn ctx_hist_put_byte c uchar to void
@@ -1438,7 +1441,7 @@ fn ctx_load_one_tc tce ulong lim ulong slot ulong to bool
     ual = CLI_TC_ARGS_STRIDE
   end
   ag_b = mul slot CLI_TC_ARGS_STRIDE
-  for c ulong ual bound 16384
+  for c ulong ual bound 131072
     put g_tc_args add ag_b c get g_json_val c
   end
   put g_tc_args_len slot ual
@@ -1553,35 +1556,43 @@ end
 
 fn ctx_load_session_meta_flags lim ulong to void
   ok = new long 1 0
-  mdp = json_find_key ulong 0 lim t_sess_k_mode
-  if ge mdp long 0
-    mdv = json_extract_long bitcast ulong mdp lim ok
-    if eq get ok ulong 0 long 1
-      if and ge mdv long 0 le mdv long 2
-        put g_cfg_approval ulong 0 bitcast ulong mdv
+  if eq get g_cli_set_approval ulong 0 ulong 0
+    mdp = json_find_key ulong 0 lim t_sess_k_mode
+    if ge mdp long 0
+      mdv = json_extract_long bitcast ulong mdp lim ok
+      if eq get ok ulong 0 long 1
+        if and ge mdv long 0 le mdv long 3
+          put g_cfg_approval ulong 0 bitcast ulong mdv
+        end
       end
     end
   end
-  thp = json_find_key ulong 0 lim t_sess_k_think
-  if ge thp long 0
-    thv = json_extract_long bitcast ulong thp lim ok
-    if eq get ok ulong 0 long 1
-      put g_cfg_think ulong 0 bitcast ulong thv
+  if eq get g_cli_set_think ulong 0 ulong 0
+    thp = json_find_key ulong 0 lim t_sess_k_think
+    if ge thp long 0
+      thv = json_extract_long bitcast ulong thp lim ok
+      if eq get ok ulong 0 long 1
+        put g_cfg_think ulong 0 bitcast ulong thv
+      end
     end
   end
-  mtp = json_find_key ulong 0 lim t_sess_k_math
-  if ge mtp long 0
-    mtv = json_extract_long bitcast ulong mtp lim ok
-    if eq get ok ulong 0 long 1
-      put g_cfg_math ulong 0 bitcast ulong mtv
+  if eq get g_cli_set_math ulong 0 ulong 0
+    mtp = json_find_key ulong 0 lim t_sess_k_math
+    if ge mtp long 0
+      mtv = json_extract_long bitcast ulong mtp lim ok
+      if eq get ok ulong 0 long 1
+        put g_cfg_math ulong 0 bitcast ulong mtv
+      end
     end
   end
-  tsp = json_find_key ulong 0 lim t_sess_k_tscope
-  if ge tsp long 0
-    tsv = json_extract_long bitcast ulong tsp lim ok
-    if eq get ok ulong 0 long 1
-      if and ge tsv long 0 le tsv long 3
-        put g_cfg_tools_scope ulong 0 bitcast ulong tsv
+  if eq get g_cli_set_tools ulong 0 ulong 0
+    tsp = json_find_key ulong 0 lim t_sess_k_tscope
+    if ge tsp long 0
+      tsv = json_extract_long bitcast ulong tsp lim ok
+      if eq get ok ulong 0 long 1
+        if and ge tsv long 0 le tsv long 3
+          put g_cfg_tools_scope ulong 0 bitcast ulong tsv
+        end
       end
     end
   end
@@ -1598,19 +1609,21 @@ fn ctx_load_session_meta lim ulong to bool
   if or ne okv long 1 ne vv long 1
     ret false
   end
-  mp = json_find_key ulong 0 lim t_sess_k_model
-  if ge mp long 0
-    ml = json_extract_str bitcast ulong mp lim
-    if gt ml long 0
-      uml = bitcast ulong ml
-      if gt uml ulong 255
-        uml = ulong 255
+  if eq get g_cli_set_model ulong 0 ulong 0
+    mp = json_find_key ulong 0 lim t_sess_k_model
+    if ge mp long 0
+      ml = json_extract_str bitcast ulong mp lim
+      if gt ml long 0
+        uml = bitcast ulong ml
+        if gt uml ulong 255
+          uml = ulong 255
+        end
+        for i ulong uml bound 256
+          put g_cfg_model i get g_json_val i
+        end
+        put g_cfg_model uml uchar 0
+        put g_cfg_model_len ulong 0 uml
       end
-      for i ulong uml bound 256
-        put g_cfg_model i get g_json_val i
-      end
-      put g_cfg_model uml uchar 0
-      put g_cfg_model_len ulong 0 uml
     end
   end
   ctx_load_session_meta_flags lim

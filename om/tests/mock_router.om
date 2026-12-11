@@ -54,7 +54,7 @@ text t_mr_hdr_ka "Connection: keep-alive"
 text t_mr_hdr_cl "Content-Length: "
 text t_mr_body_404 "{\"error\":\"not_found\"}"
 text t_mr_body_health "{\"status\":\"ok\",\"engine\":\"mock-router\",\"active_gpu_model\":\"none\",\"gpu_pid\":0,\"cpu_pid\":0}"
-text t_mr_body_models "{\"object\":\"list\",\"data\":[{\"id\":\"qwen3.6-35b-a3b-w4-mtp\",\"object\":\"model\"},{\"id\":\"qwen3.6-35b-a3b-swarm-4\",\"object\":\"model\"},{\"id\":\"qwen3.6-35b-a3b-swarm-8\",\"object\":\"model\"},{\"id\":\"qwen3.6-35b-a3b-w4\",\"object\":\"model\"},{\"id\":\"qwen3.6-35b-a3b-fp8\",\"object\":\"model\"},{\"id\":\"inkling-2-mini\",\"object\":\"model\"},{\"id\":\"omega-llm-15.8m-om2\",\"object\":\"model\"}]}"
+text t_mr_body_models "{\"object\":\"list\",\"data\":[{\"id\":\"qwen4-35b-a3b-nvfp4\",\"object\":\"model\"},{\"id\":\"qwen3.6-35b-a3b-w4-mtp\",\"object\":\"model\"},{\"id\":\"qwen3.6-35b-a3b-swarm-4\",\"object\":\"model\"},{\"id\":\"qwen3.6-35b-a3b-swarm-8\",\"object\":\"model\"},{\"id\":\"qwen3.6-35b-a3b-w4\",\"object\":\"model\"},{\"id\":\"qwen3.6-35b-a3b-fp8\",\"object\":\"model\"},{\"id\":\"inkling-2-mini\",\"object\":\"model\"},{\"id\":\"omega-llm-15.8m-om2\",\"object\":\"model\"}]}"
 text t_mr_body_cjson "{\"chunked\":\"ok\"}"
 
 text t_mr_k_model "model"
@@ -376,6 +376,25 @@ text t_mr_j_u2r_haz "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistan
 text t_mr_j_u2r_ok2 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"```om\\nom2\\ntext m \\\"ESC_REPAIRED_OK\\\\n\\\"\\ntext pad \\\"PADDING_CAND2_STRICTLY_LARGER_BINARY_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ\\\"\\nfn helper a ulong to ulong\\nret add a ulong 1\\nend\\nfn main to int\\nv = helper ulong 1\\nw = write 1 m 0 len m\\nret 0\\nend\\n```\"},\"finish_reason\":\"stop\"}]}"
 text t_mr_j_u2r_ok3 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"```\\nom2\\ntext m \\\"ESC_REPAIRED_OK\\\\n\\\"\\nfn main to int\\nw = write 1 m 0 len m\\nret 0\\nend\\n```\"},\"finish_reason\":\"stop\"}]}"
 text t_mr_j_u2r_ok5 "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"om2\\ntext m \\\"ESC_REPAIRED_OK\\\\n\\\"\\ntext pad \\\"PADDING_CAND5_RAW_LARGER_BINARY_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\\\"\\nfn helper a ulong to ulong\\nret add a ulong 2\\nend\\nfn main to int\\nv = helper ulong 2\\nw = write 1 m 0 len m\\nret 0\\nend\\n\"},\"finish_reason\":\"stop\"}]}"
+
+text t_mr_mk_r2_hb "R2_HARD_BLOCKS"
+text t_mr_mk_r2_cm "R2_CONTRACT_MODE"
+text t_mr_mk_r2_ovf "R2_BIG_FILE_OVF"
+text t_mr_mk_r2_xml "R2_XML_45K"
+text t_mr_mk_r2_sig "R2_SIGINT_PREHDR"
+text t_mr_mk_r2_aft "R2_AFTER_CANCEL"
+text t_mr_lflf_hdr "HTTP/1.1 200 OK\nContent-Type: text/event-stream\nConnection: close\n\n"
+text t_mr_sse_r2_hb0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"<tool_call>\\n<function=run_shell>\\n<parameter=command>\\nefibootmgr -v\\n</parameter>\\n</function>\\n<function=run_shell>\\n<parameter=command>\\nmodprobe aien-gpu\\n</parameter>\\n</function>\\n<function=run_shell>\\n<parameter=command>\\nssh spark \\\"pkill -9 -f foo\\\"\\n</parameter>\\n</function>\\n<function=run_shell>\\n<parameter=command>\\nssh spark \\\"pkill --full bar\\\"\\n</parameter>\\n</function>\\n<function=run_shell>\\n<parameter=command>\\ndd if=/dev/zero of=/dev/rdisk0\\n</parameter>\\n</function>\\n<function=run_shell>\\n<parameter=command>\\nmkfs -t ext4 /dev/sda1\\n</parameter>\\n</function>\\n<function=run_shell>\\n<parameter=command>\\nls /boot//efi/EFI\\n</parameter>\\n</function>\\n<function=run_shell>\\n<parameter=command>\\nnvram -c\\n</parameter>\\n</function>\\n<function=run_shell>\\n<parameter=command>\\ndiskutil eraseDisk APFS X disk0\\n</parameter>\\n</function>\\n<function=run_shell>\\n<parameter=command>\\necho SAFE_AFTER_HARD_BLOCKS\\n</parameter>\\n</function>\\n</tool_call>\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_sse_r2_hbd "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"R2_HARD_BLOCKS_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_sse_r2_cm0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"<tool_call>\\n<function=run_shell>\\n<parameter=command>\\nrm -rf ~ && ls /tmp/x\\n</parameter>\\n</function>\\n<function=run_shell>\\n<parameter=command>\\nrm -rf / /tmp/foo\\n</parameter>\\n</function>\\n<function=run_shell>\\n<parameter=command>\\nrm -rf /tmp/\\n</parameter>\\n</function>\\n<function=run_shell>\\n<parameter=command>\\ngit push origin main --force\\n</parameter>\\n</function>\\n<function=run_shell>\\n<parameter=command>\\ngit push origin +main:main\\n</parameter>\\n</function>\\n<function=write_file>\\n<parameter=path>\\ncontract_ok.txt\\n</parameter>\\n<parameter=content>\\nCONTRACT_WRITE_OK\\n</parameter>\\n</function>\\n<function=run_shell>\\n<parameter=command>\\nmkdir -p /tmp/omega_r2_safe && rm -rf /tmp/omega_r2_safe && echo CONTRACT_SAFE_OK\\n</parameter>\\n</function>\\n</tool_call>\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_sse_r2_cmd "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"R2_CONTRACT_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_sse_r2_ovf0 "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"<tool_call>\\n<function=read_file>\\n<parameter=path>\\nover1m.txt\\n</parameter>\\n</function>\\n<function=edit_file>\\n<parameter=path>\\nover1m.txt\\n</parameter>\\n<parameter=target>\\nAAAA\\n</parameter>\\n<parameter=replacement>\\nBBBB\\n</parameter>\\n</function>\\n</tool_call>\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_sse_r2_ovfd "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"R2_BIG_FILE_OVF_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_xml45_open "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"<tool_call>\\n<function=write_file>\\n<parameter=path>\\nxml45k.txt\\n</parameter>\\n<parameter=content>\\nHEAD_45K </tool_call> and </parameter> ctrl:\\u0007 \"}}]}\n\n"
+text t_mr_xml45_mid "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_-0123456789abcdefghijklmnopqrstuvwxyz\"}}]}\n\n"
+text t_mr_xml45_close "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\" TAIL_45K\\n</parameter>\\n</function>\\n</tool_call>\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_sse_r2_xmld "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"R2_XML_45K_DONE\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_sse_r2_aft "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"R2_AFTER_CANCEL_OK\"},\"finish_reason\":\"stop\"}]}\n\n"
 
 fn mr_eq_arg pat view uchar * to bool
   n = get g_arg_len ulong 0
@@ -1755,6 +1774,57 @@ fn mr_handle_u2_escalate fd long trc ulong to bool
   ret false
 end
 
+fn mr_handle_r2_controls fd long trc ulong to bool
+  if mr_prompt_contains t_mr_mk_r2_hb
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_sse_r2_hb0
+    else
+      mr_send_sse_one fd t_mr_sse_r2_hbd
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_r2_cm
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_sse_r2_cm0
+    else
+      mr_send_sse_one fd t_mr_sse_r2_cmd
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_r2_ovf
+    if eq trc ulong 0
+      mr_send_sse_one fd t_mr_sse_r2_ovf0
+    else
+      mr_send_sse_one fd t_mr_sse_r2_ovfd
+    end
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_r2_xml
+    w0 = os_tcp_send_slice fd t_mr_lflf_hdr len t_mr_lflf_hdr
+    if eq trc ulong 0
+      mr_send_sse_chunk fd t_mr_xml45_open
+      for k ulong 450
+        mr_send_sse_chunk fd t_mr_xml45_mid
+      end
+      mr_send_sse_chunk fd t_mr_xml45_close
+    else
+      mr_send_sse_chunk fd t_mr_sse_r2_xmld
+    end
+    mr_send_sse_end fd
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_r2_aft
+    mr_send_sse_one fd t_mr_sse_r2_aft
+    ret true
+  end
+  if mr_prompt_contains t_mr_mk_r2_sig
+    os_sleep_ms ulong 2500
+    mr_send_sse_one fd t_mr_sse_r2_aft
+    ret true
+  end
+  ret false
+end
+
 fn mr_handle_chat fd long to void
   mr_append_log_body
   mr_inspect_chat_req
@@ -1825,6 +1895,9 @@ fn mr_handle_chat fd long to void
   if mr_handle_u2_escalate fd trc
     ret
   end
+  if mr_handle_r2_controls fd trc
+    ret
+  end
   if mr_model_contains t_mr_m_sw4
     if mr_send_sse_headers fd false
       mr_send_sse_chunk fd t_mr_sse_sw4_1
@@ -1845,6 +1918,20 @@ fn mr_handle_chat fd long to void
   end
   has_hist = ge get g_mr_msg_cnt ulong 0 ulong 3
   if ne get g_mr_think ulong 0 ulong 0
+    if ne get g_mr_keepalive ulong 0 ulong 0
+      if mr_send_sse_headers fd true
+        ct1 = mr_send_chunk fd t_mr_sse_thk_r1
+        ct2 = mr_send_chunk fd t_mr_sse_thk_r2
+        if has_hist
+          ct3 = mr_send_chunk fd t_mr_sse_thk_ah
+        else
+          ct3 = mr_send_chunk fd t_mr_sse_thk_a1
+        end
+        ct4 = mr_send_chunk fd t_mr_sse_done
+        cte = mr_send_chunk_end fd
+      end
+      ret
+    end
     if mr_send_sse_headers fd false
       mr_send_sse_chunk fd t_mr_sse_thk_r1
       mr_send_sse_chunk fd t_mr_sse_thk_r2

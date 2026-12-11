@@ -537,7 +537,7 @@ end
 
 fn t_contains_shell_ch ls ulong le_pos ulong ch uchar to long
   p = ls
-  while lt p le_pos bound 4096
+  while lt p le_pos bound 262145
     if eq get g_shell_buf p ch
       ret long p
     end
@@ -554,7 +554,7 @@ fn pr_lean_check_ax_list ls ulong le_pos ulong to ulong
     ret ulong 0
   end
   p = add bitcast ulong lb ulong 1
-  while lt p le_pos bound 4096
+  while lt p le_pos bound 262145
     c = get g_shell_buf p
     p = add p ulong 1
     is_sep = false
@@ -596,7 +596,7 @@ fn t_match_at_shell ls ulong le_pos ulong pat view uchar * to bool
   end
   lim = add sub le_pos pn ulong 1
   p = ls
-  while lt p lim bound 4096
+  while lt p lim bound 262145
     if pr_match_shell_at p pat
       ret true
     end
@@ -818,12 +818,18 @@ fn pr_append_auto_gate_lean_current_path to void
   put g_oml_src_path pn uchar 0
   put g_oml_src_len ulong 0 pn
   fl = os_read_file_g
-  flen = ulong 0
-  if gt fl long 0
+  static_ok = false
+  if lt fl long 0
+    blen = len t_gk_err_big_lean
+    for bi ulong blen bound 64
+      put g_gk_tok bi get t_gk_err_big_lean bi
+    end
+    put g_gk_tok_len ulong 0 blen
+  else
     flen = bitcast ulong fl
+    blocked = gk_lean_static_scan_g flen
+    static_ok = eq blocked ulong 0
   end
-  blocked = gk_lean_static_scan_g flen
-  static_ok = eq blocked ulong 0
   oml_path_set_from_oml_src
   t_cmd_reset ulong 0
   pr_cmd_append_lean ulong 0
@@ -1619,20 +1625,17 @@ fn pr_gate_run_tectonic to long
 end
 
 fn pr_gate_run_lint to long
-  s = new uchar 16 0
-  s2 = new uchar 16 0
-  hn = get g_cfg_harness_dir_len ulong 0
-  pn = get g_cfg_principia_dir_len ulong 0
-  if or eq hn ulong 0 eq pn ulong 0
+  pdl = get g_cfg_principia_dir_len ulong 0
+  if eq pdl ulong 0
     ret long 0
   end
   pos = ulong 0
-  for i ulong hn bound 1024
-    put g_path_buf pos get g_cfg_harness_dir i
+  for i ulong pdl bound 1024
+    put g_path_buf pos get g_cfg_principia_dir i
     pos = add pos ulong 1
   end
-  for j ulong len t_rel_rlint bound 64
-    put g_path_buf pos get t_rel_rlint j
+  for j ulong len t_rel_receipt bound 64
+    put g_path_buf pos get t_rel_receipt j
     pos = add pos ulong 1
   end
   put g_path_buf pos uchar 0
@@ -1640,30 +1643,15 @@ fn pr_gate_run_lint to long
   if ne os_stat_kind_g STAT_KIND_REG
     ret long 0
   end
-  t_save_path_to_wpath ulong 0
-  t_cmd_reset ulong 0
-  put s ulong 0 uchar 110
-  put s ulong 1 uchar 111
-  put s ulong 2 uchar 100
-  put s ulong 3 uchar 101
-  put s ulong 4 uchar 32
-  t_cmd_slice s ulong 5
-  t_cmd_sh_quote_wpath ulong 0
-  put s2 ulong 0 uchar 32
-  put s2 ulong 1 uchar 99
-  put s2 ulong 2 uchar 104
-  put s2 ulong 3 uchar 101
-  put s2 ulong 4 uchar 99
-  put s2 ulong 5 uchar 107
-  put s2 ulong 6 uchar 32
-  t_cmd_slice s2 ulong 7
-  pr_cmd_append_pdir_rel t_rel_receipt
-  pr_append_2to1 ulong 0
-  if t_cmd_overflowed
-    ret long -1
+  fl = os_read_file_g
+  if lt fl long 0
+    ret long 1
   end
-  sn = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 30000
-  ret get g_shell_exit ulong 0
+  fc = gk_lint_receipt_g bitcast ulong fl
+  if ne fc ulong 0
+    ret long 1
+  end
+  ret long 0
 end
 
 fn pr_gate_set_tex_cap dir_p view uchar 16 ext_tex view uchar 8 ext_omp view uchar 8 to void

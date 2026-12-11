@@ -312,7 +312,7 @@ fn sub_spill_wt_diff s ulong dn ulong to bool
     put g_file_buf i get g_shell_buf i
   end
   put g_file_len ulong 0 wlen
-  if ne os_write_file_g wlen long 0
+  if ne os_write_file_0600_g wlen long 0
     ret false
   end
   sb = mul s SUB_SPILL_STRIDE
@@ -385,6 +385,17 @@ fn sub_wt_capture_and_clean s ulong to void
   prev_n = dn
   if gt dn SUB_DIFF_STRIDE
     prev_n = SUB_DIFF_STRIDE
+    if t_utf8_cont get g_shell_buf prev_n
+      for bk ulong 3
+        if gt prev_n ulong 0
+          pv = get g_shell_buf sub prev_n ulong 1
+          prev_n = sub prev_n ulong 1
+          if not t_utf8_cont pv
+            break
+          end
+        end
+      end
+    end
     if not sub_spill_wt_diff s dn
       put g_sub_diff_spill_err s ulong 1
       keep_wt = true
@@ -509,7 +520,11 @@ fn sub_pkt_add_flags_and_prompt s ulong pos_in ulong cnt_out edit ulong 1 to ulo
     if eq get g_cfg_approval ulong 0 APPROVE_AUTO_EDIT
       pos = sub_pkt_push_text pos t_fl_autoedit cnt_out
     else
-      pos = sub_pkt_push_text pos t_fl_yolo cnt_out
+      if eq get g_cfg_approval ulong 0 APPROVE_YOLO
+        pos = sub_pkt_push_text pos t_fl_yolo cnt_out
+      else
+        pos = sub_pkt_push_text pos t_fl_contract cnt_out
+      end
     end
   else
     pos = sub_pkt_push_text pos t_fl_ro cnt_out

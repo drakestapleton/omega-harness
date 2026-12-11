@@ -336,11 +336,11 @@ build_mock_router_for() {
     "$TEST_DIR/mock_router.om"
 }
 
-build_q36_chat_for() {
+build_omega_for() {
   t_kind="$1"
   suf="$2"
   t_os="$(os_src_for_target "$t_kind")"
-  compile_for_target "$t_kind" "$BIN_DIR/q36-chat${suf}" \
+  compile_for_target "$t_kind" "$BIN_DIR/omega${suf}" \
     "$SRC_DIR/defs.om" \
     "$SRC_DIR/cli_defs.om" \
     "$t_os" \
@@ -354,6 +354,10 @@ build_q36_chat_for() {
     "$SRC_DIR/parallel.om" \
     "$SRC_DIR/context.om" \
     "$SRC_DIR/cli.om"
+  tmp_sym="$BIN_DIR/.q36-chat${suf}.tmp.$$"
+  rm -f "$tmp_sym"
+  ln -s "omega${suf}" "$tmp_sym"
+  mv -f "$tmp_sym" "$BIN_DIR/q36-chat${suf}"
 }
 
 build_suite_for() {
@@ -361,7 +365,7 @@ build_suite_for() {
   suf="$2"
   build_unit_tests_for "$t_kind" "$suf"
   build_mock_router_for "$t_kind" "$suf"
-  build_q36_chat_for "$t_kind" "$suf"
+  build_omega_for "$t_kind" "$suf"
 }
 
 write_cross_checksums() {
@@ -369,7 +373,7 @@ write_cross_checksums() {
   (
     cd "$BIN_DIR"
     for f in \
-      q36-chat-a64linux q36-chat-x86linux q36-chat-a64macos \
+      omega-a64linux omega-x86linux omega-a64macos \
       unit-tests-a64linux unit-tests-x86linux unit-tests-a64macos \
       mock-router-a64linux mock-router-x86linux mock-router-a64macos
     do
@@ -380,6 +384,25 @@ write_cross_checksums() {
   echo "WROTE $BIN_DIR/SHA256SUMS.txt (9 artifacts)"
 }
 
+build_omega_router() {
+  ensure_omc_host
+  out_bin="$BIN_DIR/omega-router"
+  tmp_bin="${out_bin}.tmp"
+  set +e
+  "$OMC_BIN" < "$OM_ROOT/router/omega_router.om" > "$tmp_bin"
+  rc=$?
+  set -e
+  if [ "$rc" -ne 0 ]; then
+    rm -f "$tmp_bin"
+    echo "ERROR: omc failed for $out_bin (rc=$rc)" >&2
+    exit "$rc"
+  fi
+  chmod +x "$tmp_bin"
+  sz="$(file_size "$tmp_bin")"
+  mv -f "$tmp_bin" "$out_bin"
+  echo "BUILT $out_bin (${sz} bytes, omc a64 linux static)"
+}
+
 build_unit_tests() {
   build_unit_tests_for "$NATIVE_TARGET" ""
 }
@@ -388,8 +411,8 @@ build_mock_router() {
   build_mock_router_for "$NATIVE_TARGET" ""
 }
 
-build_q36_chat() {
-  build_q36_chat_for "$NATIVE_TARGET" ""
+build_omega() {
+  build_omega_for "$NATIVE_TARGET" ""
 }
 
 build_m1_smoke() {
@@ -569,8 +592,11 @@ case "$MODE" in
   mock-router)
     build_mock_router
     ;;
-  q36-chat)
-    build_q36_chat
+  omega|q36-chat)
+    build_omega
+    ;;
+  omega-router|router)
+    build_omega_router
     ;;
   a64linux)
     build_suite_for a64linux -a64linux
@@ -598,7 +624,7 @@ case "$MODE" in
       built=$((built + 1))
     fi
     if have_files "$SRC_DIR/defs.om" "$SRC_DIR/cli_defs.om" "$OS_SRC" "$SRC_DIR/json.om" "$SRC_DIR/http.om" "$SRC_DIR/tools.om" "$SRC_DIR/omega_loop.om" "$SRC_DIR/subagent.om" "$SRC_DIR/principia.om" "$SRC_DIR/gatekeepers.om" "$SRC_DIR/parallel.om" "$SRC_DIR/context.om" "$SRC_DIR/cli.om"; then
-      build_q36_chat
+      build_omega
       built=$((built + 1))
     fi
     if [ "$built" -eq 0 ]; then
@@ -606,7 +632,7 @@ case "$MODE" in
     fi
     ;;
   *)
-    echo "Usage: $0 [all|a64linux|x86linux|a64macos|cross|m1-smoke|unit-tests|mock-router|q36-chat]" >&2
+    echo "Usage: $0 [all|a64linux|x86linux|a64macos|cross|m1-smoke|unit-tests|mock-router|omega|q36-chat|omega-router]" >&2
     exit 2
     ;;
 esac

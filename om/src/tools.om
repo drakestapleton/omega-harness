@@ -416,13 +416,11 @@ fn t_res_json_slice s view uchar * n ulong to void
 end
 
 fn t_res_json_shell max_out ulong to void
-  n = get g_shell_len ulong 0
-  if gt n max_out
-    n = max_out
-  end
-  for i ulong n bound 65536
-    t_res_json_byte get g_shell_buf i
-  end
+  t_res_json_shell_range ulong 0 max_out
+end
+
+fn t_utf8_cont b uchar to bool
+  ret eq and b uchar 192 uchar 128
 end
 
 fn t_res_json_shell_range off ulong n ulong to void
@@ -430,11 +428,40 @@ fn t_res_json_shell_range off ulong n ulong to void
   if ge off slen
     ret
   end
-  if gt add off n slen
-    n = sub slen off
+  end_off = add off n
+  if gt end_off slen
+    end_off = slen
   end
-  for i ulong n bound 65536
-    t_res_json_byte get g_shell_buf add off i
+  s = off
+  if gt s ulong 0
+    for sk ulong 3
+      if lt s end_off
+        if t_utf8_cont get g_shell_buf s
+          s = add s ulong 1
+        end
+      end
+    end
+  end
+  e = end_off
+  if lt e slen
+    if t_utf8_cont get g_shell_buf e
+      for bk ulong 3
+        if gt e s
+          prev = get g_shell_buf sub e ulong 1
+          e = sub e ulong 1
+          if not t_utf8_cont prev
+            break
+          end
+        end
+      end
+    end
+  end
+  if le e s
+    ret
+  end
+  cnt = sub e s
+  for i ulong cnt bound 65536
+    t_res_json_byte get g_shell_buf add s i
   end
 end
 
@@ -546,7 +573,10 @@ fn t_spill_shell_buf_to_disk to bool
     put g_file_buf i get g_shell_buf i
   end
   put g_file_len ulong 0 slen
-  ret eq os_write_file_g slen long 0
+  if ne os_write_file_0600_g slen long 0
+    ret false
+  end
+  ret true
 end
 
 fn t_res_emit_shell_payload z ulong to void
@@ -1339,6 +1369,23 @@ fn t_read_format_range rstart ulong rend ulong start_lno ulong max_b ulong lnums
       at_ls = true
     end
   end
+  if and lt pos rend gt pos rstart
+    if t_utf8_cont get g_file_buf pos
+      for bk ulong 3
+        if gt pos rstart
+          pv = get g_file_buf sub pos ulong 1
+          pos = sub pos ulong 1
+          wl = get g_tool_work_len ulong 0
+          if gt wl ulong 0
+            put g_tool_work_len ulong 0 sub wl ulong 1
+          end
+          if not t_utf8_cont pv
+            break
+          end
+        end
+      end
+    end
+  end
   put end_out ulong 0 pos
   put end_out ulong 1 cur_lno
 end
@@ -1438,6 +1485,9 @@ fn tool_read_file_paginated raw view uchar * rlen ulong to bool
     ret t_res_set_err t_msg_is_dir
   end
   fl = os_read_file_g
+  if eq fl long -2
+    ret t_res_set_err t_msg_too_big
+  end
   if lt fl long 0
     ret t_res_set_err t_msg_not_found
   end
@@ -1880,6 +1930,9 @@ fn tool_edit_file_single raw view uchar * rlen ulong replace_all bool to bool
     ret t_res_set_err t_msg_not_found
   end
   fl = os_read_file_g
+  if eq fl long -2
+    ret t_res_set_err t_msg_too_big
+  end
   if lt fl long 0
     ret t_res_set_err t_msg_not_found
   end
@@ -2585,12 +2638,807 @@ fn t_emit_sync_shell_json to bool
   ret okv
 end
 
+fn t_guard_is_ws c uchar to bool
+  ret or eq c uchar 32 eq c uchar 9
+end
+
+fn t_guard_is_seg_delim c uchar to bool
+  if or eq c uchar 59 or eq c uchar 10 eq c uchar 13
+    ret true
+  end
+  if or eq c uchar 38 or eq c uchar 124 eq c uchar 96
+    ret true
+  end
+  ret or eq c uchar 40 eq c uchar 41
+end
+
+fn t_guard_is_cmd_delim c uchar to bool
+  if t_guard_is_seg_delim c
+    ret true
+  end
+  ret or eq c uchar 34 eq c uchar 39
+end
+
+fn t_guard_is_word_pre c uchar to bool
+  if or t_guard_is_ws c t_guard_is_cmd_delim c
+    ret true
+  end
+  ret or eq c uchar 47 eq c uchar 61
+end
+
+fn t_guard_is_word_post c uchar to bool
+  ret or t_guard_is_ws c t_guard_is_cmd_delim c
+end
+
+fn t_guard_match_ci_at cmd view uchar * pos ulong clen ulong pat view uchar * to bool
+  pn = len pat
+  if gt add pos pn clen
+    ret false
+  end
+  for i ulong pn bound 64
+    ca = t_to_lower get cmd add pos i
+    cb = t_to_lower get pat i
+    if ne ca cb
+      ret false
+    end
+  end
+  ret true
+end
+
+fn t_guard_slice_eq_ci cmd view uchar * ts ulong tlen ulong pat view uchar * to bool
+  if ne tlen len pat
+    ret false
+  end
+  ret t_guard_match_ci_at cmd ts add ts tlen pat
+end
+
+fn t_guard_has_ci cmd view uchar * clen ulong pat view uchar * to bool
+  pn = len pat
+  if or eq pn ulong 0 lt clen pn
+    ret false
+  end
+  lim = add sub clen pn ulong 1
+  for i ulong lim bound 65536
+    if t_guard_match_ci_at cmd i clen pat
+      ret true
+    end
+  end
+  ret false
+end
+
+fn t_guard_has_word_ci cmd view uchar * clen ulong pat view uchar * to bool
+  pn = len pat
+  if or eq pn ulong 0 lt clen pn
+    ret false
+  end
+  lim = add sub clen pn ulong 1
+  for i ulong lim bound 65536
+    if t_guard_match_ci_at cmd i clen pat
+      pre_ok = true
+      if gt i ulong 0
+        pre_ok = t_guard_is_word_pre get cmd sub i ulong 1
+      end
+      post_ok = true
+      after = add i pn
+      if lt after clen
+        post_ok = t_guard_is_word_post get cmd after
+      end
+      if and pre_ok post_ok
+        ret true
+      end
+    end
+  end
+  ret false
+end
+
+fn t_guard_has_pfx_ci cmd view uchar * ts ulong tlen ulong pat view uchar * to bool
+  pn = len pat
+  if lt tlen pn
+    ret false
+  end
+  ret t_guard_match_ci_at cmd ts add ts tlen pat
+end
+
+fn t_guard_seg_is_dot cmd view uchar * ss ulong sl ulong to bool
+  if ne sl ulong 1
+    ret false
+  end
+  ret eq get cmd ss uchar 46
+end
+
+fn t_guard_seg_is_dotdot cmd view uchar * ss ulong sl ulong to bool
+  if ne sl ulong 2
+    ret false
+  end
+  if ne get cmd ss uchar 46
+    ret false
+  end
+  ret eq get cmd add ss ulong 1 uchar 46
+end
+
+fn t_guard_norm_parse_segs cmd view uchar * ts ulong lim ulong seg_s edit ulong 64 seg_l edit ulong 64 to ulong
+  depth = ulong 0
+  p = ts
+  while lt p lim bound 4096
+    while lt p lim bound 4096
+      if ne get cmd p uchar 47
+        break
+      end
+      p = add p ulong 1
+    end
+    if ge p lim
+      break
+    end
+    ss = p
+    while lt p lim bound 4096
+      if eq get cmd p uchar 47
+        break
+      end
+      p = add p ulong 1
+    end
+    sl = sub p ss
+    if t_guard_seg_is_dot cmd ss sl
+      continue
+    end
+    if t_guard_seg_is_dotdot cmd ss sl
+      if gt depth ulong 0
+        depth = sub depth ulong 1
+      end
+      continue
+    end
+    if lt depth ulong 64
+      put seg_s depth ss
+      put seg_l depth sl
+      depth = add depth ulong 1
+    end
+  end
+  ret depth
+end
+
+fn t_guard_norm_join_segs cmd view uchar * seg_s view ulong 64 seg_l view ulong 64 depth ulong nbuf edit uchar 4096 to ulong
+  npos = ulong 0
+  for d ulong depth bound 64
+    if lt npos ulong 4095
+      put nbuf npos uchar 47
+      npos = add npos ulong 1
+    end
+    ds = get seg_s d
+    dl = get seg_l d
+    for k ulong dl bound 4096
+      if lt npos ulong 4095
+        put nbuf npos t_to_lower get cmd add ds k
+        npos = add npos ulong 1
+      end
+    end
+  end
+  ret npos
+end
+
+fn t_guard_norm_tok_is_boot_efi cmd view uchar * ts ulong te ulong to bool
+  seg_s = new ulong 64 0
+  seg_l = new ulong 64 0
+  nbuf = new uchar 4096 0
+  tlen = sub te ts
+  if lt tlen ulong 9
+    ret false
+  end
+  if gt tlen ulong 4095
+    tlen = ulong 4095
+  end
+  depth = t_guard_norm_parse_segs cmd ts add ts tlen seg_s seg_l
+  npos = t_guard_norm_join_segs cmd seg_s seg_l depth nbuf
+  ret t_guard_has_ci nbuf npos t_hb_bootefi
+end
+
+fn t_guard_has_boot_efi cmd view uchar * clen ulong to bool
+  p = ulong 0
+  for step ulong 4096
+    while lt p clen bound 65536
+      c0 = get cmd p
+      if and not t_guard_is_ws c0 and not t_guard_is_cmd_delim c0 ne c0 uchar 61
+        break
+      end
+      p = add p ulong 1
+    end
+    if ge p clen
+      ret false
+    end
+    ts = p
+    has_sl = false
+    while lt p clen bound 65536
+      ch = get cmd p
+      if or t_guard_is_ws ch or t_guard_is_cmd_delim ch eq ch uchar 61
+        break
+      end
+      if eq ch uchar 47
+        has_sl = true
+      end
+      p = add p ulong 1
+    end
+    if has_sl
+      if t_guard_norm_tok_is_boot_efi cmd ts p
+        ret true
+      end
+    end
+  end
+  ret false
+end
+
+fn t_guard_has_mkfs cmd view uchar * clen ulong to bool
+  pn = len t_hb_mkfs
+  if lt clen pn
+    ret false
+  end
+  lim = add sub clen pn ulong 1
+  for i ulong lim bound 65536
+    if t_guard_match_ci_at cmd i clen t_hb_mkfs
+      pre_ok = true
+      if gt i ulong 0
+        pre_ok = t_guard_is_word_pre get cmd sub i ulong 1
+      end
+      post_ok = true
+      after = add i pn
+      if lt after clen
+        ca = get cmd after
+        post_ok = or eq ca uchar 46 t_guard_is_word_post ca
+      end
+      if and pre_ok post_ok
+        ret true
+      end
+    end
+  end
+  ret false
+end
+
+fn t_guard_has_raw_blkdev cmd view uchar * clen ulong to bool
+  if or t_guard_has_ci cmd clen t_hb_devnvme t_guard_has_ci cmd clen t_hb_devsd
+    ret true
+  end
+  if or t_guard_has_ci cmd clen t_hb_devvd t_guard_has_ci cmd clen t_hb_devxvd
+    ret true
+  end
+  if or t_guard_has_ci cmd clen t_hb_devmmc t_guard_has_ci cmd clen t_hb_devdisk
+    ret true
+  end
+  ret t_guard_has_ci cmd clen t_hb_devrdisk
+end
+
+fn t_pkill_opt_takes_arg c uchar to bool
+  if or eq c uchar 70 or eq c uchar 71 or eq c uchar 80 eq c uchar 85
+    ret true
+  end
+  if or eq c uchar 99 or eq c uchar 100 eq c uchar 103
+    ret true
+  end
+  ret or eq c uchar 115 or eq c uchar 116 eq c uchar 117
+end
+
+fn t_tok_is_dashdash cmd view uchar * ts ulong tlen ulong to bool
+  if ne tlen ulong 2
+    ret false
+  end
+  if ne get cmd ts uchar 45
+    ret false
+  end
+  ret eq get cmd add ts ulong 1 uchar 45
+end
+
+fn t_tok_has_short_flag cmd view uchar * ts ulong tlen ulong flag_ch uchar to bool
+  if lt tlen ulong 2
+    ret false
+  end
+  if ne get cmd ts uchar 45
+    ret false
+  end
+  if eq get cmd add ts ulong 1 uchar 45
+    ret false
+  end
+  cnt = sub tlen ulong 1
+  for k ulong cnt bound 64
+    if eq get cmd add add ts ulong 1 k flag_ch
+      ret true
+    end
+  end
+  ret false
+end
+
+fn t_pkill_tok_check cmd view uchar * ts ulong tlen ulong skip_out edit ulong 1 to bool
+  if t_guard_slice_eq_ci cmd ts tlen t_hb_full
+    ret true
+  end
+  if ge tlen ulong 2
+    if eq get cmd ts uchar 45
+      c1 = get cmd add ts ulong 1
+      if ne c1 uchar 45
+        if eq tlen ulong 2
+          if t_pkill_opt_takes_arg c1
+            put skip_out ulong 0 ulong 1
+            ret false
+          end
+        end
+        if t_tok_has_short_flag cmd ts tlen uchar 102
+          ret true
+        end
+      end
+    end
+  end
+  ret false
+end
+
+fn t_seg_next_tok cmd view uchar * p ulong clen ulong ts_out edit ulong 1 te_out edit ulong 1 to long
+  cur = p
+  while lt cur clen bound 65536
+    if not t_guard_is_ws get cmd cur
+      break
+    end
+    cur = add cur ulong 1
+  end
+  if ge cur clen
+    put ts_out ulong 0 cur
+    put te_out ulong 0 cur
+    ret long -1
+  end
+  c0 = get cmd cur
+  if t_guard_is_seg_delim c0
+    put ts_out ulong 0 cur
+    put te_out ulong 0 cur
+    ret long -1
+  end
+  if or eq c0 uchar 34 eq c0 uchar 39
+    q = c0
+    qs = add cur ulong 1
+    cur = qs
+    while lt cur clen bound 65536
+      if eq get cmd cur q
+        put ts_out ulong 0 qs
+        put te_out ulong 0 cur
+        ret bitcast long add cur ulong 1
+      end
+      cur = add cur ulong 1
+    end
+    put ts_out ulong 0 qs
+    put te_out ulong 0 cur
+    ret bitcast long cur
+  end
+  ts = cur
+  while lt cur clen bound 65536
+    ch = get cmd cur
+    if or t_guard_is_ws ch t_guard_is_cmd_delim ch
+      break
+    end
+    cur = add cur ulong 1
+  end
+  put ts_out ulong 0 ts
+  put te_out ulong 0 cur
+  ret bitcast long cur
+end
+
+fn t_pkill_seg_has_f cmd view uchar * start ulong clen ulong to bool
+  ts_o = new ulong 1 0
+  te_o = new ulong 1 0
+  skip_o = new ulong 1 0
+  p = start
+  for step ulong 256
+    npl = t_seg_next_tok cmd p clen ts_o te_o
+    if lt npl long 0
+      ret false
+    end
+    p = bitcast ulong npl
+    ts = get ts_o ulong 0
+    te = get te_o ulong 0
+    tlen = sub te ts
+    if ne get skip_o ulong 0 ulong 0
+      put skip_o ulong 0 ulong 0
+    else
+      if gt tlen ulong 0
+        if t_tok_is_dashdash cmd ts tlen
+          ret false
+        end
+        if t_pkill_tok_check cmd ts tlen skip_o
+          ret true
+        end
+      end
+    end
+  end
+  ret false
+end
+
+fn t_guard_pkill_has_f cmd view uchar * clen ulong to bool
+  pn = len t_hb_pkill
+  if lt clen pn
+    ret false
+  end
+  lim = add sub clen pn ulong 1
+  for i ulong lim bound 65536
+    if t_guard_match_ci_at cmd i clen t_hb_pkill
+      pre_ok = true
+      if gt i ulong 0
+        pre_ok = t_guard_is_word_pre get cmd sub i ulong 1
+      end
+      if pre_ok
+        after = add i pn
+        if lt after clen
+          if t_guard_is_ws get cmd after
+            if t_pkill_seg_has_f cmd after clen
+              ret true
+            end
+          end
+        end
+      end
+    end
+  end
+  ret false
+end
+
+fn tools_is_hard_blocked cmd view uchar * clen ulong to bool
+  if or t_guard_has_ci cmd clen t_hb_efiboot t_guard_has_ci cmd clen t_hb_efivars
+    ret true
+  end
+  if or t_guard_has_ci cmd clen t_hb_flashrom t_guard_has_ci cmd clen t_hb_fwupd
+    ret true
+  end
+  if or t_guard_has_ci cmd clen t_hb_mtd t_guard_has_ci cmd clen t_hb_spidev
+    ret true
+  end
+  if or t_guard_has_boot_efi cmd clen t_guard_has_word_ci cmd clen t_hb_nvram
+    ret true
+  end
+  if t_guard_has_word_ci cmd clen t_hb_diskutil
+    if or t_guard_has_ci cmd clen t_hb_erasedisk t_guard_has_ci cmd clen t_hb_erasevol
+      ret true
+    end
+    if or t_guard_has_ci cmd clen t_hb_partdisk t_guard_has_ci cmd clen t_hb_delcont
+      ret true
+    end
+    if or t_guard_has_ci cmd clen t_hb_zerodisk t_guard_has_ci cmd clen t_hb_secerase
+      ret true
+    end
+  end
+  if t_guard_has_word_ci cmd clen t_hb_insmod
+    ret true
+  end
+  if t_guard_has_word_ci cmd clen t_hb_modprobe
+    if or t_guard_has_ci cmd clen t_hb_aiengpu1 or t_guard_has_ci cmd clen t_hb_aiengpu2 or t_guard_has_ci cmd clen t_hb_nvidia t_guard_has_ci cmd clen t_hb_ko_ext
+      ret true
+    end
+  end
+  if or t_guard_has_mkfs cmd clen or t_guard_has_ci cmd clen t_hb_newfs or t_guard_has_word_ci cmd clen t_hb_wipefs t_guard_has_word_ci cmd clen t_hb_blkdisc
+    ret true
+  end
+  if or t_guard_has_word_ci cmd clen t_hb_parted or t_guard_has_word_ci cmd clen t_hb_fdisk or t_guard_has_word_ci cmd clen t_hb_gdisk t_guard_has_word_ci cmd clen t_hb_sgdisk
+    ret true
+  end
+  if t_guard_has_raw_blkdev cmd clen
+    if or t_guard_has_word_ci cmd clen t_hb_dd or t_guard_has_ci cmd clen t_hb_ofeq or t_guard_has_word_ci cmd clen t_hb_shred t_guard_has_word_ci cmd clen t_hb_tee
+      ret true
+    end
+    if or t_guard_has_word_ci cmd clen t_hb_cp or t_guard_has_word_ci cmd clen t_hb_mv t_guard_has_word_ci cmd clen t_hb_trunc
+      ret true
+    end
+    for r ulong clen bound 65536
+      if eq get cmd r uchar 62
+        ret true
+      end
+    end
+  end
+  ret t_guard_pkill_has_f cmd clen
+end
+
+fn t_slice_starts cmd view uchar * ts ulong tlen ulong pfx view uchar * to bool
+  pn = len pfx
+  if le tlen pn
+    ret false
+  end
+  for i ulong pn bound 32
+    if ne get cmd add ts i get pfx i
+      ret false
+    end
+  end
+  has_non_sl = false
+  rem_n = sub tlen pn
+  for j ulong rem_n bound 4096
+    if ne get cmd add add ts pn j uchar 47
+      has_non_sl = true
+    end
+  end
+  ret has_non_sl
+end
+
+fn t_rm_target_is_safe cmd view uchar * ts ulong tlen ulong to bool
+  if eq tlen ulong 0
+    ret false
+  end
+  for i ulong tlen bound 4096
+    c = get cmd add ts i
+    if or eq c uchar 36 eq c uchar 96
+      ret false
+    end
+    if eq c uchar 46
+      if lt add i ulong 1 tlen
+        if eq get cmd add add ts i ulong 1 uchar 46
+          ret false
+        end
+      end
+    end
+  end
+  if t_slice_starts cmd ts tlen t_dc_tmp_pfx
+    ret true
+  end
+  if t_slice_starts cmd ts tlen t_dc_bld1
+    ret true
+  end
+  if t_slice_starts cmd ts tlen t_dc_bld2
+    ret true
+  end
+  ret t_slice_starts cmd ts tlen t_dc_scr
+end
+
+fn t_rm_tok_is_rec cmd view uchar * ts ulong tlen ulong to bool
+  if t_guard_slice_eq_ci cmd ts tlen t_dc_rec
+    ret true
+  end
+  if t_tok_has_short_flag cmd ts tlen uchar 114
+    ret true
+  end
+  ret t_tok_has_short_flag cmd ts tlen uchar 82
+end
+
+fn t_rm_step_tok cmd view uchar * ts ulong tlen ulong st edit ulong 4 to void
+  in_opts = ne get st ulong 0 ulong 0
+  is_opt = false
+  if in_opts
+    if ge tlen ulong 2
+      if eq get cmd ts uchar 45
+        is_opt = true
+      end
+    end
+  end
+  if is_opt
+    if t_tok_is_dashdash cmd ts tlen
+      put st ulong 0 ulong 0
+      ret
+    end
+    if t_rm_tok_is_rec cmd ts tlen
+      put st ulong 1 ulong 1
+    end
+    ret
+  end
+  put st ulong 2 add get st ulong 2 ulong 1
+  if not t_rm_target_is_safe cmd ts tlen
+    put st ulong 3 ulong 1
+  end
+end
+
+fn t_rm_seg_is_destructive cmd view uchar * start ulong clen ulong to bool
+  ts_o = new ulong 1 0
+  te_o = new ulong 1 0
+  st = new ulong 4 0
+  put st ulong 0 ulong 1
+  p = start
+  for step ulong 256
+    npl = t_seg_next_tok cmd p clen ts_o te_o
+    if lt npl long 0
+      break
+    end
+    p = bitcast ulong npl
+    ts = get ts_o ulong 0
+    te = get te_o ulong 0
+    t_rm_step_tok cmd ts sub te ts st
+  end
+  if eq get st ulong 1 ulong 0
+    ret false
+  end
+  if eq get st ulong 2 ulong 0
+    ret true
+  end
+  ret ne get st ulong 3 ulong 0
+end
+
+fn t_tok_is_dot_path cmd view uchar * ts ulong tl ulong to bool
+  if eq tl ulong 0
+    ret false
+  end
+  if ne get cmd ts uchar 46
+    ret false
+  end
+  if eq tl ulong 1
+    ret true
+  end
+  rem_l = sub tl ulong 1
+  for i ulong rem_l bound 64
+    if ne get cmd add add ts ulong 1 i uchar 47
+      ret false
+    end
+  end
+  ret true
+end
+
+fn t_git_classify_subcmd cmd view uchar * sub_s ulong sub_len ulong to ulong
+  if t_guard_slice_eq_ci cmd sub_s sub_len t_dc_reset
+    ret ulong 1
+  end
+  if t_guard_slice_eq_ci cmd sub_s sub_len t_dc_clean
+    ret ulong 2
+  end
+  if t_guard_slice_eq_ci cmd sub_s sub_len t_dc_push
+    ret ulong 3
+  end
+  if t_guard_slice_eq_ci cmd sub_s sub_len t_dc_branch
+    ret ulong 4
+  end
+  if or t_guard_slice_eq_ci cmd sub_s sub_len t_dc_checkout t_guard_slice_eq_ci cmd sub_s sub_len t_dc_restore
+    ret ulong 5
+  end
+  ret ulong 0
+end
+
+fn t_git_tok_triggers kind ulong cmd view uchar * ts ulong tl ulong bst edit ulong 2 to bool
+  if eq tl ulong 0
+    ret false
+  end
+  if eq kind ulong 1
+    ret t_guard_slice_eq_ci cmd ts tl t_dc_hard
+  end
+  if eq kind ulong 2
+    if t_guard_slice_eq_ci cmd ts tl t_dc_force
+      ret true
+    end
+    ret t_tok_has_short_flag cmd ts tl uchar 102
+  end
+  if eq kind ulong 3
+    if or t_guard_slice_eq_ci cmd ts tl t_dc_force or t_guard_slice_eq_ci cmd ts tl t_dc_fwlease t_guard_has_pfx_ci cmd ts tl t_dc_fwlease_eq
+      ret true
+    end
+    if or t_guard_slice_eq_ci cmd ts tl t_dc_fifinc t_tok_has_short_flag cmd ts tl uchar 102
+      ret true
+    end
+    if gt tl ulong 1
+      if eq get cmd ts uchar 43
+        ret true
+      end
+    end
+    ret false
+  end
+  if eq kind ulong 4
+    if t_tok_has_short_flag cmd ts tl uchar 68
+      ret true
+    end
+    if or t_guard_slice_eq_ci cmd ts tl t_dc_delete t_tok_has_short_flag cmd ts tl uchar 100
+      put bst ulong 0 ulong 1
+    end
+    if or t_guard_slice_eq_ci cmd ts tl t_dc_force t_tok_has_short_flag cmd ts tl uchar 102
+      put bst ulong 1 ulong 1
+    end
+    if ne get bst ulong 0 ulong 0
+      if ne get bst ulong 1 ulong 0
+        ret true
+      end
+    end
+    ret false
+  end
+  if eq kind ulong 5
+    if t_tok_is_dot_path cmd ts tl
+      ret true
+    end
+    if or t_guard_slice_eq_ci cmd ts tl t_dc_force t_tok_has_short_flag cmd ts tl uchar 102
+      ret true
+    end
+  end
+  ret false
+end
+
+fn t_git_subcmd_is_dest cmd view uchar * sub_s ulong sub_len ulong p_start ulong clen ulong to bool
+  ts_o = new ulong 1 0
+  te_o = new ulong 1 0
+  bst = new ulong 2 0
+  kind = t_git_classify_subcmd cmd sub_s sub_len
+  if eq kind ulong 0
+    ret false
+  end
+  p = p_start
+  for step ulong 256
+    npl = t_seg_next_tok cmd p clen ts_o te_o
+    if lt npl long 0
+      break
+    end
+    p = bitcast ulong npl
+    ts = get ts_o ulong 0
+    te = get te_o ulong 0
+    if t_git_tok_triggers kind cmd ts sub te ts bst
+      ret true
+    end
+  end
+  ret false
+end
+
+fn t_git_opt_takes_arg cmd view uchar * ts ulong tl ulong to bool
+  if eq tl ulong 2
+    c1 = get cmd add ts ulong 1
+    if or eq c1 uchar 67 eq c1 uchar 99
+      ret true
+    end
+  end
+  if or t_guard_slice_eq_ci cmd ts tl t_dc_gitdir t_guard_slice_eq_ci cmd ts tl t_dc_worktree
+    ret true
+  end
+  if or t_guard_slice_eq_ci cmd ts tl t_dc_ns or t_guard_slice_eq_ci cmd ts tl t_dc_supfx t_guard_slice_eq_ci cmd ts tl t_dc_cfgenv
+    ret true
+  end
+  ret false
+end
+
+fn t_git_seg_is_destructive cmd view uchar * start ulong clen ulong to bool
+  ts_o = new ulong 1 0
+  te_o = new ulong 1 0
+  p = start
+  skip_val = false
+  for step ulong 64
+    npl = t_seg_next_tok cmd p clen ts_o te_o
+    if lt npl long 0
+      ret false
+    end
+    p = bitcast ulong npl
+    ts = get ts_o ulong 0
+    te = get te_o ulong 0
+    tl = sub te ts
+    if skip_val
+      skip_val = false
+    else
+      if gt tl ulong 0
+        if eq get cmd ts uchar 45
+          if t_git_opt_takes_arg cmd ts tl
+            skip_val = true
+          end
+        else
+          ret t_git_subcmd_is_dest cmd ts tl p clen
+        end
+      end
+    end
+  end
+  ret false
+end
+
+fn tools_is_destructive_cmd cmd view uchar * clen ulong to bool
+  for i ulong clen bound 65536
+    pre_ok = true
+    if gt i ulong 0
+      pre_ok = t_guard_is_word_pre get cmd sub i ulong 1
+    end
+    if pre_ok
+      if t_guard_match_ci_at cmd i clen t_dc_rm
+        after_rm = add i ulong 2
+        if lt after_rm clen
+          if t_guard_is_ws get cmd after_rm
+            if t_rm_seg_is_destructive cmd after_rm clen
+              ret true
+            end
+          end
+        end
+      end
+      if t_guard_match_ci_at cmd i clen t_dc_git
+        after_git = add i ulong 3
+        if lt after_git clen
+          if t_guard_is_ws get cmd after_git
+            if t_git_seg_is_destructive cmd after_git clen
+              ret true
+            end
+          end
+        end
+      end
+    end
+  end
+  ret false
+end
+
 fn tool_run_shell_opts cmd view uchar * clen ulong wait_ms ulong bg bool to bool
   if or eq clen ulong 0 gt clen len cmd
     ret t_res_set_err t_msg_missing_arg
   end
   if ge clen OS_CMD_CAP
     ret t_res_set_err t_msg_too_big
+  end
+  if tools_is_hard_blocked cmd clen
+    ret t_res_set_err t_msg_hard_blocked
   end
   for i ulong clen bound 65536
     put g_cmd_buf i get cmd i
@@ -2725,6 +3573,9 @@ fn tool_task_status tid ulong tail_bytes ulong to bool
 end
 
 fn tool_task_input tid ulong data view uchar * n ulong to bool
+  if tools_is_hard_blocked data n
+    ret t_res_set_err t_msg_hard_blocked
+  end
   wr = os_task_write_input tid data n
   if eq wr long -1
     ret t_res_task_err t_er_task_nf
@@ -3315,7 +4166,7 @@ fn t_file_match_target_at pos ulong to bool
 end
 
 fn t_file_starts_target to bool
-  fl = os_read_file_g
+  fl = os_read_file_head_g ulong 512
   if le fl long 0
     ret false
   end
@@ -3641,10 +4492,15 @@ fn t_rlint_exec_current_path ext_used_out edit ulong 1 ext_rc_out edit long 1 to
   put g_oml_src_path pn uchar 0
   put g_oml_src_len ulong 0 pn
   fl = os_read_file_g
-  flen = ulong 0
-  if gt fl long 0
-    flen = bitcast ulong fl
+  if lt fl long 0
+    gk_find_reset
+    gk_find_push t_gk_err_big_rcpt t_msg_too_big
+    oml_path_set_from_oml_src
+    put ext_used_out ulong 0 ulong 0
+    put ext_rc_out ulong 0 long 1
+    ret false
   end
+  flen = bitcast ulong fl
   bcnt = gk_lint_receipt_g flen
   oml_path_set_from_oml_src
   t_rlint_run_ext ext_used_out ext_rc_out
@@ -4041,6 +4897,9 @@ fn t_dispatch_edit_multi p_cp view uchar 4096 pn ulong ep ulong lim ulong to boo
     ret t_res_set_err t_msg_not_found
   end
   fl = os_read_file_g
+  if eq fl long -2
+    ret t_res_set_err t_msg_too_big
+  end
   if lt fl long 0
     ret t_res_set_err t_msg_not_found
   end

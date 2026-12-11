@@ -138,6 +138,14 @@ fn c_eq_cfg_model pat view uchar * to bool
 end
 
 fn cli_apply_model_alias z ulong to void
+  if or c_eq_cfg_model t_al_q4 or c_eq_cfg_model t_al_qwen4 c_eq_cfg_model t_al_nvfp4
+    c_put_cfg_model t_m_q4 len t_m_q4
+    ret
+  end
+  if or c_eq_cfg_model t_al_om2 c_eq_cfg_model t_al_cpu
+    c_put_cfg_model t_m_cpu len t_m_cpu
+    ret
+  end
   if c_eq_cfg_model t_al_w4m
     c_put_cfg_model t_m_w4m len t_m_w4m
     ret
@@ -162,15 +170,11 @@ fn cli_apply_model_alias z ulong to void
     c_put_cfg_model t_m_ink len t_m_ink
     ret
   end
-  if c_eq_cfg_model t_al_cpu
-    c_put_cfg_model t_m_cpu len t_m_cpu
-    ret
-  end
 end
 
 fn c_parse_ulong s view uchar * n ulong okOut edit ulong 1 to ulong
   put okOut ulong 0 ulong 0
-  if eq n ulong 0
+  if or eq n ulong 0 gt n ulong 20
     ret ulong 0
   end
   acc = ulong 0
@@ -179,7 +183,16 @@ fn c_parse_ulong s view uchar * n ulong okOut edit ulong 1 to ulong
     if or lt c uchar 48 gt c uchar 57
       ret ulong 0
     end
-    acc = add mul acc ulong 10 ulong sub c uchar 48
+    d = ulong sub c uchar 48
+    if gt acc ulong 1844674407370955161
+      ret ulong 0
+    end
+    if eq acc ulong 1844674407370955161
+      if gt d ulong 5
+        ret ulong 0
+      end
+    end
+    acc = add mul acc ulong 10 d
   end
   put okOut ulong 0 ulong 1
   ret acc
@@ -479,15 +492,20 @@ fn cli_init_defaults z ulong to void
       end
     end
   end
-  put g_cfg_max_turns ulong 0 ulong 16
+  put g_cfg_max_turns ulong 0 ulong 64
   put g_cfg_compact_thresh ulong 0 CLI_COMPACT_THRESH
   put g_cfg_no_keepalive ulong 0 ulong 0
   put g_cfg_session_len ulong 0 ulong 0
+  put g_cfg_no_session ulong 0 ulong 0
   put g_cfg_resume_len ulong 0 ulong 0
-  put g_cfg_think ulong 0 ulong 0
+  put g_cfg_think ulong 0 ulong 1
   put g_cfg_math ulong 0 ulong 0
-  put g_cfg_tools_scope ulong 0 TOOLS_SCOPE_ALL
-  put g_cfg_approval ulong 0 APPROVE_PROMPT
+  put g_cfg_tools_scope ulong 0 TOOLS_SCOPE_CODE
+  if os_isatty long 0
+    put g_cfg_approval ulong 0 APPROVE_CONTRACT
+  else
+    put g_cfg_approval ulong 0 APPROVE_PROMPT
+  end
   put g_cfg_sandbox ulong 0 ulong 0
   put g_cfg_no_tunnel ulong 0 ulong 0
   put g_cfg_publish_live ulong 0 ulong 0
@@ -637,6 +655,7 @@ fn c_parse_value_flag_a idx ulong argc ulong stepOut edit ulong 1 to long
     end
     c_put_cfg_model_from_arg bitcast ulong nl
     cli_apply_model_alias ulong 0
+    put g_cli_set_model ulong 0 ulong 1
     put stepOut ulong 0 ulong 2
     ret long 1
   end
@@ -682,6 +701,7 @@ fn c_parse_value_flag_b idx ulong argc ulong stepOut edit ulong 1 to long
     if not c_set_tools_scope_arg bitcast ulong nl
       ret long -1
     end
+    put g_cli_set_tools ulong 0 ulong 1
     put stepOut ulong 0 ulong 2
     ret long 1
   end
@@ -767,15 +787,31 @@ fn c_parse_value_flag_c idx ulong argc ulong stepOut edit ulong 1 to long
     put stepOut ulong 0 ulong 2
     ret long 1
   end
-  if c_arg_eq idx t_fl_resume
+  if c_match_flag_two idx t_fl_r_short t_fl_resume
+    has_val = false
     nl = c_arg_read_next idx argc
-    if lt nl long 0
-      ret nl
+    if gt nl long 0
+      if ne get g_arg_buf ulong 0 uchar 45
+        has_val = true
+      end
     end
-    if not c_set_session_arg bitcast ulong nl true
-      ret long -3
+    if eq nl long -2
+      ret long -2
     end
-    put stepOut ulong 0 ulong 2
+    if has_val
+      if not c_set_session_arg bitcast ulong nl true
+        ret long -3
+      end
+      put stepOut ulong 0 ulong 2
+      ret long 1
+    end
+    dn = len t_sess_last
+    for rj ulong dn bound 16
+      put g_cfg_resume_name rj get t_sess_last rj
+    end
+    put g_cfg_resume_name dn uchar 0
+    put g_cfg_resume_len ulong 0 dn
+    put stepOut ulong 0 ulong 1
     ret long 1
   end
   if c_arg_eq idx t_fl_session
@@ -786,6 +822,7 @@ fn c_parse_value_flag_c idx ulong argc ulong stepOut edit ulong 1 to long
     if not c_set_session_arg bitcast ulong nl false
       ret long -3
     end
+    put g_cfg_no_session ulong 0 ulong 0
     put stepOut ulong 0 ulong 2
     ret long 1
   end
@@ -877,26 +914,50 @@ end
 fn c_parse_bool_flag_a idx ulong to long
   if c_arg_eq idx t_fl_think
     put g_cfg_think ulong 0 ulong 1
+    put g_cli_set_think ulong 0 ulong 1
     ret long 1
   end
   if c_arg_eq idx t_fl_nothink
     put g_cfg_think ulong 0 ulong 0
+    put g_cli_set_think ulong 0 ulong 1
     ret long 1
   end
   if c_arg_eq idx t_fl_math
     put g_cfg_math ulong 0 ulong 1
+    put g_cli_set_math ulong 0 ulong 1
+    if eq get g_cfg_tools_scope ulong 0 TOOLS_SCOPE_CODE
+      put g_cfg_tools_scope ulong 0 TOOLS_SCOPE_ALL
+    end
     ret long 1
   end
   if c_arg_eq idx t_fl_notools
     put g_cfg_tools_scope ulong 0 TOOLS_SCOPE_OFF
+    put g_cli_set_tools ulong 0 ulong 1
     ret long 1
   end
   if c_match_flag_two idx t_fl_y t_fl_yolo
     put g_cfg_approval ulong 0 APPROVE_YOLO
+    put g_cli_set_approval ulong 0 ulong 1
+    ret long 1
+  end
+  if c_match_flag_two idx t_fl_c_short t_fl_contract
+    put g_cfg_approval ulong 0 APPROVE_CONTRACT
+    put g_cli_set_approval ulong 0 ulong 1
+    ret long 1
+  end
+  if c_arg_eq idx t_fl_pmode
+    put g_cfg_approval ulong 0 APPROVE_PROMPT
+    put g_cli_set_approval ulong 0 ulong 1
+    ret long 1
+  end
+  if c_arg_eq idx t_fl_nosess
+    put g_cfg_no_session ulong 0 ulong 1
+    put g_cfg_session_len ulong 0 ulong 0
     ret long 1
   end
   if c_arg_eq idx t_fl_autoedit
     put g_cfg_approval ulong 0 APPROVE_AUTO_EDIT
+    put g_cli_set_approval ulong 0 ulong 1
     ret long 1
   end
   if c_arg_eq idx t_fl_sandbox
@@ -1203,6 +1264,28 @@ fn cli_is_local_host to bool
   ret true
 end
 
+fn c_reap_stale_ssh_on_port port ulong to void
+  if eq port ulong 0
+    ret
+  end
+  t_cmd_reset ulong 0
+  t_cmd_text t_reap_ssh_p1
+  p = port
+  dlen = ulong 0
+  while gt p ulong 0 bound 24
+    put g_cfg_num_buf dlen uchar add rem p ulong 10 ulong 48
+    p = div p ulong 10
+    dlen = add dlen ulong 1
+  end
+  for i ulong dlen bound 24
+    t_cmd_byte get g_cfg_num_buf sub sub dlen ulong 1 i
+  end
+  t_cmd_text t_reap_ssh_p2
+  if not t_cmd_overflowed
+    sn = os_run_shell_g get g_cmd_len ulong 0 ulong 4096 ulong 2000
+  end
+end
+
 fn cli_ensure_tunnel to bool
   sh_cp = new uchar 256 0
   ex_out = new long 1 0
@@ -1215,6 +1298,12 @@ fn cli_ensure_tunnel to bool
     t_eprint t_ui_nl
     ret false
   end
+  old_pid = os_get_tunnel_pid
+  if gt old_pid long 0
+    kr0 = os_kill_pid old_pid OS_SIGTERM
+    os_set_tunnel_pid long -1
+  end
+  c_reap_stale_ssh_on_port get g_cfg_port ulong 0
   sn = get g_cfg_spark_host_len ulong 0
   for i ulong sn bound 256
     put sh_cp i get g_cfg_spark_host i
@@ -1225,6 +1314,11 @@ fn cli_ensure_tunnel to bool
     ret false
   end
   for step ulong 25
+    if ne get g_sigint_flag ulong 0 ulong 0
+      kr_s = os_kill_pid pid OS_SIGTERM
+      os_set_tunnel_pid long -1
+      ret false
+    end
     os_sleep_ms ulong 200
     wr = os_wait_pid_nohang pid ex_out
     if gt wr long 0
@@ -1240,6 +1334,26 @@ fn cli_ensure_tunnel to bool
   os_set_tunnel_pid long -1
   t_eprint t_err_conn
   ret false
+end
+
+fn cli_try_heal_post timeout_ms ulong to long
+  if ne get g_sigint_flag ulong 0 ulong 0
+    ret long -2
+  end
+  if or ne get g_cfg_no_tunnel ulong 0 ulong 0 not cli_is_local_host
+    ret long -1
+  end
+  http_ka_close
+  tpid = os_get_tunnel_pid
+  if gt tpid long 0
+    kr = os_kill_pid tpid OS_SIGTERM
+    os_set_tunnel_pid long -1
+  end
+  if not cli_ensure_tunnel
+    ret long -1
+  end
+  cli_set_endpoint_path t_p_chat
+  ret http_post_open_parsed timeout_ms
 end
 
 fn cli_cleanup z ulong to void
@@ -1533,7 +1647,7 @@ fn c_copy_turn_tc_to_slot dst_slot ulong src_idx ulong to void
   if gt al CLI_TC_ARGS_STRIDE
     al = CLI_TC_ARGS_STRIDE
   end
-  for c ulong al bound 16384
+  for c ulong al bound 131072
     put g_tc_args add ag_base c get g_turn_tc_args add ag_src c
   end
   put g_tc_args_len dst_slot al
@@ -1621,7 +1735,7 @@ fn c_ser_tc_slot slot ulong need_comma bool to void
   ag_base = mul slot CLI_TC_ARGS_STRIDE
   al = get g_tc_args_len slot
   json_out_byte uchar 34
-  for c ulong al bound 16384
+  for c ulong al bound 131072
     json_out_escape_byte get g_tc_args add ag_base c
   end
   json_out_byte uchar 34
@@ -1765,11 +1879,13 @@ fn c_turn_reset z ulong to void
   put g_turn_ans_len ulong 0 ulong 0
   put g_turn_reason_len ulong 0 ulong 0
   put g_turn_inline_tc_len ulong 0 ulong 0
+  put g_turn_inline_tc_ovf ulong 0 ulong 0
   put g_turn_tc_cnt ulong 0 ulong 0
   for i ulong CLI_TURN_TC_MAX
     put g_turn_tc_id_len i ulong 0
     put g_turn_tc_name_len i ulong 0
     put g_turn_tc_args_len i ulong 0
+    put g_turn_tc_args_ovf i ulong 0
   end
 end
 
@@ -1788,9 +1904,11 @@ end
 fn c_turn_append_inline_tc n ulong to void
   pos = get g_turn_inline_tc_len ulong 0
   for i ulong n bound 65536
-    if lt pos ulong 65536
+    if lt pos ulong 524288
       put g_turn_inline_tc pos get g_tag_out_tc i
       pos = add pos ulong 1
+    else
+      put g_turn_inline_tc_ovf ulong 0 ulong 1
     end
   end
   put g_turn_inline_tc_len ulong 0 pos
@@ -1841,10 +1959,12 @@ fn c_turn_accum_tc_delta to void
   if gt al ulong 0
     base_ag = mul idx CLI_TC_ARGS_STRIDE
     cur = get g_turn_tc_args_len idx
-    for c ulong al bound 16384
+    for c ulong al bound 262144
       if lt cur CLI_TC_ARGS_STRIDE
         put g_turn_tc_args add base_ag cur get g_sse_delta_tc_args c
         cur = add cur ulong 1
+      else
+        put g_turn_tc_args_ovf idx ulong 1
       end
     end
     put g_turn_tc_args_len idx cur
@@ -1855,37 +1975,65 @@ fn c_scan_set_inline_tc il ulong to ulong
   if gt il JSON_SCAN_CAP
     il = JSON_SCAN_CAP
   end
-  for i ulong il bound 65536
+  for i ulong il bound 524288
     put g_json_scan i get g_turn_inline_tc i
   end
   put g_json_scan_len ulong 0 il
   ret il
 end
 
-fn c_copy_inline_args a_start ulong lim ulong to void
+fn c_assign_monotonic_tc_id idx ulong to void
+  seq = add get g_tc_uid_seq ulong 0 ulong 1
+  put g_tc_uid_seq ulong 0 seq
+  base = mul idx CLI_TC_ID_STRIDE
+  pos = ulong 0
+  for i ulong len t_tc_uid_pfx bound 16
+    put g_turn_tc_id add base pos get t_tc_uid_pfx i
+    pos = add pos ulong 1
+  end
+  n = seq
+  dlen = ulong 0
+  while gt n ulong 0 bound 24
+    put g_cfg_num_buf dlen uchar add rem n ulong 10 ulong 48
+    n = div n ulong 10
+    dlen = add dlen ulong 1
+  end
+  for j ulong dlen bound 24
+    put g_turn_tc_id add base pos get g_cfg_num_buf sub sub dlen ulong 1 j
+    pos = add pos ulong 1
+  end
+  put g_turn_tc_id_len idx pos
+end
+
+fn c_copy_inline_args_idx idx ulong a_start ulong lim ulong to void
+  base_ag = mul idx CLI_TC_ARGS_STRIDE
   if eq get g_json_scan a_start uchar 34
     al = json_extract_str a_start lim
-    if ge al long 0
-      u_al = bitcast ulong al
-      if gt u_al CLI_TC_ARGS_STRIDE
-        u_al = CLI_TC_ARGS_STRIDE
-      end
-      for b ulong u_al bound 16384
-        put g_turn_tc_args b get g_json_val b
-      end
-      put g_turn_tc_args_len ulong 0 u_al
+    if lt al long 0
+      put g_turn_tc_args_ovf idx ulong 1
+      ret
     end
+    u_al = bitcast ulong al
+    if gt u_al CLI_TC_ARGS_STRIDE
+      put g_turn_tc_args_ovf idx ulong 1
+      u_al = CLI_TC_ARGS_STRIDE
+    end
+    for b ulong u_al bound 131072
+      put g_turn_tc_args add base_ag b get g_json_val b
+    end
+    put g_turn_tc_args_len idx u_al
     ret
   end
   a_end = json_skip_val a_start lim
   u_al2 = sub a_end a_start
   if gt u_al2 CLI_TC_ARGS_STRIDE
+    put g_turn_tc_args_ovf idx ulong 1
     u_al2 = CLI_TC_ARGS_STRIDE
   end
-  for c ulong u_al2 bound 16384
-    put g_turn_tc_args c get g_json_scan add a_start c
+  for c ulong u_al2 bound 131072
+    put g_turn_tc_args add base_ag c get g_json_scan add a_start c
   end
-  put g_turn_tc_args_len ulong 0 u_al2
+  put g_turn_tc_args_len idx u_al2
 end
 
 fn c_scan_find_pat pos ulong lim ulong pat view uchar * to long
@@ -1895,7 +2043,7 @@ fn c_scan_find_pat pos ulong lim ulong pat view uchar * to long
   end
   end_i = add sub lim pn ulong 1
   i = pos
-  while lt i end_i bound 65536
+  while lt i end_i bound 524289
     ok = true
     for j ulong pn bound 64
       ca = get g_json_scan add i j
@@ -1913,114 +2061,266 @@ fn c_scan_find_pat pos ulong lim ulong pat view uchar * to long
   ret long -1
 end
 
-fn c_tc_args_put_byte c uchar to void
-  cur = get g_turn_tc_args_len ulong 0
+fn c_tc_args_idx_put idx ulong c uchar to void
+  cur = get g_turn_tc_args_len idx
   if lt cur CLI_TC_ARGS_STRIDE
-    put g_turn_tc_args cur c
-    put g_turn_tc_args_len ulong 0 add cur ulong 1
+    put g_turn_tc_args add mul idx CLI_TC_ARGS_STRIDE cur c
+    put g_turn_tc_args_len idx add cur ulong 1
+  else
+    put g_turn_tc_args_ovf idx ulong 1
   end
 end
 
-fn c_tc_args_put_esc s ulong e ulong to void
-  c_tc_args_put_byte uchar 34
+fn c_tc_args_idx_hex idx ulong c uchar to void
+  c_tc_args_idx_put idx uchar 92
+  c_tc_args_idx_put idx uchar 117
+  c_tc_args_idx_put idx uchar 48
+  c_tc_args_idx_put idx uchar 48
+  hi = and shr ulong c ulong 4 ulong 15
+  lo = and ulong c ulong 15
+  c_tc_args_idx_put idx get t_json_hex hi
+  c_tc_args_idx_put idx get t_json_hex lo
+end
+
+fn c_tc_args_idx_esc_byte idx ulong c uchar to void
+  if or eq c uchar 34 eq c uchar 92
+    c_tc_args_idx_put idx uchar 92
+    c_tc_args_idx_put idx c
+    ret
+  end
+  if eq c uchar 8
+    c_tc_args_idx_put idx uchar 92
+    c_tc_args_idx_put idx uchar 98
+    ret
+  end
+  if eq c uchar 12
+    c_tc_args_idx_put idx uchar 92
+    c_tc_args_idx_put idx uchar 102
+    ret
+  end
+  if eq c uchar 10
+    c_tc_args_idx_put idx uchar 92
+    c_tc_args_idx_put idx uchar 110
+    ret
+  end
+  if eq c uchar 13
+    c_tc_args_idx_put idx uchar 92
+    c_tc_args_idx_put idx uchar 114
+    ret
+  end
+  if eq c uchar 9
+    c_tc_args_idx_put idx uchar 92
+    c_tc_args_idx_put idx uchar 116
+    ret
+  end
+  if lt c uchar 32
+    c_tc_args_idx_hex idx c
+    ret
+  end
+  c_tc_args_idx_put idx c
+end
+
+fn c_tc_args_idx_esc idx ulong s ulong e ulong to void
+  c_tc_args_idx_put idx uchar 34
   p = s
-  while lt p e bound 16384
-    c = get g_json_scan p
-    if or eq c uchar 34 eq c uchar 92
-      c_tc_args_put_byte uchar 92
-      c_tc_args_put_byte c
-    else
-      if eq c uchar 10
-        c_tc_args_put_byte uchar 92
-        c_tc_args_put_byte uchar 110
-      else
-        if eq c uchar 13
-          c_tc_args_put_byte uchar 92
-          c_tc_args_put_byte uchar 114
-        else
-          if eq c uchar 9
-            c_tc_args_put_byte uchar 92
-            c_tc_args_put_byte uchar 116
-          else
-            c_tc_args_put_byte c
-          end
-        end
-      end
-    end
+  while lt p e bound 262144
+    c_tc_args_idx_esc_byte idx get g_json_scan p
     p = add p ulong 1
   end
-  c_tc_args_put_byte uchar 34
+  c_tc_args_idx_put idx uchar 34
 end
 
-fn c_xml_parse_params pos ulong lim ulong to void
-  put g_turn_tc_args_len ulong 0 ulong 0
-  c_tc_args_put_byte uchar 123
+fn c_scan_match_at pos ulong lim ulong pat view uchar * to bool
+  pn = len pat
+  if gt add pos pn lim
+    ret false
+  end
+  for i ulong pn bound 32
+    if ne get g_json_scan add pos i get pat i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn c_find_xml_param_close vs ulong fn_end ulong to long
+  cur = vs
+  pclose_n = len t_xml_param_close
+  for step ulong 4096
+    vp = c_scan_find_pat cur fn_end t_xml_param_close
+    if lt vp long 0
+      ret long -1
+    end
+    ve = bitcast ulong vp
+    af = add ve pclose_n
+    while lt af fn_end bound 4096
+      ch = get g_json_scan af
+      if or eq ch uchar 32 or eq ch uchar 9 or eq ch uchar 10 eq ch uchar 13
+        af = add af ulong 1
+      else
+        break
+      end
+    end
+    if ge af fn_end
+      ret vp
+    end
+    if or c_scan_match_at af fn_end t_xml_param_open c_scan_match_at af fn_end t_xml_fn_close
+      ret vp
+    end
+    cur = add ve ulong 1
+  end
+  ret long -1
+end
+
+fn c_xml_emit_trimmed_param idx ulong ks ulong ke ulong vs_in ulong ve_in ulong need_comma bool to void
+  vs = vs_in
+  ve = ve_in
+  if lt vs ve
+    if eq get g_json_scan vs uchar 13
+      vs = add vs ulong 1
+    end
+  end
+  if lt vs ve
+    if eq get g_json_scan vs uchar 10
+      vs = add vs ulong 1
+    end
+  end
+  if gt ve vs
+    if eq get g_json_scan sub ve ulong 1 uchar 10
+      ve = sub ve ulong 1
+    end
+  end
+  if gt ve vs
+    if eq get g_json_scan sub ve ulong 1 uchar 13
+      ve = sub ve ulong 1
+    end
+  end
+  if need_comma
+    c_tc_args_idx_put idx uchar 44
+  end
+  c_tc_args_idx_esc idx ks ke
+  c_tc_args_idx_put idx uchar 58
+  c_tc_args_idx_esc idx vs ve
+end
+
+fn c_xml_parse_params idx ulong pos ulong fn_end ulong to void
+  put g_turn_tc_args_len idx ulong 0
+  if ne get g_turn_inline_tc_ovf ulong 0 ulong 0
+    put g_turn_tc_args_ovf idx ulong 1
+  end
+  c_tc_args_idx_put idx uchar 123
   first = true
   p = pos
-  for step ulong 32
-    pp = c_scan_find_pat p lim t_xml_param_open
+  for step ulong 64
+    pp = c_scan_find_pat p fn_end t_xml_param_open
     if lt pp long 0
       break
     end
     ks = add bitcast ulong pp len t_xml_param_open
     ke = ks
-    while lt ke lim bound 256
+    while lt ke fn_end bound 256
       if eq get g_json_scan ke uchar 62
         break
       end
       ke = add ke ulong 1
     end
-    if ge ke lim
+    if ge ke fn_end
       break
     end
-    vs = add ke ulong 1
-    ve_pos = c_scan_find_pat vs lim t_xml_param_close
+    ve_pos = c_find_xml_param_close add ke ulong 1 fn_end
     if lt ve_pos long 0
       break
     end
-    ve = bitcast ulong ve_pos
-    if not first
-      c_tc_args_put_byte uchar 44
-    end
-    c_tc_args_put_esc ks ke
-    c_tc_args_put_byte uchar 58
-    c_tc_args_put_esc vs ve
+    c_xml_emit_trimmed_param idx ks ke add ke ulong 1 bitcast ulong ve_pos not first
     first = false
-    p = add ve len t_xml_param_close
+    p = add bitcast ulong ve_pos len t_xml_param_close
   end
-  c_tc_args_put_byte uchar 125
+  c_tc_args_idx_put idx uchar 125
+end
+
+fn c_store_xml_fn_slot cnt ulong ns ulong nl ulong body_s ulong fn_end ulong to void
+  nm_base = mul cnt CLI_TC_NAME_STRIDE
+  for i ulong nl bound 128
+    put g_turn_tc_name add nm_base i get g_json_scan add ns i
+  end
+  put g_turn_tc_name_len cnt nl
+  c_xml_parse_params cnt body_s fn_end
+  c_assign_monotonic_tc_id cnt
 end
 
 fn c_try_parse_xml_tc lim ulong to void
-  fp = c_scan_find_pat ulong 0 lim t_xml_fn_open
-  if lt fp long 0
-    ret
-  end
-  ns = add bitcast ulong fp len t_xml_fn_open
-  ne_p = ns
-  while lt ne_p lim bound 256
-    if eq get g_json_scan ne_p uchar 62
+  p = ulong 0
+  cnt = ulong 0
+  for slot ulong CLI_TURN_TC_MAX
+    fp = c_scan_find_pat p lim t_xml_fn_open
+    if lt fp long 0
       break
     end
-    ne_p = add ne_p ulong 1
+    ns = add bitcast ulong fp len t_xml_fn_open
+    ne_p = ns
+    while lt ne_p lim bound 256
+      if eq get g_json_scan ne_p uchar 62
+        break
+      end
+      ne_p = add ne_p ulong 1
+    end
+    if ge ne_p lim
+      break
+    end
+    fn_end = lim
+    fcp = c_scan_find_pat add ne_p ulong 1 lim t_xml_fn_close
+    if ge fcp long 0
+      fn_end = bitcast ulong fcp
+    end
+    nl = sub ne_p ns
+    if gt nl ulong 0
+      if le nl CLI_TC_NAME_STRIDE
+        c_store_xml_fn_slot cnt ns nl add ne_p ulong 1 fn_end
+        cnt = add cnt ulong 1
+      end
+    end
+    if ge fcp long 0
+      p = add bitcast ulong fcp len t_xml_fn_close
+    else
+      break
+    end
   end
-  if ge ne_p lim
-    ret
+  put g_turn_tc_cnt ulong 0 cnt
+end
+
+fn c_try_parse_one_json_tc idx ulong obj_s ulong obj_e ulong to bool
+  np = json_find_key obj_s obj_e t_s_name
+  if lt np long 0
+    ret false
   end
-  nl = sub ne_p ns
-  if or eq nl ulong 0 gt nl CLI_TC_NAME_STRIDE
-    ret
+  if le json_extract_str bitcast ulong np obj_e long 0
+    ret false
   end
-  for i ulong nl bound 128
-    put g_turn_tc_name i get g_json_scan add ns i
+  vn = get g_json_val_len ulong 0
+  if gt vn CLI_TC_NAME_STRIDE
+    vn = CLI_TC_NAME_STRIDE
   end
-  put g_turn_tc_name_len ulong 0 nl
-  c_xml_parse_params add ne_p ulong 1 lim
-  for d ulong len t_tc_fallback_id bound 32
-    put g_turn_tc_id d get t_tc_fallback_id d
+  nm_base = mul idx CLI_TC_NAME_STRIDE
+  for a ulong vn bound 128
+    put g_turn_tc_name add nm_base a get g_json_val a
   end
-  put g_turn_tc_id_len ulong 0 len t_tc_fallback_id
-  put g_turn_tc_cnt ulong 0 ulong 1
+  put g_turn_tc_name_len idx vn
+  put g_turn_tc_args_len idx ulong 2
+  ag_base = mul idx CLI_TC_ARGS_STRIDE
+  put g_turn_tc_args ag_base uchar 123
+  put g_turn_tc_args add ag_base ulong 1 uchar 125
+  if ne get g_turn_inline_tc_ovf ulong 0 ulong 0
+    put g_turn_tc_args_ovf idx ulong 1
+  end
+  ap = json_find_key obj_s obj_e t_s_arguments
+  if ge ap long 0
+    a_start = json_skip_ws bitcast ulong ap obj_e
+    if lt a_start obj_e
+      c_copy_inline_args_idx idx a_start obj_e
+    end
+  end
+  c_assign_monotonic_tc_id idx
+  ret true
 end
 
 fn c_turn_try_parse_inline_tc z ulong to void
@@ -2032,34 +2332,37 @@ fn c_turn_try_parse_inline_tc z ulong to void
     ret
   end
   lim = c_scan_set_inline_tc il
-  np = json_find_key ulong 0 lim t_s_name
-  if lt np long 0
+  p = json_skip_ws ulong 0 lim
+  if ge p lim
+    ret
+  end
+  if ne get g_json_scan p uchar 123
     c_try_parse_xml_tc lim
     ret
   end
-  if le json_extract_str bitcast ulong np lim long 0
+  cnt = ulong 0
+  for slot ulong CLI_TURN_TC_MAX
+    p = json_skip_ws p lim
+    if ge p lim
+      break
+    end
+    if ne get g_json_scan p uchar 123
+      break
+    end
+    obj_e = json_skip_val p lim
+    if le obj_e p
+      break
+    end
+    if c_try_parse_one_json_tc cnt p obj_e
+      cnt = add cnt ulong 1
+    end
+    p = obj_e
+  end
+  if eq cnt ulong 0
+    c_try_parse_xml_tc lim
     ret
   end
-  vn = get g_json_val_len ulong 0
-  if gt vn CLI_TC_NAME_STRIDE
-    vn = CLI_TC_NAME_STRIDE
-  end
-  for a ulong vn bound 128
-    put g_turn_tc_name a get g_json_val a
-  end
-  put g_turn_tc_name_len ulong 0 vn
-  ap = json_find_key ulong 0 lim t_s_arguments
-  if ge ap long 0
-    a_start = json_skip_ws bitcast ulong ap lim
-    if lt a_start lim
-      c_copy_inline_args a_start lim
-    end
-  end
-  for d ulong len t_tc_fallback_id bound 32
-    put g_turn_tc_id d get t_tc_fallback_id d
-  end
-  put g_turn_tc_id_len ulong 0 len t_tc_fallback_id
-  put g_turn_tc_cnt ulong 0 ulong 1
+  put g_turn_tc_cnt ulong 0 cnt
 end
 
 fn c_print_think_hdr printed_out edit ulong 1 to void
@@ -2082,13 +2385,21 @@ end
 
 fn c_feed_tag_from_sse_content cn ulong to void
   tmp = new uchar 32768 0
-  if gt cn ulong 32768
-    cn = ulong 32768
+  if gt cn HTTP_SSE_CAP
+    cn = HTTP_SSE_CAP
   end
-  for i ulong cn bound 32768
-    put tmp i get g_sse_delta_content i
+  off = ulong 0
+  while lt off cn bound 4
+    rem_b = sub cn off
+    if gt rem_b ulong 32768
+      rem_b = ulong 32768
+    end
+    for i ulong rem_b bound 32768
+      put tmp i get g_sse_delta_content add off i
+    end
+    tag_filter_feed part tmp 0 rem_b rem_b
+    off = add off rem_b
   end
-  tag_filter_feed part tmp 0 cn cn
 end
 
 fn c_emit_stream_outputs th_hdr edit ulong 1 chunks_out edit ulong 1 to void
@@ -2209,7 +2520,15 @@ fn c_stream_single_response fd long to void
   chunks = new ulong 1 0
   c_turn_reset ulong 0
   for step ulong 65536
+    if ne get g_sigint_flag ulong 0 ulong 0
+      put g_sse_sock_dead ulong 0 ulong 1
+      break
+    end
     ev = http_sse_next_event fd
+    if ne get g_sigint_flag ulong 0 ulong 0
+      put g_sse_sock_dead ulong 0 ulong 1
+      break
+    end
     if eq ev long 0
       break
     end
@@ -2242,6 +2561,9 @@ fn c_stream_single_response fd long to void
   end
   c_close_think_hdr th_hdr
   http_finish_response fd
+  if ne get g_sigint_flag ulong 0 ulong 0
+    ret
+  end
   c_print_telemetry get chunks ulong 0 os_monons
   c_turn_try_parse_inline_tc ulong 0
 end
@@ -2412,13 +2734,138 @@ fn c_eprint_args_preview args view uchar * alen ulong to void
   t_write_fd int 2 pbuf out_n
 end
 
-fn c_tc_approve name view uchar * nlen ulong args view uchar * alen ulong to bool
+fn c_tc_shell_extract_cmd args view uchar * alen ulong cbuf edit uchar 65536 to long
+  json_scan_set_slice args alen
+  lim = get g_json_scan_len ulong 0
+  cp = json_find_key ulong 0 lim t_ak_cmd
+  if lt cp long 0
+    ret long -1
+  end
+  cl = json_extract_str bitcast ulong cp lim
+  if lt cl long 0
+    ret long -1
+  end
+  ucl = bitcast ulong cl
+  if gt ucl ulong 65535
+    ucl = ulong 65535
+  end
+  for i ulong ucl bound 65536
+    put cbuf i get g_json_val i
+  end
+  ret bitcast long ucl
+end
+
+fn c_tc_extract_str_arg args view uchar * alen ulong key view uchar * cbuf edit uchar 65536 to long
+  json_scan_set_slice args alen
+  lim = get g_json_scan_len ulong 0
+  if eq lim ulong 0
+    ret long -1
+  end
+  kp = json_find_key ulong 0 lim key
+  if lt kp long 0
+    ret long -1
+  end
+  cl = json_extract_str bitcast ulong kp lim
+  if le cl long 0
+    ret long 0
+  end
+  ucl = bitcast ulong cl
+  if gt ucl ulong 65535
+    ucl = ulong 65535
+  end
+  for i ulong ucl bound 65536
+    put cbuf i get g_json_val i
+  end
+  ret bitcast long ucl
+end
+
+fn c_tc_is_contract_safe name view uchar * nlen ulong args view uchar * alen ulong to bool
+  cbuf = new uchar 65536 0
+  if c_tc_is_edit name nlen args alen
+    ret true
+  end
+  if or t_eq_slice name nlen t_tn_omcc len t_tn_omcc or t_eq_slice name nlen t_tn_omcr len t_tn_omcr t_eq_slice name nlen t_tn_tkill len t_tn_tkill
+    ret true
+  end
+  if t_eq_slice name nlen t_tn_vcand len t_tn_vcand
+    tl = c_tc_extract_str_arg args alen t_ak_tcmd cbuf
+    if le tl long 0
+      ret true
+    end
+    ret not tools_is_destructive_cmd cbuf bitcast ulong tl
+  end
+  if t_eq_slice name nlen t_tn_tin len t_tn_tin
+    il = c_tc_extract_str_arg args alen t_ak_input cbuf
+    if le il long 0
+      ret true
+    end
+    ret not tools_is_destructive_cmd cbuf bitcast ulong il
+  end
+  if t_eq_slice name nlen t_tn_sh len t_tn_sh
+    cl = c_tc_shell_extract_cmd args alen cbuf
+    if le cl long 0
+      ret false
+    end
+    ret not tools_is_destructive_cmd cbuf bitcast ulong cl
+  end
+  ret false
+end
+
+fn c_tc_is_hard_blocked_call name view uchar * nlen ulong args view uchar * alen ulong to bool
+  cbuf = new uchar 65536 0
+  if t_eq_slice name nlen t_tn_sh len t_tn_sh
+    cl = c_tc_shell_extract_cmd args alen cbuf
+    if le cl long 0
+      ret false
+    end
+    ret tools_is_hard_blocked cbuf bitcast ulong cl
+  end
+  if t_eq_slice name nlen t_tn_vcand len t_tn_vcand
+    tl = c_tc_extract_str_arg args alen t_ak_tcmd cbuf
+    if le tl long 0
+      ret false
+    end
+    ret tools_is_hard_blocked cbuf bitcast ulong tl
+  end
+  if t_eq_slice name nlen t_tn_tin len t_tn_tin
+    il = c_tc_extract_str_arg args alen t_ak_input cbuf
+    if le il long 0
+      ret false
+    end
+    ret tools_is_hard_blocked cbuf bitcast ulong il
+  end
+  ret false
+end
+
+fn c_tc_prompt_tty name view uchar * nlen ulong args view uchar * alen ulong to bool
   ans = new uchar 16 0
+  if not os_isatty long 0
+    ret t_res_set_err t_ui_refused
+  end
+  t_eprint t_ui_approve1
+  t_write_fd int 2 name nlen
+  t_eprint t_ui_approve_lp
+  c_eprint_args_preview args alen
+  t_eprint t_ui_approve_rp
+  r = read 0 ans ulong 0 ulong 15
+  if le r long 0
+    ret t_res_set_err t_ui_declined
+  end
+  c = get ans ulong 0
+  if or eq c uchar 121 eq c uchar 89
+    ret true
+  end
+  ret t_res_set_err t_ui_declined
+end
+
+fn c_tc_approve name view uchar * nlen ulong args view uchar * alen ulong to bool
+  if c_tc_is_hard_blocked_call name nlen args alen
+    ret t_res_set_err t_msg_hard_blocked
+  end
   is_ro = c_tc_is_readonly name nlen args alen
   if ne get g_cfg_read_only ulong 0 ulong 0
     if not is_ro
-      okv_ro = t_res_set_err t_ui_ro_refused
-      ret false
+      ret t_res_set_err t_ui_ro_refused
     end
     ret true
   end
@@ -2434,82 +2881,64 @@ fn c_tc_approve name view uchar * nlen ulong args view uchar * alen ulong to boo
       ret true
     end
   end
-  if not os_isatty long 0
-    okv = t_res_set_err t_ui_refused
-    ret false
+  if eq ap APPROVE_CONTRACT
+    if c_tc_is_contract_safe name nlen args alen
+      ret true
+    end
   end
-  t_eprint t_ui_approve1
-  t_write_fd int 2 name nlen
-  t_eprint t_ui_approve_lp
-  c_eprint_args_preview args alen
-  t_eprint t_ui_approve_rp
-  r = read 0 ans ulong 0 ulong 15
-  if le r long 0
-    okv2 = t_res_set_err t_ui_declined
-    ret false
-  end
-  c = get ans ulong 0
-  if or eq c uchar 121 eq c uchar 89
-    ret true
-  end
-  okv3 = t_res_set_err t_ui_declined
-  ret false
+  ret c_tc_prompt_tty name nlen args alen
 end
 
-fn c_dup_matches_last nl ulong al ulong to bool
-  if ne nl get g_last_tc_name_len ulong 0
-    ret false
-  end
-  if ne al get g_last_tc_args_len ulong 0
-    ret false
-  end
-  for i ulong nl bound 128
-    ca = get g_turn_tc_name i
-    cb = get g_last_tc_name i
-    if ne ca cb
-      ret false
+fn c_hash_turn_tcs to ulong
+  tcnt = get g_turn_tc_cnt ulong 0
+  h = mul xor FNV64_OFFSET tcnt FNV64_PRIME
+  for idx ulong tcnt bound 16
+    nl = get g_turn_tc_name_len idx
+    nb = mul idx CLI_TC_NAME_STRIDE
+    for a ulong nl bound 128
+      h = mul xor h ulong get g_turn_tc_name add nb a FNV64_PRIME
     end
-  end
-  for j ulong al bound 16384
-    cc = get g_turn_tc_args j
-    cd = get g_last_tc_args j
-    if ne cc cd
-      ret false
+    h = mul xor h ulong 255 FNV64_PRIME
+    al = get g_turn_tc_args_len idx
+    ab = mul idx CLI_TC_ARGS_STRIDE
+    for b ulong al bound 131072
+      h = mul xor h ulong get g_turn_tc_args add ab b FNV64_PRIME
     end
+    h = mul xor h ulong 254 FNV64_PRIME
   end
-  ret true
+  ret h
 end
 
 fn c_check_dup_tc_streak idx ulong to bool
-  if ne get g_turn_tc_cnt ulong 0 ulong 1
+  if eq get g_turn_tc_cnt ulong 0 ulong 0
     put g_dup_tc_streak ulong 0 ulong 0
+    put g_last_tc_valid ulong 0 ulong 0
     ret false
   end
-  nl = get g_turn_tc_name_len idx
-  al = get g_turn_tc_args_len idx
-  if c_dup_matches_last nl al
-    st = add get g_dup_tc_streak ulong 0 ulong 1
-    put g_dup_tc_streak ulong 0 st
-    if ge st ulong 3
-      ret true
+  h = c_hash_turn_tcs
+  if ne get g_last_tc_valid ulong 0 ulong 0
+    if eq h get g_last_tc_hash ulong 0
+      st = add get g_dup_tc_streak ulong 0 ulong 1
+      put g_dup_tc_streak ulong 0 st
+      if ge st ulong 3
+        ret true
+      end
+      ret false
     end
-    ret false
   end
-  for a ulong nl bound 128
-    put g_last_tc_name a get g_turn_tc_name a
-  end
-  put g_last_tc_name_len ulong 0 nl
-  for b ulong al bound 16384
-    put g_last_tc_args b get g_turn_tc_args b
-  end
-  put g_last_tc_args_len ulong 0 al
+  put g_last_tc_hash ulong 0 h
+  put g_last_tc_valid ulong 0 ulong 1
   put g_dup_tc_streak ulong 0 ulong 1
   ret false
 end
 
 fn c_exec_one_tool_res idx ulong to void
   nm = new uchar 128 0
-  ag = new uchar 16384 0
+  ag = new uchar 131072 0
+  if ne get g_turn_tc_args_ovf idx ulong 0
+    okv_o = t_res_set_err t_msg_tc_arg_ovf
+    ret
+  end
   nl = get g_turn_tc_name_len idx
   nb = mul idx CLI_TC_NAME_STRIDE
   if gt nl CLI_TC_NAME_STRIDE
@@ -2524,7 +2953,7 @@ fn c_exec_one_tool_res idx ulong to void
   if gt al CLI_TC_ARGS_STRIDE
     al = CLI_TC_ARGS_STRIDE
   end
-  for b ulong al bound 16384
+  for b ulong al bound 131072
     put ag b get g_turn_tc_args add ab b
   end
   if c_tc_approve nm nl ag al
@@ -2621,32 +3050,82 @@ fn c_subagent_flush_answer z ulong to void
   end
 end
 
+fn c_turn_finish_cancel to bool
+  put g_sigint_flag ulong 0 ulong 0
+  http_ka_close
+  if eq get g_cfg_subagent ulong 0 ulong 0
+    t_print t_ui_cancelled
+  end
+  cli_hist_push_text MSG_ROLE_ASST t_hist_cancelled len t_hist_cancelled
+  c_auto_save_session ulong 0
+  ret true
+end
+
+fn c_open_turn_post to long
+  rc_s = ctx_maybe_compact
+  if lt rc_s long 0
+    t_eprint t_err_ceil
+    ret long -1
+  end
+  hpfx = ctx_record_prefix_hash
+  cli_set_endpoint_path t_p_chat
+  fd = http_post_open_parsed ulong 300000
+  if or eq fd long -2 ne get g_sigint_flag ulong 0 ulong 0
+    if ge fd long 0
+      os_close fd
+    end
+    ret long -2
+  end
+  if eq fd long -3
+    t_eprint t_err_ceil
+    ret long -1
+  end
+  if lt fd long 0
+    fd = cli_try_heal_post ulong 300000
+    if or eq fd long -2 ne get g_sigint_flag ulong 0 ulong 0
+      if ge fd long 0
+        os_close fd
+      end
+      ret long -2
+    end
+  end
+  if lt fd long 0
+    t_eprint t_err_conn
+    c_write_cfg_url_fd int 2
+    t_eprint t_ui_nl
+    ret long -1
+  end
+  if ne get g_http_status ulong 0 long 200
+    br = http_read_full_body fd
+    http_finish_response fd
+    t_eprint t_ui_http_err
+    c_write_http_resp_fd int 2
+    t_eprint t_ui_nl
+    ret long -1
+  end
+  ret fd
+end
+
 fn cli_run_agent_turn prompt view uchar * plen ulong to bool
   cli_hist_push_text MSG_ROLE_USER prompt plen
   put g_dup_tc_streak ulong 0 ulong 0
+  put g_last_tc_valid ulong 0 ulong 0
   max_t = get g_cfg_max_turns ulong 0
   for turn ulong max_t bound 128
-    rc_s = ctx_maybe_compact
-    if lt rc_s long 0
-      t_eprint t_err_ceil
-      ret false
+    if ne get g_sigint_flag ulong 0 ulong 0
+      ret c_turn_finish_cancel
     end
-    hpfx = ctx_record_prefix_hash
-    cli_set_endpoint_path t_p_chat
-    fd = http_post_open_parsed ulong 300000
+    fd = c_open_turn_post
+    if eq fd long -2
+      ret c_turn_finish_cancel
+    end
     if lt fd long 0
-      t_eprint t_err_conn
-      ret false
-    end
-    if ne get g_http_status ulong 0 long 200
-      br = http_read_full_body fd
-      http_finish_response fd
-      t_eprint t_ui_http_err
-      c_write_http_resp_fd int 2
-      t_eprint t_ui_nl
       ret false
     end
     c_stream_single_response fd
+    if ne get g_sigint_flag ulong 0 ulong 0
+      ret c_turn_finish_cancel
+    end
     tcnt = get g_turn_tc_cnt ulong 0
     if eq tcnt ulong 0
       c_subagent_flush_answer ulong 0
@@ -2665,6 +3144,14 @@ fn cli_run_agent_turn prompt view uchar * plen ulong to bool
     end
     cli_hist_push_asst_tc ulong 0
     par_exec_turn_tools tcnt
+    if ne get g_sigint_flag ulong 0 ulong 0
+      c_auto_save_session ulong 0
+      if eq get g_cfg_subagent ulong 0 ulong 0
+        t_print t_ui_cancelled
+      end
+      put g_sigint_flag ulong 0 ulong 0
+      ret true
+    end
   end
   if eq get g_cfg_subagent ulong 0 ulong 0
     t_print t_ui_max_turns
@@ -2857,9 +3344,18 @@ fn c_repl_cmd_mode s ulong e ulong to void
       if eq ap APPROVE_AUTO_EDIT
         t_print t_ui_mode_a
       else
-        t_print t_ui_mode_p
+        if eq ap APPROVE_CONTRACT
+          t_print t_ui_mode_c
+        else
+          t_print t_ui_mode_p
+        end
       end
     end
+    ret
+  end
+  if c_repl_tok_eq s e t_s_contract
+    put g_cfg_approval ulong 0 APPROVE_CONTRACT
+    t_print t_ui_mode_c
     ret
   end
   if c_repl_tok_eq s e t_s_prompt
@@ -2933,6 +3429,11 @@ fn c_repl_handle_slash_a c0s ulong c0e ulong r_s ulong r_e ulong to long
         put g_cfg_math ulong 0 ulong 0
       else
         put g_cfg_math ulong 0 xor get g_cfg_math ulong 0 ulong 1
+      end
+    end
+    if ne get g_cfg_math ulong 0 ulong 0
+      if eq get g_cfg_tools_scope ulong 0 TOOLS_SCOPE_CODE
+        put g_cfg_tools_scope ulong 0 TOOLS_SCOPE_ALL
       end
     end
     t_print t_ui_math_eq
@@ -3086,7 +3587,8 @@ fn c_repl_read_script_line to long
     ret long -1
   end
   pos = ulong 0
-  while lt sp pn bound 65536
+  ovf = false
+  while lt sp pn bound 524288
     c = get g_cfg_prompt sp
     sp = add sp ulong 1
     if eq c uchar 10
@@ -3096,41 +3598,155 @@ fn c_repl_read_script_line to long
       if lt pos ulong 65535
         put g_repl_line pos c
         pos = add pos ulong 1
+      else
+        ovf = true
       end
     end
   end
   put g_cfg_script_pos ulong 0 sp
+  if ovf
+    put g_repl_line_len ulong 0 ulong 0
+    t_eprint t_msg_repl_ovf
+    ret long 0
+  end
   put g_repl_line_len ulong 0 pos
   ret long pos
 end
 
+fn c_bpaste_tail_is tail view uchar 6 tlen ulong d2 uchar to bool
+  if lt tlen ulong 6
+    ret false
+  end
+  if ne get tail ulong 0 uchar 27
+    ret false
+  end
+  if ne get tail ulong 1 uchar 91
+    ret false
+  end
+  if ne get tail ulong 2 uchar 50
+    ret false
+  end
+  if ne get tail ulong 3 uchar 48
+    ret false
+  end
+  if ne get tail ulong 4 d2
+    ret false
+  end
+  ret eq get tail ulong 5 uchar 126
+end
+
+fn c_bpaste_tail_push tail edit uchar 6 tlen ulong c uchar to ulong
+  if lt tlen ulong 6
+    put tail tlen c
+    ret add tlen ulong 1
+  end
+  for i ulong 5
+    put tail i get tail add i ulong 1
+  end
+  put tail ulong 5 c
+  ret ulong 6
+end
+
+fn c_repl_handle_non_lf c uchar tail view uchar 6 tlen ulong st edit ulong 3 to void
+  if eq c uchar 13
+    ret
+  end
+  pos = get st ulong 0
+  if lt pos ulong 65535
+    put g_repl_line pos c
+    pos = add pos ulong 1
+    put st ulong 0 pos
+  else
+    put st ulong 2 ulong 1
+  end
+  if c_bpaste_tail_is tail tlen uchar 48
+    put st ulong 1 ulong 1
+    if eq get st ulong 2 ulong 0
+      if ge pos ulong 6
+        put st ulong 0 sub pos ulong 6
+      end
+    end
+    ret
+  end
+  if c_bpaste_tail_is tail tlen uchar 49
+    put st ulong 1 ulong 0
+    if eq get st ulong 2 ulong 0
+      if ge pos ulong 6
+        put st ulong 0 sub pos ulong 6
+      end
+    end
+  end
+end
+
 fn c_repl_read_line to long
   ch = new uchar 2 0
+  tail = new uchar 6 0
+  st = new ulong 3 0
   if ne get g_cfg_script_mode ulong 0 ulong 0
     ret c_repl_read_script_line
   end
-  pos = ulong 0
-  for step ulong 65536
-    r = read 0 ch ulong 0 ulong 1
-    if le r long 0
-      if eq pos ulong 0
-        ret long -1
+  tlen = ulong 0
+  done_line = false
+  eof_hit = false
+  for outer ulong 256
+    if or done_line eof_hit
+      break
+    end
+    for step ulong 65536
+      r = read 0 ch ulong 0 ulong 1
+      if le r long 0
+        eof_hit = true
+        break
       end
-      break
-    end
-    c = get ch ulong 0
-    if eq c uchar 10
-      break
-    end
-    if ne c uchar 13
-      if lt pos ulong 65535
-        put g_repl_line pos c
-        pos = add pos ulong 1
+      c = get ch ulong 0
+      tlen = c_bpaste_tail_push tail tlen c
+      if eq c uchar 10
+        if ne get st ulong 1 ulong 0
+          pos_p = get st ulong 0
+          if lt pos_p ulong 65535
+            put g_repl_line pos_p uchar 10
+            put st ulong 0 add pos_p ulong 1
+          else
+            put st ulong 2 ulong 1
+          end
+        else
+          pos_n = get st ulong 0
+          is_cont = false
+          if eq get st ulong 2 ulong 0
+            if gt pos_n ulong 0
+              if eq get g_repl_line sub pos_n ulong 1 uchar 92
+                is_cont = true
+              end
+            end
+          end
+          if is_cont
+            put g_repl_line sub pos_n ulong 1 uchar 10
+          else
+            done_line = true
+            break
+          end
+        end
+      else
+        c_repl_handle_non_lf c tail tlen st
       end
     end
   end
-  put g_repl_line_len ulong 0 pos
-  ret long pos
+  if and eof_hit and eq get st ulong 0 ulong 0 eq get st ulong 2 ulong 0
+    ret long -1
+  end
+  if ne get st ulong 1 ulong 0
+    put g_repl_line_len ulong 0 ulong 0
+    t_eprint t_msg_repl_ovf
+    ret long -1
+  end
+  if ne get st ulong 2 ulong 0
+    put g_repl_line_len ulong 0 ulong 0
+    t_eprint t_msg_repl_ovf
+    ret long 0
+  end
+  fpos = get st ulong 0
+  put g_repl_line_len ulong 0 fpos
+  ret bitcast long fpos
 end
 
 fn c_repl_print_banner z ulong to void
@@ -3300,10 +3916,33 @@ fn c_repl_dispatch_line n ulong to long
   ret long 0
 end
 
+fn c_write_bpaste_seq enable bool to void
+  seq = new uchar 10 0
+  put seq ulong 0 uchar 27
+  if enable
+    for i ulong len t_bpaste_on_suf bound 8
+      put seq add ulong 1 i get t_bpaste_on_suf i
+    end
+    t_write_fd int 1 seq add ulong 1 len t_bpaste_on_suf
+    ret
+  end
+  for j ulong len t_bpaste_off_suf bound 8
+    put seq add ulong 1 j get t_bpaste_off_suf j
+  end
+  t_write_fd int 1 seq add ulong 1 len t_bpaste_off_suf
+end
+
 fn cli_run_repl to int
   line_cp = new uchar 65536 0
+  tty_io = and not os_platform_is_linux and os_isatty long 0 os_isatty long 1
+  if tty_io
+    put g_bpaste_active ulong 0 ulong 1
+    c_write_bpaste_seq true
+  end
   c_repl_print_banner ulong 0
   for step ulong 65536
+    put g_repl_in_turn ulong 0 ulong 0
+    put g_sigint_flag ulong 0 ulong 0
     c_print_ansi t_ansi_cyan
     t_print t_ui_you_open
     c_write_cfg_model_fd int 1
@@ -3323,8 +3962,15 @@ fn cli_run_repl to int
       for i ulong n bound 65536
         put line_cp i get g_repl_line i
       end
+      put g_sigint_flag ulong 0 ulong 0
+      put g_repl_in_turn ulong 0 ulong 1
       ok = cli_run_agent_turn line_cp n
+      put g_repl_in_turn ulong 0 ulong 0
     end
+  end
+  if tty_io
+    c_write_bpaste_seq false
+    put g_bpaste_active ulong 0 ulong 0
   end
   ret int 0
 end
@@ -3413,12 +4059,34 @@ fn c_apply_cli_cwd to bool
   ret true
 end
 
+fn c_finalize_session_default to void
+  if ne get g_cfg_no_session ulong 0 ulong 0
+    ret
+  end
+  if ne get g_cfg_subagent ulong 0 ulong 0
+    ret
+  end
+  if ne get g_cfg_read_only ulong 0 ulong 0
+    ret
+  end
+  if gt get g_cfg_session_len ulong 0 ulong 0
+    ret
+  end
+  dn = len t_sess_last
+  for i ulong dn bound 16
+    put g_cfg_session_name i get t_sess_last i
+  end
+  put g_cfg_session_name dn uchar 0
+  put g_cfg_session_len ulong 0 dn
+end
+
 fn main to int
   pr_cp = new uchar 524288 0
   cli_init_defaults ulong 0
   if not cli_parse_args
     ret int 2
   end
+  c_finalize_session_default
   if not c_apply_cli_cwd
     ret int 2
   end
