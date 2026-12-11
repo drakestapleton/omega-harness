@@ -5,9 +5,14 @@ note 100% Pure Seeded-Omega Non-Blocking B=8+ Concurrent OpenAI Router & SSE Mul
 note Zero Python, zero C, zero libc, zero CUDA, zero SIGPIPE (MSG_NOSIGNAL | MSG_DONTWAIT).
 note Static AArch64 Linux ELF via seed/out/omc.
 
-const RT_SLOTS ulong 16
+const RT_SLOTS_INIT ulong 16
+const RT_SLOT_LOOP_MAX ulong 1048576
+const RT_PFD_LOOP_MAX ulong 2097155
+note Client slots start at RT_SLOTS_INIT and double when all are busy (AGENTS.md: no hard caps on our own
+note software). RT_SLOT_LOOP_MAX is only the loop-safety bound: at 1.1 MiB per slot, memory runs out first.
 const RT_REQ_STRIDE ulong 1048576
-const RT_REQ_MAX ulong 1048568
+const RT_REQ_MAX ulong 1048544
+note RT_REQ_MAX leaves 32 bytes of the 1 MiB slot stride free so rtForceConnClose can insert its header line.
 const RT_HDR_MAX ulong 32768
 const RT_OUT_STRIDE ulong 131072
 const RT_IO_CAP ulong 65536
@@ -37,27 +42,28 @@ const RT_MSG_NB int 64
 const RT_SOCK_NB_CLO int 526337
 const RT_ACC_NB_CLO int 526336
 
-global slReqBuf uchar 16777216
-global slOutBuf uchar 2097152
+global slReqBuf uchar *
+global slOutBuf uchar *
 global rtIoBuf uchar 65536
 global rtEnvBuf uchar 4096
 global rtPkt uchar 4096
-global rtPfds uchar 512
-global rtPfdSlot ulong 64
-global rtPfdKind ulong 64
+global rtPfds uchar *
+global rtPfdSlot ulong *
+global rtPfdKind ulong *
 
-global slState ulong 16
-global slCfd int 16
-global slBfd int 16
-global slIsGpu ulong 16
-global slReqLen ulong 16
-global slHdrEnd ulong 16
-global slReqNeed ulong 16
-global slReqSent ulong 16
-global slOutOff ulong 16
-global slOutLen ulong 16
-global slBackEof ulong 16
-global slStartNs ulong 16
+global slCap ulong 1
+global slState ulong *
+global slCfd int *
+global slBfd int *
+global slIsGpu ulong *
+global slReqLen ulong *
+global slHdrEnd ulong *
+global slReqNeed ulong *
+global slReqSent ulong *
+global slOutOff ulong *
+global slOutLen ulong *
+global slBackEof ulong *
+global slStartNs ulong *
 
 const RT_BOARD_CAP ulong 65536
 const RT_CLAIM_SLOTS ulong 32
@@ -118,7 +124,9 @@ text rtBody413 "{\"error\":{\"message\":\"request body exceeds 1 MiB router limi
 text rtBody503 "{\"error\":{\"message\":\"backend startup failed or GPU busy (BOARD.md / VRAM lock)\",\"type\":\"server_error\"}}\n"
 text rtBodyYieldOk "{\"yielded\":true}\n"
 text rtBodyYieldBusy "{\"yielded\":false,\"error\":\"active_gpu_streams\"}\n"
-text rtBodyFull "{\"error\":{\"message\":\"router concurrent stream slots full (16)\",\"type\":\"server_error\"}}\n"
+text rtBodyFull "{\"error\":{\"message\":\"router could not grow client slots (out of memory)\",\"type\":\"server_error\"}}\n"
+text rtLogGrow "[omega-router] ALARM all client slots busy -> grew slot tables to "
+text rtNl "\n"
 text rtHealthReq "GET /health HTTP/1.1\nHost: 127.0.0.1\nConnection: close\n\n"
 
 text rtModelsJson "{\"object\":\"list\",\"data\":[{\"id\":\"qwen4-35b-a3b-nvfp4\",\"object\":\"model\",\"owned_by\":\"omega-vfio-1pflop\",\"context_window\":131072},{\"id\":\"qwen4-35b-a3b-om2\",\"object\":\"model\",\"owned_by\":\"omega-vfio-om2-verified\",\"context_window\":131072},{\"id\":\"omega-llm-15.8m-om2\",\"object\":\"model\",\"owned_by\":\"omega-cpu\",\"context_window\":512}]}\n"
@@ -143,6 +151,8 @@ text mAliasOm2 "om2"
 
 text rtKeyModel "model"
 text rtKeyClen "content-length:"
+text rtKeyConn "connection:"
+text rtConnClose "Connection: close"
 text rtKeyTe "transfer-encoding:"
 text rtValChunked "chunked"
 
@@ -532,7 +542,7 @@ end
 
 fn rtCountGpuStreams to ulong
   cnt = ulong 0
-  for s ulong RT_SLOTS
+  for s ulong get slCap 0 bound RT_SLOT_LOOP_MAX
     if ne get slState s SL_FREE
       if eq get slIsGpu s 1
         cnt = add cnt 1
@@ -1626,13 +1636,109 @@ fn slClose s ulong to void
   put slStartNs s 0
 end
 
+fn slGrow newCap ulong to bool
+  old = get slCap 0
+  if le newCap old
+    ret true
+  end
+  rc = enlarge slState newCap
+  if lt rc 0
+    ret false
+  end
+  rc = enlarge slCfd newCap
+  if lt rc 0
+    ret false
+  end
+  rc = enlarge slBfd newCap
+  if lt rc 0
+    ret false
+  end
+  rc = enlarge slIsGpu newCap
+  if lt rc 0
+    ret false
+  end
+  rc = enlarge slReqLen newCap
+  if lt rc 0
+    ret false
+  end
+  rc = enlarge slHdrEnd newCap
+  if lt rc 0
+    ret false
+  end
+  rc = enlarge slReqNeed newCap
+  if lt rc 0
+    ret false
+  end
+  rc = enlarge slReqSent newCap
+  if lt rc 0
+    ret false
+  end
+  rc = enlarge slOutOff newCap
+  if lt rc 0
+    ret false
+  end
+  rc = enlarge slOutLen newCap
+  if lt rc 0
+    ret false
+  end
+  rc = enlarge slBackEof newCap
+  if lt rc 0
+    ret false
+  end
+  rc = enlarge slStartNs newCap
+  if lt rc 0
+    ret false
+  end
+  rc = enlarge slReqBuf mul newCap RT_REQ_STRIDE
+  if lt rc 0
+    ret false
+  end
+  rc = enlarge slOutBuf mul newCap RT_OUT_STRIDE
+  if lt rc 0
+    ret false
+  end
+  nPfd = add 3 mul 2 newCap
+  rc = enlarge rtPfds mul nPfd 8
+  if lt rc 0
+    ret false
+  end
+  rc = enlarge rtPfdSlot nPfd
+  if lt rc 0
+    ret false
+  end
+  rc = enlarge rtPfdKind nPfd
+  if lt rc 0
+    ret false
+  end
+  span = sub newCap old
+  for i ulong span bound RT_SLOT_LOOP_MAX
+    s = add old i
+    put slState s SL_FREE
+    put slCfd s int -1
+    put slBfd s int -1
+  end
+  put slCap 0 newCap
+  ret true
+end
+
 fn slAlloc to long
-  for s ulong RT_SLOTS
+  for s ulong get slCap 0 bound RT_SLOT_LOOP_MAX
     if eq get slState s SL_FREE
       ret long s
     end
   end
-  ret -1
+  old = get slCap 0
+  newCap = mul old 2
+  if eq newCap 0
+    newCap = RT_SLOTS_INIT
+  end
+  if not slGrow newCap
+    ret -1
+  end
+  rtPrint rtLogGrow
+  rtPrintU newCap
+  rtPrint rtNl
+  ret long old
 end
 
 fn slConnectBackendPort s ulong port ulong to void
@@ -1653,7 +1759,7 @@ fn slConnectBackendPort s ulong port ulong to void
 end
 
 fn rtFailWaitingSlots waitState ulong to void
-  for s ulong RT_SLOTS
+  for s ulong get slCap 0 bound RT_SLOT_LOOP_MAX
     if eq get slState s waitState
       rtSendResp get slCfd s rtH503Hdr rtBody503
       slClose s
@@ -1662,7 +1768,7 @@ fn rtFailWaitingSlots waitState ulong to void
 end
 
 fn rtCompleteYieldWaiters to void
-  for s ulong RT_SLOTS
+  for s ulong get slCap 0 bound RT_SLOT_LOOP_MAX
     if eq get slState s SL_WAIT_YIELD
       rtSendResp get slCfd s rtH200 rtBodyYieldOk
       slClose s
@@ -1767,7 +1873,7 @@ fn rtStepProbeEvent idx ulong rev ulong to void
           put rtSt 1 GPU_READY
           put rtSt 3 now
           rtPrint rtLogReady
-          for s ulong RT_SLOTS
+          for s ulong get slCap 0 bound RT_SLOT_LOOP_MAX
             if eq get slState s SL_WAIT_GPU
               slConnectBackendPort s get rtSt 8
             end
@@ -1777,7 +1883,7 @@ fn rtStepProbeEvent idx ulong rev ulong to void
         if eq get rtSt 10 CPU_STARTING
           put rtSt 10 CPU_READY
           rtPrint rtLogCpuReady
-          for s2 ulong RT_SLOTS
+          for s2 ulong get slCap 0 bound RT_SLOT_LOOP_MAX
             if eq get slState s2 SL_WAIT_CPU
               slConnectBackendPort s2 get rtSt 9
             end
@@ -1908,6 +2014,61 @@ fn slDispatchChat s ulong cfd int base ulong hdrEnd ulong n ulong to void
   end
 end
 
+note One request per client connection: the relay below ends only when the backend closes, so a client that
+note reused the connection for a second request would have it read and dropped. Neutralize every Connection
+note header the client sent (first letter -> X) and add Connection: close, so the backend closes after its
+note response, the router then closes the client, and the client opens a fresh connection next time.
+fn rtForceConnClose s ulong to void
+  base = mul s RT_REQ_STRIDE
+  he = get slHdrEnd s
+  tot = get slReqLen s
+  if or lt he 2 gt he tot
+    ret
+  end
+  ls = ulong 0
+  lineIdx = ulong 0
+  for i ulong he bound 32768
+    if eq get slReqBuf add base i 10
+      if gt lineIdx 0
+        if gt i ls
+          if rtSlotMatchCI base ls i rtKeyConn
+            put slReqBuf add base ls 88
+          end
+        end
+      end
+      ls = add i 1
+      lineIdx = add lineIdx 1
+    end
+  end
+  crlf = ulong 0
+  if ge he 4
+    if eq get slReqBuf add base sub he 2 13
+      crlf = ulong 1
+    end
+  end
+  n0 = ulong len rtConnClose
+  k = add n0 add crlf 1
+  insAt = sub he add crlf 1
+  if gt add tot k RT_REQ_STRIDE
+    ret
+  end
+  nMove = sub tot insAt
+  for j ulong nMove bound 1048576
+    fromI = sub sub tot 1 j
+    put slReqBuf add base add fromI k get slReqBuf add base fromI
+  end
+  for j2 ulong n0 bound 32
+    put slReqBuf add base add insAt j2 get rtConnClose j2
+  end
+  if eq crlf 1
+    put slReqBuf add base add insAt n0 13
+  end
+  put slReqBuf add base add insAt add n0 crlf 10
+  put slHdrEnd s add he k
+  put slReqLen s add tot k
+  put slReqNeed s add get slReqNeed s k
+end
+
 fn slDispatchReq s ulong to void
   cfd = get slCfd s
   base = mul s RT_REQ_STRIDE
@@ -1957,8 +2118,49 @@ fn slDispatchReq s ulong to void
   slClose s
 end
 
-fn slStepReadReq s ulong rev ulong to void
+note Parse what the slot holds so far; dispatch when the whole request is in. True when the slot was
+note dispatched or closed, so the caller must stop touching it.
+fn slTryCompleteReq s ulong to bool
   errO = new ulong 1 0
+  cfd = get slCfd s
+  base = mul s RT_REQ_STRIDE
+  tot = get slReqLen s
+  he = get slHdrEnd s
+  if eq he 0
+    he = rtSlotFindHdrEnd base tot
+    if eq he 0
+      if ge tot RT_HDR_MAX
+        rtSendResp cfd rtH400Hdr rtBody400
+        slClose s
+        ret true
+      end
+      ret false
+    end
+    put slHdrEnd s he
+    cl = rtSlotParseHeaders base he errO
+    err = get errO 0
+    if eq err 400
+      rtSendResp cfd rtH400Hdr rtBody400
+      slClose s
+      ret true
+    end
+    if or eq err 413 gt cl sub RT_REQ_MAX he
+      rtSendResp cfd rtH413Hdr rtBody413
+      slClose s
+      ret true
+    end
+    put slReqNeed s add he cl
+  end
+  if ge tot get slReqNeed s
+    put slReqLen s get slReqNeed s
+    rtForceConnClose s
+    slDispatchReq s
+    ret true
+  end
+  ret false
+end
+
+fn slStepReadReq s ulong rev ulong to void
   if ne and rev 56 0
     if eq and rev 1 0
       slClose s
@@ -1993,42 +2195,40 @@ fn slStepReadReq s ulong rev ulong to void
     for i ulong ru bound 65536
       put slReqBuf add base add tot i get rtIoBuf i
     end
-    tot = add tot ru
-    put slReqLen s tot
-    he = get slHdrEnd s
-    if eq he 0
-      he = rtSlotFindHdrEnd base tot
-      if eq he 0
-        if ge tot RT_HDR_MAX
-          rtSendResp cfd rtH400Hdr rtBody400
-          slClose s
-          ret
-        end
-      else
-        put slHdrEnd s he
-        cl = rtSlotParseHeaders base he errO
-        err = get errO 0
-        if eq err 400
-          rtSendResp cfd rtH400Hdr rtBody400
-          slClose s
-          ret
-        end
-        if or eq err 413 gt cl sub RT_REQ_MAX he
-          rtSendResp cfd rtH413Hdr rtBody413
-          slClose s
-          ret
-        end
-        put slReqNeed s add he cl
-      end
-    end
-    if gt get slHdrEnd s 0
-      if ge tot get slReqNeed s
-        put slReqLen s get slReqNeed s
-        slDispatchReq s
-        ret
-      end
+    put slReqLen s add tot ru
+    if slTryCompleteReq s
+      ret
     end
   end
+end
+
+note Keep-alive: a client that sends bytes while its response is being relayed, with nothing left to flush,
+note has read the whole response and started its next request on the same connection (HTTP/1.1 clients
+note here do not pipeline). Drop the backend connection and read the new request instead of discarding it.
+fn slRestartForNextReq s ulong r ulong to void
+  bfd = get slBfd s
+  if ge bfd 0
+    cb = fclose bfd
+    put slBfd s int -1
+  end
+  if eq get slIsGpu s 1
+    put rtSt 3 ulong monons
+  end
+  base = mul s RT_REQ_STRIDE
+  for i ulong r bound 65536
+    put slReqBuf add base i get rtIoBuf i
+  end
+  put slState s SL_READ_REQ
+  put slIsGpu s 0
+  put slReqLen s r
+  put slHdrEnd s 0
+  put slReqNeed s 0
+  put slReqSent s 0
+  put slOutOff s 0
+  put slOutLen s 0
+  put slBackEof s 0
+  put slStartNs s ulong monons
+  fin = slTryCompleteReq s
 end
 
 fn slStepSendReq s ulong to void
@@ -2145,7 +2345,7 @@ fn slStepRelayClient s ulong rev ulong to void
   end
   if ne and rev 1 0
     cfd = get slCfd s
-    r = recv cfd rtIoBuf 0 1024 RT_MSG_NB
+    r = recv cfd rtIoBuf 0 RT_IO_CAP RT_MSG_NB
     if eq r 0
       slClose s
       ret
@@ -2154,6 +2354,14 @@ fn slStepRelayClient s ulong rev ulong to void
       if and ne r -11 ne r -4
         slClose s
         ret
+      end
+    end
+    if gt r 0
+      if eq get slState s SL_RELAY
+        if eq get slOutLen s 0
+          slRestartForNextReq s ulong r
+          ret
+        end
       end
     end
   end
@@ -2276,6 +2484,16 @@ fn rtPutPfd idx ulong fd int ev ulong slot ulong kind ulong to ulong
   ret add idx 1
 end
 
+note A slot can change sockets during one poll pass (keep-alive restart); skip events for its old sockets.
+fn rtPfdFd idx ulong to ulong
+  off = mul idx 8
+  b0 = ulong get rtPfds off
+  b1 = ulong get rtPfds add off 1
+  b2 = ulong get rtPfds add off 2
+  b3 = ulong get rtPfds add off 3
+  ret or or b0 shl b1 8 or shl b2 16 shl b3 24
+end
+
 fn rtGetRevents idx ulong to ulong
   off = add mul idx 8 6
   lo = ulong get rtPfds off
@@ -2296,7 +2514,7 @@ fn rtBuildPfds lfd int to ulong
       np = rtPutPfd np pfd pev pi 3
     end
   end
-  for s ulong RT_SLOTS
+  for s ulong get slCap 0 bound RT_SLOT_LOOP_MAX
     st = get slState s
     if eq st SL_READ_REQ
       np = rtPutPfd np get slCfd s 1 s 1
@@ -2339,6 +2557,24 @@ fn rtDispatchPfdEvent lfd int k ulong rev ulong to void
   if eq kind 3
     rtStepProbeEvent slot rev
     ret
+  end
+  if eq kind 1
+    cf = get slCfd slot
+    if lt cf 0
+      ret
+    end
+    if ne rtPfdFd k ulong uint cf
+      ret
+    end
+  end
+  if eq kind 2
+    bf = get slBfd slot
+    if lt bf 0
+      ret
+    end
+    if ne rtPfdFd k ulong uint bf
+      ret
+    end
   end
   st = get slState slot
   if eq st SL_READ_REQ
@@ -2474,10 +2710,9 @@ fn main to int
   put rtSt 13 0
   put rtSt 14 0
 
-  for s ulong RT_SLOTS
-    put slState s SL_FREE
-    put slCfd s int -1
-    put slBfd s int -1
+  put slCap 0 0
+  if not slGrow RT_SLOTS_INIT
+    ret 41
   end
 
   lfd = rtListenNb port
@@ -2506,7 +2741,7 @@ fn main to int
     end
     pr = pollfds rtPfds 0 mul np 8 tmoNs
     if gt pr 0
-      for k ulong np bound 64
+      for k ulong np bound RT_PFD_LOOP_MAX
         rev = rtGetRevents k
         if ne rev 0
           rtDispatchPfdEvent int lfd k rev
@@ -2519,7 +2754,7 @@ fn main to int
     rtAdvanceGpuBoot now
     rtAdvanceCpuBoot now
 
-    for s ulong RT_SLOTS
+    for s ulong get slCap 0 bound RT_SLOT_LOOP_MAX
       if eq get slState s SL_READ_REQ
         stNs = get slStartNs s
         if gt now stNs
