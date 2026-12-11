@@ -1067,7 +1067,7 @@ fn oml_run_direct_path omc_len ulong run_after bool comp_fail_out edit ulong 1 t
   ret ex
 end
 
-fn oml_decode_and_emit_result ex long comp_failed bool to bool
+fn oml_decode_and_emit_result ex long comp_failed bool prep_hdr bool to bool
   code_out = new long 1 0
   line_out = new long 1 0
   out_cp = new uchar 4096 0
@@ -1086,6 +1086,9 @@ fn oml_decode_and_emit_result ex long comp_failed bool to bool
     oml_parse_diag_buf out_cp olen code_out line_out
     ecode = get code_out ulong 0
     eline = get line_out ulong 0
+    if and prep_hdr gt eline long 1
+      eline = sub eline long 1
+    end
     if and eq ecode long 0 comp_failed
       if and ge ex long 1 le ex long 30
         ecode = ex
@@ -1122,18 +1125,20 @@ fn oml_exec_and_emit_diag run_after bool to bool
   has_target = t_file_starts_target
   omc_len = t_find_omc_bin
   ex = long -999
+  prep_hdr = false
   if os_platform_is_linux
     if oml_omc_has_slash omc_len
       ex = oml_run_direct_path omc_len run_after cf_out
     end
   end
   if eq ex long -999
+    prep_hdr = and not has_target not os_platform_is_linux
     ex = oml_compile_shell_fallback has_target omc_len run_after
     if ne ex long 0
       put cf_out ulong 0 ulong 1
     end
   end
-  ret oml_decode_and_emit_result ex ne get cf_out ulong 0 ulong 0
+  ret oml_decode_and_emit_result ex ne get cf_out ulong 0 ulong 0 prep_hdr
 end
 
 fn oml_tool_omc_compile raw view uchar * rlen ulong run_after bool to bool
@@ -1322,7 +1327,7 @@ fn oml_should_escalate streak ulong to bool
   if ne get g_cfg_subagent ulong 0 ulong 0
     ret false
   end
-  ret os_platform_is_linux
+  ret true
 end
 
 fn esc_snapshot_failure to bool
@@ -2177,9 +2182,6 @@ fn esc_write_winner_atomic widx ulong to bool
 end
 
 fn om_auto_escalate_repair to bool
-  if not os_platform_is_linux
-    ret false
-  end
   k = get g_cfg_escalate_k ulong 0
   if eq k ulong 0
     k = ESC_MAX
@@ -2385,6 +2387,7 @@ end
 fn vc_init_slot s ulong to void
   put g_cand_src_len s ulong 0
   put g_cand_src_tmp s ulong 0
+  put g_cand_prep_hdr s ulong 0
   put g_cand_bin_len s ulong 0
   put g_cand_pid s long -1
   put g_cand_rfd s long -1
@@ -2738,6 +2741,106 @@ fn vc_compile_poll_loop total ulong to void
   end
 end
 
+fn oml_codesign_bin_path bin_cp view uchar 4096 bn ulong to bool
+  if os_platform_is_linux
+    ret true
+  end
+  ex_out = new long 1 -1
+  pos = os_pkt_push_slice ulong 2 t_bin_codesign len t_bin_codesign
+  pos = os_pkt_push_slice pos t_cs_dash_s len t_cs_dash_s
+  pos = os_pkt_push_slice pos t_cs_dash len t_cs_dash
+  pos = os_pkt_push_slice pos t_cs_dash_f len t_cs_dash_f
+  pos = os_pkt_push_slice pos bin_cp bn
+  if eq pos ulong 0
+    ret false
+  end
+  os_pkt_finish ulong 5
+  env_len = os_build_env_pkt
+  dn_in = os_open_devnull false
+  dn_out = os_open_devnull true
+  pid = os_fork
+  if lt pid long 0
+    if ge dn_in long 0
+      os_close dn_in
+    end
+    if ge dn_out long 0
+      os_close dn_out
+    end
+    ret false
+  end
+  if eq pid long 0
+    oml_run_child dn_in long -1 dn_out pos env_len
+  end
+  if ge dn_in long 0
+    os_close dn_in
+  end
+  if ge dn_out long 0
+    os_close dn_out
+  end
+  wr = os_wait_pid_blocking pid ex_out
+  ret eq get ex_out ulong 0 long 0
+end
+
+fn vc_ensure_macos_target_slot s ulong to void
+  if os_platform_is_linux
+    ret
+  end
+  tmp = new uchar 4096 0
+  sn = vc_load_path_buf false s
+  if eq sn ulong 0
+    ret
+  end
+  if t_file_starts_target
+    ret
+  end
+  fl = os_read_file_g
+  if le fl long 0
+    ret
+  end
+  ufl = bitcast ulong fl
+  hn = len t_om_macos_hdr
+  if gt add ufl hn OS_FILE_CAP
+    ret
+  end
+  for k ulong ufl bound 1048576
+    idx = sub sub ufl ulong 1 k
+    put g_file_buf add idx hn get g_file_buf idx
+  end
+  for h ulong hn bound 32
+    put g_file_buf h get t_om_macos_hdr h
+  end
+  tot = add ufl hn
+  put g_file_len ulong 0 tot
+  pn = oml_build_scratch_path_buf tmp add ulong 32 s t_scr_om_ext
+  if or eq pn ulong 0 ge pn CAND_PATH_STRIDE
+    ret
+  end
+  if lt os_write_file_g tot long 0
+    ret
+  end
+  if ne get g_cand_src_tmp s ulong 0
+    sn_old = vc_load_path_buf false s
+    ru = os_unlink_g
+  end
+  vc_set_slot_path false s tmp pn
+  put g_cand_src_tmp s ulong 1
+  put g_cand_prep_hdr s ulong 1
+end
+
+fn vc_codesign_slot_if_macos r ulong bn ulong to void
+  if os_platform_is_linux
+    ret
+  end
+  bin_cp = new uchar 4096 0
+  for b ulong bn bound 512
+    put bin_cp b get g_path_buf b
+  end
+  cs_ok = oml_codesign_bin_path bin_cp bn
+  if not cs_ok
+    ret
+  end
+end
+
 fn vc_compile_reap_one r ulong to void
   ex_out = new long 1 -1
   code_out = new long 1 0
@@ -2759,6 +2862,7 @@ fn vc_compile_reap_one r ulong to void
     if gt get g_stat_size ulong 0 long 0
       put g_cand_bin_bytes r bitcast ulong get g_stat_size ulong 0
     end
+    vc_codesign_slot_if_macos r bn
     ret
   end
   ol = get g_cand_out_len r
@@ -2774,14 +2878,23 @@ fn vc_compile_reap_one r ulong to void
   if and eq ec long 0 and ge ex long 1 le ex long 30
     ec = ex
   end
+  ln = get line_out ulong 0
+  if ne get g_cand_prep_hdr r ulong 0
+    if gt ln long 1
+      ln = sub ln long 1
+    end
+  end
   put g_cand_err_code r ec
-  put g_cand_err_line r get line_out ulong 0
+  put g_cand_err_line r ln
 end
 
 fn vc_parallel_compile_all total ulong omc_len ulong to void
   omc_cp = new uchar 4096 0
   for i ulong omc_len bound 4096
     put omc_cp i get g_work_path2 i
+  end
+  for m ulong total bound 16
+    vc_ensure_macos_target_slot m
   end
   pkt_len = os_pkt_push_slice ulong 2 omc_cp omc_len
   os_pkt_finish ulong 1
@@ -3097,6 +3210,21 @@ fn vc_emit_receipt cand_cnt ulong vacuous bool mut_rej bool widx long pcnt ulong
   ret okv
 end
 
+fn vc_test_cmd_is_hard_blocked to bool
+  tcb = new uchar 8192 0
+  tcl = get g_cand_test_cmd_len ulong 0
+  if eq tcl ulong 0
+    ret false
+  end
+  if gt tcl ulong 8191
+    tcl = ulong 8191
+  end
+  for i ulong tcl bound 8192
+    put tcb i get g_cand_test_cmd i
+  end
+  ret tools_is_hard_blocked tcb tcl
+end
+
 fn tool_verify_candidates lim ulong to bool
   pcnt_out = new ulong 1 0
   fcnt_out = new ulong 1 0
@@ -3127,6 +3255,10 @@ fn tool_verify_candidates lim ulong to bool
   if not vc_parse_opts lim cand_cnt
     vc_cleanup_temp_files add cand_cnt ulong 1
     ret t_res_set_err t_er_cand_arr
+  end
+  if vc_test_cmd_is_hard_blocked
+    vc_cleanup_temp_files add cand_cnt ulong 1
+    ret t_res_set_err t_msg_hard_blocked
   end
   total = cand_cnt
   if ne get g_cand_has_mutant ulong 0 ulong 0

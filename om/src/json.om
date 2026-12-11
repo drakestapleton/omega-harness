@@ -125,7 +125,7 @@ fn json_out_escape_sse_args to void
   if gt n JSON_VAL_CAP
     n = JSON_VAL_CAP
   end
-  for i ulong n bound 32768
+  for i ulong n bound 262144
     json_out_escape_byte get g_sse_delta_tc_args i
   end
 end
@@ -263,6 +263,8 @@ fn json_val_put c uchar to void
   if lt p JSON_VAL_CAP
     put g_json_val p c
     put g_json_val_len ulong 0 add p ulong 1
+  else
+    put g_json_val_ovf ulong 0 ulong 1
   end
 end
 
@@ -326,7 +328,7 @@ fn json_scan_set_val to void
   if gt n JSON_VAL_CAP
     n = JSON_VAL_CAP
   end
-  for i ulong n bound 32768
+  for i ulong n bound 262144
     put g_json_scan i get g_json_val i
   end
   put g_json_scan_len ulong 0 n
@@ -337,7 +339,7 @@ fn json_scan_set_tc_args to void
   if gt n JSON_VAL_CAP
     n = JSON_VAL_CAP
   end
-  for i ulong n bound 32768
+  for i ulong n bound 262144
     put g_json_scan i get g_sse_delta_tc_args i
   end
   put g_json_scan_len ulong 0 n
@@ -545,6 +547,7 @@ end
 
 fn json_unescape_at pos ulong lim ulong to long
   put g_json_val_len ulong 0 ulong 0
+  put g_json_val_ovf ulong 0 ulong 0
   if ge pos lim
     ret long -1
   end
@@ -703,7 +706,26 @@ fn json_extract_str pos ulong lim ulong to long
   if lt after long 0
     ret long -1
   end
-  ret long get g_json_val_len ulong 0
+  if ne get g_json_val_ovf ulong 0 ulong 0
+    ret long -1
+  end
+  ret bitcast long get g_json_val_len ulong 0
+end
+
+fn json_acc_digit_ok acc ulong d ulong negv bool to bool
+  lim = ulong 9223372036854775807
+  if negv
+    lim = ulong 9223372036854775808
+  end
+  if gt acc div lim ulong 10
+    ret false
+  end
+  if eq acc div lim ulong 10
+    if gt d rem lim ulong 10
+      ret false
+    end
+  end
+  ret true
 end
 
 fn json_parse_int_buf buf view uchar * n ulong okOut edit long 1 to long
@@ -722,12 +744,16 @@ fn json_parse_int_buf buf view uchar * n ulong okOut edit long 1 to long
   end
   acc = ulong 0
   digs = ulong 0
-  while lt i n bound 32
+  while lt i n bound 524289
     c = get buf i
     if or lt c uchar 48 gt c uchar 57
       break
     end
-    acc = add mul acc ulong 10 ulong sub c uchar 48
+    d = ulong sub c uchar 48
+    if not json_acc_digit_ok acc d negv
+      ret long 0
+    end
+    acc = add mul acc ulong 10 d
     digs = add digs ulong 1
     i = add i ulong 1
   end
@@ -736,7 +762,7 @@ fn json_parse_int_buf buf view uchar * n ulong okOut edit long 1 to long
   end
   put okOut ulong 0 long 1
   if negv
-    ret sub long 0 bitcast long acc
+    ret bitcast long sub ulong 0 acc
   end
   ret bitcast long acc
 end
@@ -757,12 +783,16 @@ fn json_parse_int_val n ulong okOut edit long 1 to long
   end
   acc = ulong 0
   digs = ulong 0
-  while lt i n bound 32
+  while lt i n bound 524289
     c = get g_json_val i
     if or lt c uchar 48 gt c uchar 57
       break
     end
-    acc = add mul acc ulong 10 ulong sub c uchar 48
+    d = ulong sub c uchar 48
+    if not json_acc_digit_ok acc d negv
+      ret long 0
+    end
+    acc = add mul acc ulong 10 d
     digs = add digs ulong 1
     i = add i ulong 1
   end
@@ -771,7 +801,7 @@ fn json_parse_int_val n ulong okOut edit long 1 to long
   end
   put okOut ulong 0 long 1
   if negv
-    ret sub long 0 bitcast long acc
+    ret bitcast long sub ulong 0 acc
   end
   ret bitcast long acc
 end
@@ -787,7 +817,7 @@ fn json_extract_long pos ulong lim ulong okOut edit long 1 to long
     if le n long 0
       ret long 0
     end
-    ret json_parse_int_val ulong n okOut
+    ret json_parse_int_val bitcast ulong n okOut
   end
   i = p
   negv = false
@@ -797,12 +827,16 @@ fn json_extract_long pos ulong lim ulong okOut edit long 1 to long
   end
   acc = ulong 0
   digs = ulong 0
-  while lt i lim bound 32
+  while lt i lim bound 524289
     c = get g_json_scan i
     if or lt c uchar 48 gt c uchar 57
       break
     end
-    acc = add mul acc ulong 10 ulong sub c uchar 48
+    d = ulong sub c uchar 48
+    if not json_acc_digit_ok acc d negv
+      ret long 0
+    end
+    acc = add mul acc ulong 10 d
     digs = add digs ulong 1
     i = add i ulong 1
   end
@@ -811,7 +845,7 @@ fn json_extract_long pos ulong lim ulong okOut edit long 1 to long
   end
   put okOut ulong 0 long 1
   if negv
-    ret sub long 0 bitcast long acc
+    ret bitcast long sub ulong 0 acc
   end
   ret bitcast long acc
 end
@@ -877,10 +911,13 @@ fn json_extract_x100 pos ulong lim ulong to long
   i = p
   whole = ulong 0
   digs = ulong 0
-  while lt i lim bound 32
+  while lt i lim bound 524289
     c = get g_json_scan i
     if or lt c uchar 48 gt c uchar 57
       break
+    end
+    if gt whole ulong 9223372036854775
+      ret long -1
     end
     whole = add mul whole ulong 10 ulong sub c uchar 48
     digs = add digs ulong 1
@@ -908,7 +945,7 @@ fn json_extract_x100 pos ulong lim ulong to long
       end
     end
   end
-  ret long add mul whole ulong 100 frac
+  ret bitcast long add mul whole ulong 100 frac
 end
 
 fn json_unescape_slice src view uchar * n ulong dst edit uchar * to long
@@ -918,6 +955,7 @@ fn json_unescape_slice src view uchar * n ulong dst edit uchar * to long
   json_scan_set_slice src n
   sn = get g_json_scan_len ulong 0
   put g_json_val_len ulong 0 ulong 0
+  put g_json_val_ovf ulong 0 ulong 0
   p = ulong 0
   while lt p sn bound 524288
     c = get g_json_scan p
@@ -928,22 +966,25 @@ fn json_unescape_slice src view uchar * n ulong dst edit uchar * to long
       p = add p ulong 1
     end
   end
+  if ne get g_json_val_ovf ulong 0 ulong 0
+    ret long -1
+  end
   vn = get g_json_val_len ulong 0
   if gt vn len dst
     ret long -1
   end
-  for i ulong vn bound 32768
+  for i ulong vn bound 262144
     put dst i get g_json_val i
   end
-  ret long vn
+  ret bitcast long vn
 end
 
 fn json_copy_val_to_reason to void
   vn = get g_json_val_len ulong 0
-  if gt vn JSON_VAL_CAP
-    vn = JSON_VAL_CAP
+  if gt vn HTTP_SSE_CAP
+    vn = HTTP_SSE_CAP
   end
-  for i ulong vn bound 32768
+  for i ulong vn bound 65536
     put g_sse_delta_reason i get g_json_val i
   end
   put g_sse_delta_reason_len ulong 0 vn
@@ -951,10 +992,10 @@ end
 
 fn json_copy_val_to_content to void
   vn = get g_json_val_len ulong 0
-  if gt vn JSON_VAL_CAP
-    vn = JSON_VAL_CAP
+  if gt vn HTTP_SSE_CAP
+    vn = HTTP_SSE_CAP
   end
-  for i ulong vn bound 32768
+  for i ulong vn bound 65536
     put g_sse_delta_content i get g_json_val i
   end
   put g_sse_delta_content_len ulong 0 vn
@@ -998,7 +1039,7 @@ fn json_copy_val_to_tc_args to void
   if gt vn JSON_VAL_CAP
     vn = JSON_VAL_CAP
   end
-  for i ulong vn bound 32768
+  for i ulong vn bound 262144
     put g_sse_delta_tc_args i get g_json_val i
   end
   put g_sse_delta_tc_args_len ulong 0 vn

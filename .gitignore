@@ -5,4 +5,5 @@ cli/release/
 om/bin/
 om/build/
 om/bench/last_run.json
+.omega-harness/
 

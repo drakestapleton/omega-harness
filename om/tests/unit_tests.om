@@ -26,13 +26,13 @@ text ut_t2_str_bad "\"abc\""
 text ut_t2_num_int "123"
 text ut_t3_url1 "http://localhost:18090/v1/chat/completions"
 text ut_t3_url2 "http://LOCALHOST/health"
-text ut_t3_url3 "http://192.168.1.108:8080"
+text ut_t3_url3 "http://198.51.100.42:8080"
 text ut_t3_url_https "https://127.0.0.1:18090/health"
 text ut_t3_url_bad1 "ftp://127.0.0.1/x"
 text ut_t3_url_bad2 "http://127.0.0.1:99999/x"
 text ut_t3_url_bad3 "http://127.0.0.1:0/x"
 text ut_t3_h_lh "127.0.0.1"
-text ut_t3_h_ip "192.168.1.108"
+text ut_t3_h_ip "198.51.100.42"
 text ut_t3_p1 "/v1/chat/completions"
 text ut_t3_p2 "/health"
 text ut_t3_p3 "/"
@@ -101,6 +101,15 @@ text ut_msg_pass17 "PASS gk_lean_comment_aware_scan\n"
 text ut_msg_pass18 "PASS gk_receipt_4domain_linter\n"
 text ut_msg_pass19 "PASS u2_om2_primer_and_vcand_schema\n"
 text ut_msg_pass20 "PASS u2_extract_code_fence\n"
+text ut_msg_pass21 "PASS r2_lflf_hdr_embedded_tc_and_i64_bounds\n"
+text ut_t21_lflf "HTTP/1.1 200 OK\nContent-Type: text/event-stream\n\ndata: hi\n\n"
+text ut_t21_jtc "<tool_call>{\"name\":\"write_file\",\"arguments\":{\"content\":\"keep </tool_call> literal\"}}</tool_call>AFTER_J"
+text ut_t21_jtc_exp "{\"name\":\"write_file\",\"arguments\":{\"content\":\"keep </tool_call> literal\"}}"
+text ut_t21_ja_exp "AFTER_J"
+text ut_t21_xtc "<tool_call>\n<function=write_file>\n<parameter=content>\nliteral </tool_call> inside xml\n</parameter>\n</function>\n</tool_call>AFTER_X"
+text ut_t21_xa_exp "AFTER_X"
+text ut_t21_imin "-9223372036854775808"
+text ut_t21_iovf "99999999999999999999999999999999999999"
 text ut_t19_putu "putu"
 text ut_t19_om2 "om2"
 text ut_t19_bound "bound"
@@ -178,7 +187,7 @@ text ut_t10_exp_fast "FAST_SYNC_OK\n"
 text ut_msg_fail4a "FAIL chunked_decode\n"
 text ut_msg_fail4b "FAIL sse_lines_hdrs\n"
 text ut_msg_fail4c "FAIL tag_sm\n"
-text ut_msg_all_ok "UNIT_TESTS_PASS (20/20)\n"
+text ut_msg_all_ok "UNIT_TESTS_PASS (21/21)\n"
 text ut_msg_fail "UNIT_TESTS_FAIL\n"
 
 fn ut_eq a view uchar * alen ulong b view uchar * blen ulong to bool
@@ -1226,9 +1235,6 @@ fn ut_test_parallel_fanout elapsed_out edit ulong 1 to bool
   olen = new ulong 4 0
   ex = new long 1 -1
   put elapsed_out ulong 0 ulong 0
-  if not os_platform_is_linux
-    ret true
-  end
   t0 = os_monons
   for i ulong 4
     if not ut_t9_spawn_one i pids rfds
@@ -1278,9 +1284,6 @@ fn ut_test_bg_sync_fast to bool
 end
 
 fn ut_test_bg_tasks to bool
-  if not os_platform_is_linux
-    ret true
-  end
   if not os_path_set ut_t10_log1
     ret false
   end
@@ -1906,55 +1909,102 @@ fn ut_test_code_fence to bool
   ret ut_eq dst n4 ut_t20_exp len ut_t20_exp
 end
 
+fn ut_test_r2_i64_bounds to bool
+  ok = new long 1 0
+  vmin = json_parse_int_buf ut_t21_imin len ut_t21_imin ok
+  if ne get ok ulong 0 long 1
+    ret false
+  end
+  if ne bitcast ulong vmin ulong 9223372036854775808
+    ret false
+  end
+  vovf = json_parse_int_buf ut_t21_iovf len ut_t21_iovf ok
+  if ne get ok ulong 0 long 0
+    ret false
+  end
+  ret eq vovf long 0
+end
+
+fn ut_test_r2_lflf_and_bounds to bool
+  ans_b = new uchar 128 0
+  tc_b = new uchar 256 0
+  for i ulong len ut_t21_lflf bound 128
+    put g_sse_raw i get ut_t21_lflf i
+  end
+  if ne http_find_hdr_end len ut_t21_lflf long 49
+    ret false
+  end
+  tag_filter_reset
+  tag_filter_feed ut_t21_jtc len ut_t21_jtc
+  an = ut_append_tag_ans ans_b ulong 0
+  tn = ut_append_tag_tc tc_b ulong 0
+  if not ut_eq ans_b an ut_t21_ja_exp len ut_t21_ja_exp
+    ret false
+  end
+  if not ut_eq tc_b tn ut_t21_jtc_exp len ut_t21_jtc_exp
+    ret false
+  end
+  tag_filter_reset
+  tag_filter_feed ut_t21_xtc len ut_t21_xtc
+  an2 = ut_append_tag_ans ans_b ulong 0
+  if not ut_eq ans_b an2 ut_t21_xa_exp len ut_t21_xa_exp
+    ret false
+  end
+  if lt get g_tag_out_tc_len ulong 0 ulong 60
+    ret false
+  end
+  ret ut_test_r2_i64_bounds
+end
+
 fn main to int
   el_ms = new ulong 1 0
   if not ut_test_json_escape_unescape
     w = write 2 ut_msg_fail 0 len ut_msg_fail
     ret 1
   end
-  w1 = write 1 ut_msg_pass1 0 len ut_msg_pass1
+  w = write 1 ut_msg_pass1 0 len ut_msg_pass1
   if not ut_test_json_nested_and_coercion
     w = write 2 ut_msg_fail 0 len ut_msg_fail
     ret 2
   end
-  w2 = write 1 ut_msg_pass2 0 len ut_msg_pass2
+  w = write 1 ut_msg_pass2 0 len ut_msg_pass2
   if not ut_test_url_and_ceiling
     w = write 2 ut_msg_fail 0 len ut_msg_fail
     ret 3
   end
-  w3 = write 1 ut_msg_pass3 0 len ut_msg_pass3
+  w = write 1 ut_msg_pass3 0 len ut_msg_pass3
   if not ut_test_chunked_and_sse
     w = write 2 ut_msg_fail 0 len ut_msg_fail
     ret 4
   end
-  w4 = write 1 ut_msg_pass4 0 len ut_msg_pass4
+  w = write 1 ut_msg_pass4 0 len ut_msg_pass4
   if not ut_test_req_serialization
     w = write 2 ut_msg_fail 0 len ut_msg_fail
     ret 5
   end
-  w5 = write 1 ut_msg_pass5 0 len ut_msg_pass5
+  w = write 1 ut_msg_pass5 0 len ut_msg_pass5
   if not ut_test_os_primitives
     w = write 2 ut_msg_fail 0 len ut_msg_fail
     ret 6
   end
-  w6 = write 1 ut_msg_pass6 0 len ut_msg_pass6
+  w = write 1 ut_msg_pass6 0 len ut_msg_pass6
   if not ut_test_os_realpath
     w = write 2 ut_msg_fail 0 len ut_msg_fail
     ret 7
   end
-  w7 = write 1 ut_msg_pass7 0 len ut_msg_pass7
+  w = write 1 ut_msg_pass7 0 len ut_msg_pass7
   if not ut_test_multi_tool_calls
     w = write 2 ut_msg_fail 0 len ut_msg_fail
     ret 8
   end
-  w8 = write 1 ut_msg_pass8 0 len ut_msg_pass8
+  w = write 1 ut_msg_pass8 0 len ut_msg_pass8
   if not ut_test_parallel_fanout el_ms
     w = write 2 ut_msg_fail 0 len ut_msg_fail
     ret 9
   end
-  w9a = write 1 ut_msg_pass9_pre 0 len ut_msg_pass9_pre
+  w = write 1 ut_msg_pass9_pre 0 len ut_msg_pass9_pre
   ut_print_ulong get el_ms ulong 0
-  w9b = write 1 ut_msg_pass9_suf 0 len ut_msg_pass9_suf
+  w = write 1 ut_msg_pass9_suf 0 len ut_msg_pass9_suf
   if not ut_test_bg_tasks
     w = write 2 ut_msg_fail 0 len ut_msg_fail
     ret 10
@@ -1974,17 +2024,17 @@ fn main to int
     w = write 2 ut_msg_fail 0 len ut_msg_fail
     ret 13
   end
-  w13 = write 1 ut_msg_pass13 0 len ut_msg_pass13
+  w = write 1 ut_msg_pass13 0 len ut_msg_pass13
   if not ut_test_execenv_pkt_append
     w = write 2 ut_msg_fail 0 len ut_msg_fail
     ret 14
   end
-  w14 = write 1 ut_msg_pass14 0 len ut_msg_pass14
+  w = write 1 ut_msg_pass14 0 len ut_msg_pass14
   if not ut_test_cmd_buf_overflow
     w = write 2 ut_msg_fail 0 len ut_msg_fail
     ret 15
   end
-  w15 = write 1 ut_msg_pass15 0 len ut_msg_pass15
+  w = write 1 ut_msg_pass15 0 len ut_msg_pass15
   if not ut_test_gk_paths
     w = write 2 ut_msg_fail 0 len ut_msg_fail
     ret 16
@@ -2010,6 +2060,11 @@ fn main to int
     ret 20
   end
   w = write 1 ut_msg_pass20 0 len ut_msg_pass20
+  if not ut_test_r2_lflf_and_bounds
+    w = write 2 ut_msg_fail 0 len ut_msg_fail
+    ret 21
+  end
+  w = write 1 ut_msg_pass21 0 len ut_msg_pass21
   w = write 1 ut_msg_all_ok 0 len ut_msg_all_ok
   ret 0
 end

@@ -4,18 +4,14 @@ note om/router/omega_router.om
 note 100% Pure Seeded-Omega Non-Blocking B=8+ Concurrent OpenAI Router & SSE Multiplexer.
 note Zero Python, zero C, zero libc, zero CUDA, zero SIGPIPE (MSG_NOSIGNAL | MSG_DONTWAIT).
 note Static AArch64 Linux ELF via seed/out/omc.
-note
-note Listens non-blockingly on 127.0.0.1:18090. Multiplexes up to 16 simultaneous HTTP/SSE
-note streams via pollfds directly onto qwen4-35b-vfio's hardware-batched ecServeB8 (:18091)
-note and CPU ollm (:18098), answers GET /health and GET /v1/models in <1ms even during
-note 11s GPU cold-boots (SL_WAIT_GPU), propagates client Ctrl+C disconnects immediately to
-note free GPU slots, and auto-unloads GB10 after 20 minutes of true zero-stream inactivity.
 
 const RT_SLOTS ulong 16
 const RT_REQ_STRIDE ulong 1048576
 const RT_REQ_MAX ulong 1048568
+const RT_HDR_MAX ulong 32768
 const RT_OUT_STRIDE ulong 131072
 const RT_IO_CAP ulong 65536
+const RT_PATH_CAP ulong 512
 
 const SL_FREE ulong 0
 const SL_READ_REQ ulong 1
@@ -23,10 +19,18 @@ const SL_CONN_BACK ulong 2
 const SL_SEND_REQ ulong 3
 const SL_RELAY ulong 4
 const SL_WAIT_GPU ulong 5
+const SL_WAIT_CPU ulong 6
+const SL_WAIT_YIELD ulong 7
 
 const GPU_OFF ulong 0
 const GPU_STARTING ulong 1
 const GPU_READY ulong 2
+const GPU_STOPPING ulong 3
+
+const CPU_OFF ulong 0
+const CPU_STARTING ulong 1
+const CPU_READY ulong 2
+const CPU_STOPPING ulong 3
 
 const RT_MSG_NB_NOSIG int 16448
 const RT_MSG_NB int 64
@@ -36,11 +40,11 @@ const RT_ACC_NB_CLO int 526336
 global slReqBuf uchar 16777216
 global slOutBuf uchar 2097152
 global rtIoBuf uchar 65536
+global rtEnvBuf uchar 4096
 global rtPkt uchar 4096
 global rtPfds uchar 512
 global rtPfdSlot ulong 64
 global rtPfdKind ulong 64
-note rtPfdKind: 0=listen, 1=client, 2=backend
 
 global slState ulong 16
 global slCfd int 16
@@ -59,35 +63,57 @@ global rtBoardBuf uchar 32768
 global rtClaimTags uchar 1024
 global rtClaimLens ulong 16
 global rtLockFd int 1
+global rtPrFd int 2
+global rtPrState ulong 2
+global rtPrStartNs ulong 2
 
-global rtSt ulong 12
-note rtSt[0]=listenPort, [1]=gpuPhase(0=OFF,1=STARTING,2=READY), [2]=gpuPid, [3]=lastGpuNs, [4]=cpuPid, [5]=bootStartNs, [6]=lastProbeNs, [7]=lastBoardNs
+global cfgPaths uchar 4096
+global cfgPathLens ulong 8
+global cfgPorts uchar 32
+global cfgPortLens ulong 2
+note cfgPaths slots (stride 512): 0=home 1=q4bin 2=q4mod 3=ollmbin 4=ollmck 5=ollmbpe 6=board 7=vramlock
+
+global rtSt ulong 16
+note rtSt:
+note [0]=listenPort [1]=gpuPhase [2]=gpuPid [3]=lastGpuNs
+note [4]=cpuPid [5]=gpuBootNs [6]=gpuProbeNs [7]=lastBoardNs
+note [8]=gpuPort [9]=cpuPort [10]=cpuPhase [11]=cpuBootNs [12]=cpuProbeNs
+note [13]=gpuStopNs [14]=cpuStopNs
 
 text rtBanner "=== OMEGA PURE-OM-2 NON-BLOCKING B=8+ CONCURRENT ROUTER (ZERO CUDA, ZERO SIGPIPE) ===\n"
 text rtListenMsg "Listening on 127.0.0.1:"
-text rtReadyMsg " -> GPU :18091 (Qwen4 NVFP4 B=8 mux, 20m idle unload, VRAM-lock + BOARD.md safe) + CPU :18098 (omega-llm-15.8m-om2)\n"
+text rtReadyMid1 " -> GPU :"
+text rtReadyMid2 " (Qwen4 NVFP4 B=8 mux, 20m idle unload, VRAM-lock + BOARD.md safe) + CPU :"
+text rtReadyEnd " (omega-llm-15.8m-om2)\n"
 text rtLogStart "[omega-router] Spawning Qwen4-35B-A3B NVFP4 GPU backend (non-blocking)...\n"
-text rtLogReady "[omega-router] Qwen4 GPU backend ready on :18091\n"
+text rtLogReady "[omega-router] Qwen4 GPU backend ready\n"
 text rtLogBootFail "[omega-router] Qwen4 GPU backend failed to become ready\n"
+text rtLogCpuStart "[omega-router] Spawning CPU ollm backend (non-blocking)...\n"
+text rtLogCpuReady "[omega-router] CPU ollm backend ready\n"
+text rtLogCpuFail "[omega-router] CPU ollm backend failed to become ready\n"
 text rtLogUnload "[omega-router] Idle 20m (0 active streams) -> unloaded GPU backend\n"
-text rtLogBoardBusy "[omega-router] GPU busy (BOARD.md active CLAIM) -> refusing :18091 spawn\n"
-text rtLogLockBusy "[omega-router] GPU busy (/tmp/omega_vfio_vram.lock held) -> refusing :18091 spawn\n"
+text rtLogBoardBusy "[omega-router] GPU busy (BOARD.md active CLAIM) -> refusing GPU spawn\n"
+text rtLogLockBusy "[omega-router] GPU busy (VRAM flock held) -> refusing GPU spawn\n"
 text rtLogBoardYield "[omega-router] BOARD.md CLAIM detected while idle (0 streams) -> unloaded GPU backend\n"
 text rtLogHttpYield "[omega-router] POST /v1/gpu/yield (0 streams) -> unloaded GPU backend\n"
 
 text rtH200 "HTTP/1.1 200 OK\nContent-Type: application/json\nAccess-Control-Allow-Origin: *\nConnection: close\n\n"
 text rtH204Cors "HTTP/1.1 204 No Content\nAccess-Control-Allow-Origin: *\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\nAccess-Control-Allow-Headers: Content-Type, Authorization\nConnection: close\n\n"
+text rtH400Hdr "HTTP/1.1 400 Bad Request\nContent-Type: application/json\nAccess-Control-Allow-Origin: *\nConnection: close\n\n"
+text rtH404Hdr "HTTP/1.1 404 Not Found\nContent-Type: application/json\nAccess-Control-Allow-Origin: *\nConnection: close\n\n"
 text rtH409Hdr "HTTP/1.1 409 Conflict\nContent-Type: application/json\nAccess-Control-Allow-Origin: *\nConnection: close\n\n"
+text rtH413Hdr "HTTP/1.1 413 Payload Too Large\nContent-Type: application/json\nAccess-Control-Allow-Origin: *\nConnection: close\n\n"
 text rtH503Hdr "HTTP/1.1 503 Service Unavailable\nContent-Type: application/json\nAccess-Control-Allow-Origin: *\nConnection: close\n\n"
+
+text rtBody400 "{\"error\":{\"message\":\"malformed HTTP headers or unsupported chunked request body\",\"type\":\"invalid_request_error\"}}\n"
+text rtBody404 "{\"error\":{\"type\":\"not_found\"}}\n"
+text rtBody413 "{\"error\":{\"message\":\"request body exceeds 1 MiB router limit\",\"type\":\"invalid_request_error\"}}\n"
 text rtBody503 "{\"error\":{\"message\":\"backend startup failed or GPU busy (BOARD.md / VRAM lock)\",\"type\":\"server_error\"}}\n"
 text rtBodyYieldOk "{\"yielded\":true}\n"
 text rtBodyYieldBusy "{\"yielded\":false,\"error\":\"active_gpu_streams\"}\n"
 text rtBodyFull "{\"error\":{\"message\":\"router concurrent stream slots full (16)\",\"type\":\"server_error\"}}\n"
-text rtH404Hdr "HTTP/1.1 404 Not Found\nContent-Type: application/json\nAccess-Control-Allow-Origin: *\nConnection: close\n\n"
-text rtBody404 "{\"error\":{\"type\":\"not_found\"}}\n"
 text rtHealthReq "GET /health HTTP/1.1\nHost: 127.0.0.1\nConnection: close\n\n"
 
-note Only verified Qwen4 NVFP4 + OM2 models and CPU 15.8M exposed (--sparse-moe quarantined due to 0/8 eval & VFIO ch fault)
 text rtModelsJson "{\"object\":\"list\",\"data\":[{\"id\":\"qwen4-35b-a3b-nvfp4\",\"object\":\"model\",\"owned_by\":\"omega-vfio-1pflop\",\"context_window\":131072},{\"id\":\"qwen4-35b-a3b-om2\",\"object\":\"model\",\"owned_by\":\"omega-vfio-om2-verified\",\"context_window\":131072},{\"id\":\"omega-llm-15.8m-om2\",\"object\":\"model\",\"owned_by\":\"omega-cpu\",\"context_window\":512}]}\n"
 
 text rtHealthA "{\"status\":\"ok\",\"engine\":\"omega-router\",\"mode\":\"b8-mux\",\"gpu_phase\":\""
@@ -100,34 +126,64 @@ text rtHealthD "}\n"
 text phOff "idle"
 text phStart "starting"
 text phReady "ready"
+text phStop "stopping"
 
 text mName0 "none"
 text mName5 "omega-llm-15.8m-om2"
 text mName8 "qwen4-35b-a3b-nvfp4"
 text mAliasCpu "cpu"
+text mAliasOm2 "om2"
 
-text rtKeyModel "\"model\""
+text rtKeyModel "model"
 text rtKeyClen "content-length:"
+text rtKeyTe "transfer-encoding:"
+text rtValChunked "chunked"
 
-text binQ4 "/home/drakestapleton/.local/bin/qwen4-35b-vfio"
-text pathQ4 "/home/drakestapleton/models/qwen4-35b-a3b-fp8"
-text argPort "--port"
-text val18091 "18091"
-text argNvfp4 "--nvfp4"
+text envHome "HOME"
+text envRtPort "OMEGA_ROUTER_PORT"
+text envGpuPort "OMEGA_GPU_PORT"
+text envCpuPort "OMEGA_CPU_PORT"
+text envQ4Bin "OMEGA_Q4_BIN"
+text envQ4Mod "OMEGA_Q4_MODEL"
+text envOllmBin "OMEGA_OLLM_BIN"
+text envOllmCk "OMEGA_OLLM_CK"
+text envOllmBpe "OMEGA_OLLM_BPE"
+text envBoard "OMEGA_BOARD_PATH"
+text envVramLock "OMEGA_VRAM_LOCK_PATH"
 
-text binOllm "/home/drakestapleton/work/ollm-helix-rlvr-20261121/bin/ollm"
+text defHome "/tmp"
+text relQ4Bin "/.local/bin/qwen4-35b-vfio"
+text relQ4Mod "/models/qwen4-35b-a3b-fp8"
+text relOllmBin "/.local/bin/ollm"
+text relOllmCk "/.local/opt/ollm/omega-llm-15.8m-om2.ck"
+text relOllmBpe "/.local/opt/ollm/omega4096.bin"
+text relBoard "/handoffs/BOARD.md"
+text defVramLock "/tmp/omega_vfio_vram.lock"
+
 text argServe "serve"
-text val18098 "18098"
-text pathOllmCk "/home/drakestapleton/.local/opt/ollm/omega-llm-15.8m-om2.ck"
-text pathOllmBpe "/home/drakestapleton/work/ollm-loop-20261121/data/omega4096.bin"
+text argPort "--port"
+text argNvfp4 "--nvfp4"
 text pathLogGpu "/tmp/omega_router_gpu.log"
 text pathLogCpu "/tmp/omega_router_cpu.log"
 text pathDevNull "/dev/null"
-text pathVramLock "/tmp/omega_vfio_vram.lock"
-text pathBoard "/home/drakestapleton/handoffs/BOARD.md"
-text patClaim "| CLAIM |"
-text patRelease "| RELEASE |"
-text pathPostYield "POST /v1/gpu/yield"
+
+text patPipeClaim "| CLAIM |"
+text patPipeRel "| RELEASE |"
+text patPipeDone "| DONE |"
+text kwClaim "CLAIM"
+text kwRel "RELEASE"
+text kwDone "DONE"
+text kwAll "all"
+
+text mthOpt "OPTIONS"
+text mthGet "GET"
+text mthPost "POST"
+text pthHealth "/health"
+text pthV1Models "/v1/models"
+text pthModels "/models"
+text pthYield "/v1/gpu/yield"
+text pthV1Chat "/v1/chat/completions"
+text pthChat "/chat/completions"
 
 fn rtPrint s view uchar * to void
   w = write 1 s 0 len s
@@ -175,21 +231,171 @@ fn rtAppendStr dst edit uchar * pos ulong s view uchar * to ulong
   ret add pos n
 end
 
+fn rtToLower c uchar to uchar
+  if ge c 65
+    if le c 90
+      ret uchar add ulong c 32
+    end
+  end
+  ret c
+end
+
+fn rtEnvMatchKey name view uchar * nlen ulong elen ulong to bool
+  if le elen nlen
+    ret false
+  end
+  for i ulong nlen bound 128
+    if ne get rtEnvBuf i get name i
+      ret false
+    end
+  end
+  ret eq get rtEnvBuf nlen 61
+end
+
+fn rtGetenv name view uchar * dst edit uchar * cap ulong to ulong
+  nlen = len name
+  ec = envcnt
+  if le ec 0
+    ret 0
+  end
+  uec = ulong ec
+  if gt uec 4096
+    uec = ulong 4096
+  end
+  for i ulong uec bound 4096
+    r = envread i rtEnvBuf 0 4095
+    if gt r 0
+      elen = ulong r
+      if rtEnvMatchKey name nlen elen
+        vs = add nlen 1
+        vlen = sub elen vs
+        if gt vlen cap
+          vlen = cap
+        end
+        for j ulong vlen bound 512
+          put dst j get rtEnvBuf add vs j
+        end
+        ret vlen
+      end
+    end
+  end
+  ret 0
+end
+
+fn rtPutCfgSlot slot ulong src view uchar * n ulong to void
+  base = mul slot 512
+  cl = n
+  if gt cl 510
+    cl = ulong 510
+  end
+  for i ulong cl bound 512
+    put cfgPaths add base i get src i
+  end
+  put cfgPaths add base cl 0
+  put cfgPathLens slot cl
+end
+
+fn rtResolveSlot slot ulong envKey view uchar * relSuffix view uchar * to void
+  tmp = new uchar 512 0
+  el = rtGetenv envKey tmp 510
+  if gt el 0
+    rtPutCfgSlot slot tmp el
+    ret
+  end
+  pos = ulong 0
+  hl = get cfgPathLens 0
+  for i ulong hl bound 512
+    if lt pos 510
+      put tmp pos get cfgPaths i
+      pos = add pos 1
+    end
+  end
+  rl = len relSuffix
+  for j ulong rl bound 256
+    if lt pos 510
+      put tmp pos get relSuffix j
+      pos = add pos 1
+    end
+  end
+  rtPutCfgSlot slot tmp pos
+end
+
+fn rtParsePortEnv envKey view uchar * defPort ulong to ulong
+  buf = new uchar 32 0
+  n = rtGetenv envKey buf 24
+  if or eq n 0 gt n 5
+    ret defPort
+  end
+  v = ulong 0
+  for i ulong n bound 8
+    c = get buf i
+    if or lt c 48 gt c 57
+      ret defPort
+    end
+    v = add mul v 10 ulong sub c 48
+  end
+  if or eq v 0 gt v 65535
+    ret defPort
+  end
+  ret v
+end
+
+fn rtInitPortStr slot ulong port ulong to void
+  pbuf = new uchar 24 0
+  n = rtAppendU pbuf 0 port
+  base = mul slot 16
+  for i ulong n bound 16
+    put cfgPorts add base i get pbuf i
+  end
+  put cfgPorts add base n 0
+  put cfgPortLens slot n
+end
+
+fn rtInitConfig to void
+  tmp = new uchar 512 0
+  hl = rtGetenv envHome tmp 500
+  if eq hl 0
+    rtPutCfgSlot 0 defHome len defHome
+  else
+    rtPutCfgSlot 0 tmp hl
+  end
+
+  lport = rtParsePortEnv envRtPort 18090
+  gport = rtParsePortEnv envGpuPort 18091
+  cport = rtParsePortEnv envCpuPort 18098
+  put rtSt 0 lport
+  put rtSt 8 gport
+  put rtSt 9 cport
+
+  rtInitPortStr 0 gport
+  rtInitPortStr 1 cport
+
+  rtResolveSlot 1 envQ4Bin relQ4Bin
+  rtResolveSlot 2 envQ4Mod relQ4Mod
+  rtResolveSlot 3 envOllmBin relOllmBin
+  rtResolveSlot 4 envOllmCk relOllmCk
+  rtResolveSlot 5 envOllmBpe relOllmBpe
+  rtResolveSlot 6 envBoard relBoard
+
+  vl = rtGetenv envVramLock tmp 510
+  if eq vl 0
+    rtPutCfgSlot 7 defVramLock len defVramLock
+  else
+    rtPutCfgSlot 7 tmp vl
+  end
+end
+
 fn rtSendBytesBestEffort fd int src view uchar * n ulong to void
   if eq n 0
     ret
   end
   off = ulong 0
-  for it ulong 64
+  for it ulong 16
     if ge off n
       break
     end
     w = send fd src off sub n off RT_MSG_NB_NOSIG
     if eq w -4
-      continue
-    end
-    if eq w -11
-      ev = waitio fd 4 50000000
       continue
     end
     if le w 0
@@ -214,14 +420,9 @@ fn rtSendHdr fd int s view uchar * to void
   rtSendBytesBestEffort fd part b 0 p p
 end
 
-fn rtSend503 cfd int body view uchar * to void
-  rtSendHdr cfd rtH503Hdr
+fn rtSendResp cfd int hdr view uchar * body view uchar * to void
+  rtSendHdr cfd hdr
   rtSendBytesBestEffort cfd body len body
-end
-
-fn rtSend404 cfd int to void
-  rtSendHdr cfd rtH404Hdr
-  rtSendBytesBestEffort cfd rtBody404 len rtBody404
 end
 
 fn rtPktU16 off ulong v ulong to void
@@ -239,26 +440,26 @@ fn rtPktAdd pos ulong s view uchar * to ulong
   ret add pos n
 end
 
-fn rtConnectLocalBlocking port ulong to long
-  sa = new uchar 16 0
-  fd = socknew 2 524289 0
-  if lt fd 0
-    ret fd
+fn rtPktAddCfgSlot pos ulong slot ulong to ulong
+  base = mul slot 512
+  n = get cfgPathLens slot
+  rtPktU16 pos n
+  pos = add pos 2
+  for i ulong n bound 512
+    put rtPkt add pos i get cfgPaths add base i
   end
-  put sa 0 2
-  put sa 1 0
-  put sa 2 uchar and shr port 8 255
-  put sa 3 uchar and port 255
-  put sa 4 127
-  put sa 5 0
-  put sa 6 0
-  put sa 7 1
-  cr = connect int fd sa 0 16
-  if lt cr 0
-    c = fclose int fd
-    ret cr
+  ret add pos n
+end
+
+fn rtPktAddPortSlot pos ulong slot ulong to ulong
+  base = mul slot 16
+  n = get cfgPortLens slot
+  rtPktU16 pos n
+  pos = add pos 2
+  for i ulong n bound 16
+    put rtPkt add pos i get cfgPorts add base i
   end
-  ret fd
+  ret add pos n
 end
 
 fn rtConnectLocalNb port ulong connected edit ulong 1 to long
@@ -288,29 +489,31 @@ fn rtConnectLocalNb port ulong connected edit ulong 1 to long
   ret cr
 end
 
-fn rtProbeHealth port ulong to bool
-  fd = rtConnectLocalBlocking port
+fn rtProbeClose idx ulong to void
+  fd = get rtPrFd idx
+  if ge fd 0
+    c = fclose fd
+    put rtPrFd idx int -1
+  end
+  put rtPrState idx 0
+  put rtPrStartNs idx 0
+end
+
+fn rtProbeStart idx ulong port ulong now ulong to void
+  connOk = new ulong 1 0
+  rtProbeClose idx
+  fd = rtConnectLocalNb port connOk
   if lt fd 0
-    ret false
+    ret
   end
-  rtSendHdr int fd rtHealthReq
-  ev = waitio int fd 1 200000000
-  if le ev 0
-    c0 = fclose int fd
-    ret false
+  put rtPrFd idx int fd
+  put rtPrStartNs idx now
+  if eq get connOk 0 1
+    rtSendHdr int fd rtHealthReq
+    put rtPrState idx 2
+  else
+    put rtPrState idx 1
   end
-  r = recv int fd rtIoBuf 0 512 0
-  c = fclose int fd
-  if lt r 12
-    ret false
-  end
-  if ne get rtIoBuf 9 50
-    ret false
-  end
-  if ne get rtIoBuf 10 48
-    ret false
-  end
-  ret eq get rtIoBuf 11 48
 end
 
 fn rtCountGpuStreams to ulong
@@ -339,7 +542,7 @@ fn rtVramLockAcquire to bool
     ret true
   end
   om = umask 0
-  lfd = int fopen pathVramLock 0 len pathVramLock 524354 438
+  lfd = int fopen cfgPaths 3584 get cfgPathLens 7 524354 438
   om2 = umask int om
   if lt lfd 0
     ret false
@@ -367,6 +570,84 @@ fn rtBoardMatchAt pos ulong lim ulong pat view uchar * to bool
   ret true
 end
 
+fn rtParse2Dig pos ulong okOut edit ulong 1 to ulong
+  c0 = get rtBoardBuf pos
+  c1 = get rtBoardBuf add pos 1
+  if or lt c0 48 gt c0 57
+    put okOut 0 0
+    ret 0
+  end
+  if or lt c1 48 gt c1 57
+    put okOut 0 0
+    ret 0
+  end
+  ret add mul ulong sub c0 48 10 ulong sub c1 48
+end
+
+fn rtDaysFromCivil y ulong m ulong d ulong to ulong
+  yr = y
+  if le m 2
+    yr = sub yr 1
+  end
+  era = div yr 400
+  yoe = sub yr mul era 400
+  mp = m
+  if gt mp 2
+    mp = sub mp 3
+  else
+    mp = add mp 9
+  end
+  doy = sub add div add mul 153 mp 2 5 d 1
+  doe = sub add add mul yoe 365 div yoe 4 doy div yoe 100
+  days = add mul era 146097 doe
+  if lt days 719468
+    ret 0
+  end
+  ret sub days 719468
+end
+
+fn rtParseIsoUtcEpoch ls ulong lePos ulong to ulong
+  ok = new ulong 1 1
+  if lt sub lePos ls 20
+    ret 0
+  end
+  if ne get rtBoardBuf add ls 4 45
+    ret 0
+  end
+  if ne get rtBoardBuf add ls 7 45
+    ret 0
+  end
+  tCh = get rtBoardBuf add ls 10
+  if and ne tCh 84 ne tCh 32
+    ret 0
+  end
+  if ne get rtBoardBuf add ls 13 58
+    ret 0
+  end
+  if ne get rtBoardBuf add ls 16 58
+    ret 0
+  end
+  yHi = rtParse2Dig ls ok
+  yLo = rtParse2Dig add ls 2 ok
+  mo = rtParse2Dig add ls 5 ok
+  dy = rtParse2Dig add ls 8 ok
+  hh = rtParse2Dig add ls 11 ok
+  mm = rtParse2Dig add ls 14 ok
+  ss = rtParse2Dig add ls 17 ok
+  if eq get ok 0 0
+    ret 0
+  end
+  yr = add mul yHi 100 yLo
+  if or lt yr 2020 or eq mo 0 or gt mo 12 or eq dy 0 gt dy 31
+    ret 0
+  end
+  if or gt hh 23 or gt mm 59 gt ss 60
+    ret 0
+  end
+  days = rtDaysFromCivil yr mo dy
+  ret add mul days 86400 add mul hh 3600 add mul mm 60 ss
+end
+
 fn rtClaimSlotEq slot ulong ts ulong tl ulong to bool
   if ne get rtClaimLens slot tl
     ret false
@@ -380,9 +661,29 @@ fn rtClaimSlotEq slot ulong ts ulong tl ulong to bool
   ret true
 end
 
-fn rtClaimTrack op ulong ts ulong tl ulong to void
+fn rtClaimIsAll ts ulong tl ulong to bool
+  if ne tl 3
+    ret false
+  end
+  for i ulong 3
+    if ne rtToLower get rtBoardBuf add ts i get kwAll i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn rtClaimTrack op ulong ts ulong tl ulong isStale bool to void
   if or eq tl 0 gt tl 63
     ret
+  end
+  if eq op 2
+    if rtClaimIsAll ts tl
+      for sa ulong 16
+        put rtClaimLens sa 0
+      end
+      ret
+    end
   end
   for s ulong 16
     if gt get rtClaimLens s 0
@@ -395,6 +696,9 @@ fn rtClaimTrack op ulong ts ulong tl ulong to void
     end
   end
   if eq op 1
+    if isStale
+      ret
+    end
     for s2 ulong 16
       if eq get rtClaimLens s2 0
         base = mul s2 64
@@ -408,50 +712,103 @@ fn rtClaimTrack op ulong ts ulong tl ulong to void
   end
 end
 
-fn rtBoardScanLine ls ulong lePos ulong to void
+fn rtBoardIsWs c uchar to bool
+  ret or eq c 32 eq c 9
+end
+
+fn rtBoardMatchWord p ulong lePos ulong kw view uchar * to bool
+  kn = len kw
+  if not rtBoardMatchAt p lePos kw
+    ret false
+  end
+  after = add p kn
+  if ge after lePos
+    ret false
+  end
+  ret rtBoardIsWs get rtBoardBuf after
+end
+
+fn rtBoardDetectOp p ulong lePos ulong offOut edit ulong 1 to ulong
+  if rtBoardMatchAt p lePos patPipeClaim
+    put offOut 0 len patPipeClaim
+    ret 1
+  end
+  if rtBoardMatchAt p lePos patPipeRel
+    put offOut 0 len patPipeRel
+    ret 2
+  end
+  if rtBoardMatchAt p lePos patPipeDone
+    put offOut 0 len patPipeDone
+    ret 2
+  end
+  ret 0
+end
+
+fn rtBoardRecordTag op ulong q_in ulong lePos ulong isStale bool to void
+  q = q_in
+  while lt q lePos bound 32769
+    if not rtBoardIsWs get rtBoardBuf q
+      break
+    end
+    q = add q 1
+  end
+  te = q
+  while lt te lePos bound 32769
+    c2 = get rtBoardBuf te
+    if or rtBoardIsWs c2 or eq c2 124 eq c2 13
+      break
+    end
+    te = add te 1
+  end
+  rtClaimTrack op q sub te q isStale
+end
+
+fn rtBoardScanLine ls ulong lePos ulong nowSec ulong to void
+  offO = new ulong 1 0
+  tsSec = rtParseIsoUtcEpoch ls lePos
+  isStale = false
+  if and gt tsSec 0 gt nowSec tsSec
+    if gt sub nowSec tsSec 7200
+      isStale = true
+    end
+  end
   scanLim = lePos
   if gt sub scanLim ls 256
     scanLim = add ls 256
   end
   p = ls
   while lt p scanLim bound 260
-    op = ulong 0
-    off = ulong 0
-    if rtBoardMatchAt p lePos patClaim
-      op = ulong 1
-      off = len patClaim
-    else
-      if rtBoardMatchAt p lePos patRelease
-        op = ulong 2
-        off = len patRelease
-      end
-    end
+    op = rtBoardDetectOp p lePos offO
     if gt op 0
-      q = add p off
-      while lt q lePos bound 32769
-        c = get rtBoardBuf q
-        if and ne c 32 ne c 9
-          break
-        end
-        q = add q 1
-      end
-      te = q
-      while lt te lePos bound 32769
-        c2 = get rtBoardBuf te
-        if or eq c2 32 or eq c2 9 eq c2 124
-          break
-        end
-        te = add te 1
-      end
-      rtClaimTrack op q sub te q
+      rtBoardRecordTag op add p get offO 0 lePos isStale
       ret
     end
     p = add p 1
   end
+  if gt tsSec 0
+    w = add ls 20
+    while lt w scanLim bound 260
+      if not rtBoardIsWs get rtBoardBuf w
+        break
+      end
+      w = add w 1
+    end
+    if rtBoardMatchWord w lePos kwClaim
+      rtBoardRecordTag 1 add w len kwClaim lePos isStale
+      ret
+    end
+    if rtBoardMatchWord w lePos kwRel
+      rtBoardRecordTag 2 add w len kwRel lePos isStale
+      ret
+    end
+    if rtBoardMatchWord w lePos kwDone
+      rtBoardRecordTag 2 add w len kwDone lePos isStale
+    end
+  end
 end
 
 fn rtReadBoardTail to ulong
-  fd = int fopen pathBoard 0 len pathBoard 0 0
+  fd = int fopen cfgPaths 3072 get cfgPathLens 6 0 0
   if lt fd 0
     ret 0
   end
@@ -495,6 +852,11 @@ fn rtBoardHasActiveClaim to bool
   for s ulong 16
     put rtClaimLens s 0
   end
+  rns = realns
+  nowSec = ulong 0
+  if gt rns 0
+    nowSec = div ulong rns 1000000000
+  end
   ls = ulong 0
   if eq n 32768
     while lt ls n bound 32769
@@ -508,13 +870,13 @@ fn rtBoardHasActiveClaim to bool
   i = ls
   while lt i n bound 32769
     if eq get rtBoardBuf i 10
-      rtBoardScanLine ls i
+      rtBoardScanLine ls i nowSec
       ls = add i 1
     end
     i = add i 1
   end
   if lt ls n
-    rtBoardScanLine ls n
+    rtBoardScanLine ls n nowSec
   end
   for s2 ulong 16
     if gt get rtClaimLens s2 0
@@ -524,26 +886,90 @@ fn rtBoardHasActiveClaim to bool
   ret false
 end
 
-fn rtStopGpu to void
+fn rtStopGpu force bool to void
+  if not force
+    if gt rtCountGpuStreams 0
+      ret
+    end
+  end
+  rtProbeClose 0
   st = new uchar 4 0
   pid = get rtSt 2
   if gt pid 0
+    if eq get rtSt 1 GPU_STOPPING
+      ret
+    end
     k = killpid int pid 15
-    for it ulong 20
-      w = waitpid int pid st 0 4 1
-      if gt w 0
-        break
-      end
-      s = sleepns 100000000
+    w = waitpid int pid st 0 4 1
+    if or gt w 0 lt w 0
+      put rtSt 2 0
+      put rtSt 1 GPU_OFF
+      put rtSt 13 0
+      rtVramLockRelease
+      ret
     end
-    if eq waitpid int pid st 0 4 1 0
-      k2 = killpid int pid 9
-      w2 = waitpid int pid st 0 4 0
-    end
+    put rtSt 1 GPU_STOPPING
+    put rtSt 13 ulong monons
+    ret
   end
   put rtSt 2 0
   put rtSt 1 GPU_OFF
+  put rtSt 13 0
   rtVramLockRelease
+end
+
+fn rtStopCpu to void
+  rtProbeClose 1
+  st = new uchar 4 0
+  pid = get rtSt 4
+  if gt pid 0
+    if eq get rtSt 10 CPU_STOPPING
+      ret
+    end
+    k = killpid int pid 15
+    w = waitpid int pid st 0 4 1
+    if or gt w 0 lt w 0
+      put rtSt 4 0
+      put rtSt 10 CPU_OFF
+      put rtSt 14 0
+      ret
+    end
+    put rtSt 10 CPU_STOPPING
+    put rtSt 14 ulong monons
+    ret
+  end
+  put rtSt 4 0
+  put rtSt 10 CPU_OFF
+  put rtSt 14 0
+end
+
+fn rtReapDeadBackends to void
+  st = new uchar 4 0
+  gpid = get rtSt 2
+  if gt gpid 0
+    w = waitpid int gpid st 0 4 1
+    if or gt w 0 lt w 0
+      put rtSt 2 0
+      rtProbeClose 0
+      if ne get rtSt 1 GPU_OFF
+        put rtSt 1 GPU_OFF
+        put rtSt 13 0
+        rtVramLockRelease
+      end
+    end
+  end
+  cpid = get rtSt 4
+  if gt cpid 0
+    w2 = waitpid int cpid st 0 4 1
+    if or gt w2 0 lt w2 0
+      put rtSt 4 0
+      rtProbeClose 1
+      if ne get rtSt 10 CPU_OFF
+        put rtSt 10 CPU_OFF
+        put rtSt 14 0
+      end
+    end
+  end
 end
 
 fn rtSpawnPkt plen ulong logPath view uchar * to long
@@ -561,7 +987,7 @@ fn rtSpawnPkt plen ulong logPath view uchar * to long
       d0 = dupfd int dn 0 0
       c0 = fclose int dn
     end
-    lf = fopen logPath 0 len logPath 577 420
+    lf = fopen logPath 0 len logPath 577 384
     if ge lf 0
       d1 = dupfd int lf 1 0
       d2 = dupfd int lf 2 0
@@ -574,15 +1000,20 @@ fn rtSpawnPkt plen ulong logPath view uchar * to long
 end
 
 fn rtTriggerGpuStart to bool
+  rtReapDeadBackends
   ph = get rtSt 1
   if eq ph GPU_READY
-    if rtProbeHealth 18091
+    if gt get rtSt 2 0
       ret true
     end
-    rtStopGpu
+    put rtSt 1 GPU_OFF
+    rtVramLockRelease
   end
   if eq get rtSt 1 GPU_STARTING
     ret true
+  end
+  if eq get rtSt 1 GPU_STOPPING
+    ret false
   end
   if rtBoardHasActiveClaim
     rtPrint rtLogBoardBusy
@@ -595,11 +1026,11 @@ fn rtTriggerGpuStart to bool
   rtPrint rtLogStart
   rtPktU16 0 6
   pos = ulong 2
-  pos = rtPktAdd pos binQ4
+  pos = rtPktAddCfgSlot pos 1
   pos = rtPktAdd pos argServe
-  pos = rtPktAdd pos pathQ4
+  pos = rtPktAddCfgSlot pos 2
   pos = rtPktAdd pos argPort
-  pos = rtPktAdd pos val18091
+  pos = rtPktAddPortSlot pos 0
   pos = rtPktAdd pos argNvfp4
   pid = rtSpawnPkt pos pathLogGpu
   if le pid 0
@@ -615,42 +1046,46 @@ fn rtTriggerGpuStart to bool
   ret true
 end
 
-fn rtEnsureCpuOllm to bool
-  if rtProbeHealth 18098
+fn rtTriggerCpuStart to bool
+  rtReapDeadBackends
+  cph = get rtSt 10
+  if eq cph CPU_READY
+    if gt get rtSt 4 0
+      ret true
+    end
+    put rtSt 10 CPU_OFF
+  end
+  if eq get rtSt 10 CPU_STARTING
     ret true
   end
+  if eq get rtSt 10 CPU_STOPPING
+    ret false
+  end
+  rtPrint rtLogCpuStart
   rtPktU16 0 5
   pos = ulong 2
-  pos = rtPktAdd pos binOllm
+  pos = rtPktAddCfgSlot pos 3
   pos = rtPktAdd pos argServe
-  pos = rtPktAdd pos val18098
-  pos = rtPktAdd pos pathOllmCk
-  pos = rtPktAdd pos pathOllmBpe
+  pos = rtPktAddPortSlot pos 1
+  pos = rtPktAddCfgSlot pos 4
+  pos = rtPktAddCfgSlot pos 5
   pid = rtSpawnPkt pos pathLogCpu
   if le pid 0
     ret false
   end
+  now = ulong monons
   put rtSt 4 ulong pid
-  for it ulong 20
-    if rtProbeHealth 18098
-      ret true
-    end
-    s = sleepns 150000000
-  end
-  ret false
+  put rtSt 10 CPU_STARTING
+  put rtSt 11 now
+  put rtSt 12 0
+  ret true
 end
 
-fn rtToLower c uchar to uchar
-  if ge c 65
-    if le c 90
-      ret uchar add ulong c 32
-    end
-  end
-  ret c
-end
-
-fn rtSlotMatchCI base ulong pos ulong s view uchar * to bool
+fn rtSlotMatchCI base ulong pos ulong lim ulong s view uchar * to bool
   n = len s
+  if gt add pos n lim
+    ret false
+  end
   for i ulong n bound 64
     a = rtToLower get slReqBuf add base add pos i
     b = rtToLower get s i
@@ -661,82 +1096,153 @@ fn rtSlotMatchCI base ulong pos ulong s view uchar * to bool
   ret true
 end
 
+fn rtSlotLineContainsCI base ulong ls ulong lePos ulong pat view uchar * to bool
+  pn = len pat
+  if lt sub lePos ls pn
+    ret false
+  end
+  lim = add sub sub lePos ls pn 1
+  if gt lim RT_HDR_MAX
+    lim = RT_HDR_MAX
+  end
+  for i ulong lim bound 32768
+    if rtSlotMatchCI base add ls i lePos pat
+      ret true
+    end
+  end
+  ret false
+end
+
 fn rtSlotFindHdrEnd base ulong n ulong to ulong
-  if lt n 4
+  if lt n 2
     ret 0
   end
-  lim = sub n 3
-  if gt lim 32768
-    lim = ulong 32768
+  maxN = n
+  if gt maxN RT_HDR_MAX
+    maxN = RT_HDR_MAX
   end
+  lim = sub maxN 1
   for i ulong lim bound 32768
     c0 = get slReqBuf add base i
     c1 = get slReqBuf add base add i 1
-    if eq c0 13
-      if eq c1 10
-        c2 = get slReqBuf add base add i 2
-        c3 = get slReqBuf add base add i 3
-        if eq c2 13
-          if eq c3 10
-            ret add i 4
-          end
-        end
-      end
-    end
     if eq c0 10
       if eq c1 10
         ret add i 2
+      end
+    end
+    if le add i 4 maxN
+      if eq c0 13
+        if eq c1 10
+          if eq get slReqBuf add base add i 2 13
+            if eq get slReqBuf add base add i 3 10
+              ret add i 4
+            end
+          end
+        end
       end
     end
   end
   ret 0
 end
 
-fn rtSlotFindClen base ulong hdrEnd ulong to ulong
-  if lt hdrEnd 16
+fn rtParseHdrClenVal base ulong vs ulong lePos ulong errOut edit ulong 1 to ulong
+  p = vs
+  while lt p lePos bound 32768
+    c = get slReqBuf add base p
+    if and ne c 32 ne c 9
+      break
+    end
+    p = add p 1
+  end
+  if ge p lePos
+    put errOut 0 400
     ret 0
   end
-  lim = sub hdrEnd 15
-  if gt lim 32768
-    lim = ulong 32768
-  end
-  for i ulong lim bound 32768
-    if rtSlotMatchCI base i rtKeyClen
-      p = add i 15
-      for ws1 ulong 64
-        if ge p hdrEnd
-          break
-        end
-        c = get slReqBuf add base p
-        if or eq c 32 eq c 9
-          p = add p 1
-        else
-          break
-        end
-      end
-      v = ulong 0
-      for dg1 ulong 20
-        if ge p hdrEnd
-          break
-        end
-        d = get slReqBuf add base p
-        if or lt d 48 gt d 57
-          break
-        end
-        v = add mul v 10 ulong sub d 48
-        p = add p 1
-      end
+  v = ulong 0
+  digs = ulong 0
+  while lt p lePos bound 32768
+    d = get slReqBuf add base p
+    if or lt d 48 gt d 57
+      break
+    end
+    if gt v RT_REQ_MAX
+      put errOut 0 413
       ret v
     end
+    v = add mul v 10 ulong sub d 48
+    digs = add digs 1
+    p = add p 1
   end
-  ret 0
+  if eq digs 0
+    put errOut 0 400
+    ret 0
+  end
+  while lt p lePos bound 32768
+    tc = get slReqBuf add base p
+    if and ne tc 32 ne tc 9
+      put errOut 0 400
+      ret 0
+    end
+    p = add p 1
+  end
+  if gt v RT_REQ_MAX
+    put errOut 0 413
+  end
+  ret v
+end
+
+fn rtSlotParseHeaders base ulong hdrEnd ulong errOut edit ulong 1 to ulong
+  put errOut 0 0
+  cl = ulong 0
+  sawCl = ulong 0
+  ls = ulong 0
+  lineIdx = ulong 0
+  lim = hdrEnd
+  if gt lim RT_HDR_MAX
+    put errOut 0 400
+    ret 0
+  end
+  for i ulong lim bound 32768
+    if eq get slReqBuf add base i 10
+      lePos = i
+      if gt lePos ls
+        if eq get slReqBuf add base sub lePos 1 13
+          lePos = sub lePos 1
+        end
+      end
+      if gt lineIdx 0
+        if gt lePos ls
+          if rtSlotMatchCI base ls lePos rtKeyTe
+            if rtSlotLineContainsCI base add ls len rtKeyTe lePos rtValChunked
+              put errOut 0 400
+              ret 0
+            end
+          end
+          if rtSlotMatchCI base ls lePos rtKeyClen
+            if ne sawCl 0
+              put errOut 0 400
+              ret 0
+            end
+            sawCl = ulong 1
+            cl = rtParseHdrClenVal base add ls len rtKeyClen lePos errOut
+            if ne get errOut 0 0
+              ret cl
+            end
+          end
+        end
+      end
+      ls = add i 1
+      lineIdx = add lineIdx 1
+    end
+  end
+  ret cl
 end
 
 fn rtSlotEq base ulong pos ulong slen ulong s view uchar * to bool
   if ne slen len s
     ret false
   end
-  for i ulong slen bound 64
+  for i ulong slen bound 128
     if ne get slReqBuf add base add pos i get s i
       ret false
     end
@@ -744,63 +1250,156 @@ fn rtSlotEq base ulong pos ulong slen ulong s view uchar * to bool
   ret true
 end
 
-fn rtSlotIsCpuModel base ulong n ulong to bool
-  if lt n 14
+fn rtParseReqRoute base ulong hdrEnd ulong to ulong
+  lePos = ulong 0
+  while lt lePos hdrEnd bound 32768
+    c = get slReqBuf add base lePos
+    if or eq c 10 eq c 13
+      break
+    end
+    lePos = add lePos 1
+  end
+  sp1 = ulong 0
+  while lt sp1 lePos bound 32768
+    if eq get slReqBuf add base sp1 32
+      break
+    end
+    sp1 = add sp1 1
+  end
+  if ge sp1 lePos
+    ret 0
+  end
+  if rtSlotEq base 0 sp1 mthOpt
+    ret 1
+  end
+  ps = add sp1 1
+  pe = ps
+  while lt pe lePos bound 32768
+    cp = get slReqBuf add base pe
+    if or eq cp 32 eq cp 63
+      break
+    end
+    pe = add pe 1
+  end
+  plen = sub pe ps
+  if eq plen 0
+    ret 0
+  end
+  if rtSlotEq base 0 sp1 mthGet
+    if rtSlotEq base ps plen pthHealth
+      ret 2
+    end
+    if or rtSlotEq base ps plen pthV1Models rtSlotEq base ps plen pthModels
+      ret 3
+    end
+    ret 0
+  end
+  if rtSlotEq base 0 sp1 mthPost
+    if rtSlotEq base ps plen pthYield
+      ret 4
+    end
+    if or rtSlotEq base ps plen pthV1Chat rtSlotEq base ps plen pthChat
+      ret 5
+    end
+  end
+  ret 0
+end
+
+fn rtSkipBodyWs base ulong p ulong n ulong to ulong
+  cur = p
+  while lt cur n bound 1048576
+    c = get slReqBuf add base cur
+    if and ne c 32 and ne c 9 and ne c 10 ne c 13
+      ret cur
+    end
+    cur = add cur 1
+  end
+  ret cur
+end
+
+fn rtSkipJsonStr base ulong qPos ulong n ulong to ulong
+  p = add qPos 1
+  while lt p n bound 1048576
+    c = get slReqBuf add base p
+    if eq c 34
+      ret add p 1
+    end
+    if eq c 92
+      p = add p 2
+    else
+      p = add p 1
+    end
+  end
+  ret n
+end
+
+fn rtCheckModelValAt base ulong afterKey ulong n ulong matchedKey edit ulong 1 to bool
+  put matchedKey 0 0
+  p = rtSkipBodyWs base afterKey n
+  if ge p n
     ret false
   end
-  lim = sub n 8
-  if gt lim 4096
-    lim = ulong 4096
+  if ne get slReqBuf add base p 58
+    ret false
   end
-  for i ulong lim bound 4096
-    if rtSlotMatchCI base i rtKeyModel
-      p = add i 7
-      saw = false
-      for ws2 ulong 64
-        if ge p n
-          break
+  put matchedKey 0 1
+  p = rtSkipBodyWs base add p 1 n
+  if ge p n
+    ret false
+  end
+  if ne get slReqBuf add base p 34
+    ret false
+  end
+  ve = rtSkipJsonStr base p n
+  if le ve add p 1
+    ret false
+  end
+  vs = add p 1
+  vlen = sub sub ve 1 vs
+  if rtSlotEq base vs vlen mName5
+    ret true
+  end
+  if rtSlotEq base vs vlen mAliasCpu
+    ret true
+  end
+  ret rtSlotEq base vs vlen mAliasOm2
+end
+
+fn rtSlotIsCpuModel base ulong hdrEnd ulong n ulong to bool
+  mkey = new ulong 1 0
+  if ge hdrEnd n
+    ret false
+  end
+  p = rtSkipBodyWs base hdrEnd n
+  depth = ulong 0
+  while lt p n bound 1048576
+    c = get slReqBuf add base p
+    if eq c 34
+      se = rtSkipJsonStr base p n
+      if eq depth 1
+        klen = ulong 0
+        if gt se add p 1
+          klen = sub sub se 1 add p 1
         end
-        c = get slReqBuf add base p
-        if or or eq c 32 eq c 9 or eq c 10 eq c 13
-          p = add p 1
-        else
-          if eq c 58
-            if not saw
-              saw = true
-              p = add p 1
-            else
-              break
-            end
-          else
-            break
+        if rtSlotEq base add p 1 klen rtKeyModel
+          isCpu = rtCheckModelValAt base se n mkey
+          if eq get mkey 0 1
+            ret isCpu
           end
         end
       end
-      if saw
-        if lt p n
-          if eq get slReqBuf add base p 34
-            st = add p 1
-            q = st
-            for mq ulong 128
-              if ge q n
-                break
-              end
-              if eq get slReqBuf add base q 34
-                break
-              end
-              q = add q 1
-            end
-            ml = sub q st
-            if rtSlotEq base st ml mName5
-              ret true
-            end
-            if rtSlotEq base st ml mAliasCpu
-              ret true
-            end
-            ret false
+      p = se
+    else
+      if or eq c 123 eq c 91
+        depth = add depth 1
+      else
+        if or eq c 125 eq c 93
+          if gt depth 0
+            depth = sub depth 1
           end
         end
       end
+      p = add p 1
     end
   end
   ret false
@@ -808,6 +1407,7 @@ end
 
 fn rtSendHealth cfd int to void
   body = new uchar 512 0
+  rtReapDeadBackends
   rtSendHdr cfd rtH200
   pos = ulong 0
   pos = rtAppendStr body pos rtHealthA
@@ -818,7 +1418,11 @@ fn rtSendHealth cfd int to void
     if eq ph GPU_STARTING
       pos = rtAppendStr body pos phStart
     else
+    if eq ph GPU_STOPPING
+      pos = rtAppendStr body pos phStop
+    else
       pos = rtAppendStr body pos phOff
+    end
     end
   end
   pos = rtAppendStr body pos rtHealthM
@@ -872,11 +1476,11 @@ fn slAlloc to long
   ret -1
 end
 
-fn slConnectGpuBackend s ulong to void
+fn slConnectBackendPort s ulong port ulong to void
   connOk = new ulong 1 0
-  bfd = rtConnectLocalNb 18091 connOk
+  bfd = rtConnectLocalNb port connOk
   if lt bfd 0
-    rtSend503 get slCfd s rtBody503
+    rtSendResp get slCfd s rtH503Hdr rtBody503
     slClose s
     ret
   end
@@ -889,11 +1493,138 @@ fn slConnectGpuBackend s ulong to void
   end
 end
 
-fn rtFailWaitingGpuSlots to void
+fn rtFailWaitingSlots waitState ulong to void
   for s ulong RT_SLOTS
-    if eq get slState s SL_WAIT_GPU
-      rtSend503 get slCfd s rtBody503
+    if eq get slState s waitState
+      rtSendResp get slCfd s rtH503Hdr rtBody503
       slClose s
+    end
+  end
+end
+
+fn rtCompleteYieldWaiters to void
+  for s ulong RT_SLOTS
+    if eq get slState s SL_WAIT_YIELD
+      rtSendResp get slCfd s rtH200 rtBodyYieldOk
+      slClose s
+    end
+  end
+end
+
+fn rtAdvanceStops now ulong to void
+  st = new uchar 4 0
+  if eq get rtSt 1 GPU_STOPPING
+    gpid = get rtSt 2
+    if gt gpid 0
+      w = waitpid int gpid st 0 4 1
+      if or gt w 0 lt w 0
+        put rtSt 2 0
+        put rtSt 1 GPU_OFF
+        put rtSt 13 0
+        rtVramLockRelease
+        rtCompleteYieldWaiters
+      else
+        stNs = get rtSt 13
+        if gt now stNs
+          if ge sub now stNs 2000000000
+            k9 = killpid int gpid 9
+          end
+        end
+      end
+    else
+      put rtSt 1 GPU_OFF
+      put rtSt 13 0
+      rtVramLockRelease
+      rtCompleteYieldWaiters
+    end
+  else
+    if eq get rtSt 1 GPU_OFF
+      rtCompleteYieldWaiters
+    end
+  end
+  if eq get rtSt 10 CPU_STOPPING
+    cpid = get rtSt 4
+    if gt cpid 0
+      w2 = waitpid int cpid st 0 4 1
+      if or gt w2 0 lt w2 0
+        put rtSt 4 0
+        put rtSt 10 CPU_OFF
+        put rtSt 14 0
+      else
+        cNs = get rtSt 14
+        if gt now cNs
+          if ge sub now cNs 500000000
+            k9c = killpid int cpid 9
+          end
+        end
+      end
+    else
+      put rtSt 10 CPU_OFF
+      put rtSt 14 0
+    end
+  end
+end
+
+fn rtStepProbeEvent idx ulong rev ulong to void
+  fd = get rtPrFd idx
+  if lt fd 0
+    ret
+  end
+  if ne and rev 56 0
+    if eq and rev 1 0
+      rtProbeClose idx
+      ret
+    end
+  end
+  pst = get rtPrState idx
+  if eq pst 1
+    rtSendHdr fd rtHealthReq
+    put rtPrState idx 2
+    ret
+  end
+  if eq pst 2
+    r = recv fd rtIoBuf 0 512 RT_MSG_NB
+    if eq r -4
+      ret
+    end
+    if eq r -11
+      ret
+    end
+    rtProbeClose idx
+    ok200 = false
+    if ge r 12
+      if eq get rtIoBuf 9 50
+        if eq get rtIoBuf 10 48
+          if eq get rtIoBuf 11 48
+            ok200 = true
+          end
+        end
+      end
+    end
+    if ok200
+      now = ulong monons
+      if eq idx 0
+        if eq get rtSt 1 GPU_STARTING
+          put rtSt 1 GPU_READY
+          put rtSt 3 now
+          rtPrint rtLogReady
+          for s ulong RT_SLOTS
+            if eq get slState s SL_WAIT_GPU
+              slConnectBackendPort s get rtSt 8
+            end
+          end
+        end
+      else
+        if eq get rtSt 10 CPU_STARTING
+          put rtSt 10 CPU_READY
+          rtPrint rtLogCpuReady
+          for s2 ulong RT_SLOTS
+            if eq get slState s2 SL_WAIT_CPU
+              slConnectBackendPort s2 get rtSt 9
+            end
+          end
+        end
+      end
     end
   end
 end
@@ -905,23 +1636,34 @@ fn rtAdvanceGpuBoot now ulong to void
   st = new uchar 4 0
   pid = get rtSt 2
   if gt pid 0
-    if gt waitpid int pid st 0 4 1 0
+    w = waitpid int pid st 0 4 1
+    if or gt w 0 lt w 0
       put rtSt 2 0
       put rtSt 1 GPU_OFF
+      rtProbeClose 0
       rtVramLockRelease
       rtPrint rtLogBootFail
-      rtFailWaitingGpuSlots
+      rtFailWaitingSlots SL_WAIT_GPU
       ret
     end
   end
   bootNs = get rtSt 5
   if gt now bootNs
     if ge sub now bootNs 120000000000
-      rtStopGpu
+      rtStopGpu true
       rtPrint rtLogBootFail
-      rtFailWaitingGpuSlots
+      rtFailWaitingSlots SL_WAIT_GPU
       ret
     end
+  end
+  if ge get rtPrFd 0 0
+    pNs = get rtPrStartNs 0
+    if gt now pNs
+      if ge sub now pNs 150000000
+        rtProbeClose 0
+      end
+    end
+    ret
   end
   lastPr = get rtSt 6
   if gt now lastPr
@@ -930,79 +1672,78 @@ fn rtAdvanceGpuBoot now ulong to void
     end
   end
   put rtSt 6 now
-  if rtProbeHealth 18091
-    put rtSt 1 GPU_READY
-    put rtSt 3 now
-    rtPrint rtLogReady
-    for s ulong RT_SLOTS
-      if eq get slState s SL_WAIT_GPU
-        slConnectGpuBackend s
+  rtProbeStart 0 get rtSt 8 now
+end
+
+fn rtAdvanceCpuBoot now ulong to void
+  if ne get rtSt 10 CPU_STARTING
+    ret
+  end
+  st = new uchar 4 0
+  pid = get rtSt 4
+  if gt pid 0
+    w = waitpid int pid st 0 4 1
+    if or gt w 0 lt w 0
+      put rtSt 4 0
+      put rtSt 10 CPU_OFF
+      rtProbeClose 1
+      rtPrint rtLogCpuFail
+      rtFailWaitingSlots SL_WAIT_CPU
+      ret
+    end
+  end
+  bootNs = get rtSt 11
+  if gt now bootNs
+    if ge sub now bootNs 15000000000
+      rtStopCpu
+      rtPrint rtLogCpuFail
+      rtFailWaitingSlots SL_WAIT_CPU
+      ret
+    end
+  end
+  if ge get rtPrFd 1 0
+    pNs = get rtPrStartNs 1
+    if gt now pNs
+      if ge sub now pNs 150000000
+        rtProbeClose 1
       end
     end
-  end
-end
-
-fn slIsPostYield base ulong n ulong to bool
-  pn = len pathPostYield
-  if lt n add pn 1
-    ret false
-  end
-  for i ulong pn bound 32
-    if ne get slReqBuf add base i get pathPostYield i
-      ret false
-    end
-  end
-  nxt = get slReqBuf add base pn
-  ret or eq nxt 32 eq nxt 63
-end
-
-fn slDispatchPost s ulong cfd int base ulong n ulong to void
-  connOk = new ulong 1 0
-  if slIsPostYield base n
-    if gt rtCountGpuStreams 0
-      rtSendHdr cfd rtH409Hdr
-      rtSendBytesBestEffort cfd rtBodyYieldBusy len rtBodyYieldBusy
-    else
-      rtStopGpu
-      rtPrint rtLogHttpYield
-      rtSendHdr cfd rtH200
-      rtSendBytesBestEffort cfd rtBodyYieldOk len rtBodyYieldOk
-    end
-    slClose s
     ret
   end
-  if rtSlotIsCpuModel base n
-    if not rtEnsureCpuOllm
-      rtSend503 cfd rtBody503
-      slClose s
+  lastPr = get rtSt 12
+  if gt now lastPr
+    if lt sub now lastPr 100000000
       ret
     end
-    bfd = rtConnectLocalNb 18098 connOk
-    if lt bfd 0
-      rtSend503 cfd rtBody503
-      slClose s
-      ret
-    end
-    put slBfd s int bfd
+  end
+  put rtSt 12 now
+  rtProbeStart 1 get rtSt 9 now
+end
+
+fn slDispatchChat s ulong cfd int base ulong hdrEnd ulong n ulong to void
+  if rtSlotIsCpuModel base hdrEnd n
     put slIsGpu s 0
-    put slReqSent s 0
-    if eq get connOk 0 1
-      put slState s SL_SEND_REQ
+    if not rtTriggerCpuStart
+      rtSendResp cfd rtH503Hdr rtBody503
+      slClose s
+      ret
+    end
+    if eq get rtSt 10 CPU_READY
+      slConnectBackendPort s get rtSt 9
     else
-      put slState s SL_CONN_BACK
+      put slState s SL_WAIT_CPU
     end
     ret
   end
-
   put slIsGpu s 1
   put rtSt 3 ulong monons
   if not rtTriggerGpuStart
-    rtSend503 cfd rtBody503
+    rtSendResp cfd rtH503Hdr rtBody503
     slClose s
     ret
   end
   if eq get rtSt 1 GPU_READY
-    slConnectGpuBackend s
+    slConnectBackendPort s get rtSt 8
   else
     put slState s SL_WAIT_GPU
   end
@@ -1012,58 +1753,53 @@ fn slDispatchReq s ulong to void
   cfd = get slCfd s
   base = mul s RT_REQ_STRIDE
   n = get slReqLen s
-  if le n 4
+  he = get slHdrEnd s
+  if or le n 4 eq he 0
     slClose s
     ret
   end
-  b0 = get slReqBuf base
-  b4 = get slReqBuf add base 4
-  b5 = get slReqBuf add base 5
-
-  if eq b0 79
+  route = rtParseReqRoute base he
+  if eq route 1
     rtSendHdr cfd rtH204Cors
     slClose s
     ret
   end
-
-  if eq b0 71
-    if eq b4 47
-      if eq b5 104
-        rtSendHealth cfd
+  if eq route 2
+    rtSendHealth cfd
+    slClose s
+    ret
+  end
+  if eq route 3
+    rtSendResp cfd rtH200 rtModelsJson
+    slClose s
+    ret
+  end
+  if eq route 4
+    if gt rtCountGpuStreams 0
+      rtSendResp cfd rtH409Hdr rtBodyYieldBusy
+      slClose s
+    else
+      rtStopGpu false
+      rtPrint rtLogHttpYield
+      if eq get rtSt 1 GPU_OFF
+        rtSendResp cfd rtH200 rtBodyYieldOk
         slClose s
-        ret
-      end
-      isModels = eq b5 109
-      if not isModels
-        if ge n 9
-          if eq b5 118
-            if eq get slReqBuf add base 8 109
-              isModels = true
-            end
-          end
-        end
-      end
-      if isModels
-        rtSendHdr cfd rtH200
-        rtSendBytesBestEffort cfd rtModelsJson len rtModelsJson
-        slClose s
-        ret
+      else
+        put slState s SL_WAIT_YIELD
       end
     end
+    ret
   end
-
-  if eq b0 80
-    if eq b5 47
-      slDispatchPost s cfd base n
-      ret
-    end
+  if eq route 5
+    slDispatchChat s cfd base he n
+    ret
   end
-
-  rtSend404 cfd
+  rtSendResp cfd rtH404Hdr rtBody404
   slClose s
 end
 
 fn slStepReadReq s ulong rev ulong to void
+  errO = new ulong 1 0
   if ne and rev 56 0
     if eq and rev 1 0
       slClose s
@@ -1075,7 +1811,9 @@ fn slStepReadReq s ulong rev ulong to void
   for burst ulong 8
     tot = get slReqLen s
     if ge tot RT_REQ_MAX
-      break
+      rtSendResp cfd rtH413Hdr rtBody413
+      slClose s
+      ret
     end
     remCap = sub RT_REQ_MAX tot
     if gt remCap RT_IO_CAP
@@ -1101,25 +1839,36 @@ fn slStepReadReq s ulong rev ulong to void
     he = get slHdrEnd s
     if eq he 0
       he = rtSlotFindHdrEnd base tot
-      if gt he 0
-        put slHdrEnd s he
-        cl = rtSlotFindClen base he
-        need = add he cl
-        if gt need RT_REQ_MAX
-          need = RT_REQ_MAX
+      if eq he 0
+        if ge tot RT_HDR_MAX
+          rtSendResp cfd rtH400Hdr rtBody400
+          slClose s
+          ret
         end
-        put slReqNeed s need
+      else
+        put slHdrEnd s he
+        cl = rtSlotParseHeaders base he errO
+        err = get errO 0
+        if eq err 400
+          rtSendResp cfd rtH400Hdr rtBody400
+          slClose s
+          ret
+        end
+        if or eq err 413 gt cl sub RT_REQ_MAX he
+          rtSendResp cfd rtH413Hdr rtBody413
+          slClose s
+          ret
+        end
+        put slReqNeed s add he cl
       end
     end
     if gt get slHdrEnd s 0
       if ge tot get slReqNeed s
+        put slReqLen s get slReqNeed s
         slDispatchReq s
         ret
       end
     end
-  end
-  if ge get slReqLen s RT_REQ_MAX
-    slDispatchReq s
   end
 end
 
@@ -1150,7 +1899,7 @@ fn slStepSendReq s ulong to void
       ret
     end
     if le w 0
-      rtSend503 get slCfd s rtBody503
+      rtSendResp get slCfd s rtH503Hdr rtBody503
       slClose s
       ret
     end
@@ -1164,7 +1913,7 @@ end
 
 fn slStepConnBack s ulong rev ulong to void
   if ne and rev 56 0
-    rtSend503 get slCfd s rtBody503
+    rtSendResp get slCfd s rtH503Hdr rtBody503
     slClose s
     ret
   end
@@ -1332,7 +2081,7 @@ fn rtAcceptAll lfd int to void
     end
     si = slAlloc
     if lt si 0
-      rtSend503 int cfd rtBodyFull
+      rtSendResp int cfd rtH503Hdr rtBodyFull
       c = fclose int cfd
     else
       s = ulong si
@@ -1378,12 +2127,22 @@ end
 fn rtBuildPfds lfd int to ulong
   np = ulong 0
   np = rtPutPfd np lfd 1 0 0
+  for pi ulong 2
+    pfd = get rtPrFd pi
+    if ge pfd 0
+      pev = ulong 1
+      if eq get rtPrState pi 1
+        pev = ulong 4
+      end
+      np = rtPutPfd np pfd pev pi 3
+    end
+  end
   for s ulong RT_SLOTS
     st = get slState s
     if eq st SL_READ_REQ
       np = rtPutPfd np get slCfd s 1 s 1
     else
-      if eq st SL_WAIT_GPU
+      if or eq st SL_WAIT_GPU or eq st SL_WAIT_CPU eq st SL_WAIT_YIELD
         np = rtPutPfd np get slCfd s 1 s 1
       else
         if or eq st SL_CONN_BACK eq st SL_SEND_REQ
@@ -1418,6 +2177,10 @@ fn rtDispatchPfdEvent lfd int k ulong rev ulong to void
     rtAcceptAll lfd
     ret
   end
+  if eq kind 3
+    rtStepProbeEvent slot rev
+    ret
+  end
   st = get slState slot
   if eq st SL_READ_REQ
     if eq kind 1
@@ -1425,7 +2188,7 @@ fn rtDispatchPfdEvent lfd int k ulong rev ulong to void
     end
     ret
   end
-  if eq st SL_WAIT_GPU
+  if or eq st SL_WAIT_GPU or eq st SL_WAIT_CPU eq st SL_WAIT_YIELD
     if eq kind 1
       slStepRelayClient slot rev
     end
@@ -1444,7 +2207,7 @@ fn rtDispatchPfdEvent lfd int k ulong rev ulong to void
       slStepRelayClient slot rev
     else
       if ne and rev 56 0
-        rtSend503 get slCfd slot rtBody503
+        rtSendResp get slCfd slot rtH503Hdr rtBody503
         slClose slot
       else
         slStepSendReq slot
@@ -1490,10 +2253,47 @@ fn rtListenNb port ulong to long
   ret fd
 end
 
+fn rtStepIdleAndBoard now ulong idleLim ulong to void
+  rtReapDeadBackends
+  ph = get rtSt 1
+  if eq ph GPU_OFF
+    ret
+  end
+  if gt rtCountGpuStreams 0
+    ret
+  end
+  lastBd = get rtSt 7
+  if or eq lastBd 0 ge sub now lastBd 2000000000
+    put rtSt 7 now
+    if rtBoardHasActiveClaim
+      rtStopGpu false
+      rtPrint rtLogBoardYield
+      ret
+    end
+  end
+  if eq ph GPU_READY
+    if gt get rtSt 2 0
+      last = get rtSt 3
+      if gt now last
+        if ge sub now last idleLim
+          rtStopGpu false
+          rtPrint rtLogUnload
+        end
+      end
+    end
+  end
+end
+
 fn main to int
-  port = ulong 18090
   put rtLockFd 0 int -1
-  put rtSt 0 port
+  put rtPrFd 0 int -1
+  put rtPrFd 1 int -1
+  put rtPrState 0 0
+  put rtPrState 1 0
+  put rtPrStartNs 0 0
+  put rtPrStartNs 1 0
+  rtInitConfig
+  port = get rtSt 0
   put rtSt 1 GPU_OFF
   put rtSt 2 0
   put rtSt 3 ulong monons
@@ -1501,15 +2301,16 @@ fn main to int
   put rtSt 5 0
   put rtSt 6 0
   put rtSt 7 0
+  put rtSt 10 CPU_OFF
+  put rtSt 11 0
+  put rtSt 12 0
+  put rtSt 13 0
+  put rtSt 14 0
 
   for s ulong RT_SLOTS
     put slState s SL_FREE
     put slCfd s int -1
     put slBfd s int -1
-  end
-
-  if rtProbeHealth 18091
-    put rtSt 1 GPU_READY
   end
 
   lfd = rtListenNb port
@@ -1519,15 +2320,22 @@ fn main to int
   rtPrint rtBanner
   rtPrint rtListenMsg
   rtPrintU port
-  rtPrint rtReadyMsg
+  rtPrint rtReadyMid1
+  rtPrintU get rtSt 8
+  rtPrint rtReadyMid2
+  rtPrintU get rtSt 9
+  rtPrint rtReadyEnd
 
   idleLim = ulong 1200000000000
   readTmoNs = ulong 30000000000
   while true bound 9223372036854775807
     np = rtBuildPfds int lfd
     tmoNs = long 2000000000
-    if eq get rtSt 1 GPU_STARTING
-      tmoNs = long 200000000
+    if or eq get rtSt 1 GPU_STARTING or eq get rtSt 10 CPU_STARTING or eq get rtSt 1 GPU_STOPPING eq get rtSt 10 CPU_STOPPING
+      tmoNs = long 50000000
+    end
+    if or ge get rtPrFd 0 0 ge get rtPrFd 1 0
+      tmoNs = long 50000000
     end
     pr = pollfds rtPfds 0 mul np 8 tmoNs
     if gt pr 0
@@ -1540,7 +2348,9 @@ fn main to int
     end
 
     now = ulong monons
+    rtAdvanceStops now
     rtAdvanceGpuBoot now
+    rtAdvanceCpuBoot now
 
     for s ulong RT_SLOTS
       if eq get slState s SL_READ_REQ
@@ -1553,27 +2363,7 @@ fn main to int
       end
     end
 
-    if eq get rtSt 1 GPU_READY
-      if eq rtCountGpuStreams 0
-        lastBd = get rtSt 7
-        if or eq lastBd 0 ge sub now lastBd 2000000000
-          put rtSt 7 now
-          if rtBoardHasActiveClaim
-            rtStopGpu
-            rtPrint rtLogBoardYield
-          end
-        end
-        if gt get rtSt 2 0
-          last = get rtSt 3
-          if gt now last
-            if ge sub now last idleLim
-              rtStopGpu
-              rtPrint rtLogUnload
-            end
-          end
-        end
-      end
-    end
+    rtStepIdleAndBoard now idleLim
   end
   ret 0
 end

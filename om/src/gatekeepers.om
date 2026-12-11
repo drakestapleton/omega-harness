@@ -524,7 +524,7 @@ fn gk_parse_int_at p ulong e ulong end_out edit ulong 1 ok_out edit ulong 1 to l
   end
   acc = ulong 0
   digs = ulong 0
-  while lt p e bound 20
+  while lt p e bound 1048577
     c = get g_file_buf p
     if not gk_is_digit c
       break
@@ -541,9 +541,9 @@ fn gk_parse_int_at p ulong e ulong end_out edit ulong 1 ok_out edit ulong 1 to l
   put end_out ulong 0 p
   put ok_out ulong 0 ulong 1
   if neg_f
-    ret sub long 0 long acc
+    ret bitcast long sub ulong 0 acc
   end
-  ret long acc
+  ret bitcast long acc
 end
 
 fn gk_find_kv_num_from s ulong e ulong key view uchar * next_out edit ulong 1 found_out edit ulong 1 to long
