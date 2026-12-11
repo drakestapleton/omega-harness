@@ -13,17 +13,18 @@ Do **not** trigger for routine bugfixes, copy edits, renames, or unverified prot
 ## Mandatory 6-Step `OMSC01` Publication Pipeline
 Work inside `/Users/drakestapleton/workspace/omega-principia` (symlinked at `/Users/drakestapleton/workspace/zenodo`):
 
-1. **`omega-inspector` Static, Causal & Capsule Audit (Zero Wolfram):**
-   - Audit every `.om` source file with `omega-inspector scan <file.om> --strict --json` (`rc=0` `CLEAN`), inspect discovery/run traces with `omega-inspector inspect`, and verify sealed 672-byte `.omp` capsules with `omega-inspector verify-capsule` (`rc=0` `PASS`; `rc=61` on 1-bit tamper) instead of Wolfram MCP.
+1. **`omega-inspector` Static, Causal & Capsule Audit:**
+   - Audit every `.om` source file with `omega-inspector scan <file.om> --strict --json` (`rc=0` `CLEAN`), inspect discovery/run traces with `omega-inspector inspect`, and verify sealed 672-byte `.omp` capsules with `omega-inspector verify-capsule` (`rc=0` `PASS`; `rc=61` on 1-bit tamper) instead of Wolfram MCP (internal check only; do not advertise "zero Wolfram" in paper prose).
    - Persist verbatim receipts in `receipts/omega_inspector_<stem>_checks.md`.
 2. **Pure-`OM-2` Witness Engine & 5-Node Bit-Exact Capsule:**
-   - Write `src/omsci_<stem>.om` (100% pure seeded `OM-2`, zero C/Python/`libc`) sealing a 672-byte `OMSC01` capsule `paper/<stem>.omp` with Goldilocks $\mathbb{F}_p$ `omh08_x0` + 10-stage digest chain and runtime negative controls (`rc=61..66`).
+   - Write `src/omsci_<stem>.om` in pure seeded `OM-2` sealing a 672-byte `OMSC01` capsule `paper/<stem>.omp` with Goldilocks $\mathbb{F}_p$ `omh08_x0` + 10-stage digest chain and runtime negative controls (`rc=61..66`).
    - Verify bit-identical `.omp` SHA-256 across **5 independent physical nodes (`ARM64` + `x86_64`)** via `sh verify_node.sh`: Apple Silicon MacBook (`a64macos`), DGX Spark Grace (`aarch64`), Raspberry Pi 5 `hub` (`aarch64`), GitHub Actions `ubuntu-latest` (`x86linux`), and GitLab CI `x86_64` (`x86linux`).
 3. **Formal Lean 4.36.0 Proof (`0 sorry`, `0 native_decide`):**
    - Write `proofs/<Stem>.lean` and verify on Spark (`~/.elan/bin/lean`) with `0 sorry`, `0 native_decide`, standard core axioms `[propext, Classical.choice, Quot.sound]`, and **`>= 3` broken-model negative controls (`neg_ctrl_*`)**.
-4. **Fail-Closed Outer Translator (`S9 PUBLISH`) & Claim-to-Proof Honesty Gate:**
+4. **Fail-Closed Outer Translator (`S9 PUBLISH`), Claim-to-Proof Honesty & Prose Hygiene Gate:**
    - Write `src/omsci_<stem>_publish.om` emitting `paper/<stem>.tex`, `paper/<stem>.zenodo.json`, and `paper/<stem>.cff` **only** after verifying the 672-byte `.omp` capsule (`rc=61` on 1-bit tamper).
    - **Strict Claim-to-Proof & Novelty Gate:** Titles and abstracts MUST state only what is actually proved in the attached `.lean` file (no overclaiming open conjectures or unformalized facets; explicitly distinguish re-formalization of prior results from genuinely new theorems).
+   - **No Stack-Exclusion Litany in Papers (Standing Rule, Drake 2026-12-11):** Never insert defensive tool-exclusion lists (`zero CUDA, zero C, zero libc, zero PyTorch, zero Wolfram`, `zero gcc`, `zero Python`) into paper titles, abstracts, prose, or Zenodo descriptions. Unrelated tooling has nothing to do with mathematics or science — only mention removing a dependency when the paper itself is literally about Omega or specifically about removing that exact dependency. Mechanically enforced by `src/omsci_paper_lint.om` inside `publish_bundle.sh` (`rc=77`; explicit `--allow-stack-litany` only when the paper's subject is Omega or removing those dependencies).
    - Enforce **strict sole-author first-person singular voice (`I`/`my`/`me`, zero `we`/`our`/`us`/`ourselves`)** for `Stapleton, M. Drake` (`ORCID 0009-0002-6890-7111`) with transparent `AI Tooling Disclosure` (never AI co-authors), and **`OVERFULL_HBOX: 0`** in `tectonic`.
    - Wire into `gate.sh` and `SHA256SUMS.txt` and pass `sh gate.sh`.
 5. **Self-Contained Live Zenodo Preprint Publish (Zenodo-only, no alphaXiv):**
