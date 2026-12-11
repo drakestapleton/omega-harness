@@ -2172,6 +2172,60 @@ fn c_find_xml_param_close vs ulong fn_end ulong to long
   ret long -1
 end
 
+fn c_xml_key_eq ks ulong ke ulong pat view uchar * to bool
+  if ne sub ke ks len pat
+    ret false
+  end
+  for i ulong len pat bound 32
+    if ne get g_json_scan add ks i get pat i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn c_xml_is_array_key ks ulong ke ulong to bool
+  if or c_xml_key_eq ks ke t_ak_edits c_xml_key_eq ks ke t_ak_steps
+    ret true
+  end
+  ret or c_xml_key_eq ks ke t_ak_tasks c_xml_key_eq ks ke t_ak_cands
+end
+
+fn c_xml_try_emit_raw_arr idx ulong vs ulong ve ulong to bool
+  as = vs
+  ae = ve
+  while lt as ae bound 64
+    ch = get g_json_scan as
+    if or eq ch uchar 32 or eq ch uchar 9 or eq ch uchar 10 eq ch uchar 13
+      as = add as ulong 1
+    else
+      break
+    end
+  end
+  while gt ae as bound 64
+    ch2 = get g_json_scan sub ae ulong 1
+    if or eq ch2 uchar 32 or eq ch2 uchar 9 or eq ch2 uchar 10 eq ch2 uchar 13
+      ae = sub ae ulong 1
+    else
+      break
+    end
+  end
+  if lt sub ae as ulong 2
+    ret false
+  end
+  if ne get g_json_scan as uchar 91
+    ret false
+  end
+  if ne get g_json_scan sub ae ulong 1 uchar 93
+    ret false
+  end
+  alen = sub ae as
+  for ri ulong alen bound 131072
+    c_tc_args_idx_put idx get g_json_scan add as ri
+  end
+  ret true
+end
+
 fn c_xml_emit_trimmed_param idx ulong ks ulong ke ulong vs_in ulong ve_in ulong need_comma bool to void
   vs = vs_in
   ve = ve_in
@@ -2200,6 +2254,11 @@ fn c_xml_emit_trimmed_param idx ulong ks ulong ke ulong vs_in ulong ve_in ulong 
   end
   c_tc_args_idx_esc idx ks ke
   c_tc_args_idx_put idx uchar 58
+  if c_xml_is_array_key ks ke
+    if c_xml_try_emit_raw_arr idx vs ve
+      ret
+    end
+  end
   c_tc_args_idx_esc idx vs ve
 end
 
@@ -2239,11 +2298,26 @@ fn c_xml_parse_params idx ulong pos ulong fn_end ulong to void
 end
 
 fn c_store_xml_fn_slot cnt ulong ns ulong nl ulong body_s ulong fn_end ulong to void
-  nm_base = mul cnt CLI_TC_NAME_STRIDE
-  for i ulong nl bound 128
-    put g_turn_tc_name add nm_base i get g_json_scan add ns i
+  ns2 = ns
+  nl2 = nl
+  if gt nl2 len t_xml_fn_eq_pfx
+    m_pfx = true
+    for pi ulong len t_xml_fn_eq_pfx bound 16
+      if ne get g_json_scan add ns2 pi get t_xml_fn_eq_pfx pi
+        m_pfx = false
+        break
+      end
+    end
+    if m_pfx
+      ns2 = add ns2 len t_xml_fn_eq_pfx
+      nl2 = sub nl2 len t_xml_fn_eq_pfx
+    end
   end
-  put g_turn_tc_name_len cnt nl
+  nm_base = mul cnt CLI_TC_NAME_STRIDE
+  for i ulong nl2 bound 128
+    put g_turn_tc_name add nm_base i get g_json_scan add ns2 i
+  end
+  put g_turn_tc_name_len cnt nl2
   c_xml_parse_params cnt body_s fn_end
   c_assign_monotonic_tc_id cnt
 end
@@ -2860,9 +2934,50 @@ fn c_tc_prompt_tty name view uchar * nlen ulong args view uchar * alen ulong to 
   ret t_res_set_err t_ui_declined
 end
 
+fn c_tc_is_known_p2 name view uchar * nlen ulong to bool
+  if or t_eq_slice name nlen t_tn_scan len t_tn_scan or t_eq_slice name nlen t_tn_insp len t_tn_insp t_eq_slice name nlen t_tn_bis len t_tn_bis
+    ret true
+  end
+  if or t_eq_slice name nlen t_tn_vcap len t_tn_vcap or t_eq_slice name nlen t_tn_lean len t_tn_lean t_eq_slice name nlen t_tn_col len t_tn_col
+    ret true
+  end
+  if or t_eq_slice name nlen t_tn_pgate len t_tn_pgate or t_eq_slice name nlen t_tn_ppub len t_tn_ppub t_eq_slice name nlen t_tn_sub len t_tn_sub
+    ret true
+  end
+  if or t_eq_slice name nlen t_tn_psub len t_tn_psub or t_eq_slice name nlen t_tn_vcand len t_tn_vcand t_eq_slice name nlen t_tn_rlint len t_tn_rlint
+    ret true
+  end
+  ret t_eq_slice name nlen t_tn_vomrc len t_tn_vomrc
+end
+
+fn c_tc_is_known name view uchar * nlen ulong to bool
+  if or t_eq_slice name nlen t_tn_read len t_tn_read or t_eq_slice name nlen t_tn_write len t_tn_write t_eq_slice name nlen t_tn_edit len t_tn_edit
+    ret true
+  end
+  if or t_eq_slice name nlen t_tn_ls len t_tn_ls or t_eq_slice name nlen t_tn_glob len t_tn_glob t_eq_slice name nlen t_tn_grep len t_tn_grep
+    ret true
+  end
+  if or t_eq_slice name nlen t_tn_sh len t_tn_sh or t_eq_slice name nlen t_tn_gstat len t_tn_gstat t_eq_slice name nlen t_tn_gdiff len t_tn_gdiff
+    ret true
+  end
+  if or t_eq_slice name nlen t_tn_glog len t_tn_glog or t_eq_slice name nlen t_tn_tlst len t_tn_tlst t_eq_slice name nlen t_tn_tst len t_tn_tst
+    ret true
+  end
+  if or t_eq_slice name nlen t_tn_tin len t_tn_tin or t_eq_slice name nlen t_tn_tkill len t_tn_tkill t_eq_slice name nlen t_tn_omcc len t_tn_omcc
+    ret true
+  end
+  if or t_eq_slice name nlen t_tn_omcr len t_tn_omcr or t_eq_slice name nlen t_tn_steps len t_tn_steps or t_eq_slice name nlen t_tn_lskl len t_tn_lskl t_eq_slice name nlen t_tn_gskl len t_tn_gskl
+    ret true
+  end
+  ret c_tc_is_known_p2 name nlen
+end
+
 fn c_tc_approve name view uchar * nlen ulong args view uchar * alen ulong to bool
   if c_tc_is_hard_blocked_call name nlen args alen
     ret t_res_set_err t_msg_hard_blocked
+  end
+  if not c_tc_is_known name nlen
+    ret t_res_set_err t_ui_unknown_tool
   end
   is_ro = c_tc_is_readonly name nlen args alen
   if ne get g_cfg_read_only ulong 0 ulong 0
