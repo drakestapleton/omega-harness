@@ -2405,11 +2405,14 @@ end
 fn c_emit_stream_outputs th_hdr edit ulong 1 chunks_out edit ulong 1 to void
   quiet = ne get g_cfg_subagent ulong 0 ulong 0
   rn = get g_sse_delta_reason_len ulong 0
+  cn = get g_sse_delta_content_len ulong 0
+  if or gt rn ulong 0 gt cn ulong 0
+    put chunks_out ulong 0 add get chunks_out ulong 0 ulong 1
+  end
   if and gt rn ulong 0 not quiet
     c_print_think_hdr th_hdr
     c_write_sse_reason_fd int 1 rn
   end
-  cn = get g_sse_delta_content_len ulong 0
   if gt cn ulong 0
     c_feed_tag_from_sse_content cn
     tn = get g_tag_out_think_len ulong 0
@@ -2424,7 +2427,6 @@ fn c_emit_stream_outputs th_hdr edit ulong 1 chunks_out edit ulong 1 to void
         c_write_tag_ans_fd int 1 an
       end
       c_turn_append_ans_tag ulong 0
-      put chunks_out ulong 0 add get chunks_out ulong 0 ulong 1
     end
     tcn = get g_tag_out_tc_len ulong 0
     if gt tcn ulong 0
@@ -3107,6 +3109,8 @@ fn c_open_turn_post to long
 end
 
 fn cli_run_agent_turn prompt view uchar * plen ulong to bool
+  saved_hcnt = get g_hist_cnt ulong 0
+  saved_hdlen = get g_hist_data_len ulong 0
   cli_hist_push_text MSG_ROLE_USER prompt plen
   put g_dup_tc_streak ulong 0 ulong 0
   put g_last_tc_valid ulong 0 ulong 0
@@ -3120,6 +3124,12 @@ fn cli_run_agent_turn prompt view uchar * plen ulong to bool
       ret c_turn_finish_cancel
     end
     if lt fd long 0
+      if eq turn ulong 0
+        if eq get g_hist_cnt ulong 0 add saved_hcnt ulong 1
+          put g_hist_cnt ulong 0 saved_hcnt
+          put g_hist_data_len ulong 0 saved_hdlen
+        end
+      end
       ret false
     end
     c_stream_single_response fd
