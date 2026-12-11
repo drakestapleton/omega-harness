@@ -286,7 +286,7 @@ fn par_exec_turn_tools tcnt ulong to void
   end
   i = ulong 0
   while lt i tcnt bound 16
-    if and os_platform_is_linux par_slot_is_ro i
+    if par_slot_is_ro i
       j = add i ulong 1
       while lt j tcnt bound 16
         if not par_slot_is_ro j

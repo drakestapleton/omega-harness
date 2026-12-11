@@ -113,7 +113,10 @@ echo "=== 1. Build Pure-Omega Targets ==="
 sh "$OM_ROOT/build.sh" unit-tests
 sh "$OM_ROOT/build.sh" mock-router
 if [ -f "$SRC_DIR/cli_defs.om" ] && [ -f "$SRC_DIR/tools.om" ] && [ -f "$SRC_DIR/principia.om" ] && [ -f "$SRC_DIR/cli.om" ]; then
-  sh "$OM_ROOT/build.sh" q36-chat
+  sh "$OM_ROOT/build.sh" omega
+fi
+if [ -f "$OM_ROOT/router/omega_router.om" ]; then
+  sh "$OM_ROOT/build.sh" omega-router
 fi
 pass "build pure-om targets"
 
@@ -123,8 +126,15 @@ bad_src="$(find "$OM_ROOT" -type f \( -name '*.py' -o -name '*.js' -o -name '*.t
 pass "zero .py/.js/.ts/.c/.h files in om/"
 check_binary_purity "$BIN_DIR/unit-tests"
 check_binary_purity "$BIN_DIR/mock-router"
-if [ -x "$BIN_DIR/q36-chat" ]; then
-  check_binary_purity "$BIN_DIR/q36-chat"
+if [ -x "$BIN_DIR/omega" ]; then
+  check_binary_purity "$BIN_DIR/omega"
+  [ -L "$BIN_DIR/q36-chat" ] || fail "expected $BIN_DIR/q36-chat compatibility symlink"
+fi
+if [ -x "$BIN_DIR/omega-router" ]; then
+  rfinfo="$(file "$BIN_DIR/omega-router")"
+  assert_contains "$rfinfo" "ELF 64-bit LSB executable, ARM aarch64" "file(omega-router)"
+  assert_contains "$rfinfo" "statically linked" "file(omega-router) static"
+  pass "purity omega-router (aarch64 static Linux ELF, zero dynamic deps)"
 fi
 
 echo "=== 3. Omega Inspector Strict Gate ==="
@@ -132,7 +142,7 @@ INSP_BIN="${OMEGA_INSPECTOR:-$HOME/.local/bin/omega-inspector}"
 [ -x "$INSP_BIN" ] || fail "omega-inspector not found at $INSP_BIN"
 sh "$REPO_ROOT/scripts/check-omega-inspector.sh" --self-test >/dev/null
 pass "omega-inspector --self-test"
-OMEGA_INSPECTOR_STRICT=1 sh "$REPO_ROOT/scripts/check-omega-inspector.sh" "$SRC_DIR"/*.om "$SCRIPT_DIR"/*.om
+OMEGA_INSPECTOR_STRICT=1 sh "$REPO_ROOT/scripts/check-omega-inspector.sh" "$SRC_DIR"/*.om "$OM_ROOT"/router/*.om "$SCRIPT_DIR"/*.om
 pass "omega-inspector --strict clean across all om/ .om files"
 
 echo "=== 4. Pure-.om Unit Tests ==="
@@ -197,8 +207,11 @@ fi
 if [ "$HOST_OS" = "Linux" ] && [ -z "${OMC:-}" ] && [ -x "$OM_ROOT/build/.omc-linux" ]; then
   OMC="$OM_ROOT/build/.omc-linux"
   export OMC
+elif [ "$HOST_OS" = "Darwin" ] && [ -z "${OMC:-}" ]; then
+  OMC="$(command -v omc || printf '%s/.local/bin/omc' "$HOME")"
+  export OMC
 fi
-Q36_BIN="$BIN_DIR/q36-chat"
+Q36_BIN="$BIN_DIR/omega"
 E2E_LOG="$TMP_DIR/mr_e2e.jsonl"
 SANDBOX="$TMP_DIR/sandbox"
 mkdir -p "$SANDBOX"
@@ -222,8 +235,8 @@ nt_out="$("$Q36_BIN" --no-tunnel --url "$BASE_URL" --no-think -p "hello no think
 assert_contains "$nt_out" "NO_THINK_ANSWER_OK" "q36-chat --no-think"
 line1="$(sed -n '1p' "$E2E_LOG")"
 case "$line1" in
-  '{"model":"qwen3.6-35b-a3b-w4-mtp"'*) ;;
-  *) fail "request JSON did not put \"model\" first: $line1" ;;
+  '{"model":"qwen4-35b-a3b-nvfp4"'*) ;;
+  *) fail "request JSON did not put \"model\":\"qwen4-35b-a3b-nvfp4\" first: $line1" ;;
 esac
 assert_contains "$line1" '"enable_thinking":false' "wire enable_thinking:false"
 # Check compact tools payload <= 12288 bytes
@@ -680,7 +693,7 @@ pass "phase3: lazy skills auto-discovery (list_skills, load_skill pagination, pa
 P3_CMP_LOG="$TMP_DIR/p3_cmp.log"
 stop_mock_router
 start_mock_router "$P3_CMP_LOG" --keepalive
-cmp_out="$(cd "$P3_WS" && printf 'P3_COMPACT_SPILL\nFollow up one\n/status\n/compact\nFINAL_MANUAL_COMPACT_OK\n/status\n/quit\n' | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo --compact-bytes 20200 --repl)"
+cmp_out="$(cd "$P3_WS" && printf 'P3_COMPACT_SPILL\nFollow up one\n/status\n/compact\nFINAL_MANUAL_COMPACT_OK\n/status\n/quit\n' | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --tools all --yolo --compact-bytes 20200 --repl)"
 assert_contains "$cmp_out" "P3_COMPACT_SPILL_DONE" "P3_COMPACT_SPILL completed"
 assert_contains "$cmp_out" "Compacted history:" "manual /compact ran"
 assert_file_contains "$P3_CMP_LOG" "[pruned tool output:" "stage 1 stale tool output pruning fired automatically"
@@ -709,7 +722,7 @@ auto_in="$(
   done
   printf 'FINAL_ZERO_DROP_SENTINEL\n/status\n/quit\n'
 )"
-auto_out="$(cd "$P3_WS" && printf '%s' "$auto_in" | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --compact-bytes 8650 --repl)"
+auto_out="$(cd "$P3_WS" && printf '%s' "$auto_in" | "$Q36_BIN" --no-tunnel --url "$BASE_URL" --tools all --compact-bytes 8650 --repl)"
 auto_tail="$(tail -n 1 "$P3_AUTO_LOG")"
 assert_contains "$auto_tail" "[Compacted Session Summary]" "auto stage 2 compaction fired without /compact"
 assert_contains "$auto_tail" "FINAL_ZERO_DROP_SENTINEL" "zero-drop: newest turn preserved under auto compaction"
@@ -735,9 +748,9 @@ assert_contains "$p2_out" "[x] Alpha step" "process 2 restored done step"
 assert_contains "$p2_out" "[*] Beta step" "process 2 restored in_progress step"
 assert_contains "$p2_out" "P3_SESS_CONT_VERIFIED" "process 2 sent restored ASST_TC+TOOL history to router"
 
-# Process 3: --session auto-save on turn completion
+# Process 3: --session auto-save on turn completion (default --think ON)
 p3_out="$(cd "$P3_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --session auto_demo -p "hello autosave" </dev/null)"
-assert_contains "$p3_out" "NO_THINK_ANSWER_OK" "autosave turn succeeded"
+assert_contains "$p3_out" "THINK_ANSWER_OK" "autosave turn succeeded"
 [ -f "$P3_WS/.omega-harness/sessions/auto_demo.json" ] || fail "--session auto_demo.json not auto-saved"
 
 # Negative control: --resume ../evil and --session ../evil refused nonzero
@@ -989,7 +1002,9 @@ tail_dg="$(tail -n 1 "$R1_DG_LOG")"
 assert_contains "$tail_dg" "mutating tool refused without --yolo/--auto-edit" "F1b: write_file/edit_file targeting .git/ denied under --auto-edit"
 f1_cfg_sha_after="$(sha256sum "$F1_REPO/.git/config" | awk '{print $1}')"
 [ "$f1_cfg_sha_before" = "$f1_cfg_sha_after" ] || fail "F1b REGRESSION: .git/config was modified under --auto-edit!"
-[ ! -e "$F1_REPO/.GIT/config" ] || fail "F1b/R2-F3 REGRESSION: .GIT/config was created under --auto-edit!"
+if ls -a "$F1_REPO" | grep -qx '\.GIT'; then
+  fail "F1b/R2-F3 REGRESSION: .GIT/config was created under --auto-edit!"
+fi
 pass "regression(F1b/R2-F3): --auto-edit refuses write_file and edit_file targeting .git/config, sub/../.git/config, and .GIT/config"
 
 # 11.3 F3: Worktree diff >16384 bytes spills complete patch to disk BEFORE removing worktree
@@ -1238,8 +1253,14 @@ assert_contains "$u2_pos_final" '\"auto_gate\":{\"kind\":\"om\",\"ok\":true,\"co
 # Verify repaired esc_pos.om compiles, passes strict inspector, and executes cleanly!
 OMC_BIN="${OMC:-$OM_ROOT/build/.omc-linux}"
 "$INSP_BIN" scan "$U2_POS_WS/esc_pos.om" --strict --json >/dev/null || fail "U2 repaired esc_pos.om failed omega-inspector --strict"
-"$OMC_BIN" < "$U2_POS_WS/esc_pos.om" > "$TMP_DIR/esc_pos.bin" || fail "U2 repaired esc_pos.om failed omc compile"
-chmod +x "$TMP_DIR/esc_pos.bin"
+if [ "$HOST_OS" = "Darwin" ]; then
+  (printf 'target a64macos\n'; cat "$U2_POS_WS/esc_pos.om") | "$OMC_BIN" > "$TMP_DIR/esc_pos.bin" || fail "U2 repaired esc_pos.om failed omc compile"
+  chmod +x "$TMP_DIR/esc_pos.bin"
+  codesign -s - -f "$TMP_DIR/esc_pos.bin" >/dev/null 2>&1 || fail "U2 repaired esc_pos.bin failed codesign"
+else
+  "$OMC_BIN" < "$U2_POS_WS/esc_pos.om" > "$TMP_DIR/esc_pos.bin" || fail "U2 repaired esc_pos.om failed omc compile"
+  chmod +x "$TMP_DIR/esc_pos.bin"
+fi
 esc_run_out="$("$TMP_DIR/esc_pos.bin")"
 [ "$esc_run_out" = "ESC_REPAIRED_OK" ] || fail "U2 repaired esc_pos.bin stdout mismatch: $esc_run_out"
 rm -f "$TMP_DIR/esc_pos.bin"
@@ -1295,6 +1316,154 @@ esc_k4_cnt="$(grep -c "OM2_AUTO_REPAIR" "$U2_K4_LOG" || true)"
 u2_k4_final="$(tail -n 1 "$U2_K4_LOG")"
 assert_contains "$u2_k4_final" '\"auto_escalated\":true,\"escalate_tried\":4,\"escalate_passed\":2,\"escalate_winner_idx\":3' "U2 --escalate-k 4 reported escalate_tried=4, passed=2, winner=3"
 pass "upgrade2(escalate-k): --escalate-k 4 fans out to 4 parallel candidates and repairs atomically"
+
+# ---------------------------------------------------------------------------
+# 15. Wave 1 + Review Round 2 Sovereign omega CLI Hardening Regression Suite
+# ---------------------------------------------------------------------------
+echo "=== 15. Sovereign omega CLI Hardening & Guardrail Regression Suite ==="
+R2_WS="$TMP_DIR/r2_omega_ws"
+mkdir -p "$R2_WS"
+
+# 15.1 Unconditional hard blocks EVEN UNDER --yolo (9/9 blocked + 1 safe allowed)
+R2_HB_LOG="$TMP_DIR/r2_hb.log"
+stop_mock_router
+start_mock_router "$R2_HB_LOG"
+hb_out="$(cd "$R2_WS" && "$Q36_BIN" --no-session --no-tunnel --url "$BASE_URL" --yolo -p "R2_HARD_BLOCKS" </dev/null)"
+assert_contains "$hb_out" "R2_HARD_BLOCKS_DONE" "15.1 R2_HARD_BLOCKS completed"
+tail_hb="$(tail -n 1 "$R2_HB_LOG")"
+hb_cnt="$(printf '%s' "$tail_hb" | awk -F'HARD SAFETY BLOCK' '{print NF-1}')"
+[ "$hb_cnt" -eq 9 ] || fail "15.1 expected 9 HARD SAFETY BLOCK refusals under --yolo, got $hb_cnt ($tail_hb)"
+assert_contains "$tail_hb" "SAFE_AFTER_HARD_BLOCKS" "15.1 safe command after hard blocks executed"
+pass "wave1(guardrails-hard): 9/9 UEFI/SPI/NVRAM/modprobe/pkill-f/mkfs/rdisk/diskutil blocks enforced even under --yolo"
+
+# 15.2 Operator Contract (-c) destructive refusals (5/5 refused) + safe write/scratch rm auto-approved
+R2_CM_LOG="$TMP_DIR/r2_cm.log"
+stop_mock_router
+start_mock_router "$R2_CM_LOG"
+cm_out="$(cd "$R2_WS" && "$Q36_BIN" --no-session --no-tunnel --url "$BASE_URL" -c -p "R2_CONTRACT_MODE" </dev/null)"
+assert_contains "$cm_out" "R2_CONTRACT_DONE" "15.2 R2_CONTRACT_MODE completed"
+tail_cm="$(tail -n 1 "$R2_CM_LOG")"
+cm_ref_cnt="$(printf '%s' "$tail_cm" | awk -F'mutating tool refused' '{print NF-1}')"
+[ "$cm_ref_cnt" -eq 5 ] || fail "15.2 expected 5 destructive refusals in -c mode, got $cm_ref_cnt ($tail_cm)"
+[ -f "$R2_WS/contract_ok.txt" ] || fail "15.2 -c mode did not auto-approve safe write_file"
+assert_contains "$(cat "$R2_WS/contract_ok.txt")" "CONTRACT_WRITE_OK" "15.2 contract_ok.txt body"
+assert_contains "$tail_cm" "CONTRACT_SAFE_OK" "15.2 -c mode auto-approved safe /tmp/omega_r2_safe scratch rm -rf"
+pass "wave1(guardrails-contract): -c refuses rm -rf ~/root//tmp/ & git push --force/+refspec while auto-approving workspace edits & safe scratch"
+
+# 15.3 >1 MiB read_file & edit_file refusal without silent truncation + >45 KiB Qwen4 XML tool_call over bare LF-LF headers
+dd if=/dev/zero bs=1000 count=1100 2>/dev/null | tr '\0' 'A' > "$R2_WS/over1m.txt"
+if command -v sha256sum >/dev/null 2>&1; then
+  ovf_sha_before="$(sha256sum "$R2_WS/over1m.txt" | awk '{print $1}')"
+else
+  ovf_sha_before="$(shasum -a 256 "$R2_WS/over1m.txt" | awk '{print $1}')"
+fi
+R2_OVF_LOG="$TMP_DIR/r2_ovf.log"
+stop_mock_router
+start_mock_router "$R2_OVF_LOG"
+ovf_out="$(cd "$R2_WS" && "$Q36_BIN" --no-session --no-tunnel --url "$BASE_URL" -c -p "R2_BIG_FILE_OVF" </dev/null)"
+assert_contains "$ovf_out" "R2_BIG_FILE_OVF_DONE" "15.3 R2_BIG_FILE_OVF completed"
+tail_ovf="$(tail -n 1 "$R2_OVF_LOG")"
+ovf_err_cnt="$(printf '%s' "$tail_ovf" | awk -F'file exceeds buffer capacity' '{print NF-1}')"
+[ "$ovf_err_cnt" -eq 2 ] || fail "15.3 expected 2 'file exceeds buffer capacity' errors on >1 MiB file, got $ovf_err_cnt"
+if command -v sha256sum >/dev/null 2>&1; then
+  ovf_sha_after="$(sha256sum "$R2_WS/over1m.txt" | awk '{print $1}')"
+else
+  ovf_sha_after="$(shasum -a 256 "$R2_WS/over1m.txt" | awk '{print $1}')"
+fi
+[ "$ovf_sha_before" = "$ovf_sha_after" ] || fail "15.3 >1 MiB over1m.txt was modified!"
+
+R2_XML_LOG="$TMP_DIR/r2_xml.log"
+stop_mock_router
+start_mock_router "$R2_XML_LOG"
+xml_out="$(cd "$R2_WS" && "$Q36_BIN" --no-session --no-tunnel --url "$BASE_URL" -c -p "R2_XML_45K" </dev/null)"
+assert_contains "$xml_out" "R2_XML_45K_DONE" "15.3 R2_XML_45K completed over bare LF-LF headers"
+[ -f "$R2_WS/xml45k.txt" ] || fail "15.3 xml45k.txt not written"
+xml_sz="$(wc -c < "$R2_WS/xml45k.txt" | tr -d ' ')"
+[ "$xml_sz" -gt 45000 ] || fail "15.3 xml45k.txt truncated ($xml_sz bytes, expected >45000)"
+assert_file_contains "$R2_WS/xml45k.txt" "HEAD_45K </tool_call> and </parameter>" "15.3 xml45k.txt preserved embedded </tool_call> & </parameter>"
+assert_file_contains "$R2_WS/xml45k.txt" "TAIL_45K" "15.3 xml45k.txt preserved EOF TAIL_45K"
+pass "wave1(scale-xml-lflf): >1 MiB read/edit refused cleanly + >45 KiB Qwen4 XML tool call with embedded closing tags & control byte over bare LF-LF"
+
+# 15.4 30-digit --max-tokens overflow guard, default auto-save + bare --resume / -r, 0600 permissions, bracketed paste + >64 KiB drain, and pre-header SIGINT
+set +e
+"$Q36_BIN" --max-tokens 999999999999999999999999999999 -p "hi" </dev/null >/dev/null 2>&1
+ovf_tok_rc=$?
+set -e
+[ "$ovf_tok_rc" -eq 2 ] || fail "15.4 expected rc=2 on 30-digit --max-tokens, got $ovf_tok_rc"
+
+R2_SESS_WS="$TMP_DIR/r2_sess_ws"
+mkdir -p "$R2_SESS_WS"
+R2_SESS_LOG="$TMP_DIR/r2_sess.log"
+stop_mock_router
+start_mock_router "$R2_SESS_LOG"
+s1_out="$(cd "$R2_SESS_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --no-think -p "AUTOSAVE_TURN_ONE" </dev/null)"
+[ -f "$R2_SESS_WS/.omega-harness/sessions/last.json" ] || fail "15.4 default auto-save did not write .omega-harness/sessions/last.json"
+if [ "$HOST_OS" = "Linux" ]; then
+  sess_perm="$(stat -c '%a' "$R2_SESS_WS/.omega-harness/sessions/last.json")"
+else
+  sess_perm="$(stat -f '%Lp' "$R2_SESS_WS/.omega-harness/sessions/last.json")"
+fi
+[ "$sess_perm" = "600" ] || fail "15.4 expected 0600 permissions on last.json, got $sess_perm"
+s2_out="$(cd "$R2_SESS_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" -r --no-think -p "AUTOSAVE_TURN_TWO" </dev/null)"
+assert_contains "$s2_out" "HISTORY_OK" "15.4 bare -r resumed default last session"
+assert_file_contains "$R2_SESS_LOG" "AUTOSAVE_TURN_ONE" "15.4 resumed request included AUTOSAVE_TURN_ONE"
+
+# Verify 0600 on spilled scratch output file from Section 8.4 / P2_WS if present, or fresh spill
+spill_f="$(find "$TMP_DIR" -name 'out-*.log' | head -n 1 || true)"
+if [ -n "$spill_f" ]; then
+  if [ "$HOST_OS" = "Linux" ]; then
+    sp_perm="$(stat -c '%a' "$spill_f")"
+  else
+    sp_perm="$(stat -f '%Lp' "$spill_f")"
+  fi
+  [ "$sp_perm" = "600" ] || fail "15.4 expected 0600 permissions on spilled tool output $spill_f, got $sp_perm"
+fi
+
+# Bracketed paste + \ continuation + >64 KiB paste drain
+R2_BP_LOG="$TMP_DIR/r2_bp.log"
+stop_mock_router
+start_mock_router "$R2_BP_LOG"
+{
+  printf '\033[200~BPASTE_LINE_A\nBPASTE_LINE_B\033[201~\n'
+  printf 'CONT_LINE_1\\\nCONT_LINE_2\n'
+  printf '\033[200~'
+  dd if=/dev/zero bs=1000 count=70 2>/dev/null | tr '\0' 'Z'
+  printf '\033[201~\n'
+  printf '/quit\n'
+} > "$TMP_DIR/bp_in.bin"
+bp_out="$(cd "$R2_SESS_WS" && "$Q36_BIN" --no-session --no-tunnel --url "$BASE_URL" --no-think --repl < "$TMP_DIR/bp_in.bin" 2>"$TMP_DIR/bp_err.txt")"
+bp_reqs="$(wc -l < "$R2_BP_LOG" | tr -d ' ')"
+[ "$bp_reqs" -eq 2 ] || fail "15.4 expected exactly 2 requests (bracketed paste + continuation, >64 KiB rejected), got $bp_reqs"
+assert_file_contains "$R2_BP_LOG" 'BPASTE_LINE_A\nBPASTE_LINE_B' "15.4 bracketed paste coalesced embedded newline"
+assert_file_contains "$R2_BP_LOG" 'CONT_LINE_1\nCONT_LINE_2' "15.4 backslash continuation coalesced without double newline"
+assert_file_contains "$TMP_DIR/bp_err.txt" "exceeds 64 KiB REPL line limit" "15.4 >64 KiB paste rejected cleanly"
+
+# Pre-header SIGINT turn-only cancellation in REPL (Darwin libSystem handler; Linux pinned omc lacks rt_sigaction host word)
+if [ "$HOST_OS" = "Darwin" ]; then
+  R2_SIG_LOG="$TMP_DIR/r2_sig.log"
+  stop_mock_router
+  start_mock_router "$R2_SIG_LOG"
+  SIG_FIFO="$TMP_DIR/sig.fifo"
+  mkfifo "$SIG_FIFO"
+  (cd "$R2_SESS_WS" && exec "$Q36_BIN" --no-session --no-tunnel --url "$BASE_URL" --no-think --repl < "$SIG_FIFO" > "$TMP_DIR/sig_out.txt" 2>"$TMP_DIR/sig_err.txt") &
+  OMEGA_REPL_PID=$!
+  exec 3>"$SIG_FIFO"
+  printf 'R2_SIGINT_PREHDR\n' >&3
+  sleep 0.5
+  kill -INT "$OMEGA_REPL_PID"
+  sleep 0.4
+  printf 'R2_AFTER_CANCEL\n/quit\n' >&3
+  exec 3>&-
+  wait "$OMEGA_REPL_PID"
+  sig_out="$(cat "$TMP_DIR/sig_out.txt")"
+  assert_contains "$sig_out" "^C [turn cancelled]" "15.4 pre-header SIGINT printed turn cancelled"
+  assert_contains "$sig_out" "R2_AFTER_CANCEL_OK" "15.4 REPL survived pre-header SIGINT and completed next turn"
+  tail_sig="$(tail -n 1 "$R2_SIG_LOG")"
+  assert_contains "$tail_sig" "[turn cancelled by user]" "15.4 pre-header SIGINT paired user turn with [turn cancelled by user]"
+  pass "wave1(cli-ux-sigint): 30-digit overflow guard, 0600 auto-save + bare -r/--resume, bracketed paste + >64 KiB drain, and pre-header SIGINT cancel"
+else
+  pass "wave1(cli-ux): 30-digit overflow guard, 0600 auto-save + bare -r/--resume, bracketed paste + >64 KiB drain (Linux SIGINT catch pending omc rt_sigaction host word)"
+fi
 
 stop_mock_router
 echo "ALL_TESTS_PASS ($PASS_CNT checks)"

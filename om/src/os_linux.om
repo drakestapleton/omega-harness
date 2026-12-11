@@ -557,12 +557,21 @@ fn os_tcp_recv_raw fd long off ulong cap ulong to long
   end
   dl = os_fd_deadline fd
   for step ulong 65536
+    if ne get g_sigint_flag ulong 0 ulong 0
+      ret long -2
+    end
     k = recv int fd g_sse_raw off cap int 0
     if eq k LINUX_EINTR
+      if ne get g_sigint_flag ulong 0 ulong 0
+        ret long -2
+      end
       continue
     end
     if eq k LINUX_EAGAIN
       wr = os_wait_sock fd LINUX_POLLIN dl
+      if ne get g_sigint_flag ulong 0 ulong 0
+        ret long -2
+      end
       if le wr long 0
         ret long -1
       end
@@ -713,6 +722,7 @@ fn os_path_set path view uchar * to bool
 end
 
 fn os_read_file_g to long
+  extra = new uchar 2 0
   plen = get g_path_len ulong 0
   if or eq plen ulong 0 ge plen OS_PATH_CAP
     ret long -1
@@ -739,6 +749,20 @@ fn os_read_file_g to long
       break
     end
     tot = add tot bitcast ulong k
+  end
+  if eq tot OS_FILE_CAP
+    for prb ulong 8
+      ke = read int fd extra ulong 0 ulong 1
+      if eq ke LINUX_EINTR
+        continue
+      end
+      if gt ke long 0
+        os_close fd
+        put g_file_len ulong 0 ulong 0
+        ret long -2
+      end
+      break
+    end
   end
   os_close fd
   put g_file_len ulong 0 tot
@@ -826,7 +850,44 @@ fn os_pack_rename_pkt tlen ulong plen ulong to ulong
   ret pos
 end
 
-fn os_write_file_g n ulong to long
+fn os_read_file_head_g max_n ulong to long
+  plen = get g_path_len ulong 0
+  if or eq plen ulong 0 ge plen OS_PATH_CAP
+    ret long -1
+  end
+  if os_path_has_nul plen
+    ret long -1
+  end
+  cap = max_n
+  if gt cap OS_FILE_CAP
+    cap = OS_FILE_CAP
+  end
+  fd = fopen g_path_buf ulong 0 plen or LINUX_O_RDONLY LINUX_O_CLOEXEC int 0
+  if lt fd long 0
+    ret long -1
+  end
+  tot = ulong 0
+  while lt tot cap bound 1024
+    rem_b = sub cap tot
+    k = read int fd g_file_buf tot rem_b
+    if eq k LINUX_EINTR
+      continue
+    end
+    if lt k long 0
+      os_close fd
+      ret long -1
+    end
+    if eq k long 0
+      break
+    end
+    tot = add tot bitcast ulong k
+  end
+  os_close fd
+  put g_file_len ulong 0 tot
+  ret long tot
+end
+
+fn os_write_file_mode_g n ulong mode int to long
   plen = get g_path_len ulong 0
   if or eq plen ulong 0 ge plen OS_PATH_CAP
     ret long -1
@@ -836,8 +897,13 @@ fn os_write_file_g n ulong to long
   end
   tlen = os_build_tmp_path
   oflags = or LINUX_O_WRONLY or LINUX_O_CREAT or LINUX_O_TRUNC LINUX_O_CLOEXEC
-  fd = fopen g_path_tmp ulong 0 tlen oflags LINUX_MODE_0644
+  fd = fopen g_path_tmp ulong 0 tlen oflags mode
   if lt fd long 0
+    ret long -1
+  end
+  if lt fchmod int fd mode long 0
+    os_close fd
+    ru0 = unlink g_path_tmp ulong 0 tlen
     ret long -1
   end
   ok = os_write_fd_loop fd n
@@ -858,6 +924,14 @@ fn os_write_file_g n ulong to long
     ret long -1
   end
   ret long 0
+end
+
+fn os_write_file_g n ulong to long
+  ret os_write_file_mode_g n LINUX_MODE_0644
+end
+
+fn os_write_file_0600_g n ulong to long
+  ret os_write_file_mode_g n LINUX_MODE_0600
 end
 
 fn os_write_file_slice path view uchar * data view uchar * n ulong to long
@@ -1406,10 +1480,24 @@ fn os_shell_child rfd long wfd long pkt_len ulong env_len ulong to void
   exit int 127
 end
 
+fn os_shell_sigint_abort pid long to bool
+  if ne get g_repl_in_turn ulong 0 ulong 0
+    if ne get g_sigint_flag ulong 0 ulong 0
+      rk1 = killpid neg int pid LINUX_SIGKILL
+      rk2 = killpid int pid LINUX_SIGKILL
+      ret true
+    end
+  end
+  ret false
+end
+
 fn os_shell_poll_loop pid long rfd long cap ulong deadline ulong to long
   drain = new uchar 4096 0
   tot = ulong 0
   for step ulong 262144
+    if os_shell_sigint_abort pid
+      ret long tot
+    end
     now = os_monons
     if ge now deadline
       put g_shell_timed_out ulong 0 ulong 1
@@ -1628,6 +1716,7 @@ fn os_tunnel_prep_pkt port ulong host view uchar * hlen ulong to ulong
 end
 
 fn os_tunnel_child pkt_len ulong env_len ulong to void
+  spg = setpgid int 0 int 0
   dn0 = fopen t_os_devnull ulong 0 len t_os_devnull LINUX_O_RDONLY int 0
   dn1 = fopen t_os_devnull ulong 0 len t_os_devnull LINUX_O_WRONLY int 0
   if ge dn0 long 0
@@ -1945,8 +2034,18 @@ fn os_task_open_log to long
   if or eq plen ulong 0 ge plen OS_PATH_CAP
     ret long -1
   end
+  if os_path_has_nul plen
+    ret long -1
+  end
   oflags = or LINUX_O_WRONLY or LINUX_O_CREAT or LINUX_O_TRUNC LINUX_O_CLOEXEC
-  ret fopen g_path_buf ulong 0 plen oflags LINUX_MODE_0644
+  fd = fopen g_path_buf ulong 0 plen oflags LINUX_MODE_0600
+  if ge fd long 0
+    if lt fchmod int fd LINUX_MODE_0600 long 0
+      os_close fd
+      ret long -1
+    end
+  end
+  ret fd
 end
 
 fn os_task_parent_finish slot_u ulong pid long in_wfd long cmd_len ulong wait_ms ulong bg bool to long
@@ -2002,6 +2101,7 @@ fn os_task_spawn_g cmd_len ulong wait_ms ulong bg bool to long
 end
 
 fn os_task_write_input tid ulong data view uchar * n ulong to long
+  pfd = new uchar 8 0
   sl = os_task_find_slot tid
   if lt sl long 0
     ret long -1
@@ -2014,6 +2114,16 @@ fn os_task_write_input tid ulong data view uchar * n ulong to long
   fd = get g_task_in_fd s
   if lt fd long 0
     ret long -2
+  end
+  os_put_u32_le pfd ulong 0 bitcast ulong fd
+  os_put_u16_le pfd ulong 4 ulong 4
+  os_put_u16_le pfd ulong 6 ulong 0
+  pr = pollfds pfd ulong 0 ulong 8 long 0
+  if gt pr long 0
+    rev = os_u16_le pfd ulong 6
+    if ne and rev ulong 24 ulong 0
+      ret long -2
+    end
   end
   ret os_write_fd_all fd data n
 end
@@ -2239,8 +2349,15 @@ fn os_open_file_wronly_trunc_g mode int to long
   if os_path_has_nul plen
     ret long -1
   end
-  oflags = or LINUX_O_WRONLY or LINUX_O_CREAT LINUX_O_TRUNC
-  ret fopen g_path_buf ulong 0 plen oflags mode
+  oflags = or LINUX_O_WRONLY or LINUX_O_CREAT or LINUX_O_TRUNC LINUX_O_CLOEXEC
+  fd = fopen g_path_buf ulong 0 plen oflags mode
+  if ge fd long 0
+    if lt fchmod int fd mode long 0
+      os_close fd
+      ret long -1
+    end
+  end
+  ret fd
 end
 
 fn os_chmod_g mode int to long
