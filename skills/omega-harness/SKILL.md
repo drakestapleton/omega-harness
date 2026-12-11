@@ -69,10 +69,11 @@ Clone with `git clone https://interplane.io/projects/<repo>/repo.git`. Every
 `github.com/aien-dev/...` link in these skills is a dated citation of the commit, PR, issue or run it
 names, history and never a place to work or a source of current state. Only Drake reverses this rule.
 
-**No Python rapid prototyping or Python hot-path wrappers (standing rule, Drake 2026-12-11: "We are not allowed to rapid prototype with Python anymore. Stop it.").**
-- Never rapid-prototype kernels, benchmarks, harnesses, dispatch loops, or launchers in Python, and never defend Python as "faster to iterate." Build directly in pure seeded Omega (`.om` compiled via `seed/out/omc`) from line one.
-- If an external competition or grading API strictly mandates a `.py` entry file (e.g., GPU MODE `submission.py`), keep Python strictly a minimal thin FFI boundary that invokes compiled native Pure-OM-2 machine code—zero per-call Python `ctypes` argument boxing, loops, or launch dispatch on the hot path.
-- Reserve Python exclusively for third-party upstream harnesses we do not own or explicitly documented read-only test oracles where an `.om` oracle is not yet built.
+**Use Pure Omega for rapid prototyping — zero Python or throwaway scaffolding (standing rule, Drake 2026-12-11: "Use pure omega for rapid prototyping. Do not waste time on python or other scaffolding. If you think you cannot do something, omega is flexible. Engineer a solution.").**
+- **Pure Seeded Omega (`.om` compiled via `seed/out/omc`) IS the rapid-prototyping language.** Never waste time prototyping kernels, benchmarks, harnesses, dispatch loops, or launchers in Python or other scaffolding, and never defend Python as "faster to iterate."
+- **If you think you cannot do something in Omega, engineer the solution in Omega directly** (we own `omc`, the ABI, and the runtime—do not fall back to Python/C/shell scaffolding).
+- If an external competition or grading API strictly mandates a `.py` entry file (e.g., GPU MODE `submission.py`), keep Python strictly a minimal thin FFI doorway calling compiled native Pure-OM-2 machine code—zero per-call Python `ctypes` argument boxing, loops, or dispatch on the hot path.
+- Reserve Python exclusively for third-party upstream harnesses we do not own.
 
 **No hard caps on our own software (standing rule, Drake 2026-11-11).** In his words:
 "We've hit that cap a couple times. why is it there? I would suggest removing if it isn't going to
