@@ -14,8 +14,16 @@ HOST_ARCH="$(uname -m)"
 PASS_CNT=0
 TMP_DIR="$(mktemp -d /tmp/om_test_run.XXXXXX)"
 MR_PID=""
+RT_PID=""
 
 cleanup() {
+  if [ -n "$RT_PID" ]; then
+    kill "$RT_PID" >/dev/null 2>&1 || true
+    wait "$RT_PID" >/dev/null 2>&1 || true
+  fi
+  if command -v pkill >/dev/null 2>&1; then
+    pkill -f "$TMP_DIR/rt_ka.log" >/dev/null 2>&1 || true
+  fi
   if [ -n "$MR_PID" ]; then
     kill "$MR_PID" >/dev/null 2>&1 || true
     wait "$MR_PID" >/dev/null 2>&1 || true
@@ -1464,6 +1472,61 @@ if [ "$HOST_OS" = "Darwin" ]; then
   pass "wave1(cli-ux-sigint): 30-digit overflow guard, 0600 auto-save + bare -r/--resume, bracketed paste + >64 KiB drain, and pre-header SIGINT cancel"
 else
   pass "wave1(cli-ux): 30-digit overflow guard, 0600 auto-save + bare -r/--resume, bracketed paste + >64 KiB drain (Linux SIGINT catch pending omc rt_sigaction host word)"
+fi
+
+# 16. omega-router: keep-alive client reuse + no fixed client cap (Codex review of PRs 27 and 30)
+if [ -x "$BIN_DIR/omega-router" ] && [ "$HOST_OS" = "Linux" ]; then
+  stop_mock_router
+  RT_PORT="${OMEGA_TEST_ROUTER_PORT:-18190}"
+  RT_CPU_PORT="${OMEGA_TEST_ROUTER_CPU_PORT:-18198}"
+  RT_KA_LOG="$TMP_DIR/rt_ka.log"
+  RT_WRAP="$TMP_DIR/fake_ollm.sh"
+  # The router spawns "$OMEGA_OLLM_BIN serve PORT CK BPE"; stand in a keep-alive mock backend.
+  printf '#!/bin/sh\nexec "%s" --port "$2" --log-file "%s" --keepalive\n' "$BIN_DIR/mock-router" "$RT_KA_LOG" > "$RT_WRAP"
+  chmod +x "$RT_WRAP"
+  OMEGA_ROUTER_PORT="$RT_PORT" OMEGA_CPU_PORT="$RT_CPU_PORT" OMEGA_OLLM_BIN="$RT_WRAP" \
+    OMEGA_OLLM_CK=/dev/null OMEGA_OLLM_BPE=/dev/null \
+    "$BIN_DIR/omega-router" >"$TMP_DIR/rt.stdout" 2>"$TMP_DIR/rt.stderr" &
+  RT_PID=$!
+  i=0
+  while [ "$i" -lt 50 ]; do
+    if curl -sS -m 1 "http://127.0.0.1:$RT_PORT/health" >/dev/null 2>&1; then break; fi
+    i=$((i + 1)); sleep 0.1
+  done
+  RT_URL="http://127.0.0.1:$RT_PORT"
+
+  # 16.1 Keep-alive: two tool round trips on one CLI session through the router to a keep-alive backend.
+  # Before the fix the second request on the reused socket was read and dropped, so this hung until the
+  # CLI's HTTP timeout. 45 s is far below that timeout and far above a healthy run.
+  t0="$(date +%s)"
+  set +e
+  rka_out="$(cd "$P3_WS" && printf 'P3_STEPS_OK\n/quit\n' | timeout 45 "$Q36_BIN" --no-tunnel --no-session --model cpu --url "$RT_URL" --repl 2>&1)"
+  rka_rc=$?
+  set -e
+  t1="$(date +%s)"
+  [ "$rka_rc" -ne 124 ] || fail "router keep-alive: second tool round trip hung (timeout 45 s)"
+  assert_contains "$rka_out" "P3_STEPS_OK_DONE" "router keep-alive: tool loop completed through router"
+  pass "router: keep-alive client completes a multi-request tool loop ($((t1 - t0)) s)"
+
+  # 16.2 Capacity alarm: 40 idle clients (past the old 16-slot cap) must not lock out /health.
+  j=0
+  while [ "$j" -lt 40 ]; do
+    (sleep 8 | curl -s -m 9 "telnet://127.0.0.1:$RT_PORT" >/dev/null 2>&1) &
+    j=$((j + 1))
+  done
+  sleep 1
+  set +e
+  cap_code="$(curl -sS -m 5 -o /dev/null -w '%{http_code}' "$RT_URL/health")"
+  set -e
+  [ "$cap_code" = "200" ] || fail "router capacity: /health returned $cap_code with 40 idle clients open (fixed slot cap?)"
+  assert_file_contains "$TMP_DIR/rt.stdout" "ALARM all client slots busy" "router capacity: growth alarm logged"
+  pass "router: 40 concurrent clients exceed the old 16 cap, /health still 200, growth alarm logged"
+  kill "$RT_PID" >/dev/null 2>&1 || true
+  wait "$RT_PID" >/dev/null 2>&1 || true
+  RT_PID=""
+  if command -v pkill >/dev/null 2>&1; then
+    pkill -f "$RT_KA_LOG" >/dev/null 2>&1 || true
+  fi
 fi
 
 stop_mock_router

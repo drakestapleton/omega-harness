@@ -357,6 +357,7 @@ text t_tag_tc_close "</tool_call>"
 text t_tag_xml_fn_open "<function="
 text t_tag_xml_fn_close "\n</function>"
 text t_tag_xml_fn_bare "</function>"
+text t_tag_xml_fn_gt "></function>"
 text t_tag_xml_pm_open "<parameter="
 
 note Chat request JSON template fragments

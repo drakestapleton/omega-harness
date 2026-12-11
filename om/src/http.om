@@ -1269,8 +1269,10 @@ fn tag_tc_track_byte c uchar to void
     put g_tag_tc_saw_endfn ulong 0 ulong 1
     ret
   end
-  if and eq tl len t_tag_xml_fn_bare tag_tc_tail_ends t_tag_xml_fn_bare
-    put g_tag_tc_saw_endfn ulong 0 ulong 1
+  if tag_tc_tail_ends t_tag_xml_fn_bare
+    if or eq tl len t_tag_xml_fn_bare tag_tc_tail_ends t_tag_xml_fn_gt
+      put g_tag_tc_saw_endfn ulong 0 ulong 1
+    end
   end
 end
 
