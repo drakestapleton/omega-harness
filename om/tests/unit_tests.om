@@ -51,6 +51,10 @@ text ut_t4_tag_c5 "call>C<thx><th"
 text ut_t4_tag_exp_a "ABC<thx><th"
 text ut_t4_tag_exp_t "R1"
 text ut_t4_tag_exp_tc "{\"x\":1}"
+text ut_t4_tag_cx1 "A<tool_call><function=list_dir><parameter=path>.</para"
+text ut_t4_tag_cx2 "meter></function></tool_call>AFTER"
+text ut_t4_tag_cx_exp_a "AAFTER"
+text ut_t4_tag_cx_exp_tc "<function=list_dir><parameter=path>.</parameter></function>"
 text ut_t5_model "qwen3.6-35b-a3b-w4-mtp"
 text ut_t5_user "user"
 text ut_t5_u_msg "hi \"q36\"\nline2"
@@ -187,6 +191,7 @@ text ut_t10_exp_fast "FAST_SYNC_OK\n"
 text ut_msg_fail4a "FAIL chunked_decode\n"
 text ut_msg_fail4b "FAIL sse_lines_hdrs\n"
 text ut_msg_fail4c "FAIL tag_sm\n"
+text ut_msg_fail4d "FAIL tag_sm_compact_xml\n"
 text ut_msg_all_ok "UNIT_TESTS_PASS (21/21)\n"
 text ut_msg_fail "UNIT_TESTS_FAIL\n"
 
@@ -924,6 +929,26 @@ fn ut_test_tag_sm to bool
   ret ut_eq tc cl ut_t4_tag_exp_tc len ut_t4_tag_exp_tc
 end
 
+fn ut_test_tag_compact_xml to bool
+  ans = new uchar 256 0
+  tc = new uchar 256 0
+  al = ulong 0
+  cl = ulong 0
+  tag_filter_reset
+  tag_filter_feed ut_t4_tag_cx1 len ut_t4_tag_cx1
+  al = ut_append_tag_ans ans al
+  cl = ut_append_tag_tc tc cl
+  tag_filter_feed ut_t4_tag_cx2 len ut_t4_tag_cx2
+  al = ut_append_tag_ans ans al
+  cl = ut_append_tag_tc tc cl
+  tag_filter_flush
+  al = ut_append_tag_ans ans al
+  if not ut_eq ans al ut_t4_tag_cx_exp_a len ut_t4_tag_cx_exp_a
+    ret false
+  end
+  ret ut_eq tc cl ut_t4_tag_cx_exp_tc len ut_t4_tag_cx_exp_tc
+end
+
 fn ut_test_chunked_and_sse to bool
   if not ut_test_chunked_decode
     w = write 2 ut_msg_fail4a 0 len ut_msg_fail4a
@@ -935,6 +960,10 @@ fn ut_test_chunked_and_sse to bool
   end
   if not ut_test_tag_sm
     w = write 2 ut_msg_fail4c 0 len ut_msg_fail4c
+    ret false
+  end
+  if not ut_test_tag_compact_xml
+    w = write 2 ut_msg_fail4d 0 len ut_msg_fail4d
     ret false
   end
   ret true
