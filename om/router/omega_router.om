@@ -47,6 +47,8 @@ global slOutBuf uchar *
 global rtIoBuf uchar 65536
 global rtEnvBuf uchar 4096
 global rtPkt uchar 4096
+const RT_POLL_CHUNK ulong 1024
+global rtPollChunk uchar 8192
 global rtPfds uchar *
 global rtPfdSlot ulong *
 global rtPfdKind ulong *
@@ -2501,6 +2503,55 @@ fn rtGetRevents idx ulong to ulong
   ret or lo shl hi 8
 end
 
+note pollfds requires a fixed-size array and at most 1024 records (8192 bytes) per call.
+note Copy slices through rtPollChunk so growable rtPfds works at any client count without trapping.
+fn rtPollSlice start ulong cnt ulong tmoNs long to long
+  nb = mul cnt 8
+  base = mul start 8
+  for i ulong nb bound 8192
+    put rtPollChunk i get rtPfds add base i
+  end
+  pr = pollfds rtPollChunk 0 nb tmoNs
+  if gt pr 0
+    for j ulong cnt bound 1024
+      o = mul j 8
+      put rtPfds add base add o 6 get rtPollChunk add o 6
+      put rtPfds add base add o 7 get rtPollChunk add o 7
+    end
+  end
+  ret pr
+end
+
+fn rtPollAll np ulong tmoNs long to long
+  if le np RT_POLL_CHUNK
+    ret rtPollSlice 0 np tmoNs
+  end
+  tot = long 0
+  off = ulong 0
+  while lt off np bound RT_PFD_LOOP_MAX
+    cnt = sub np off
+    if gt cnt RT_POLL_CHUNK
+      cnt = RT_POLL_CHUNK
+    end
+    r = rtPollSlice off cnt long 0
+    if gt r 0
+      tot = add tot r
+    end
+    off = add off cnt
+  end
+  if and eq tot 0 gt tmoNs 0
+    wt = tmoNs
+    if gt wt 10000000
+      wt = long 10000000
+    end
+    r0 = rtPollSlice 0 RT_POLL_CHUNK wt
+    if gt r0 0
+      tot = add tot r0
+    end
+  end
+  ret tot
+end
+
 fn rtBuildPfds lfd int to ulong
   np = ulong 0
   np = rtPutPfd np lfd 1 0 0
@@ -2739,7 +2790,7 @@ fn main to int
     if or ge get rtPrFd 0 0 ge get rtPrFd 1 0
       tmoNs = long 50000000
     end
-    pr = pollfds rtPfds 0 mul np 8 tmoNs
+    pr = rtPollAll np tmoNs
     if gt pr 0
       for k ulong np bound RT_PFD_LOOP_MAX
         rev = rtGetRevents k
