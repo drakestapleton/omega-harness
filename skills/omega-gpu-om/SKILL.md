@@ -5,6 +5,8 @@ description: "Write or migrate Blackwell GB10 GPU planners, QMD packers, and SM1
 
 # Pure OM-2 Blackwell GPU Migration & Verification
 
+> **Standing Rule (Drake 2026-12-11) — Pure Omega for Rapid Prototyping, Zero Scaffolding:** Use pure seeded `.om` (`omc`) for rapid prototyping AND production—never waste time on Python or throwaway scaffolding for GPU kernels, benchmarks, harnesses, or launch wrappers. If a needed primitive or ABI piece seems missing, engineer it directly in Omega. When an external competition harness strictly mandates a `.py` entry point, keep Python a minimal thin FFI doorway calling compiled native Pure-OM-2 machine code (zero per-call Python `ctypes` packing or dispatch on the hot path).
+
 ## Placement & Binding
 1. Put new pure OM-2 GPU units in `om/gpu/` (do **not** edit pinned `gpu/nvidia/om/*`, which `gpu/runtime/INVENTORY.tsv` hashes against CUDApp).
 2. Add each new unit to `UNITS` in `om/units.sh`; add to `FS_UNITS` **only** if a consumer is in `GPU_FS_SRCS` (`mk/omega-gpu-engine.mk`).
