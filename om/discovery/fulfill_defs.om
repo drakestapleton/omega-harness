@@ -11,9 +11,13 @@ const DF_REPRO_FAIL    int 44
 const DF_CUSTOM_MISS   int 45
 const DF_GATE_FAIL     int 50
 const DF_PUB_FAIL      int 55
+const DF_PUB_UNCONF    int 56
+const DF_LEAN_AUDIT    int 64
 
 const DF_O_RDONLY      int 524288
 const DF_O_WTRUNC      int 524865
+note O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC: the publish-intent marker is created exactly once.
+const DF_O_WEXCL       int 524481
 const DF_MODE_644      int 420
 const DF_MODE_755      int 493
 
@@ -98,6 +102,13 @@ global df_url_len      ulong 1
 global df_fail_gate    uchar 64
 global df_fail_gate_l  ulong 1
 global df_fail_rc      long 1
+
+note Theorem names declared in the Lean source (comment/string-stripped), each audited by gate 6
+global df_thm_buf      uchar 16384
+global df_thm_buf_len  ulong 1
+global df_thm_off      ulong 512
+global df_thm_len      ulong 512
+global df_thm_cnt      ulong 1
 
 note Scratch generation and path buffers
 global df_gen          uchar 262144
@@ -481,4 +492,25 @@ fn df_write_gen_to_path to bool
   ign1 = fsync int fd
   ign2 = fclose int fd
   ret true
+end
+
+note Atomic write (temp file + fchmod + fsync + rename) via os_write_file_g
+fn df_write_gen_to_path_atomic to bool
+  pl = get df_path_len ulong 0
+  if or eq pl ulong 0 ge pl OS_PATH_CAP
+    ret false
+  end
+  tot = get df_gen_len ulong 0
+  if gt tot OS_FILE_CAP
+    ret false
+  end
+  for i ulong pl bound 4096
+    put g_path_buf i get df_path i
+  end
+  put g_path_buf pl uchar 0
+  put g_path_len ulong 0 pl
+  for j ulong tot bound 262144
+    put g_file_buf j get df_gen j
+  end
+  ret eq os_write_file_g tot long 0
 end
