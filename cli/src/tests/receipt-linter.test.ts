@@ -439,6 +439,40 @@ test('Portfolio GPU entries keep one paper\'s bullets together and inherit only 
   const defaultsLine = ['Defaults: XID_DELTA=0', '', borrowedXid].join('\n');
   const defaultsLineRes = lintReceiptText(defaultsLine);
   assert.equal(defaultsLineRes.ok, true, JSON.stringify(defaultsLineRes.findings));
+
+  // Codex, PR #34 P1: a second bullet with nonzero XID_DELTA after an earlier XID_DELTA=0
+  // inside the same paper section must still fail with GPU_XID_NONZERO.
+  const multiXid = [
+    '# Portfolio Receipts',
+    '',
+    '## Paper 1',
+    '- Run 1: GB10 FULL_WORKLOAD_GPU_PASS, workload_kind=gemm, payload_bytes=524288, XID_DELTA=0',
+    '- Run 2: GB10 FULL_WORKLOAD_GPU_PASS, workload_kind=gemm, payload_bytes=524288, XID_DELTA=7',
+    '',
+    '## Paper 2',
+    '- GB10 FULL_WORKLOAD_GPU_PASS, workload_kind=gemm, payload_bytes=524288, XID_DELTA=0',
+  ].join('\n');
+  const multiXidRes = lintReceiptText(multiXid);
+  assert.equal(multiXidRes.ok, false, JSON.stringify(multiXidRes.findings));
+  assert.ok(multiXidRes.findings.some((f) => f.code === 'GPU_XID_NONZERO'));
+
+  // Codex, PR #34 P2: fenced YAML inside an explicit Shared defaults section must populate defaults.
+  const fencedDefaults = [
+    '# Portfolio Receipts',
+    '',
+    '## Shared defaults',
+    '```yaml',
+    'XID_DELTA: 0',
+    '```',
+    '',
+    '## Paper 1',
+    '- GB10 MICROKERNEL_SASS_PASS, XID_DELTA=0, payload_bytes=256, workload_kind=microkernel',
+    '',
+    '## Paper 2',
+    '- GB10 FULL_WORKLOAD_GPU_PASS, workload_kind=gemm, payload_bytes=524288',
+  ].join('\n');
+  const fencedDefaultsRes = lintReceiptText(fencedDefaults);
+  assert.equal(fencedDefaultsRes.ok, true, JSON.stringify(fencedDefaultsRes.findings));
 });
 
 // ============================================================================
