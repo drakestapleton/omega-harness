@@ -2,7 +2,7 @@
 set -eu
 
 EXPECTED="c4cdd93ac70fe25b664c71dff5380032ad3d6b0b4474c43ad4d0edf7c7881fb2"
-TRADEMARK_MARKER="Section 6 of the Apache License does not grant trademark rights."
+TRADEMARK_MARKER="Section 6 of the Apache License(, Version 2\.0)? does not grant trademark rights\."   # NOTICE wording since 13e5497 names the version
 EXCLUDED=" cJSON ggml git klib lua lz4 sqlite zlib zstd MojoLlama encounter hive-not-swarm "
 
 hash_stdin() {
@@ -59,7 +59,7 @@ if [ "${1:-}" = "--spark-catalog" ]; then
       fail=$((fail + 1))
       continue
     fi
-    if ! git -C "$bare" show HEAD:NOTICE | grep -Fq "$TRADEMARK_MARKER"; then
+    if ! git -C "$bare" show HEAD:NOTICE | grep -Eq "$TRADEMARK_MARKER"; then
       echo "LICENSE FAIL $r: NOTICE missing Section 6 trademark marker" >&2
       fail=$((fail + 1))
       continue
@@ -98,7 +98,7 @@ for dir in "$@"; do
     fail=$((fail + 1))
     continue
   fi
-  if ! grep -Fq "$TRADEMARK_MARKER" "$dir/NOTICE"; then
+  if ! grep -Eq "$TRADEMARK_MARKER" "$dir/NOTICE"; then
     echo "LICENSE FAIL $dir: NOTICE missing Section 6 trademark marker" >&2
     fail=$((fail + 1))
     continue
