@@ -1176,6 +1176,63 @@ fn df_skip_pay_word pos ulong pl ulong to ulong
   ret p
 end
 
+fn df_pay_is_known_key klo ulong khi ulong to bool
+  if or df_pay_key_eq klo khi df_pk_claim df_pay_key_eq klo khi df_pk_title
+    ret true
+  end
+  if or df_pay_key_eq klo khi df_pk_repo df_pay_key_eq klo khi df_pk_commit
+    ret true
+  end
+  if or df_pay_key_eq klo khi df_pk_repro df_pay_key_eq klo khi df_pk_evid
+    ret true
+  end
+  if or df_pay_key_eq klo khi df_pk_wit df_pay_key_eq klo khi df_pk_lean
+    ret true
+  end
+  if or df_pay_key_eq klo khi df_pk_pub df_pay_key_eq klo khi df_pk_dry
+    ret true
+  end
+  ret false
+end
+
+fn df_pay_starts_known_kv pos ulong pl ulong to bool
+  p = pos
+  while lt p pl bound 64
+    c = get df_payload p
+    if eq c uchar 32
+      ret false
+    end
+    if eq c uchar 61
+      ret df_pay_is_known_key pos p
+    end
+    p = add p ulong 1
+  end
+  ret false
+end
+
+fn df_pay_read_unquoted_multi pos ulong pl ulong to ulong
+  p = df_skip_pay_word pos pl
+  vhi = p
+  while lt p pl bound 1024
+    sp = p
+    while lt sp pl bound 64
+      if ne get df_payload sp uchar 32
+        break
+      end
+      sp = add sp ulong 1
+    end
+    if ge sp pl
+      break
+    end
+    if df_pay_starts_known_kv sp pl
+      break
+    end
+    p = df_skip_pay_word sp pl
+    vhi = p
+  end
+  ret vhi
+end
+
 fn df_parse_payload_kv to void
   df_init_payload_defaults
   pl = get df_payload_len ulong 0
@@ -1227,8 +1284,13 @@ fn df_parse_payload_kv to void
           pos = add pos ulong 1
         end
       else
-        pos = df_skip_pay_word pos pl
-        vhi = pos
+        if or df_pay_key_eq klo eqp df_pk_claim df_pay_key_eq klo eqp df_pk_title
+          vhi = df_pay_read_unquoted_multi pos pl
+          pos = vhi
+        else
+          pos = df_skip_pay_word pos pl
+          vhi = pos
+        end
       end
     end
     df_store_pay_kv klo eqp vlo vhi
