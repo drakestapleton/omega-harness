@@ -432,6 +432,19 @@ build_discovery_monitor_droid() {
   build_discovery_bin "$OM_ROOT/discovery/discovery_monitor_droid.om" "discovery-monitor-droid"
 }
 
+build_discovery_fulfill() {
+  compile_omc_target "$NATIVE_TARGET" "$BIN_DIR/discovery-fulfill" \
+    "$SRC_DIR/defs.om" \
+    "$OS_SRC" \
+    "$OM_ROOT/discovery/fulfill_defs.om" \
+    "$OM_ROOT/discovery/fulfill_gen.om" \
+    "$OM_ROOT/discovery/discovery_fulfill.om"
+}
+
+build_mock_zenodo() {
+  build_discovery_bin "$OM_ROOT/discovery/mock_zenodo.om" "mock-zenodo"
+}
+
 build_unit_tests() {
   build_unit_tests_for "$NATIVE_TARGET" ""
 }
@@ -633,9 +646,17 @@ case "$MODE" in
   discovery-monitor-droid)
     build_discovery_monitor_droid
     ;;
+  discovery-fulfill)
+    build_discovery_fulfill
+    ;;
+  mock-zenodo)
+    build_mock_zenodo
+    ;;
   discovery)
     build_discovery_board
     build_discovery_monitor_droid
+    build_discovery_fulfill
+    build_mock_zenodo
     ;;
   a64linux)
     build_suite_for a64linux -a64linux
