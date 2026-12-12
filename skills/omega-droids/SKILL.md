@@ -77,6 +77,7 @@ Record the Helix revision, executable digest, checkpoint and strand digests when
   - Actions: `POST /api/v1/droids/patrol`, `POST /api/v1/droids/mail-triage`, `POST /api/v1/droids/crystallize`.
 - **Loopback `:18098` vs LAN `:18098`:** `omega-router` and `fleetd` probe `127.0.0.1:18098` for CPU `omega-llm-15.8m-om2.ck` (`cpu_up: 0` until a loopback CPU server binds there; `open-humanity`'s `beacon` binds `192.168.1.108:18098` only).
 - **Mac `launchd`:** `~/Library/LaunchAgents/dev.aien.omega-droid-patrol.plist` -> `~/.local/bin/omega-droid-patrol`.
+- **Principia Discovery Monitor Droid (`~/handoffs/DISCOVERY-BOARD.md`):** Continuous Pure-OM-2 watcher (`~/.local/bin/discovery-monitor-droid`, driven by `aien-onchange` under `aien-supervise`; zero cron, zero new systemd units). Tails `NEW` discoveries from `~/handoffs/DISCOVERY-BOARD.md`, deduplicates against `~/workspace/omega-principia/docs/library.json` at Tier 0 (`0` LLM tokens, `0` GPU wakes), checks `omega-principia/docs/DIRECTION.md` pillar status, stages isolated collider prep packets in `~/work/discovery-collider/<DISC_ID>/` with non-English Omegese state logs, acquires a `BOARD.md` GPU `CLAIM` only when live GB10 silicon is required, and tracks items through `TRIAGED` -> `COLLIDER_PREP` -> `GATE_PASS` -> `PUBLISHED` (with live Zenodo DOI).
 - **Gates:**
   - `omega-resir`: `sh verify_spark.sh` (`SPARK_RESIR_GATE PASS`), `./bin/resir_bot selftest`, `shasum -a 256 -c receipts/SHA256SUMS.txt`.
   - `omega-fleet`: `make spark-test && make bridges-test && make spark-bench && make mac-test`.
