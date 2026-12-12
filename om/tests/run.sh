@@ -10,6 +10,7 @@ BIN_DIR="$OM_ROOT/bin"
 SRC_DIR="$OM_ROOT/src"
 
 HOST_OS="$(uname -s)"
+HOST_ARCH="$(uname -m)"
 PASS_CNT=0
 TMP_DIR="$(mktemp -d /tmp/om_test_run.XXXXXX)"
 MR_PID=""
@@ -1466,4 +1467,135 @@ else
 fi
 
 stop_mock_router
+
+echo "=== 16. Omega Router BOARD.md Tail-Seek, Punctuation & Non-GPU Filter Tests ==="
+if [ "$HOST_OS" = "Linux" ] && [ "$HOST_ARCH" = "aarch64" ] && [ -x "$BIN_DIR/omega-router" ]; then
+  RT_NOW_ISO="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  RT_NOW_EPOCH="$(date -u +%s)"
+  RT_LINE_64="2026-01-01T00:00:00Z | NOTE | pad | filler_0123456789abcdef01234"
+
+  # Build a 65024-byte prefix (1000 x 65-byte lines) + ~1KB filler + ~4KB filler
+  {
+    i=0
+    while [ "$i" -lt 1000 ]; do
+      printf '%s\n' "$RT_LINE_64"
+      i=$((i + 1))
+    done
+  } > "$TMP_DIR/board_pad65k.txt"
+
+  {
+    i=0
+    while [ "$i" -lt 16 ]; do
+      printf '%s\n' "$RT_LINE_64"
+      i=$((i + 1))
+    done
+  } > "$TMP_DIR/board_pad1k.txt"
+
+  {
+    i=0
+    while [ "$i" -lt 64 ]; do
+      printf '%s\n' "$RT_LINE_64"
+      i=$((i + 1))
+    done
+  } > "$TMP_DIR/board_pad4k.txt"
+
+  # 16(a) >70 KB file: CLAIM at ~65 KB + RELEASE at ~66 KB -> BOARD_IDLE (rc=0)
+  {
+    cat "$TMP_DIR/board_pad65k.txt"
+    printf '%s | CLAIM | router-tail-job-a | BF16 gtrainb step=50\n' "$RT_NOW_ISO"
+    cat "$TMP_DIR/board_pad1k.txt"
+    printf '%s | RELEASE | router-tail-job-a | done rc=0 XID_DELTA=0\n' "$RT_NOW_ISO"
+    cat "$TMP_DIR/board_pad4k.txt"
+  } > "$TMP_DIR/board_70k_released.md"
+  sz_a="$(wc -c < "$TMP_DIR/board_70k_released.md" | tr -d ' ')"
+  [ "$sz_a" -gt 70000 ] || fail "16(a) expected >70000 byte fixture, got $sz_a"
+  set +e
+  out_a="$(OMEGA_BOARD_PATH="$TMP_DIR/board_70k_released.md" "$BIN_DIR/omega-router" --check-board 2>&1)"
+  rc_a=$?
+  set -e
+  [ "$rc_a" -eq 0 ] || fail "16(a) expected rc=0 (BOARD_IDLE) on >70KB released BOARD.md, got rc=$rc_a ($out_a)"
+  assert_contains "$out_a" "BOARD_IDLE" "16(a) >70KB released BOARD.md"
+
+  # 16(b) >70 KB file: CLAIM at ~65 KB + RELEASE at ~66 KB + active CLAIM at ~69 KB -> BOARD_BUSY (rc=1)
+  {
+    cat "$TMP_DIR/board_pad65k.txt"
+    printf '%s | CLAIM | router-tail-job-a | BF16 gtrainb step=50\n' "$RT_NOW_ISO"
+    cat "$TMP_DIR/board_pad1k.txt"
+    printf '%s | RELEASE | router-tail-job-a | done rc=0 XID_DELTA=0\n' "$RT_NOW_ISO"
+    cat "$TMP_DIR/board_pad1k.txt"
+    cat "$TMP_DIR/board_pad1k.txt"
+    cat "$TMP_DIR/board_pad1k.txt"
+    printf '%s | CLAIM | router-tail-job-b | BF16 gtrainb step=100\n' "$RT_NOW_ISO"
+    cat "$TMP_DIR/board_pad1k.txt"
+  } > "$TMP_DIR/board_70k_active.md"
+  sz_b="$(wc -c < "$TMP_DIR/board_70k_active.md" | tr -d ' ')"
+  [ "$sz_b" -gt 70000 ] || fail "16(b) expected >70000 byte fixture, got $sz_b"
+  set +e
+  out_b="$(OMEGA_BOARD_PATH="$TMP_DIR/board_70k_active.md" "$BIN_DIR/omega-router" --check-board 2>&1)"
+  rc_b=$?
+  set -e
+  [ "$rc_b" -eq 1 ] || fail "16(b) expected rc=1 (BOARD_BUSY) on >70KB active BOARD.md, got rc=$rc_b ($out_b)"
+  assert_contains "$out_b" "BOARD_BUSY" "16(b) >70KB active BOARD.md"
+
+  # 16(c) Mid-line truncation right across sz - 65536 boundary:
+  # Split line is 72 bytes; suffix after it is 65,466 bytes (1007*65 + 11), so
+  # sz - 65536 lands at byte 2 of the CLAIM line (leaving "| CLAIM | split-boundary-old |"
+  # inside the 64 KiB window). Skipping to the first '\n' MUST discard it -> BOARD_IDLE (rc=0).
+  {
+    cat "$TMP_DIR/board_pad4k.txt"
+    printf '%s | CLAIM | split-boundary-old | truncated_mid_line!\n' "$RT_NOW_ISO"
+    cat "$TMP_DIR/board_pad65k.txt"
+    j=0
+    while [ "$j" -lt 7 ]; do
+      printf '%s\n' "$RT_LINE_64"
+      j=$((j + 1))
+    done
+    printf '2026-01-01\n'
+  } > "$TMP_DIR/board_70k_split.md"
+  set +e
+  out_c="$(OMEGA_BOARD_PATH="$TMP_DIR/board_70k_split.md" "$BIN_DIR/omega-router" --check-board 2>&1)"
+  rc_c=$?
+  set -e
+  [ "$rc_c" -eq 0 ] || fail "16(c) expected rc=0 (BOARD_IDLE) on split-boundary BOARD.md, got rc=$rc_c ($out_c)"
+  assert_contains "$out_c" "BOARD_IDLE" "16(c) split-boundary skipped cleanly"
+
+  # 16(d) Trailing punctuation normalization + CPU-only / non-GPU / NOTE / prose filtering -> BOARD_IDLE (rc=0)
+  {
+    printf '%s CLAIM omega-coder-hSlots0. Baseline job on CPU 2,3\n' "$RT_NOW_ISO"
+    printf '%s RELEASE omega-coder-hSlots0 cores=2,3\n' "$RT_NOW_ISO"
+    printf '%s CLAIM omega-coder-cpu17. Integration and tests, one CPU core 17 nice=19 for 60min. Reach via BOARD, distinct GB10 leases.\n' "$RT_NOW_ISO"
+    printf '%s CLAIM omega-coder-kSwap0 CPU 18 pid=123 nice=19. Reach via BOARD. No GPU.\n' "$RT_NOW_ISO"
+    printf '%s | NOTE | router-fix | mentions | CLAIM | fake-note-tag | in body\n' "$RT_NOW_ISO"
+    printf 'Unrelated prose line explaining CLAIM and RELEASE rules.\n'
+  } > "$TMP_DIR/board_nongpu_punct.md"
+  set +e
+  out_d="$(OMEGA_BOARD_PATH="$TMP_DIR/board_nongpu_punct.md" "$BIN_DIR/omega-router" --check-board 2>&1)"
+  rc_d=$?
+  set -e
+  [ "$rc_d" -eq 0 ] || fail "16(d) expected rc=0 (BOARD_IDLE) on punct/non-GPU/NOTE fixture, got rc=$rc_d ($out_d)"
+  assert_contains "$out_d" "BOARD_IDLE" "16(d) punct + non-GPU + NOTE filter"
+
+  # 16(e) Active Unix-epoch GPU claim -> BOARD_BUSY (rc=1)
+  printf '%s | CLAIM | omega-droids-synth-r9 | BF16 gtrainb+geval step=50\n' "$RT_NOW_EPOCH" > "$TMP_DIR/board_epoch_active.md"
+  set +e
+  out_e="$(OMEGA_BOARD_PATH="$TMP_DIR/board_epoch_active.md" "$BIN_DIR/omega-router" --check-board 2>&1)"
+  rc_e=$?
+  set -e
+  [ "$rc_e" -eq 1 ] || fail "16(e) expected rc=1 (BOARD_BUSY) on active Unix-epoch GPU claim, got rc=$rc_e ($out_e)"
+  assert_contains "$out_e" "BOARD_BUSY" "16(e) active Unix-epoch GPU claim"
+
+  # 16(f) Active space-separated ISO GPU claim -> BOARD_BUSY (rc=1)
+  printf '%s CLAIM active-gpu-space. Running GB10 verify\n' "$RT_NOW_ISO" > "$TMP_DIR/board_space_active.md"
+  set +e
+  out_f="$(OMEGA_BOARD_PATH="$TMP_DIR/board_space_active.md" "$BIN_DIR/omega-router" --check-board 2>&1)"
+  rc_f=$?
+  set -e
+  [ "$rc_f" -eq 1 ] || fail "16(f) expected rc=1 (BOARD_BUSY) on active space-separated GPU claim, got rc=$rc_f ($out_f)"
+  assert_contains "$out_f" "BOARD_BUSY" "16(f) active space-separated GPU claim"
+
+  pass "omega-router BOARD.md fseek >70KB tail, split-line skip, tag punctuation, non-GPU & NOTE filtering (6 positive/negative controls)"
+else
+  echo "SKIP: Section 16 omega-router native Linux aarch64 tests (host=$HOST_OS/$HOST_ARCH)"
+fi
+
 echo "ALL_TESTS_PASS ($PASS_CNT checks)"
