@@ -42,6 +42,10 @@ text df_pk_lean    "lean"
 text df_pk_pub     "publish_om"
 text df_pk_dry     "dryrun"
 
+text df_pr_rcpt    "receipt:"
+text df_pr_evid    "evidence:"
+text df_pr_repr    "repro:"
+
 text df_hz_1       "efibootmgr"
 text df_hz_2       "efivars"
 text df_hz_3       "/boot/efi"
@@ -905,9 +909,206 @@ fn df_store_pay_kv klo ulong khi ulong vlo ulong vhi ulong to void
   df_store_pay_b klo khi vlo vhi
 end
 
+fn df_to_low c uchar to uchar
+  if and ge c uchar 65 le c uchar 90
+    ret add c uchar 32
+  end
+  ret c
+end
+
+fn df_is_prose_bnd c uchar to bool
+  if le c uchar 32
+    ret true
+  end
+  if or eq c uchar 46 or eq c uchar 59 or eq c uchar 44 or eq c uchar 40 eq c uchar 58
+    ret true
+  end
+  ret false
+end
+
+fn df_pay_match_ci pos ulong pl ulong needle view uchar * to bool
+  nl = len needle
+  if gt add pos nl pl
+    ret false
+  end
+  if gt pos ulong 0
+    if not df_is_prose_bnd get df_payload sub pos ulong 1
+      ret false
+    end
+  end
+  for i ulong nl bound 32
+    if ne df_to_low get df_payload add pos i get needle i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn df_find_pay_ci pl ulong needle view uchar * to ulong
+  nl = len needle
+  if or eq nl ulong 0 gt nl pl
+    ret pl
+  end
+  lim = add sub pl nl ulong 1
+  for i ulong lim bound 8192
+    if df_pay_match_ci i pl needle
+      ret i
+    end
+  end
+  ret pl
+end
+
+fn df_evid_copy_home to ulong
+  hl = get df_home_len ulong 0
+  outn = ulong 0
+  for i ulong hl bound 512
+    if lt outn ulong 1000
+      put df_evid outn get df_home i
+      outn = add outn ulong 1
+    end
+  end
+  ret outn
+end
+
+fn df_prose_extract_evid pl ulong to void
+  if gt get df_evid_len ulong 0 ulong 0
+    ret
+  end
+  p = df_find_pay_ci pl df_pr_rcpt
+  klen = len df_pr_rcpt
+  if ge p pl
+    p = df_find_pay_ci pl df_pr_evid
+    klen = len df_pr_evid
+  end
+  if ge p pl
+    ret
+  end
+  p = add p klen
+  while lt p pl bound 64
+    c = get df_payload p
+    if not or le c uchar 32 or eq c uchar 96 or eq c uchar 34 eq c uchar 39
+      break
+    end
+    p = add p ulong 1
+  end
+  if ge p pl
+    ret
+  end
+  c0 = get df_payload p
+  outn = ulong 0
+  if eq c0 uchar 126
+    if lt add p ulong 1 pl
+      if eq get df_payload add p ulong 1 uchar 47
+        outn = df_evid_copy_home
+        p = add p ulong 1
+      else
+        ret
+      end
+    else
+      ret
+    end
+  else
+    if ne c0 uchar 47
+      ret
+    end
+  end
+  while lt p pl bound 1024
+    c = get df_payload p
+    if or le c uchar 32 or eq c uchar 41 or eq c uchar 44 or eq c uchar 59 or eq c uchar 34 or eq c uchar 39 eq c uchar 96
+      break
+    end
+    if lt outn ulong 1000
+      put df_evid outn c
+      outn = add outn ulong 1
+    end
+    p = add p ulong 1
+  end
+  while gt outn ulong 1 bound 16
+    if ne get df_evid sub outn ulong 1 uchar 46
+      break
+    end
+    outn = sub outn ulong 1
+  end
+  put df_evid_len ulong 0 outn
+end
+
+fn df_prose_extract_repro pl ulong to void
+  if gt get df_repro_len ulong 0 ulong 0
+    ret
+  end
+  p = df_find_pay_ci pl df_pr_repr
+  if ge p pl
+    ret
+  end
+  p = add p len df_pr_repr
+  while lt p pl bound 64
+    c = get df_payload p
+    if not or le c uchar 32 eq c uchar 96
+      break
+    end
+    p = add p ulong 1
+  end
+  outn = ulong 0
+  while lt p pl bound 2048
+    if or df_pay_match_ci p pl df_pr_rcpt df_pay_match_ci p pl df_pr_evid
+      break
+    end
+    c = get df_payload p
+    if eq c uchar 46
+      if ge add p ulong 1 pl
+        break
+      end
+      if le get df_payload add p ulong 1 uchar 32
+        break
+      end
+    end
+    if eq c uchar 32
+      if lt add p ulong 1 pl
+        if eq get df_payload add p ulong 1 uchar 40
+          break
+        end
+      end
+    end
+    if lt outn ulong 2000
+      put df_repro outn c
+      outn = add outn ulong 1
+    end
+    p = add p ulong 1
+  end
+  while gt outn ulong 0 bound 32
+    lc = get df_repro sub outn ulong 1
+    if or le lc uchar 32 or eq lc uchar 96 eq lc uchar 46
+      outn = sub outn ulong 1
+    else
+      break
+    end
+  end
+  put df_repro_len ulong 0 outn
+end
+
 fn df_fill_payload_defaults pl ulong to void
   if eq get df_claim_len ulong 0 ulong 0
     cn = pl
+    p1 = df_find_pay_ci pl df_pr_repr
+    if and ge p1 ulong 16 lt p1 cn
+      cn = p1
+    end
+    p2 = df_find_pay_ci pl df_pr_rcpt
+    if and ge p2 ulong 16 lt p2 cn
+      cn = p2
+    end
+    p3 = df_find_pay_ci pl df_pr_evid
+    if and ge p3 ulong 16 lt p3 cn
+      cn = p3
+    end
+    while gt cn ulong 0 bound 32
+      lc = get df_payload sub cn ulong 1
+      if or le lc uchar 32 eq lc uchar 46
+        cn = sub cn ulong 1
+      else
+        break
+      end
+    end
     if gt cn ulong 600
       cn = ulong 600
     end
@@ -1013,6 +1214,8 @@ fn df_parse_payload_kv to void
     end
     df_store_pay_kv klo eqp vlo vhi
   end
+  df_prose_extract_evid pl
+  df_prose_extract_repro pl
   df_fill_payload_defaults pl
 end
 

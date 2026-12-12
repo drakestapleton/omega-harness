@@ -1984,8 +1984,40 @@ fn close_lock lfd long to void
   ign2 = fclose int lfd
 end
 
-note Claim at most ONE pending NEW item under brief board lock.
-note Returns: 0 = none left, 1 = claimed novel (run fulfill unlocked), 2 = closed dup, -1 = I/O err
+fn find_new_row_for_id prep_idx ulong rcnt ulong to long
+  io = get g_row_id_off prep_idx
+  il = get g_row_id_len prep_idx
+  found = long -1
+  for j ulong rcnt bound 1048576
+    if eq_board_slices io il get g_row_id_off j get g_row_id_len j
+      if eq_board_text get g_row_st_off j get g_row_st_len j t_st_new
+        found = long j
+      end
+    end
+  end
+  ret found
+end
+
+fn resume_orphan_prep_locked new_idx ulong to bool
+  dcode = pillar_direction_code get g_row_pl_off new_idx get g_row_pl_len new_idx
+  snapshot_claimed_row new_idx dcode
+  ign1 = makedir g_proot ulong 0 get g_proot_len ulong 0 DM_MODE_755
+  set_wdir_for_row new_idx
+  ign2 = makedir g_wdir ulong 0 get g_wdir_len ulong 0 DM_MODE_755
+  set_tmp_wdir_suf t_f_logs
+  ign3 = makedir g_path_tmp ulong 0 get g_path_tmp_l ulong 0 DM_MODE_755
+  fill_utc_now
+  if not write_manifest new_idx dcode
+    ret false
+  end
+  if not write_prep_plan new_idx dcode
+    ret false
+  end
+  ret true
+end
+
+note Claim at most ONE pending NEW item (or recover an orphaned COLLIDER_PREP) under brief board lock.
+note Returns: 0 = none left, 1 = claimed novel (run fulfill unlocked), 2 = closed dup/orphan, -1 = I/O err
 fn claim_one_new_item to long
   lfd = open_lock
   if lt lfd long 0
@@ -2027,6 +2059,31 @@ fn claim_one_new_item to long
         end
         close_lock lfd
         ret long -1
+      end
+    end
+  end
+  if eq get g_skip_fulf ulong 0 ulong 0
+    for k ulong rcnt bound 1048576
+      if is_latest_row k rcnt
+        if eq_board_text get g_row_st_off k get g_row_st_len k t_st_prep
+          nidx = find_new_row_for_id k rcnt
+          if ge nidx long 0
+            if resume_orphan_prep_locked ulong nidx
+              close_lock lfd
+              ret long 1
+            end
+            close_lock lfd
+            ret long -1
+          else
+            snapshot_claimed_row k ulong 1
+            set_wdir_for_row k
+            fill_utc_now
+            reset_res_fields
+            post_blocked_row
+            close_lock lfd
+            ret long 2
+          end
+        end
       end
     end
   end
