@@ -2457,7 +2457,29 @@ fn c_close_think_hdr printed_out edit ulong 1 to void
   c_print_ansi t_ansi_clr
 end
 
-fn c_feed_tag_from_sse_content cn ulong to void
+fn c_emit_tag_outputs th_hdr edit ulong 1 quiet bool to void
+  tn = get g_tag_out_think_len ulong 0
+  if and gt tn ulong 0 not quiet
+    c_print_think_hdr th_hdr
+    c_write_tag_think_fd int 1 tn
+  end
+  an = get g_tag_out_ans_len ulong 0
+  if gt an ulong 0
+    if not quiet
+      c_close_think_hdr th_hdr
+      c_write_tag_ans_fd int 1 an
+    end
+    c_turn_append_ans_tag ulong 0
+  end
+  tcn = get g_tag_out_tc_len ulong 0
+  if gt tcn ulong 0
+    c_turn_append_inline_tc tcn
+  end
+end
+
+note tag_filter_feed resets the g_tag_out_* buffers on every call, so each
+note 32 KiB chunk's output is consumed before the next chunk is fed.
+fn c_feed_tag_from_sse_content cn ulong th_hdr edit ulong 1 quiet bool to void
   tmp = new uchar 32768 0
   if gt cn HTTP_SSE_CAP
     cn = HTTP_SSE_CAP
@@ -2472,6 +2494,7 @@ fn c_feed_tag_from_sse_content cn ulong to void
       put tmp i get g_sse_delta_content add off i
     end
     tag_filter_feed part tmp 0 rem_b rem_b
+    c_emit_tag_outputs th_hdr quiet
     off = add off rem_b
   end
 end
@@ -2488,24 +2511,7 @@ fn c_emit_stream_outputs th_hdr edit ulong 1 chunks_out edit ulong 1 to void
     c_write_sse_reason_fd int 1 rn
   end
   if gt cn ulong 0
-    c_feed_tag_from_sse_content cn
-    tn = get g_tag_out_think_len ulong 0
-    if and gt tn ulong 0 not quiet
-      c_print_think_hdr th_hdr
-      c_write_tag_think_fd int 1 tn
-    end
-    an = get g_tag_out_ans_len ulong 0
-    if gt an ulong 0
-      if not quiet
-        c_close_think_hdr th_hdr
-        c_write_tag_ans_fd int 1 an
-      end
-      c_turn_append_ans_tag ulong 0
-    end
-    tcn = get g_tag_out_tc_len ulong 0
-    if gt tcn ulong 0
-      c_turn_append_inline_tc tcn
-    end
+    c_feed_tag_from_sse_content cn th_hdr quiet
   end
 end
 
@@ -3223,10 +3229,42 @@ fn c_open_turn_post to long
   ret fd
 end
 
+note A failed first POST drops the user message this turn pushed. Compaction can run
+note during the push and again before the POST, rewriting g_hist_data while keeping the
+note message count, so the rollback cuts at the pushed message's current offset (it is
+note always the newest entry, because compaction keeps the tail) instead of restoring
+note byte counters saved before compaction.
+fn cli_hist_pushed_user_is_last plen ulong to bool
+  cnt = get g_hist_cnt ulong 0
+  if eq cnt ulong 0
+    ret false
+  end
+  last = sub cnt ulong 1
+  if ne get g_hist_role last MSG_ROLE_USER
+    ret false
+  end
+  if ne get g_hist_len last plen
+    ret false
+  end
+  ret eq add get g_hist_off last get g_hist_len last get g_hist_data_len ulong 0
+end
+
+fn cli_hist_rollback_last_user z ulong to void
+  cnt = get g_hist_cnt ulong 0
+  if eq cnt ulong 0
+    ret
+  end
+  last = sub cnt ulong 1
+  if ne get g_hist_role last MSG_ROLE_USER
+    ret
+  end
+  put g_hist_data_len ulong 0 get g_hist_off last
+  put g_hist_cnt ulong 0 last
+end
+
 fn cli_run_agent_turn prompt view uchar * plen ulong to bool
-  saved_hcnt = get g_hist_cnt ulong 0
-  saved_hdlen = get g_hist_data_len ulong 0
   cli_hist_push_text MSG_ROLE_USER prompt plen
+  pushed = cli_hist_pushed_user_is_last plen
   put g_dup_tc_streak ulong 0 ulong 0
   put g_last_tc_valid ulong 0 ulong 0
   max_t = get g_cfg_max_turns ulong 0
@@ -3239,11 +3277,8 @@ fn cli_run_agent_turn prompt view uchar * plen ulong to bool
       ret c_turn_finish_cancel
     end
     if lt fd long 0
-      if eq turn ulong 0
-        if eq get g_hist_cnt ulong 0 add saved_hcnt ulong 1
-          put g_hist_cnt ulong 0 saved_hcnt
-          put g_hist_data_len ulong 0 saved_hdlen
-        end
+      if and eq turn ulong 0 pushed
+        cli_hist_rollback_last_user ulong 0
       end
       ret false
     end
