@@ -403,6 +403,35 @@ build_omega_router() {
   echo "BUILT $out_bin (${sz} bytes, omc a64 linux static)"
 }
 
+build_discovery_bin() {
+  src_file="$1"
+  bin_name="$2"
+  ensure_omc_host
+  out_bin="$BIN_DIR/$bin_name"
+  tmp_bin="${out_bin}.tmp"
+  set +e
+  "$OMC_BIN" < "$src_file" > "$tmp_bin"
+  rc=$?
+  set -e
+  if [ "$rc" -ne 0 ]; then
+    rm -f "$tmp_bin"
+    echo "ERROR: omc failed for $out_bin (rc=$rc)" >&2
+    exit "$rc"
+  fi
+  chmod +x "$tmp_bin"
+  sz="$(file_size "$tmp_bin")"
+  mv -f "$tmp_bin" "$out_bin"
+  echo "BUILT $out_bin (${sz} bytes, omc a64 linux static)"
+}
+
+build_discovery_board() {
+  build_discovery_bin "$OM_ROOT/discovery/discovery_board.om" "discovery-board"
+}
+
+build_discovery_monitor_droid() {
+  build_discovery_bin "$OM_ROOT/discovery/discovery_monitor_droid.om" "discovery-monitor-droid"
+}
+
 build_unit_tests() {
   build_unit_tests_for "$NATIVE_TARGET" ""
 }
@@ -598,6 +627,16 @@ case "$MODE" in
   omega-router|router)
     build_omega_router
     ;;
+  discovery-board)
+    build_discovery_board
+    ;;
+  discovery-monitor-droid)
+    build_discovery_monitor_droid
+    ;;
+  discovery)
+    build_discovery_board
+    build_discovery_monitor_droid
+    ;;
   a64linux)
     build_suite_for a64linux -a64linux
     ;;
@@ -632,7 +671,7 @@ case "$MODE" in
     fi
     ;;
   *)
-    echo "Usage: $0 [all|a64linux|x86linux|a64macos|cross|m1-smoke|unit-tests|mock-router|omega|q36-chat|omega-router]" >&2
+    echo "Usage: $0 [all|a64linux|x86linux|a64macos|cross|m1-smoke|unit-tests|mock-router|omega|q36-chat|omega-router|discovery|discovery-board|discovery-monitor-droid]" >&2
     exit 2
     ;;
 esac
