@@ -7,7 +7,7 @@ const DST_O_CREATE int 524865
 text dst_msg_u_ok   "PASS unit_"
 text dst_msg_e_ok   "PASS e2e_"
 text dst_msg_fail   "FAIL "
-text dst_msg_done   "DISCOVERY_SAFETY_PASS (17/17: 10 in-process unit + 7 process E2E)\n"
+text dst_msg_done   "DISCOVERY_SAFETY_PASS (18/18: 11 in-process unit + 7 process E2E)\n"
 text dst_nl         "\n"
 text dst_sp         " "
 
@@ -21,6 +21,13 @@ text dst_u7_name    "lean_missing_axiom_report"
 text dst_u8_name    "lean_disallowed_axiom"
 text dst_u9_name    "publish_intent_oexcl_and_prior_state"
 text dst_u10_name   "atomic_write_result"
+text dst_u11_name   "unquoted_multiword_claim"
+text dst_u11_pay_a  "repo=demo evidence=/tmp/e.md claim=I verified x0=0x1 and rc=61 across nodes"
+text dst_u11_exp_a  "I verified x0=0x1 and rc=61 across nodes"
+text dst_u11_pay_b  "claim=provenance multi word evidence=/tmp/e.md lean=/tmp/a.lean"
+text dst_u11_exp_b  "provenance multi word"
+text dst_u11_exp_ev "/tmp/e.md"
+text dst_u11_exp_ln "/tmp/a.lean"
 
 text dst_e1_name    "provenance_only_hold"
 text dst_e2_name    "lean_missing_axiom_blocked"
@@ -518,6 +525,70 @@ fn dst_unit_10 to bool
     ret false
   end
   ret dst_prep_res_contains dst_s_u dst_hold_prov
+end
+
+fn dst_load_payload s view uchar * to void
+  n = len s
+  for i ulong n bound 512
+    put df_payload i get s i
+  end
+  put df_payload_len ulong 0 n
+end
+
+fn dst_buf_eq_claim exp view uchar * to bool
+  if ne get df_claim_len ulong 0 len exp
+    ret false
+  end
+  for i ulong len exp bound 256
+    if ne get df_claim i get exp i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn dst_buf_eq_evid exp view uchar * to bool
+  if ne get df_evid_len ulong 0 len exp
+    ret false
+  end
+  for i ulong len exp bound 256
+    if ne get df_evid i get exp i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn dst_buf_eq_lean exp view uchar * to bool
+  if ne get df_cust_ln_len ulong 0 len exp
+    ret false
+  end
+  for i ulong len exp bound 256
+    if ne get df_cust_ln i get exp i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn dst_unit_11 to bool
+  dst_load_payload dst_u11_pay_a
+  df_parse_payload_kv
+  if not dst_buf_eq_claim dst_u11_exp_a
+    ret false
+  end
+  if not dst_buf_eq_evid dst_u11_exp_ev
+    ret false
+  end
+  dst_load_payload dst_u11_pay_b
+  df_parse_payload_kv
+  if not dst_buf_eq_claim dst_u11_exp_b
+    ret false
+  end
+  if not dst_buf_eq_evid dst_u11_exp_ev
+    ret false
+  end
+  ret dst_buf_eq_lean dst_u11_exp_ln
 end
 
 note ---------------- Layer 2: Real-Process E2E Setup & Runner ----------------
@@ -1318,6 +1389,11 @@ fn main to int
     ret dst_fail dst_u10_name
   end
   dst_ok dst_msg_u_ok dst_u10_name
+  if not dst_unit_11
+    dst_cleanup_tmp
+    ret dst_fail dst_u11_name
+  end
+  dst_ok dst_msg_u_ok dst_u11_name
 
   if not dst_setup_e2e_env
     dst_cleanup_tmp
