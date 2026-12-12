@@ -61,10 +61,12 @@ global slStartNs ulong 16
 
 const RT_BOARD_CAP ulong 65536
 const RT_CLAIM_SLOTS ulong 32
+const RT_BOARD_LONG_LINE ulong 4096
 
 global rtBoardBuf uchar 65536
 global rtClaimTags uchar 2048
 global rtClaimLens ulong 32
+global rtBoardLongAlarmMax ulong 1
 global rtLockFd int 1
 global rtPrFd int 2
 global rtPrState ulong 2
@@ -97,6 +99,8 @@ text rtLogCpuFail "[omega-router] CPU ollm backend failed to become ready\n"
 text rtLogUnload "[omega-router] Idle 20m (0 active streams) -> unloaded GPU backend\n"
 text rtLogBoardBusy "[omega-router] GPU busy (BOARD.md active CLAIM) -> refusing GPU spawn\n"
 text rtLogLockBusy "[omega-router] GPU busy (VRAM flock held) -> refusing GPU spawn\n"
+text rtLogBoardLong1 "[omega-router] ALARM BOARD.md record of "
+text rtLogBoardLong2 " bytes (over 4096) scanned in full\n"
 text rtLogBoardYield "[omega-router] BOARD.md CLAIM detected while idle (0 streams) -> unloaded GPU backend\n"
 text rtLogHttpYield "[omega-router] POST /v1/gpu/yield (0 streams) -> unloaded GPU backend\n"
 
@@ -180,7 +184,6 @@ text kwAll "all"
 text patNoGpu "no gpu"
 text patCpuOnly1 "cpu-only"
 text patCpuOnly2 "cpu only"
-text patOneCpuCore "one cpu core"
 text patDistinctGb10 "distinct gb10 leases"
 text argCheckBoard "--check-board"
 text rtBoardBusyOut "BOARD_BUSY\n"
@@ -786,17 +789,10 @@ fn rtBoardLineContainsCI ls ulong lePos ulong pat view uchar * to bool
   if gt add ls pn lePos
     ret false
   end
-  endLim = lePos
-  if gt sub endLim ls 4096
-    endLim = add ls 4096
-  end
-  if gt add ls pn endLim
-    ret false
-  end
-  lim = sub endLim pn
+  lim = sub lePos pn
   p = ls
-  while le p lim bound 4097
-    if rtBoardMatchCIAt p endLim pat
+  while le p lim bound 65537
+    if rtBoardMatchCIAt p lePos pat
       ret true
     end
     p = add p 1
@@ -812,9 +808,6 @@ fn rtBoardLineIsNonGpu ls ulong lePos ulong to bool
     ret true
   end
   if rtBoardLineContainsCI ls lePos patCpuOnly2
-    ret true
-  end
-  if rtBoardLineContainsCI ls lePos patOneCpuCore
     ret true
   end
   if rtBoardLineContainsCI ls lePos patDistinctGb10
@@ -876,7 +869,22 @@ fn rtBoardRecordTag op ulong q_in ulong lePos ulong isStale bool to void
   rtClaimTrack op q sub te q isStale
 end
 
+fn rtBoardAlarmLongLine ls ulong lePos ulong to void
+  rlen = sub lePos ls
+  if le rlen RT_BOARD_LONG_LINE
+    ret
+  end
+  if le rlen get rtBoardLongAlarmMax 0
+    ret
+  end
+  put rtBoardLongAlarmMax 0 rlen
+  rtPrint rtLogBoardLong1
+  rtPrintU rlen
+  rtPrint rtLogBoardLong2
+end
+
 fn rtBoardScanLine ls ulong lePos ulong nowSec ulong to void
+  rtBoardAlarmLongLine ls lePos
   offO = new ulong 1 0
   tsEnd = new ulong 1 0
   tsSec = rtParseIsoUtcEpoch ls lePos tsEnd

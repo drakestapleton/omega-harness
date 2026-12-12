@@ -1593,9 +1593,103 @@ if [ "$HOST_OS" = "Linux" ] && [ "$HOST_ARCH" = "aarch64" ] && [ -x "$BIN_DIR/om
   [ "$rc_f" -eq 1 ] || fail "16(f) expected rc=1 (BOARD_BUSY) on active space-separated GPU claim, got rc=$rc_f ($out_f)"
   assert_contains "$out_f" "BOARD_BUSY" "16(f) active space-separated GPU claim"
 
-  pass "omega-router BOARD.md fseek >70KB tail, split-line skip, tag punctuation, non-GPU & NOTE filtering (6 positive/negative controls)"
+
+  # 16(g) Codex PR 32 P1: a GPU claim that also mentions one CPU core stays a GPU claim -> BOARD_BUSY (rc=1)
+  printf '%s | CLAIM | training-job | GB10 training with one CPU core feeding batches\n' "$RT_NOW_EPOCH" > "$TMP_DIR/board_gpu_cpu_core.md"
+  set +e
+  out_g="$(OMEGA_BOARD_PATH="$TMP_DIR/board_gpu_cpu_core.md" "$BIN_DIR/omega-router" --check-board 2>&1)"
+  rc_g=$?
+  set -e
+  [ "$rc_g" -eq 1 ] || fail "16(g) expected rc=1 (BOARD_BUSY) on GPU claim mentioning one CPU core, got rc=$rc_g ($out_g)"
+  assert_contains "$out_g" "BOARD_BUSY" "16(g) GPU claim mentioning one CPU core is kept"
+
+  # 16(h) Codex PR 32 P1: a CPU-only declaration past byte 4096 of the claim line is still read -> BOARD_IDLE (rc=0),
+  # and the long record raises the ALARM line instead of being cut silently
+  RT_PAD_5K="$(head -c 5000 /dev/zero | tr '\0' 'p')"
+  printf '%s | CLAIM | long-cpu-job | %s CPU-only\n' "$RT_NOW_EPOCH" "$RT_PAD_5K" > "$TMP_DIR/board_long_cpu_only.md"
+  set +e
+  out_h="$(OMEGA_BOARD_PATH="$TMP_DIR/board_long_cpu_only.md" "$BIN_DIR/omega-router" --check-board 2>&1)"
+  rc_h=$?
+  set -e
+  [ "$rc_h" -eq 0 ] || fail "16(h) expected rc=0 (BOARD_IDLE) on CPU-only declaration after byte 4096, got rc=$rc_h ($out_h)"
+  assert_contains "$out_h" "BOARD_IDLE" "16(h) CPU-only declaration past byte 4096 honoured"
+  assert_contains "$out_h" "ALARM BOARD.md record of" "16(h) long BOARD.md record raises ALARM"
+
+  # 16(i) Negative control: the same long line without the declaration is a GPU claim -> BOARD_BUSY (rc=1)
+  printf '%s | CLAIM | long-gpu-job | %s GB10\n' "$RT_NOW_EPOCH" "$RT_PAD_5K" > "$TMP_DIR/board_long_gpu.md"
+  set +e
+  out_i="$(OMEGA_BOARD_PATH="$TMP_DIR/board_long_gpu.md" "$BIN_DIR/omega-router" --check-board 2>&1)"
+  rc_i=$?
+  set -e
+  [ "$rc_i" -eq 1 ] || fail "16(i) expected rc=1 (BOARD_BUSY) on long GPU claim, got rc=$rc_i ($out_i)"
+
+  pass "omega-router BOARD.md fseek >70KB tail, split-line skip, tag punctuation, non-GPU & NOTE filtering (9 positive/negative controls)"
 else
   echo "SKIP: Section 16 omega-router native Linux aarch64 tests (host=$HOST_OS/$HOST_ARCH)"
 fi
+
+echo "=== 17. CLI Long Replies and Failed-Turn Rollback (Codex PR 28 and PR 29) ==="
+# 17.1 Codex PR 28 P2: one content delta over 32 KiB keeps its first 32 KiB
+C2_BIG_LOG="$TMP_DIR/c2_big.log"
+stop_mock_router
+start_mock_router "$C2_BIG_LOG"
+set +e
+c2_big_out="$(cd "$P3_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" -p "C2_BIG_REPLY" </dev/null 2>&1)"
+set -e
+assert_contains "$c2_big_out" "BIG_REPLY_START_" "17.1 start of a >32 KiB reply is printed"
+assert_contains "$c2_big_out" "_BIG_REPLY_END" "17.1 end of a >32 KiB reply is printed"
+stop_mock_router
+pass "cli: content delta over 32 KiB printed whole"
+
+# 17.2 Codex PR 29 P2: a failed first POST after compaction (cut == 1, same message count)
+# rolls back only the failed prompt and keeps the earlier assistant reply intact
+RB_LOG1="$TMP_DIR/rb1.log"
+RB_LOG2="$TMP_DIR/rb2.log"
+RB_OUT="$TMP_DIR/rb.out"
+RB_FIFO="$TMP_DIR/rb.fifo"
+rm -f "$RB_FIFO" "$RB_OUT"
+mkfifo "$RB_FIFO"
+start_mock_router "$RB_LOG1" --keepalive
+RB_PORT="$MR_PORT"
+(cd "$P3_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --compact-bytes 512 --repl <"$RB_FIFO" >"$RB_OUT" 2>&1) &
+RB_CLI_PID=$!
+exec 7>"$RB_FIFO"
+printf 'RB_SEED\n' >&7
+i=0
+while ! grep -q "0123456789_END" "$RB_OUT" 2>/dev/null && [ "$i" -lt 200 ]; do
+  sleep 0.05
+  i=$((i + 1))
+done
+grep -q "0123456789_END" "$RB_OUT" || fail "17.2 seed turn did not complete ($(cat "$RB_OUT"))"
+stop_mock_router
+printf 'RB_FAILED_PROMPT\n' >&7
+i=0
+while ! grep -q "Could not reach omega-router" "$RB_OUT" 2>/dev/null && [ "$i" -lt 600 ]; do
+  sleep 0.05
+  i=$((i + 1))
+done
+grep -q "Could not reach omega-router" "$RB_OUT" || fail "17.2 failed POST was not reported ($(cat "$RB_OUT"))"
+rm -f "$TMP_DIR/rb.port"
+"$BIN_DIR/mock-router" --port "$RB_PORT" --port-file "$TMP_DIR/rb.port" --log-file "$RB_LOG2" --keepalive >"$TMP_DIR/rb.mr.stdout" 2>"$TMP_DIR/rb.mr.stderr" &
+MR_PID=$!
+i=0
+while [ ! -s "$TMP_DIR/rb.port" ] && [ "$i" -lt 60 ]; do
+  sleep 0.05
+  i=$((i + 1))
+done
+[ -s "$TMP_DIR/rb.port" ] || fail "17.2 mock-router did not restart on port $RB_PORT"
+printf 'RB_AFTER_OK\n/quit\n' >&7
+exec 7>&-
+wait "$RB_CLI_PID" || true
+rm -f "$RB_FIFO"
+[ -s "$RB_LOG2" ] || fail "17.2 no request reached the restarted mock-router ($(cat "$RB_OUT"))"
+rb_tail="$(tail -n 1 "$RB_LOG2")"
+assert_contains "$rb_tail" "RB_AFTER_OK" "17.2 follow-up prompt sent"
+assert_contains "$rb_tail" "RB_ASSISTANT_REPLY_INTACT_01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789_END" "17.2 earlier assistant reply survives rollback after compaction"
+if printf '%s' "$rb_tail" | grep -F -q "RB_FAILED_PROMPT"; then
+  fail "17.2 failed prompt was not rolled back: $rb_tail"
+fi
+stop_mock_router
+pass "cli: failed first POST after cut==1 compaction rolls back only the failed prompt"
 
 echo "ALL_TESTS_PASS ($PASS_CNT checks)"

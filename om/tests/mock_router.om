@@ -114,6 +114,11 @@ text t_mr_mk_p3c3 "Ship Phase 3"
 
 text t_mr_sse_pfx "data: "
 text t_mr_sse_done "data: [DONE]\n\n"
+text t_mr_mk_c2big "C2_BIG_REPLY"
+text t_mr_mk_c2rb "RB_SEED"
+text t_mr_s_c2rb "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"RB_ASSISTANT_REPLY_INTACT_01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789_END\"},\"finish_reason\":\"stop\"}]}\n\n"
+text t_mr_c2big_pre "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"BIG_REPLY_START_"
+text t_mr_c2big_suf "_BIG_REPLY_END\"},\"finish_reason\":\"stop\"}]}\n\n"
 text t_mr_sse_bad "data: {bad_json\n\n"
 text t_mr_chunk_end "0"
 
@@ -1594,6 +1599,38 @@ fn mr_send_bser_step fd long trc ulong to void
   mr_send_json_resp fd t_mr_http_200 t_mr_j_bser_7
 end
 
+note C2: one content delta larger than 32 KiB (40000 filler bytes between markers).
+note The CLI must print BIG_REPLY_START_ as well as _BIG_REPLY_END.
+fn mr_handle_c2_big_reply fd long to bool
+  bigbuf = new uchar 49152 0
+  if mr_prompt_contains t_mr_mk_c2rb
+    mr_send_sse_one fd t_mr_s_c2rb
+    ret true
+  end
+  if not mr_prompt_contains t_mr_mk_c2big
+    ret false
+  end
+  n = ulong 0
+  for i ulong len t_mr_c2big_pre bound 128
+    put bigbuf n get t_mr_c2big_pre i
+    n = add n ulong 1
+  end
+  for j ulong 40000 bound 40000
+    put bigbuf n uchar 120
+    n = add n ulong 1
+  end
+  for k ulong len t_mr_c2big_suf bound 128
+    put bigbuf n get t_mr_c2big_suf k
+    n = add n ulong 1
+  end
+  if not mr_send_sse_headers fd false
+    ret true
+  end
+  r = os_tcp_send_slice fd part bigbuf 0 n n
+  mr_send_sse_end fd
+  ret true
+end
+
 fn mr_handle_p5_bench_controls fd long trc ulong to bool
   if mr_prompt_contains t_mr_mk_bpar4
     if eq trc ulong 0
@@ -1887,6 +1924,9 @@ fn mr_handle_chat fd long to void
     ret
   end
   if mr_handle_p5_bench_controls fd trc
+    ret
+  end
+  if mr_handle_c2_big_reply fd
     ret
   end
   if mr_handle_u1_gatekeepers fd trc
