@@ -6,10 +6,12 @@ note Zero Python, zero C, zero libc, zero CUDA, zero SIGPIPE (MSG_NOSIGNAL | MSG
 note Static AArch64 Linux ELF via seed/out/omc.
 
 const RT_SLOTS_INIT ulong 16
-const RT_SLOT_LOOP_MAX ulong 1048576
-const RT_PFD_LOOP_MAX ulong 2097155
+const RT_SLOT_LOOP_MAX ulong 4398046511104
+const RT_PFD_LOOP_MAX ulong 8796093022211
 note Client slots start at RT_SLOTS_INIT and double when all are busy (AGENTS.md: no hard caps on our own
-note software). RT_SLOT_LOOP_MAX is only the loop-safety bound: at 1.1 MiB per slot, memory runs out first.
+note software). RT_SLOT_LOOP_MAX (2^42) is the largest slot count whose table sizes still fit in 64 bits
+note (2^42 x 1 MiB = 2^62 bytes), far past any machine's address space, so mmap fails long before it.
+note slGrow checks it anyway and refuses with an ALARM line, so every loop bound below always holds.
 const RT_REQ_STRIDE ulong 1048576
 const RT_REQ_MAX ulong 1048544
 note RT_REQ_MAX leaves 32 bytes of the 1 MiB slot stride free so rtForceConnClose can insert its header line.
@@ -128,6 +130,8 @@ text rtBodyYieldOk "{\"yielded\":true}\n"
 text rtBodyYieldBusy "{\"yielded\":false,\"error\":\"active_gpu_streams\"}\n"
 text rtBodyFull "{\"error\":{\"message\":\"router could not grow client slots (out of memory)\",\"type\":\"server_error\"}}\n"
 text rtLogGrow "[omega-router] ALARM all client slots busy -> grew slot tables to "
+text rtLogGrowFailMem "[omega-router] ALARM all client slots busy and slot tables could not grow\n"
+text rtLogGrowFail "[omega-router] ALARM slot tables cannot grow past 2^42 slots (64-bit size limit)\n"
 text rtNl "\n"
 text rtHealthReq "GET /health HTTP/1.1\nHost: 127.0.0.1\nConnection: close\n\n"
 
@@ -1643,6 +1647,10 @@ fn slGrow newCap ulong to bool
   if le newCap old
     ret true
   end
+  if gt newCap RT_SLOT_LOOP_MAX
+    rtPrint rtLogGrowFail
+    ret false
+  end
   rc = enlarge slState newCap
   if lt rc 0
     ret false
@@ -1735,6 +1743,7 @@ fn slAlloc to long
     newCap = RT_SLOTS_INIT
   end
   if not slGrow newCap
+    rtPrint rtLogGrowFailMem
     ret -1
   end
   rtPrint rtLogGrow
