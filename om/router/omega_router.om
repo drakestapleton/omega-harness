@@ -54,11 +54,15 @@ global rtPollChunk uchar 8192
 global rtPfds uchar *
 global rtPfdSlot ulong *
 global rtPfdKind ulong *
+global rtPfdGen ulong *
 
 global slCap ulong 1
+global rtGenSeq ulong 1
 global slState ulong *
 global slCfd int *
 global slBfd int *
+global slCgen ulong *
+global slBgen ulong *
 global slIsGpu ulong *
 global slReqLen ulong *
 global slHdrEnd ulong *
@@ -1616,16 +1620,24 @@ fn rtSendHealth cfd int to void
   rtSendBytesBestEffort cfd part body 0 pos pos
 end
 
+fn rtNextGen to ulong
+  g = add get rtGenSeq 0 1
+  put rtGenSeq 0 g
+  ret g
+end
+
 fn slClose s ulong to void
   cfd = get slCfd s
   if ge cfd 0
     c0 = fclose cfd
     put slCfd s int -1
+    put slCgen s rtNextGen
   end
   bfd = get slBfd s
   if ge bfd 0
     c1 = fclose bfd
     put slBfd s int -1
+    put slBgen s rtNextGen
   end
   if eq get slIsGpu s 1
     put rtSt 3 ulong monons
@@ -1660,6 +1672,14 @@ fn slGrow newCap ulong to bool
     ret false
   end
   rc = enlarge slBfd newCap
+  if lt rc 0
+    ret false
+  end
+  rc = enlarge slCgen newCap
+  if lt rc 0
+    ret false
+  end
+  rc = enlarge slBgen newCap
   if lt rc 0
     ret false
   end
@@ -1720,12 +1740,18 @@ fn slGrow newCap ulong to bool
   if lt rc 0
     ret false
   end
+  rc = enlarge rtPfdGen nPfd
+  if lt rc 0
+    ret false
+  end
   span = sub newCap old
   for i ulong span bound RT_SLOT_LOOP_MAX
     s = add old i
     put slState s SL_FREE
     put slCfd s int -1
     put slBfd s int -1
+    put slCgen s 0
+    put slBgen s 0
   end
   put slCap 0 newCap
   ret true
@@ -1761,6 +1787,7 @@ fn slConnectBackendPort s ulong port ulong to void
     ret
   end
   put slBfd s int bfd
+  put slBgen s rtNextGen
   put slReqSent s 0
   if eq get connOk 0 1
     put slState s SL_SEND_REQ
@@ -2221,6 +2248,7 @@ fn slRestartForNextReq s ulong r ulong to void
   if ge bfd 0
     cb = fclose bfd
     put slBfd s int -1
+    put slBgen s rtNextGen
   end
   if eq get slIsGpu s 1
     put rtSt 3 ulong monons
@@ -2465,7 +2493,9 @@ fn rtAcceptAll lfd int to void
       s = ulong si
       put slState s SL_READ_REQ
       put slCfd s int cfd
+      put slCgen s rtNextGen
       put slBfd s int -1
+      put slBgen s rtNextGen
       put slIsGpu s 0
       put slReqLen s 0
       put slHdrEnd s 0
@@ -2479,7 +2509,7 @@ fn rtAcceptAll lfd int to void
   end
 end
 
-fn rtPutPfd idx ulong fd int ev ulong slot ulong kind ulong to ulong
+fn rtPutPfd idx ulong fd int ev ulong slot ulong kind ulong gen ulong to ulong
   off = mul idx 8
   ufd = ulong uint fd
   put rtPfds off uchar and ufd 255
@@ -2492,6 +2522,7 @@ fn rtPutPfd idx ulong fd int ev ulong slot ulong kind ulong to ulong
   put rtPfds add off 7 0
   put rtPfdSlot idx slot
   put rtPfdKind idx kind
+  put rtPfdGen idx gen
   ret add idx 1
 end
 
@@ -2563,7 +2594,7 @@ end
 
 fn rtBuildPfds lfd int to ulong
   np = ulong 0
-  np = rtPutPfd np lfd 1 0 0
+  np = rtPutPfd np lfd 1 0 0 0
   for pi ulong 2
     pfd = get rtPrFd pi
     if ge pfd 0
@@ -2571,31 +2602,31 @@ fn rtBuildPfds lfd int to ulong
       if eq get rtPrState pi 1
         pev = ulong 4
       end
-      np = rtPutPfd np pfd pev pi 3
+      np = rtPutPfd np pfd pev pi 3 0
     end
   end
   for s ulong get slCap 0 bound RT_SLOT_LOOP_MAX
     st = get slState s
     if eq st SL_READ_REQ
-      np = rtPutPfd np get slCfd s 1 s 1
+      np = rtPutPfd np get slCfd s 1 s 1 get slCgen s
     else
       if or eq st SL_WAIT_GPU or eq st SL_WAIT_CPU eq st SL_WAIT_YIELD
-        np = rtPutPfd np get slCfd s 1 s 1
+        np = rtPutPfd np get slCfd s 1 s 1 get slCgen s
       else
         if or eq st SL_CONN_BACK eq st SL_SEND_REQ
-          np = rtPutPfd np get slCfd s 1 s 1
-          np = rtPutPfd np get slBfd s 4 s 2
+          np = rtPutPfd np get slCfd s 1 s 1 get slCgen s
+          np = rtPutPfd np get slBfd s 4 s 2 get slBgen s
         else
           if eq st SL_RELAY
             cev = ulong 1
             if gt get slOutLen s 0
               cev = or cev 4
             end
-            np = rtPutPfd np get slCfd s cev s 1
+            np = rtPutPfd np get slCfd s cev s 1 get slCgen s
             if eq get slOutLen s 0
               if eq get slBackEof s 0
                 if ge get slBfd s 0
-                  np = rtPutPfd np get slBfd s 1 s 2
+                  np = rtPutPfd np get slBfd s 1 s 2 get slBgen s
                 end
               end
             end
@@ -2623,6 +2654,9 @@ fn rtDispatchPfdEvent lfd int k ulong rev ulong to void
     if lt cf 0
       ret
     end
+    if ne get rtPfdGen k get slCgen slot
+      ret
+    end
     if ne rtPfdFd k ulong uint cf
       ret
     end
@@ -2630,6 +2664,9 @@ fn rtDispatchPfdEvent lfd int k ulong rev ulong to void
   if eq kind 2
     bf = get slBfd slot
     if lt bf 0
+      ret
+    end
+    if ne get rtPfdGen k get slBgen slot
       ret
     end
     if ne rtPfdFd k ulong uint bf
