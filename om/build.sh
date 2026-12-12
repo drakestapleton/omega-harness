@@ -438,7 +438,26 @@ build_discovery_fulfill() {
     "$OS_SRC" \
     "$OM_ROOT/discovery/fulfill_defs.om" \
     "$OM_ROOT/discovery/fulfill_gen.om" \
+    "$OM_ROOT/discovery/fulfill_core.om" \
     "$OM_ROOT/discovery/discovery_fulfill.om"
+}
+
+build_discovery_test_stub() {
+  compile_omc_target "$NATIVE_TARGET" "$BIN_DIR/discovery-test-stub" \
+    "$SRC_DIR/defs.om" \
+    "$OS_SRC" \
+    "$TEST_DIR/discovery_test_stub.om"
+}
+
+build_discovery_safety_test() {
+  build_discovery_test_stub
+  compile_omc_target "$NATIVE_TARGET" "$BIN_DIR/discovery-safety-test" \
+    "$SRC_DIR/defs.om" \
+    "$OS_SRC" \
+    "$OM_ROOT/discovery/fulfill_defs.om" \
+    "$OM_ROOT/discovery/fulfill_gen.om" \
+    "$OM_ROOT/discovery/fulfill_core.om" \
+    "$TEST_DIR/discovery_safety_test.om"
 }
 
 build_mock_zenodo() {
@@ -652,11 +671,15 @@ case "$MODE" in
   mock-zenodo)
     build_mock_zenodo
     ;;
+  discovery-safety-test)
+    build_discovery_safety_test
+    ;;
   discovery)
     build_discovery_board
     build_discovery_monitor_droid
     build_discovery_fulfill
     build_mock_zenodo
+    build_discovery_safety_test
     ;;
   a64linux)
     build_suite_for a64linux -a64linux

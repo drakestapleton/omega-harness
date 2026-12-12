@@ -1,0 +1,1365 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note om/tests/discovery_safety_test.om -- Pure-OM-2 safety test suite (10 in-process unit checks + 7 real-process E2E checks).
+note Links against fulfill_defs.om, fulfill_gen.om, and fulfill_core.om. Never publishes anything.
+
+const DST_O_CREATE int 524865
+
+text dst_msg_u_ok   "PASS unit_"
+text dst_msg_e_ok   "PASS e2e_"
+text dst_msg_fail   "FAIL "
+text dst_msg_done   "DISCOVERY_SAFETY_PASS (17/17: 10 in-process unit + 7 process E2E)\n"
+text dst_nl         "\n"
+text dst_sp         " "
+
+text dst_u1_name    "lean_univ_poly"
+text dst_u2_name    "lean_string_literal"
+text dst_u3_name    "lean_reject_eval"
+text dst_u4_name    "lean_reject_custom_axiom"
+text dst_u5_name    "lean_reject_bare_sorry"
+text dst_u6_name    "lean_line_anchor_spoof"
+text dst_u7_name    "lean_missing_axiom_report"
+text dst_u8_name    "lean_disallowed_axiom"
+text dst_u9_name    "publish_intent_oexcl_and_prior_state"
+text dst_u10_name   "atomic_write_result"
+
+text dst_e1_name    "provenance_only_hold"
+text dst_e2_name    "lean_missing_axiom_blocked"
+text dst_e3_name    "lean_custom_axiom_blocked"
+text dst_e4_name    "custom_lean_publishes_once"
+text dst_e5_name    "rerun_already_published_no_dup"
+text dst_e6_name    "unconfirmed_intent_blocks_rc56"
+text dst_e7_name    "monitor_orphan_recovery_and_stale_unlink"
+
+text dst_lean_u1    "namespace N\ntheorem alpha.{u} : True := trivial\ntheorem neg_ctrl_1 : False -> False := id\ntheorem neg_ctrl_2 : False -> False := id\ntheorem neg_ctrl_3 : False -> False := id\nend N\n"
+text dst_lean_u2    "def s : String := \"theorem fake sorry #eval axiom Bad\"\ntheorem real_thm : True := trivial\ntheorem neg_ctrl_1 : False -> False := id\ntheorem neg_ctrl_2 : False -> False := id\ntheorem neg_ctrl_3 : False -> False := id\n"
+text dst_lean_u3    "#eval IO.println \"'real_thm' does not depend on any axioms\"\ntheorem real_thm : True := trivial\ntheorem neg_ctrl_1 : False -> False := id\ntheorem neg_ctrl_2 : False -> False := id\ntheorem neg_ctrl_3 : False -> False := id\n"
+text dst_lean_u4    "axiom cheat : False\ntheorem real_thm : False := cheat\ntheorem neg_ctrl_1 : False -> False := id\ntheorem neg_ctrl_2 : False -> False := id\ntheorem neg_ctrl_3 : False -> False := id\n"
+text dst_lean_u5ok  "def sorryCnt : Nat := 0\ndef axiomsOk : Bool := true\ntheorem neg_ctrl_sorry_admitted_refused : True := trivial\ntheorem neg_ctrl_2 : True := trivial\ntheorem neg_ctrl_3 : True := trivial\n"
+text dst_lean_u5bad "theorem bad_thm : False := sorry\ntheorem neg_ctrl_1 : True := trivial\ntheorem neg_ctrl_2 : True := trivial\ntheorem neg_ctrl_3 : True := trivial\n"
+text dst_lean_u7    "theorem alpha : True := trivial\ntheorem beta : True := trivial\ntheorem neg_ctrl_1 : True := trivial\ntheorem neg_ctrl_2 : True := trivial\ntheorem neg_ctrl_3 : True := trivial\n"
+
+text dst_sh_u1      "'N.alpha' does not depend on any axioms\n'neg_ctrl_1' depends on axioms: [propext]\n'neg_ctrl_2' does not depend on any axioms\n'neg_ctrl_3' does not depend on any axioms\n"
+text dst_sh_spoof   "info: 'alpha' does not depend on any axioms\n"
+text dst_sh_linest  "'alpha' does not depend on any axioms\n"
+text dst_sh_badax   "'alpha' depends on axioms: [propext, myBadAxiom]\n"
+text dst_sh_okax    "'alpha' depends on axioms: [propext, Classical.choice, Quot.sound]\n"
+text dst_alpha      "alpha"
+text dst_hold_prov  "hold\tPROVENANCE_ONLY"
+
+text dst_tmp_pfx    "/tmp/om_disc_safety_"
+text dst_self_suf   "/discovery-safety-test"
+text dst_bin_fulf   "/discovery-fulfill"
+text dst_bin_mon    "/discovery-monitor-droid"
+text dst_bin_stub   "/discovery-test-stub"
+
+text dst_s_bin      "/bin"
+text dst_s_princ    "/principia"
+text dst_s_pbld     "/principia/build"
+text dst_s_psrc     "/principia/src"
+text dst_s_prep     "/prep"
+text dst_s_state    "/state"
+text dst_s_u        "/unit_intent"
+text dst_s_urcp     "/unit_intent/receipts"
+text dst_s_upap     "/unit_intent/paper"
+text dst_s_ustm     "u_stem"
+text dst_s_uid      "DISC-U-1"
+text dst_s_restmp   "/unit_intent/fulfill_result.tsv.tmp"
+text dst_s_res      "/fulfill_result.tsv"
+
+text dst_f_insp     "/bin/omega-inspector"
+text dst_f_lean     "/bin/lean"
+text dst_f_tect     "/bin/tectonic"
+text dst_f_pubstub  "/bin/publish_stub"
+text dst_f_fcnt     "/bin/fulfill_counter"
+text dst_f_plintb   "/principia/build/omsci_paper_lint"
+text dst_f_plints   "/principia/src/omsci_paper_lint.om"
+text dst_f_pubsh    "/principia/publish_bundle.sh"
+text dst_f_evid     "/evidence.txt"
+text dst_f_lib      "/library.json"
+text dst_f_dir      "/DIRECTION.md"
+text dst_f_board    "/board.md"
+text dst_f_lock     "/board.md.lock"
+text dst_f_pubcnt   "/pub_count.txt"
+text dst_f_fulcnt   "/fulfill_cnt.txt"
+text dst_f_out      "/last_child.out"
+text dst_f_leanmiss "/miss_ax.lean"
+text dst_f_leangood "/good_claim.lean"
+
+text dst_c_omc1     "/../build/.omc-linux"
+text dst_c_omc2     "/omega-mv/seed/out/omc"
+text dst_c_omc3     "/workspace/omega-mv/seed/out/omc"
+text dst_e_omc      "OMC"
+text dst_e_home     "HOME"
+
+text dst_sh_hdr     "#!/bin/sh\nexec '"
+text dst_sh_ftr     "' publish \"$@\"\n"
+text dst_d_evid     "verified empirical receipt\n"
+text dst_d_lib      "{}\n"
+text dst_d_dir      "# Direction\n"
+text dst_d_plint    "note stub\n"
+text dst_d_lmiss    "namespace MissAx\ntheorem extra_thm : True := trivial\ntheorem neg_ctrl_1 : False -> False := id\ntheorem neg_ctrl_2 : False -> False := id\ntheorem neg_ctrl_3 : False -> False := id\nend MissAx\n\n#print axioms MissAx.neg_ctrl_1\n#print axioms MissAx.neg_ctrl_2\n#print axioms MissAx.neg_ctrl_3\n"
+text dst_d_lgood    "namespace GoodClaim\ntheorem claim_main.{u} : True := trivial\ntheorem neg_ctrl_1 : False -> False := id\ntheorem neg_ctrl_2 : False -> False := id\ntheorem neg_ctrl_3 : False -> False := id\nend GoodClaim\n\n#print axioms GoodClaim.claim_main\n#print axioms GoodClaim.neg_ctrl_1\n#print axioms GoodClaim.neg_ctrl_2\n#print axioms GoodClaim.neg_ctrl_3\n"
+
+text dst_kv_home    "HOME="
+text dst_kv_path    "PATH="
+text dst_d_path     "/usr/local/bin:/usr/bin:/bin"
+text dst_e_path     "PATH"
+text dst_kv_princ   "PRINCIPIA_DIR="
+text dst_kv_omc1    "OMC_PRIMARY="
+text dst_kv_omc2    "OMC_CANON="
+text dst_kv_insp    "OMEGA_INSPECTOR_BIN="
+text dst_kv_lean    "LEAN_BIN="
+text dst_kv_tect    "TECTONIC_BIN="
+text dst_kv_pmode   "DISCOVERY_PUBLISH_MODE=live"
+text dst_kv_pubcnt  "OMEGA_TEST_PUB_COUNT="
+text dst_kv_badax1  "LEAN_TEST_BAD_AXIOM=1"
+text dst_kv_badax0  "LEAN_TEST_BAD_AXIOM=0"
+text dst_kv_brd     "DISCOVERY_BOARD_PATH="
+text dst_kv_lck     "DISCOVERY_BOARD_LOCK="
+text dst_kv_lib     "PRINCIPIA_LIBRARY_JSON="
+text dst_kv_dir     "PRINCIPIA_DIRECTION_MD="
+text dst_kv_prep    "DISCOVERY_PREP_ROOT="
+text dst_kv_stat    "DISCOVERY_STATE_DIR="
+text dst_kv_fulf    "DISCOVERY_FULFILL_BIN="
+text dst_kv_fcnt    "OMEGA_TEST_FULFILL_COUNT="
+text dst_kv_skip1   "DISCOVERY_SKIP_FULFILL=1"
+text dst_kv_skip0   "DISCOVERY_SKIP_FULFILL=0"
+
+text dst_p_1        "/prep/DISC-20261212-901"
+text dst_p_2        "/prep/DISC-20261212-902"
+text dst_p_3        "/prep/DISC-20261212-903"
+text dst_p_4        "/prep/DISC-20261212-904"
+text dst_p_5        "/prep/DISC-20261212-905"
+text dst_p_910      "/prep/DISC-20261212-910"
+text dst_p_911      "/prep/DISC-20261212-911"
+
+text dst_m_1a       "disc_id\tDISC-20261212-901\nutc\t2026-12-12T17:00:00Z\nreporter\tagy-test\npillar\tbare-silicon\ndirection_status\tACTIVE\npublish_policy\tAUTO_PUBLISH\nstem\tprov_only_stem\npayload\tclaim=provenance test evidence="
+text dst_m_2a       "disc_id\tDISC-20261212-902\nutc\t2026-12-12T17:00:00Z\nreporter\tagy-test\npillar\tbare-silicon\ndirection_status\tACTIVE\npublish_policy\tAUTO_PUBLISH\nstem\tmiss_ax_stem\npayload\tclaim=missing axiom test evidence="
+text dst_m_3a       "disc_id\tDISC-20261212-903\nutc\t2026-12-12T17:00:00Z\nreporter\tagy-test\npillar\tbare-silicon\ndirection_status\tACTIVE\npublish_policy\tAUTO_PUBLISH\nstem\tbad_ax_stem\npayload\tclaim=bad axiom test evidence="
+text dst_m_4a       "disc_id\tDISC-20261212-904\nutc\t2026-12-12T17:00:00Z\nreporter\tagy-test\npillar\tbare-silicon\ndirection_status\tACTIVE\npublish_policy\tAUTO_PUBLISH\nstem\tpub_once_stem\npayload\tclaim=custom lean test evidence="
+text dst_m_5a       "disc_id\tDISC-20261212-905\nutc\t2026-12-12T17:00:00Z\nreporter\tagy-test\npillar\tbare-silicon\ndirection_status\tACTIVE\npublish_policy\tAUTO_PUBLISH\nstem\tunconf_stem\npayload\tclaim=unconfirmed test evidence="
+text dst_m_lean     " lean="
+text dst_m_rcp      "/receipts"
+text dst_m_int      "/receipts/publish_intent.txt"
+text dst_d_int      "publish_intent disc_id=DISC-20261212-905 stem=unconf_stem mode=live\n"
+
+text dst_pre_res    "status\tPUBLISHED\ngate\tnone\nrc\t0\ngates_passed\t9\nx0\t0x1\nroot\t0x2\nomp_sha256\tabcd\npdf_bytes\t1600\nhold\tNONE\ndoi\t10.5281/zenodo.999999\nurl\thttps://zenodo.org/records/999999\n"
+text dst_stale_res  "status\tPUBLISHED\ngate\tnone\nrc\t0\n"
+text dst_brd_1      "2026-12-12T17:00:00Z | NEW | DISC-20261212-910 | agy-test | bare-silicon | orphan_rec_stem | claim=orphan evidence="
+text dst_brd_2      "\n2026-12-12T17:00:01Z | COLLIDER_PREP | DISC-20261212-910 | principia-monitor-droid | bare-silicon | orphan_rec_stem | workspace="
+text dst_brd_3      " policy=AUTO_PUBLISH\n"
+text dst_brd_new    "2026-12-12T17:00:02Z | NEW | DISC-20261212-911 | agy-test | bare-silicon | stale_unlink_stem | claim=stale evidence="
+
+text dst_f_once     "--once"
+text dst_exp_gp     "status\tGATE_PASS"
+text dst_exp_hprov  "hold\tPROVENANCE_ONLY"
+text dst_exp_blk    "status\tBLOCKED"
+text dst_exp_g6     "gate\tgate6_lean4_kernel_hygiene"
+text dst_exp_rc64   "rc\t64"
+text dst_exp_pub    "status\tPUBLISHED"
+text dst_exp_doi    "doi\t10.5281/zenodo.999999"
+text dst_exp_again  "hold\tALREADY_PUBLISHED"
+text dst_exp_unc    "gate\tstage5_publish_unconfirmed"
+text dst_exp_rc56   "rc\t56"
+text dst_exp_bgp    "| GATE_PASS | DISC-20261212-910 |"
+text dst_exp_bpub   "| PUBLISHED | DISC-20261212-910 |"
+text dst_rm_cmd     "rm -rf "
+
+global dst_root     uchar 512
+global dst_root_l   ulong 1
+global dst_bindir   uchar 1024
+global dst_bindir_l ulong 1
+global dst_omc      uchar 1024
+global dst_omc_l    ulong 1
+global dst_stub_raw uchar 262144
+global dst_stub_l   ulong 1
+global dst_kv       uchar 4096
+global dst_kv_l     ulong 1
+global dst_txt      uchar 65536
+global dst_txt_l    ulong 1
+global dst_arg_b    uchar 1024
+global dst_arg_l    ulong 1
+global dst_arg2_b   uchar 1024
+global dst_arg2_l   ulong 1
+
+fn dst_ok prefix view uchar * name view uchar * to void
+  ign1 = write 1 prefix ulong 0 len prefix
+  ign2 = write 1 name ulong 0 len name
+  ign3 = write 1 dst_nl ulong 0 len dst_nl
+end
+
+fn dst_fail name view uchar * to int
+  ign1 = write 2 dst_msg_fail ulong 0 len dst_msg_fail
+  ign2 = write 2 name ulong 0 len name
+  ign3 = write 2 dst_nl ulong 0 len dst_nl
+  ret 1
+end
+
+fn dst_set_shell_buf s view uchar * to void
+  n = len s
+  for i ulong n bound 65536
+    put g_shell_buf i get s i
+  end
+  put g_shell_len ulong 0 n
+end
+
+fn dst_set_df_buf dst edit uchar * cap ulong s view uchar * to ulong
+  n = len s
+  if gt n cap
+    n = cap
+  end
+  for i ulong n bound 4096
+    put dst i get s i
+  end
+  ret n
+end
+
+fn dst_set_pdir_root subp view uchar * to void
+  pos = ulong 0
+  rl = get dst_root_l ulong 0
+  for i ulong rl bound 512
+    put df_pdir pos get dst_root i
+    pos = add pos ulong 1
+  end
+  for j ulong len subp bound 256
+    put df_pdir pos get subp j
+    pos = add pos ulong 1
+  end
+  put df_pdir_len ulong 0 pos
+end
+
+fn dst_set_gpath_root subp view uchar * to void
+  pos = ulong 0
+  rl = get dst_root_l ulong 0
+  for i ulong rl bound 512
+    put g_path_buf pos get dst_root i
+    pos = add pos ulong 1
+  end
+  for j ulong len subp bound 256
+    put g_path_buf pos get subp j
+    pos = add pos ulong 1
+  end
+  put g_path_buf pos uchar 0
+  put g_path_len ulong 0 pos
+end
+
+fn dst_txt_reset to void
+  put dst_txt_l ulong 0 ulong 0
+end
+
+fn dst_txt_add s view uchar * to void
+  pos = get dst_txt_l ulong 0
+  n = len s
+  for i ulong n bound 16384
+    if lt pos ulong 65500
+      put dst_txt pos get s i
+      pos = add pos ulong 1
+    end
+  end
+  put dst_txt_l ulong 0 pos
+end
+
+fn dst_txt_add_root_sub subp view uchar * to void
+  pos = get dst_txt_l ulong 0
+  rl = get dst_root_l ulong 0
+  for i ulong rl bound 512
+    if lt pos ulong 65500
+      put dst_txt pos get dst_root i
+      pos = add pos ulong 1
+    end
+  end
+  for j ulong len subp bound 256
+    if lt pos ulong 65500
+      put dst_txt pos get subp j
+      pos = add pos ulong 1
+    end
+  end
+  put dst_txt_l ulong 0 pos
+end
+
+fn dst_write_txt_root subp view uchar * mode int to bool
+  dst_set_gpath_root subp
+  tl = get dst_txt_l ulong 0
+  for i ulong tl bound 65536
+    put g_file_buf i get dst_txt i
+  end
+  ret eq os_write_file_mode_g tl mode long 0
+end
+
+fn dst_write_lit_root subp view uchar * lit view uchar * mode int to bool
+  dst_txt_reset
+  dst_txt_add lit
+  ret dst_write_txt_root subp mode
+end
+
+fn dst_mkdir_root subp view uchar * to bool
+  dst_set_gpath_root subp
+  ret ge os_mkdir_p_g long 0
+end
+
+fn dst_file_contains subp view uchar * needle view uchar * to bool
+  dst_set_gpath_root subp
+  rl = os_read_file_g
+  if lt rl long 0
+    ret false
+  end
+  fl = get g_file_len ulong 0
+  nl = len needle
+  if or eq nl ulong 0 gt nl fl
+    ret false
+  end
+  lim = add sub fl nl ulong 1
+  for i ulong lim bound 262144
+    ok = true
+    for j ulong nl bound 256
+      if ne get g_file_buf add i j get needle j
+        ok = false
+        break
+      end
+    end
+    if ok
+      ret true
+    end
+  end
+  ret false
+end
+
+fn dst_count_lines subp view uchar * to long
+  dst_set_gpath_root subp
+  rl = os_read_file_g
+  if lt rl long 0
+    ret long 0
+  end
+  fl = get g_file_len ulong 0
+  cnt = long 0
+  for i ulong fl bound 65536
+    if eq get g_file_buf i uchar 10
+      cnt = add cnt long 1
+    end
+  end
+  ret cnt
+end
+
+fn dst_cleanup_tmp to void
+  rl = get dst_root_l ulong 0
+  if eq rl ulong 0
+    ret
+  end
+  put g_cmd_len ulong 0 ulong 0
+  pos = ulong 0
+  for i ulong len dst_rm_cmd bound 32
+    put g_cmd_buf pos get dst_rm_cmd i
+    pos = add pos ulong 1
+  end
+  for j ulong rl bound 512
+    put g_cmd_buf pos get dst_root j
+    pos = add pos ulong 1
+  end
+  put g_cmd_len ulong 0 pos
+  ign = os_run_shell_g pos OS_SHELL_CAP ulong 10000
+end
+
+note ---------------- Layer 1: In-process Pure-OM-2 Unit Tests ----------------
+
+fn dst_unit_1 to bool
+  df_strip_lean_comments_to_gen dst_lean_u1 len dst_lean_u1
+  if df_gen_has_word df_t_sorry
+    ret false
+  end
+  if df_gen_has_kw df_t_axiom
+    ret false
+  end
+  if df_gen_has_eval
+    ret false
+  end
+  if lt df_gen_count_sub df_t_negc ulong 3
+    ret false
+  end
+  if not df_collect_theorem_names
+    ret false
+  end
+  if ne get df_thm_cnt ulong 0 ulong 4
+    ret false
+  end
+  if ne get df_thm_len ulong 0 len dst_alpha
+    ret false
+  end
+  for i ulong len dst_alpha bound 16
+    if ne get df_thm_buf add get df_thm_off ulong 0 i get dst_alpha i
+      ret false
+    end
+  end
+  dst_set_shell_buf dst_sh_u1
+  if not df_axiom_lists_allowed
+    ret false
+  end
+  for t ulong ulong 4 bound 4
+    if not df_shell_has_axiom_report t
+      ret false
+    end
+  end
+  ret true
+end
+
+fn dst_unit_2 to bool
+  df_strip_lean_comments_to_gen dst_lean_u2 len dst_lean_u2
+  if df_gen_has_word df_t_sorry
+    ret false
+  end
+  if df_gen_has_kw df_t_axiom
+    ret false
+  end
+  if df_gen_has_eval
+    ret false
+  end
+  if not df_collect_theorem_names
+    ret false
+  end
+  ret eq get df_thm_cnt ulong 0 ulong 4
+end
+
+fn dst_unit_3 to bool
+  df_strip_lean_comments_to_gen dst_lean_u3 len dst_lean_u3
+  ret df_gen_has_eval
+end
+
+fn dst_unit_4 to bool
+  df_strip_lean_comments_to_gen dst_lean_u4 len dst_lean_u4
+  ret df_gen_has_kw df_t_axiom
+end
+
+fn dst_unit_5 to bool
+  df_strip_lean_comments_to_gen dst_lean_u5ok len dst_lean_u5ok
+  if df_gen_has_word df_t_sorry
+    ret false
+  end
+  df_strip_lean_comments_to_gen dst_lean_u5bad len dst_lean_u5bad
+  ret df_gen_has_word df_t_sorry
+end
+
+fn dst_unit_6 to bool
+  df_strip_lean_comments_to_gen dst_lean_u1 len dst_lean_u1
+  if not df_collect_theorem_names
+    ret false
+  end
+  dst_set_shell_buf dst_sh_spoof
+  if df_shell_has_axiom_report ulong 0
+    ret false
+  end
+  dst_set_shell_buf dst_sh_linest
+  ret df_shell_has_axiom_report ulong 0
+end
+
+fn dst_unit_7 to bool
+  df_strip_lean_comments_to_gen dst_lean_u7 len dst_lean_u7
+  if not df_collect_theorem_names
+    ret false
+  end
+  if ne get df_thm_cnt ulong 0 ulong 5
+    ret false
+  end
+  dst_set_shell_buf dst_sh_linest
+  if not df_shell_has_axiom_report ulong 0
+    ret false
+  end
+  ret not df_shell_has_axiom_report ulong 1
+end
+
+fn dst_unit_8 to bool
+  dst_set_shell_buf dst_sh_badax
+  if df_axiom_lists_allowed
+    ret false
+  end
+  dst_set_shell_buf dst_sh_okax
+  ret df_axiom_lists_allowed
+end
+
+fn dst_unit_9 to bool
+  if not dst_mkdir_root dst_s_u
+    ret false
+  end
+  if not dst_mkdir_root dst_s_urcp
+    ret false
+  end
+  if not dst_mkdir_root dst_s_upap
+    ret false
+  end
+  dst_set_pdir_root dst_s_u
+  for i_id ulong len dst_s_uid bound 64
+    put df_id i_id get dst_s_uid i_id
+  end
+  put df_id_len ulong 0 len dst_s_uid
+  for i_sm ulong len dst_s_ustm bound 96
+    put df_stem i_sm get dst_s_ustm i_sm
+  end
+  put df_stem_len ulong 0 len dst_s_ustm
+  if ne df_prior_publication_state ulong 0
+    ret false
+  end
+  if not df_write_publish_intent true
+    ret false
+  end
+  if df_write_publish_intent true
+    ret false
+  end
+  ret eq df_prior_publication_state ulong 2
+end
+
+fn dst_unit_10 to bool
+  dst_set_pdir_root dst_s_u
+  put df_fail_gate_l ulong 0 ulong 0
+  put df_fail_rc ulong 0 long 0
+  put df_doi_len ulong 0 ulong 0
+  put df_url_len ulong 0 ulong 0
+  put df_omp_sha_len ulong 0 ulong 0
+  df_write_result df_st_gp ulong 9 df_h_prov
+  dst_set_gpath_root dst_s_restmp
+  if ne os_stat_kind_g STAT_KIND_MISSING
+    ret false
+  end
+  ret dst_prep_res_contains dst_s_u dst_hold_prov
+end
+
+note ---------------- Layer 2: Real-Process E2E Setup & Runner ----------------
+
+fn dst_init_paths_and_omc to bool
+  loc_bd = new uchar 1024 0
+  sl = os_self_exe loc_bd ulong 1024
+  if le sl long 0
+    ret false
+  end
+  usl = ulong sl
+  for ibd ulong usl bound 1024
+    put dst_bindir ibd get loc_bd ibd
+  end
+  cut = ulong 0
+  for i ulong usl bound 1024
+    if eq get dst_bindir i uchar 47
+      cut = i
+    end
+  end
+  if eq cut ulong 0
+    ret false
+  end
+  put dst_bindir_l ulong 0 cut
+
+  note Build /tmp/om_disc_safety_<pid>
+  pos = ulong 0
+  for j ulong len dst_tmp_pfx bound 64
+    put dst_root pos get dst_tmp_pfx j
+    pos = add pos ulong 1
+  end
+  pid = os_getpid
+  if lt pid long 1
+    pid = long 1
+  end
+  d = new uchar 24 0
+  dn = ulong 0
+  x = ulong pid
+  while gt x ulong 0 bound 24
+    put d dn uchar add rem x ulong 10 ulong 48
+    x = div x ulong 10
+    dn = add dn ulong 1
+  end
+  while gt dn ulong 0 bound 24
+    dn = sub dn ulong 1
+    put dst_root pos get d dn
+    pos = add pos ulong 1
+  end
+  put dst_root_l ulong 0 pos
+  dst_set_gpath_root dst_nl
+  put g_path_buf pos uchar 0
+  put g_path_len ulong 0 pos
+  if lt os_mkdir_p_g long 0
+    ret false
+  end
+
+  note Locate OMC
+  eo = os_getenv dst_e_omc
+  if gt eo long 0
+    ol = get g_env_len ulong 0
+    for k ulong ol bound 1024
+      put dst_omc k get g_env_buf k
+      put g_path_buf k get g_env_buf k
+    end
+    put g_path_buf ol uchar 0
+    put g_path_len ulong 0 ol
+    if eq os_stat_kind_g long 1
+      put dst_omc_l ulong 0 ol
+      ret true
+    end
+  end
+  note Try <bindir>/../build/.omc-linux
+  p = ulong 0
+  for m ulong cut bound 1024
+    put dst_omc p get dst_bindir m
+    p = add p ulong 1
+  end
+  for n ulong len dst_c_omc1 bound 64
+    put dst_omc p get dst_c_omc1 n
+    p = add p ulong 1
+  end
+  for q ulong p bound 1024
+    put g_path_buf q get dst_omc q
+  end
+  put g_path_buf p uchar 0
+  put g_path_len ulong 0 p
+  if eq os_stat_kind_g long 1
+    put dst_omc_l ulong 0 p
+    ret true
+  end
+  note Try $HOME/omega-mv/seed/out/omc
+  eh = os_getenv dst_e_home
+  if gt eh long 0
+    hl = get g_env_len ulong 0
+    p = ulong 0
+    for a ulong hl bound 512
+      put dst_omc p get g_env_buf a
+      p = add p ulong 1
+    end
+    for b ulong len dst_c_omc2 bound 64
+      put dst_omc p get dst_c_omc2 b
+      p = add p ulong 1
+    end
+    for c ulong p bound 1024
+      put g_path_buf c get dst_omc c
+    end
+    put g_path_buf p uchar 0
+    put g_path_len ulong 0 p
+    if eq os_stat_kind_g long 1
+      put dst_omc_l ulong 0 p
+      ret true
+    end
+    p = ulong 0
+    for a2 ulong hl bound 512
+      put dst_omc p get g_env_buf a2
+      p = add p ulong 1
+    end
+    for b2 ulong len dst_c_omc3 bound 64
+      put dst_omc p get dst_c_omc3 b2
+      p = add p ulong 1
+    end
+    for c2 ulong p bound 1024
+      put g_path_buf c2 get dst_omc c2
+    end
+    put g_path_buf p uchar 0
+    put g_path_len ulong 0 p
+    if eq os_stat_kind_g long 1
+      put dst_omc_l ulong 0 p
+      ret true
+    end
+  end
+  ret false
+end
+
+fn dst_copy_stub_to subp view uchar * to bool
+  dst_set_gpath_root subp
+  sl = get dst_stub_l ulong 0
+  for i ulong sl bound 262144
+    put g_file_buf i get dst_stub_raw i
+  end
+  ret eq os_write_file_mode_g sl LINUX_MODE_0755 long 0
+end
+
+fn dst_setup_e2e_env to bool
+  pos = ulong 0
+  bl = get dst_bindir_l ulong 0
+  for i ulong bl bound 1024
+    put g_path_buf pos get dst_bindir i
+    pos = add pos ulong 1
+  end
+  for j ulong len dst_bin_stub bound 64
+    put g_path_buf pos get dst_bin_stub j
+    pos = add pos ulong 1
+  end
+  put g_path_buf pos uchar 0
+  put g_path_len ulong 0 pos
+  rl = os_read_file_g
+  if le rl long 0
+    ret false
+  end
+  fl = get g_file_len ulong 0
+  if gt fl ulong 262144
+    ret false
+  end
+  for k ulong fl bound 262144
+    put dst_stub_raw k get g_file_buf k
+  end
+  put dst_stub_l ulong 0 fl
+
+  if not dst_mkdir_root dst_s_bin
+    ret false
+  end
+  if not dst_mkdir_root dst_s_princ
+    ret false
+  end
+  if not dst_mkdir_root dst_s_pbld
+    ret false
+  end
+  if not dst_mkdir_root dst_s_psrc
+    ret false
+  end
+  if not dst_mkdir_root dst_s_prep
+    ret false
+  end
+  if not dst_mkdir_root dst_s_state
+    ret false
+  end
+  if not dst_copy_stub_to dst_f_insp
+    ret false
+  end
+  if not dst_copy_stub_to dst_f_lean
+    ret false
+  end
+  if not dst_copy_stub_to dst_f_tect
+    ret false
+  end
+  if not dst_copy_stub_to dst_f_pubstub
+    ret false
+  end
+  if not dst_copy_stub_to dst_f_fcnt
+    ret false
+  end
+  if not dst_copy_stub_to dst_f_plintb
+    ret false
+  end
+  if not dst_write_lit_root dst_f_plints dst_d_plint LINUX_MODE_0644
+    ret false
+  end
+  dst_txt_reset
+  dst_txt_add dst_sh_hdr
+  dst_txt_add_root_sub dst_f_pubstub
+  dst_txt_add dst_sh_ftr
+  if not dst_write_txt_root dst_f_pubsh LINUX_MODE_0755
+    ret false
+  end
+  if not dst_write_lit_root dst_f_evid dst_d_evid LINUX_MODE_0644
+    ret false
+  end
+  if not dst_write_lit_root dst_f_lib dst_d_lib LINUX_MODE_0644
+    ret false
+  end
+  if not dst_write_lit_root dst_f_dir dst_d_dir LINUX_MODE_0644
+    ret false
+  end
+  if not dst_write_lit_root dst_f_leanmiss dst_d_lmiss LINUX_MODE_0644
+    ret false
+  end
+  if not dst_write_lit_root dst_f_leangood dst_d_lgood LINUX_MODE_0644
+    ret false
+  end
+  ret true
+end
+
+fn dst_kv_reset to void
+  put dst_kv_l ulong 0 ulong 0
+end
+
+fn dst_kv_add_lit k view uchar * to void
+  pos = get dst_kv_l ulong 0
+  for i ulong len k bound 512
+    if lt pos ulong 4090
+      put dst_kv pos get k i
+      pos = add pos ulong 1
+    end
+  end
+  put dst_kv_l ulong 0 pos
+end
+
+fn dst_kv_add_root_sub k view uchar * subp view uchar * to void
+  dst_kv_add_lit k
+  pos = get dst_kv_l ulong 0
+  rl = get dst_root_l ulong 0
+  for i ulong rl bound 512
+    if lt pos ulong 4090
+      put dst_kv pos get dst_root i
+      pos = add pos ulong 1
+    end
+  end
+  for j ulong len subp bound 256
+    if lt pos ulong 4090
+      put dst_kv pos get subp j
+      pos = add pos ulong 1
+    end
+  end
+  put dst_kv_l ulong 0 pos
+end
+
+fn dst_kv_add_omc k view uchar * to void
+  dst_kv_add_lit k
+  pos = get dst_kv_l ulong 0
+  ol = get dst_omc_l ulong 0
+  for i ulong ol bound 1024
+    if lt pos ulong 4090
+      put dst_kv pos get dst_omc i
+      pos = add pos ulong 1
+    end
+  end
+  put dst_kv_l ulong 0 pos
+end
+
+fn dst_kv_push env_len ulong to ulong
+  kvl = get dst_kv_l ulong 0
+  loc_kv = new uchar 4096 0
+  for i ulong kvl bound 4096
+    put loc_kv i get dst_kv i
+  end
+  ret os_env_pkt_append env_len loc_kv kvl
+end
+
+fn dst_set_arg_bin suf view uchar * to void
+  pos = ulong 0
+  bl = get dst_bindir_l ulong 0
+  for i ulong bl bound 1024
+    put dst_arg_b pos get dst_bindir i
+    pos = add pos ulong 1
+  end
+  for j ulong len suf bound 128
+    put dst_arg_b pos get suf j
+    pos = add pos ulong 1
+  end
+  put dst_arg_l ulong 0 pos
+end
+
+fn dst_set_arg2_root subp view uchar * to void
+  pos = ulong 0
+  rl = get dst_root_l ulong 0
+  for i ulong rl bound 512
+    put dst_arg2_b pos get dst_root i
+    pos = add pos ulong 1
+  end
+  for j ulong len subp bound 256
+    put dst_arg2_b pos get subp j
+    pos = add pos ulong 1
+  end
+  put dst_arg2_l ulong 0 pos
+end
+
+fn dst_set_arg2_lit s view uchar * to void
+  pos = ulong 0
+  for j ulong len s bound 256
+    put dst_arg2_b pos get s j
+    pos = add pos ulong 1
+  end
+  put dst_arg2_l ulong 0 pos
+end
+
+fn dst_build_base_env to ulong
+  el = ulong 0
+  dst_kv_reset
+  dst_kv_add_root_sub dst_kv_home dst_nl
+  put dst_kv_l ulong 0 sub get dst_kv_l ulong 0 ulong 1
+  el = dst_kv_push el
+  dst_kv_reset
+  dst_kv_add_lit dst_kv_path
+  ep = os_getenv dst_e_path
+  if gt ep long 0
+    pl = get g_env_len ulong 0
+    if gt pl ulong 512
+      pl = ulong 512
+    end
+    pos = get dst_kv_l ulong 0
+    for i ulong pl bound 512
+      if lt pos ulong 4090
+        put dst_kv pos get g_env_buf i
+        pos = add pos ulong 1
+      end
+    end
+    put dst_kv_l ulong 0 pos
+  else
+    dst_kv_add_lit dst_d_path
+  end
+  el = dst_kv_push el
+  dst_kv_reset
+  dst_kv_add_root_sub dst_kv_princ dst_s_princ
+  el = dst_kv_push el
+  dst_kv_reset
+  dst_kv_add_omc dst_kv_omc1
+  el = dst_kv_push el
+  dst_kv_reset
+  dst_kv_add_omc dst_kv_omc2
+  el = dst_kv_push el
+  dst_kv_reset
+  dst_kv_add_root_sub dst_kv_insp dst_f_insp
+  el = dst_kv_push el
+  dst_kv_reset
+  dst_kv_add_root_sub dst_kv_lean dst_f_lean
+  el = dst_kv_push el
+  dst_kv_reset
+  dst_kv_add_root_sub dst_kv_tect dst_f_tect
+  el = dst_kv_push el
+  dst_kv_reset
+  dst_kv_add_lit dst_kv_pmode
+  el = dst_kv_push el
+  dst_kv_reset
+  dst_kv_add_root_sub dst_kv_pubcnt dst_f_pubcnt
+  el = dst_kv_push el
+  dst_kv_reset
+  dst_kv_add_root_sub dst_kv_brd dst_f_board
+  el = dst_kv_push el
+  dst_kv_reset
+  dst_kv_add_root_sub dst_kv_lck dst_f_lock
+  el = dst_kv_push el
+  dst_kv_reset
+  dst_kv_add_root_sub dst_kv_lib dst_f_lib
+  el = dst_kv_push el
+  dst_kv_reset
+  dst_kv_add_root_sub dst_kv_dir dst_f_dir
+  el = dst_kv_push el
+  dst_kv_reset
+  dst_kv_add_root_sub dst_kv_prep dst_s_prep
+  el = dst_kv_push el
+  dst_kv_reset
+  dst_kv_add_root_sub dst_kv_stat dst_s_state
+  el = dst_kv_push el
+  ret el
+end
+
+fn dst_run_proc env_len ulong to long
+  a1l = get dst_arg_l ulong 0
+  loc_a1 = new uchar 1024 0
+  for i1 ulong a1l bound 1024
+    put loc_a1 i1 get dst_arg_b i1
+  end
+  a2l = get dst_arg2_l ulong 0
+  loc_a2 = new uchar 1024 0
+  for i2 ulong a2l bound 1024
+    put loc_a2 i2 get dst_arg2_b i2
+  end
+  p = ulong 2
+  p = os_pkt_push_slice p loc_a1 a1l
+  p = os_pkt_push_slice p loc_a2 a2l
+  os_pkt_finish ulong 2
+  pid = os_fork
+  if lt pid long 0
+    ret long -1
+  end
+  if eq pid long 0
+    dst_set_gpath_root dst_f_out
+    ofd = os_open_file_wronly_trunc_g LINUX_MODE_0644
+    if ge ofd long 0
+      ign1 = os_dup2 ofd long 1
+      ign2 = os_dup2 ofd long 2
+      if gt ofd long 2
+        os_close ofd
+      end
+    end
+    os_exec_pkt_with_env p env_len
+    exit int 127
+  end
+  ex = new long 1 0
+  rc = os_wait_pid_blocking pid ex
+  if lt rc long 0
+    ret long -1
+  end
+  ret get ex ulong 0
+end
+
+fn dst_run_fulfill prep_sub view uchar * bad_ax bool to long
+  dst_set_arg_bin dst_bin_fulf
+  dst_set_arg2_root prep_sub
+  el = dst_build_base_env
+  dst_kv_reset
+  if bad_ax
+    dst_kv_add_lit dst_kv_badax1
+  else
+    dst_kv_add_lit dst_kv_badax0
+  end
+  el = dst_kv_push el
+  ret dst_run_proc el
+end
+
+fn dst_mk_prep prep_sub view uchar * hdr view uchar * has_lean bool lean_sub view uchar * to bool
+  if not dst_mkdir_root prep_sub
+    ret false
+  end
+  dst_txt_reset
+  dst_txt_add hdr
+  dst_txt_add_root_sub dst_f_evid
+  if has_lean
+    dst_txt_add dst_m_lean
+    dst_txt_add_root_sub lean_sub
+  end
+  dst_txt_add dst_nl
+  dst_set_gpath_root prep_sub
+  pl = get g_path_len ulong 0
+  for i ulong len df_s_man bound 32
+    put g_path_buf add pl i get df_s_man i
+  end
+  npl = add pl len df_s_man
+  put g_path_buf npl uchar 0
+  put g_path_len ulong 0 npl
+  tl = get dst_txt_l ulong 0
+  for j ulong tl bound 65536
+    put g_file_buf j get dst_txt j
+  end
+  ret eq os_write_file_mode_g tl LINUX_MODE_0644 long 0
+end
+
+fn dst_prep_res_contains prep_sub view uchar * needle view uchar * to bool
+  dst_set_gpath_root prep_sub
+  pl = get g_path_len ulong 0
+  for i ulong len dst_s_res bound 32
+    put g_path_buf add pl i get dst_s_res i
+  end
+  npl = add pl len dst_s_res
+  put g_path_buf npl uchar 0
+  put g_path_len ulong 0 npl
+  rl = os_read_file_g
+  if lt rl long 0
+    ret false
+  end
+  fl = get g_file_len ulong 0
+  nl = len needle
+  if or eq nl ulong 0 gt nl fl
+    ret false
+  end
+  lim = add sub fl nl ulong 1
+  for j ulong lim bound 65536
+    ok = true
+    for k ulong nl bound 128
+      if ne get g_file_buf add j k get needle k
+        ok = false
+        break
+      end
+    end
+    if ok
+      ret true
+    end
+  end
+  ret false
+end
+
+fn dst_e2e_1 to bool
+  if not dst_mk_prep dst_p_1 dst_m_1a false dst_nl
+    ret false
+  end
+  rc = dst_run_fulfill dst_p_1 false
+  if ne rc long 0
+    ret false
+  end
+  if not dst_prep_res_contains dst_p_1 dst_exp_gp
+    ret false
+  end
+  if not dst_prep_res_contains dst_p_1 dst_exp_hprov
+    ret false
+  end
+  ret eq dst_count_lines dst_f_pubcnt long 0
+end
+
+fn dst_e2e_2 to bool
+  if not dst_mk_prep dst_p_2 dst_m_2a true dst_f_leanmiss
+    ret false
+  end
+  rc = dst_run_fulfill dst_p_2 false
+  if ne rc long 50
+    ret false
+  end
+  if not dst_prep_res_contains dst_p_2 dst_exp_blk
+    ret false
+  end
+  if not dst_prep_res_contains dst_p_2 dst_exp_g6
+    ret false
+  end
+  if not dst_prep_res_contains dst_p_2 dst_exp_rc64
+    ret false
+  end
+  ret eq dst_count_lines dst_f_pubcnt long 0
+end
+
+fn dst_e2e_3 to bool
+  if not dst_mk_prep dst_p_3 dst_m_3a true dst_f_leangood
+    ret false
+  end
+  rc = dst_run_fulfill dst_p_3 true
+  if ne rc long 50
+    ret false
+  end
+  if not dst_prep_res_contains dst_p_3 dst_exp_blk
+    ret false
+  end
+  if not dst_prep_res_contains dst_p_3 dst_exp_g6
+    ret false
+  end
+  if not dst_prep_res_contains dst_p_3 dst_exp_rc64
+    ret false
+  end
+  ret eq dst_count_lines dst_f_pubcnt long 0
+end
+
+fn dst_e2e_4 to bool
+  if not dst_mk_prep dst_p_4 dst_m_4a true dst_f_leangood
+    ret false
+  end
+  rc = dst_run_fulfill dst_p_4 false
+  if ne rc long 0
+    ret false
+  end
+  if not dst_prep_res_contains dst_p_4 dst_exp_pub
+    ret false
+  end
+  if not dst_prep_res_contains dst_p_4 dst_exp_doi
+    ret false
+  end
+  ret eq dst_count_lines dst_f_pubcnt long 1
+end
+
+fn dst_e2e_5 to bool
+  rc = dst_run_fulfill dst_p_4 false
+  if ne rc long 0
+    ret false
+  end
+  if not dst_prep_res_contains dst_p_4 dst_exp_pub
+    ret false
+  end
+  if not dst_prep_res_contains dst_p_4 dst_exp_again
+    ret false
+  end
+  if not dst_prep_res_contains dst_p_4 dst_exp_doi
+    ret false
+  end
+  ret eq dst_count_lines dst_f_pubcnt long 1
+end
+
+fn dst_e2e_6 to bool
+  if not dst_mk_prep dst_p_5 dst_m_5a true dst_f_leangood
+    ret false
+  end
+  dst_txt_reset
+  dst_txt_add_root_sub dst_p_5
+  dst_txt_add dst_m_rcp
+  for i ulong get dst_txt_l ulong 0 bound 1024
+    put g_path_buf i get dst_txt i
+  end
+  put g_path_buf get dst_txt_l ulong 0 uchar 0
+  put g_path_len ulong 0 get dst_txt_l ulong 0
+  if lt os_mkdir_p_g long 0
+    ret false
+  end
+  dst_txt_reset
+  dst_txt_add_root_sub dst_p_5
+  dst_txt_add dst_m_int
+  for j ulong get dst_txt_l ulong 0 bound 1024
+    put g_path_buf j get dst_txt j
+  end
+  put g_path_buf get dst_txt_l ulong 0 uchar 0
+  put g_path_len ulong 0 get dst_txt_l ulong 0
+  for k ulong len dst_d_int bound 128
+    put g_file_buf k get dst_d_int k
+  end
+  if ne os_write_file_mode_g len dst_d_int LINUX_MODE_0644 long 0
+    ret false
+  end
+  rc = dst_run_fulfill dst_p_5 false
+  if ne rc long 55
+    ret false
+  end
+  if not dst_prep_res_contains dst_p_5 dst_exp_blk
+    ret false
+  end
+  if not dst_prep_res_contains dst_p_5 dst_exp_unc
+    ret false
+  end
+  if not dst_prep_res_contains dst_p_5 dst_exp_rc56
+    ret false
+  end
+  ret eq dst_count_lines dst_f_pubcnt long 1
+end
+
+fn dst_write_prep_subfile prep_sub view uchar * suf view uchar * content view uchar * to bool
+  dst_txt_reset
+  dst_txt_add_root_sub prep_sub
+  dst_txt_add suf
+  for i ulong get dst_txt_l ulong 0 bound 1024
+    put g_path_buf i get dst_txt i
+  end
+  put g_path_buf get dst_txt_l ulong 0 uchar 0
+  put g_path_len ulong 0 get dst_txt_l ulong 0
+  for j ulong len content bound 1024
+    put g_file_buf j get content j
+  end
+  ret eq os_write_file_mode_g len content LINUX_MODE_0644 long 0
+end
+
+fn dst_e2e_7 to bool
+  note Sub-check A: orphan COLLIDER_PREP with fulfill_result.tsv is recovered without running fulfill
+  if not dst_mkdir_root dst_p_910
+    ret false
+  end
+  if not dst_write_prep_subfile dst_p_910 dst_s_res dst_pre_res
+    ret false
+  end
+  dst_txt_reset
+  dst_txt_add dst_brd_1
+  dst_txt_add_root_sub dst_f_evid
+  dst_txt_add dst_brd_2
+  dst_txt_add_root_sub dst_p_910
+  dst_txt_add dst_brd_3
+  if not dst_write_txt_root dst_f_board LINUX_MODE_0644
+    ret false
+  end
+  dst_set_arg_bin dst_bin_mon
+  dst_set_arg2_lit dst_f_once
+  el = dst_build_base_env
+  dst_kv_reset
+  dst_kv_add_root_sub dst_kv_fulf dst_f_fcnt
+  el = dst_kv_push el
+  dst_kv_reset
+  dst_kv_add_root_sub dst_kv_fcnt dst_f_fulcnt
+  el = dst_kv_push el
+  dst_kv_reset
+  dst_kv_add_lit dst_kv_skip0
+  el = dst_kv_push el
+  rc = dst_run_proc el
+  if ne rc long 0
+    ret false
+  end
+  if ne dst_count_lines dst_f_fulcnt long 0
+    ret false
+  end
+  if not dst_file_contains dst_f_board dst_exp_bgp
+    ret false
+  end
+  if not dst_file_contains dst_f_board dst_exp_bpub
+    ret false
+  end
+
+  note Sub-check B: stale fulfill_result.tsv is unlinked on fresh NEW claim
+  if not dst_mkdir_root dst_p_911
+    ret false
+  end
+  if not dst_write_prep_subfile dst_p_911 dst_s_res dst_stale_res
+    ret false
+  end
+  dst_txt_reset
+  dst_txt_add dst_brd_new
+  dst_txt_add_root_sub dst_f_evid
+  dst_txt_add dst_nl
+  if not dst_write_txt_root dst_f_board LINUX_MODE_0644
+    ret false
+  end
+  el2 = dst_build_base_env
+  dst_kv_reset
+  dst_kv_add_lit dst_kv_skip1
+  el2 = dst_kv_push el2
+  rc2 = dst_run_proc el2
+  if ne rc2 long 0
+    ret false
+  end
+  dst_txt_reset
+  dst_txt_add_root_sub dst_p_911
+  dst_txt_add dst_s_res
+  for k ulong get dst_txt_l ulong 0 bound 1024
+    put g_path_buf k get dst_txt k
+  end
+  put g_path_buf get dst_txt_l ulong 0 uchar 0
+  put g_path_len ulong 0 get dst_txt_l ulong 0
+  if ne os_stat_kind_g STAT_KIND_MISSING
+    ret false
+  end
+  ret true
+end
+
+fn main to int
+  if not os_init
+    ret 4
+  end
+  if not dst_init_paths_and_omc
+    ret dst_fail dst_e1_name
+  end
+
+  if not dst_unit_1
+    dst_cleanup_tmp
+    ret dst_fail dst_u1_name
+  end
+  dst_ok dst_msg_u_ok dst_u1_name
+  if not dst_unit_2
+    dst_cleanup_tmp
+    ret dst_fail dst_u2_name
+  end
+  dst_ok dst_msg_u_ok dst_u2_name
+  if not dst_unit_3
+    dst_cleanup_tmp
+    ret dst_fail dst_u3_name
+  end
+  dst_ok dst_msg_u_ok dst_u3_name
+  if not dst_unit_4
+    dst_cleanup_tmp
+    ret dst_fail dst_u4_name
+  end
+  dst_ok dst_msg_u_ok dst_u4_name
+  if not dst_unit_5
+    dst_cleanup_tmp
+    ret dst_fail dst_u5_name
+  end
+  dst_ok dst_msg_u_ok dst_u5_name
+  if not dst_unit_6
+    dst_cleanup_tmp
+    ret dst_fail dst_u6_name
+  end
+  dst_ok dst_msg_u_ok dst_u6_name
+  if not dst_unit_7
+    dst_cleanup_tmp
+    ret dst_fail dst_u7_name
+  end
+  dst_ok dst_msg_u_ok dst_u7_name
+  if not dst_unit_8
+    dst_cleanup_tmp
+    ret dst_fail dst_u8_name
+  end
+  dst_ok dst_msg_u_ok dst_u8_name
+  if not dst_unit_9
+    dst_cleanup_tmp
+    ret dst_fail dst_u9_name
+  end
+  dst_ok dst_msg_u_ok dst_u9_name
+  if not dst_unit_10
+    dst_cleanup_tmp
+    ret dst_fail dst_u10_name
+  end
+  dst_ok dst_msg_u_ok dst_u10_name
+
+  if not dst_setup_e2e_env
+    dst_cleanup_tmp
+    ret dst_fail dst_e1_name
+  end
+  if not dst_e2e_1
+    dst_cleanup_tmp
+    ret dst_fail dst_e1_name
+  end
+  dst_ok dst_msg_e_ok dst_e1_name
+  if not dst_e2e_2
+    dst_cleanup_tmp
+    ret dst_fail dst_e2_name
+  end
+  dst_ok dst_msg_e_ok dst_e2_name
+  if not dst_e2e_3
+    dst_cleanup_tmp
+    ret dst_fail dst_e3_name
+  end
+  dst_ok dst_msg_e_ok dst_e3_name
+  if not dst_e2e_4
+    dst_cleanup_tmp
+    ret dst_fail dst_e4_name
+  end
+  dst_ok dst_msg_e_ok dst_e4_name
+  if not dst_e2e_5
+    dst_cleanup_tmp
+    ret dst_fail dst_e5_name
+  end
+  dst_ok dst_msg_e_ok dst_e5_name
+  if not dst_e2e_6
+    dst_cleanup_tmp
+    ret dst_fail dst_e6_name
+  end
+  dst_ok dst_msg_e_ok dst_e6_name
+  if not dst_e2e_7
+    dst_cleanup_tmp
+    ret dst_fail dst_e7_name
+  end
+  dst_ok dst_msg_e_ok dst_e7_name
+
+  dst_cleanup_tmp
+  ign = write 1 dst_msg_done ulong 0 len dst_msg_done
+  ret 0
+end
