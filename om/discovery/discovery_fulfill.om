@@ -1,0 +1,2117 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note om/discovery/discovery_fulfill.om -- End-to-End Pure-OM-2 OMSC01 Collider Fulfillment, 9-Gate Verifier & Zenodo Publisher.
+note Usage: discovery-fulfill <prep_dir>
+
+text df_e_home     "HOME"
+text df_e_princ    "PRINCIPIA_DIR"
+text df_e_omc1     "OMC_PRIMARY"
+text df_e_omc2     "OMC_CANON"
+text df_e_insp     "OMEGA_INSPECTOR_BIN"
+text df_e_lean     "LEAN_BIN"
+text df_e_tect     "TECTONIC_BIN"
+text df_e_pmode    "DISCOVERY_PUBLISH_MODE"
+text df_e_mock     "DISCOVERY_ZENODO_MOCK_URL"
+
+text df_d_princ    "/workspace/omega-principia"
+text df_d_omc1     "/omega-mv/seed/out/omc"
+text df_d_omc2     "/canon/omega-mv/seed/out/omc"
+text df_d_insp     "/.local/bin/omega-inspector"
+text df_d_lean     "/.elan/bin/lean"
+text df_d_tect     "/.local/bin/tectonic"
+text df_d_pmode    "dry-run"
+text df_d_repo     "unknown"
+text df_d_commit   "unrecorded"
+
+text df_k_id       "disc_id"
+text df_k_utc      "utc"
+text df_k_rep      "reporter"
+text df_k_pil      "pillar"
+text df_k_dst      "direction_status"
+text df_k_pol      "publish_policy"
+text df_k_stm      "stem"
+text df_k_pay      "payload"
+
+text df_pk_claim   "claim"
+text df_pk_title   "title"
+text df_pk_repo    "repo"
+text df_pk_commit  "commit"
+text df_pk_repro   "repro"
+text df_pk_evid    "evidence"
+text df_pk_wit     "witness_om"
+text df_pk_lean    "lean"
+text df_pk_pub     "publish_om"
+text df_pk_dry     "dryrun"
+
+text df_hz_1       "efibootmgr"
+text df_hz_2       "efivars"
+text df_hz_3       "/boot/efi"
+text df_hz_4       "flashrom"
+text df_hz_5       "fwupdmgr"
+text df_hz_6       "/dev/mtd"
+text df_hz_7       "/dev/spidev"
+text df_hz_8       "pkill -f"
+text df_hz_9       "/srv/aien-keep"
+text df_hz_10      "rm -rf /"
+
+text df_s_man      "/manifest.tsv"
+text df_s_res      "/fulfill_result.tsv"
+text df_s_rec      "/receipts/fulfill_receipt.md"
+text df_s_evrec    "/receipts/evidence_digest.txt"
+text df_s_rprec    "/receipts/repro_receipt.txt"
+text df_s_src      "/src"
+text df_s_prf      "/proofs"
+text df_s_pap      "/paper"
+text df_s_bld      "/build"
+text df_s_log      "/logs"
+text df_s_rcp      "/receipts"
+text df_s_tamp     "/build/tampered.omp"
+text df_s_pubjson  "/paper/"
+text df_s_pubjsuf  ".publication.json"
+
+text df_g_evmiss   "evidence_missing"
+text df_g_noev     "no_verified_evidence"
+text df_g_unsafe   "repro_unsafe"
+text df_g_repro    "repro_failed"
+text df_g_cust     "custom_artifact_missing"
+text df_g_gen      "artifact_generation"
+text df_g_g1       "gate1_inspector_witness"
+text df_g_g2       "gate2_inspector_publish"
+text df_g_g3       "gate3_witness_dual_omc"
+text df_g_g4       "gate4_capsule_verify_and_nc"
+text df_g_g5       "gate5_s9_publish_and_nc"
+text df_g_g6       "gate6_lean4_kernel_hygiene"
+text df_g_g7       "gate7_tectonic_pdf_overfull"
+text df_g_g8       "gate8_paper_lint_and_nc"
+text df_g_g9       "gate9_publish_bundle_dryrun"
+text df_g_pub      "stage5_zenodo_publish"
+text df_g_none     "none"
+
+text df_st_blk     "BLOCKED"
+text df_st_gp      "GATE_PASS"
+text df_st_pub     "PUBLISHED"
+text df_h_none     "NONE"
+text df_h_pau      "DIRECTION_PAUSED"
+text df_h_dry      "DRY_RUN"
+text df_p_live     "live"
+text df_p_hold     "HOLD_PAUSED"
+
+text df_t_title_p  "Verified Discovery Report: "
+text df_t_clean    "\"verdict\":\"CLEAN\""
+text df_t_pass     "\"verdict\":\"PASS\""
+text df_t_dryok    "PUBLISH_BUNDLE_DRY_RUN: PASS"
+text df_t_authok   "AUTHORIZED=1"
+text df_t_lintok   "PAPER_LINT: PASS"
+text df_t_sorry    "sorry"
+text df_t_natdec   "native_decide"
+text df_t_negc     "theorem neg_ctrl_"
+text df_t_ax1      "depends on axioms:"
+text df_t_ax2      "does not depend on any axioms"
+text df_t_badax1   "sorryAx"
+text df_t_badax2   "ofReduceBool"
+text df_t_badax3   "trustCompiler"
+text df_t_ovfh     "Overfull \\hbox"
+
+text df_usage      "usage: discovery-fulfill <prep_dir>\n"
+text df_out_pre    "FULFILL_RESULT status="
+text df_out_g      " gate="
+text df_out_rc     " rc="
+text df_out_doi    " doi="
+text df_nl         "\n"
+text df_tab        "\t"
+
+text df_r_k1       "status\t"
+text df_r_k2       "gate\t"
+text df_r_k3       "rc\t"
+text df_r_k4       "gates_passed\t"
+text df_r_k5       "x0\t0x"
+text df_r_k6       "root\t0x"
+text df_r_k7       "omp_sha256\t"
+text df_r_k8       "pdf_bytes\t"
+text df_r_k9       "hold\t"
+text df_r_k10      "doi\t"
+text df_r_k11      "url\t"
+text df_r_none     "none"
+
+text df_l_pre      "/logs/"
+text df_l_suf      ".log"
+text df_l_repro    "repro"
+text df_l_g1       "gate1_insp_wit"
+text df_l_g2       "gate2_insp_pub"
+text df_l_g3       "gate3_dual_omc"
+text df_l_g4       "gate4_cap_nc"
+text df_l_g5       "gate5_s9_nc"
+text df_l_g6       "gate6_lean4"
+text df_l_g7       "gate7_tectonic"
+text df_l_g8       "gate8_lint"
+text df_l_g9       "gate9_dryrun"
+text df_l_pub      "stage5_publish"
+
+text df_c_s1       " --strict --json"
+text df_c_s2       " scan "
+text df_c_s3       " verify-capsule "
+text df_c_s4       " --json"
+text df_c_cp       "cp "
+text df_c_sp       " "
+text df_c_g3_a     "set -eu; "
+text df_c_g3_b     " < "
+text df_c_g3_c     " > "
+text df_c_g3_d     " && chmod +x "
+text df_c_g3_e     " && "
+text df_c_g3_f     " && printf 'CAPS' | "
+text df_c_g3_g     " && sz=$(stat -c%s "
+text df_c_g3_h     ") && test \"$sz\" -eq 672 && sha256sum "
+text df_c_g3_i     " | awk '{print $1}'"
+text df_c_g3_j     " && if [ -x "
+text df_c_g3_k     " ]; then "
+text df_c_g3_l     " && printf 'CAPS' | "
+text df_c_g3_m     " && cmp -s "
+text df_c_g3_n     "; fi"
+
+text df_c_g5_a     "; set +e; out_t=$({ printf 'TEX1'; cat "
+text df_c_g5_b     "; } | "
+text df_c_g5_c     "); rc_t=$?; set -e; test \"$rc_t\" -eq 61 && test -z \"$out_t\" && "
+text df_c_g5_d     "{ printf 'TEX1'; cat "
+text df_c_g5_e     "; } | "
+text df_c_g5_f     " > "
+text df_c_g5_g     " && { printf 'ZEN1'; cat "
+text df_c_g5_h     " && { printf 'CFF1'; cat "
+text df_c_g5_i     " && jq -e '.metadata.title and .metadata.creators[0].orcid' "
+text df_c_g5_j     " >/dev/null"
+
+text df_c_g6_a     " -DwarningAsError=true "
+text df_c_g7_a     " --keep-logs --outdir "
+text df_c_g8_a     "set -eu; B="
+text df_c_g8_b     "; if [ ! -x \"$B\" ]; then "
+text df_c_g8_c     " < "
+text df_c_g8_d     " > \"$B.tmp.$$\" && chmod +x \"$B.tmp.$$\" && mv -f \"$B.tmp.$$\" \"$B\"; fi; "
+text df_c_g8_e     "{ printf '0'; cat "
+text df_c_g8_f     "; printf '\\n'; cat "
+text df_c_g8_g     "; } | \"$B\"; set +e; printf '0Bad --- dash\\n' | \"$B\" >/dev/null 2>&1; nrc=$?; set -e; test \"$nrc\" -eq 78"
+
+text df_c_g9_a     "sh "
+text df_c_g9_b     " --dry-run --zenodo-only --pdf "
+text df_c_g9_c     " --tex "
+text df_c_g9_d     " --capsule "
+text df_c_g9_e     " --meta "
+text df_c_g9_f     " --pub-record "
+text df_c_g9_g     " --attach "
+text df_c_g9_live  " --zenodo-only --pdf "
+
+text df_c_mock1    "set -eu; ROOT="
+text df_c_mock2    "; MOCK="
+text df_c_mock3    "; STEM="
+text df_c_mock4    "; TMP=$(mktemp -d); trap 'rm -rf \"$TMP\"' EXIT; "
+text df_c_mock5    "sh \"$ROOT/publish_bundle.sh\" --helper-normalize-meta "
+text df_c_mock6    " \"$TMP/meta.json\" 0; "
+text df_c_mock7    "sh \"$ROOT/publish_bundle.sh\" --helper-build-sums \"$TMP/SHA256SUMS.txt\" "
+text df_c_mock8    "; if [ ! -x \"$ROOT/build/omsci_zenodo\" ]; then "
+text df_c_mock9    " < \"$ROOT/src/omsci_zenodo.om\" > \"$ROOT/build/omsci_zenodo.tmp.$$\" && chmod +x \"$ROOT/build/omsci_zenodo.tmp.$$\" && mv -f \"$ROOT/build/omsci_zenodo.tmp.$$\" \"$ROOT/build/omsci_zenodo\"; fi; "
+text df_c_mock10   "ZAUTH=$({ printf 'LIVE1'; cat "
+text df_c_mock11   "; } | \"$ROOT/build/omsci_zenodo\"); printf '%s\\n' \"$ZAUTH\" | grep -q 'AUTHORIZED=1'; "
+text df_c_mock12   "curl --noproxy '*' -fsS -X POST -H 'Content-Type: application/json' --data-binary @\"$TMP/meta.json\" \"$MOCK/api/deposit/depositions\" > \"$TMP/dep.json\"; "
+text df_c_mock13   "DID=$(jq -r '.id' \"$TMP/dep.json\"); BKT=$(jq -r '.links.bucket' \"$TMP/dep.json\"); test -n \"$DID\" && test -n \"$BKT\"; "
+text df_c_mock14   "for f in \"$TMP/SHA256SUMS.txt\" "
+text df_c_mock15   "; do bn=$(basename \"$f\"); curl --noproxy '*' -fsS -X PUT -H 'Content-Type: application/octet-stream' --data-binary @\"$f\" \"$BKT/$bn\" >/dev/null; done; "
+text df_c_mock16   "curl --noproxy '*' -fsS -X POST \"$MOCK/api/deposit/depositions/$DID/actions/publish\" > \"$TMP/pub.json\"; "
+text df_c_mock17   "DOI=$(jq -r '.doi' \"$TMP/pub.json\"); URL=$(jq -r '.links.html' \"$TMP/pub.json\"); "
+text df_c_mock18   "HC=$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' \"$URL\"); test \"$HC\" = '200'; "
+text df_c_mock19   "printf '{\"deposition_id\":\"%s\",\"doi\":\"%s\",\"url\":\"%s\",\"status\":\"published\"}\\n' \"$DID\" \"$DOI\" \"$URL\" > "
+
+text df_c_jqdoi    "jq -r '.doi // \"\"' "
+text df_c_jqurl    "jq -r '.url // \"\"' "
+
+text df_p_b_wit    "/build/omsci_witness"
+text df_p_b_wit2   "/build/omsci_witness_canon"
+text df_p_b_pub    "/build/omsci_publish"
+text df_p_p_omp    "/paper/"
+text df_p_omp_suf  ".omp"
+text df_p_omp2     "/build/canon.omp"
+text df_p_tex_suf  ".tex"
+text df_p_zen_suf  ".zenodo.json"
+text df_p_cff_suf  ".cff"
+text df_p_pdf_suf  ".pdf"
+text df_p_log_suf  ".log"
+text df_p_plint_b  "/build/omsci_paper_lint"
+text df_p_plint_s  "/src/omsci_paper_lint.om"
+text df_p_pubsh    "/publish_bundle.sh"
+
+fn df_cmd_reset to void
+  put g_cmd_len ulong 0 ulong 0
+  put g_cmd_ovf ulong 0 ulong 0
+end
+
+fn df_cput c uchar to void
+  n = get g_cmd_len ulong 0
+  if lt n sub OS_CMD_CAP ulong 2
+    put g_cmd_buf n c
+    put g_cmd_len ulong 0 add n ulong 1
+  else
+    put g_cmd_ovf ulong 0 ulong 1
+  end
+end
+
+fn df_cstr s view uchar * to void
+  n = len s
+  for i ulong n bound 2048
+    df_cput get s i
+  end
+end
+
+fn df_cquote_byte c uchar to void
+  if eq c uchar 39
+    df_cput uchar 39
+    df_cput uchar 92
+    df_cput uchar 39
+    df_cput uchar 39
+  else
+    df_cput c
+  end
+end
+
+fn df_cq_pdir to void
+  df_cput uchar 39
+  n = get df_pdir_len ulong 0
+  for i ulong n bound 2048
+    df_cquote_byte get df_pdir i
+  end
+  df_cput uchar 39
+end
+
+fn df_cq_path to void
+  df_cput uchar 39
+  n = get df_path_len ulong 0
+  for i ulong n bound 2048
+    df_cquote_byte get df_path i
+  end
+  df_cput uchar 39
+end
+
+fn df_cq_omc1 to void
+  df_cput uchar 39
+  n = get df_omc1_len ulong 0
+  for i ulong n bound 1024
+    df_cquote_byte get df_omc1 i
+  end
+  df_cput uchar 39
+end
+
+fn df_cq_omc2 to void
+  df_cput uchar 39
+  n = get df_omc2_len ulong 0
+  for i ulong n bound 1024
+    df_cquote_byte get df_omc2 i
+  end
+  df_cput uchar 39
+end
+
+fn df_cq_insp to void
+  df_cput uchar 39
+  n = get df_insp_len ulong 0
+  for i ulong n bound 1024
+    df_cquote_byte get df_insp i
+  end
+  df_cput uchar 39
+end
+
+fn df_cq_lean_bin to void
+  df_cput uchar 39
+  n = get df_lean_bin_len ulong 0
+  for i ulong n bound 1024
+    df_cquote_byte get df_lean_bin i
+  end
+  df_cput uchar 39
+end
+
+fn df_cq_tect_bin to void
+  df_cput uchar 39
+  n = get df_tect_bin_len ulong 0
+  for i ulong n bound 1024
+    df_cquote_byte get df_tect_bin i
+  end
+  df_cput uchar 39
+end
+
+fn df_cq_princ_suf suf view uchar * to void
+  df_cput uchar 39
+  n = get df_princ_len ulong 0
+  for i ulong n bound 1024
+    df_cquote_byte get df_princ i
+  end
+  for j ulong len suf bound 128
+    df_cquote_byte get suf j
+  end
+  df_cput uchar 39
+end
+
+fn df_cq_princ to void
+  df_cput uchar 39
+  n = get df_princ_len ulong 0
+  for i ulong n bound 1024
+    df_cquote_byte get df_princ i
+  end
+  df_cput uchar 39
+end
+
+fn df_cq_mock to void
+  df_cput uchar 39
+  n = get df_mock_url_len ulong 0
+  for i ulong n bound 512
+    df_cquote_byte get df_mock_url i
+  end
+  df_cput uchar 39
+end
+
+fn df_cq_stem to void
+  df_cput uchar 39
+  n = get df_stem_len ulong 0
+  for i ulong n bound 96
+    df_cquote_byte get df_stem i
+  end
+  df_cput uchar 39
+end
+
+fn df_cq_pdir_suf suf view uchar * to void
+  df_cput uchar 39
+  n = get df_pdir_len ulong 0
+  for i ulong n bound 2048
+    df_cquote_byte get df_pdir i
+  end
+  for j ulong len suf bound 128
+    df_cquote_byte get suf j
+  end
+  df_cput uchar 39
+end
+
+fn df_cq_src_wit to void
+  df_cput uchar 39
+  for i ulong get df_pdir_len ulong 0 bound 2048
+    df_cquote_byte get df_pdir i
+  end
+  for j ulong len fg_p_src_pre bound 32
+    df_cquote_byte get fg_p_src_pre j
+  end
+  for k ulong get df_stem_len ulong 0 bound 96
+    df_cquote_byte get df_stem k
+  end
+  for m ulong len fg_p_om_suf bound 16
+    df_cquote_byte get fg_p_om_suf m
+  end
+  df_cput uchar 39
+end
+
+fn df_cq_src_pub to void
+  df_cput uchar 39
+  for i ulong get df_pdir_len ulong 0 bound 2048
+    df_cquote_byte get df_pdir i
+  end
+  for j ulong len fg_p_src_pre bound 32
+    df_cquote_byte get fg_p_src_pre j
+  end
+  for k ulong get df_stem_len ulong 0 bound 96
+    df_cquote_byte get df_stem k
+  end
+  for m ulong len fg_p_pub_suf bound 32
+    df_cquote_byte get fg_p_pub_suf m
+  end
+  df_cput uchar 39
+end
+
+fn df_cq_proof_lean to void
+  df_cput uchar 39
+  for i ulong get df_pdir_len ulong 0 bound 2048
+    df_cquote_byte get df_pdir i
+  end
+  for j ulong len fg_p_ln_pre bound 32
+    df_cquote_byte get fg_p_ln_pre j
+  end
+  for k ulong get df_pascal_len ulong 0 bound 128
+    df_cquote_byte get df_pascal k
+  end
+  for m ulong len fg_p_ln_suf bound 16
+    df_cquote_byte get fg_p_ln_suf m
+  end
+  df_cput uchar 39
+end
+
+fn df_cq_paper_ext ext view uchar * to void
+  df_cput uchar 39
+  for i ulong get df_pdir_len ulong 0 bound 2048
+    df_cquote_byte get df_pdir i
+  end
+  for j ulong len df_p_p_omp bound 16
+    df_cquote_byte get df_p_p_omp j
+  end
+  for k ulong get df_stem_len ulong 0 bound 96
+    df_cquote_byte get df_stem k
+  end
+  for m ulong len ext bound 32
+    df_cquote_byte get ext m
+  end
+  df_cput uchar 39
+end
+
+fn df_save_shell_log lname view uchar * to void
+  df_path_reset
+  df_ppdir
+  df_pstr df_l_pre
+  df_pstr lname
+  df_pstr df_l_suf
+  pl = get df_path_len ulong 0
+  fd = fopen df_path ulong 0 pl DF_O_WTRUNC DF_MODE_644
+  if lt fd long 0
+    ret
+  end
+  tot = get g_shell_len ulong 0
+  sent = ulong 0
+  while lt sent tot bound 2048
+    k = write int fd g_shell_buf sent sub tot sent
+    if le k long 0
+      break
+    end
+    sent = add sent ulong k
+  end
+  ign = fclose int fd
+end
+
+fn df_run_logged lname view uchar * tms ulong to long
+  cl = get g_cmd_len ulong 0
+  tot = os_run_shell_g cl OS_SHELL_CAP tms
+  df_save_shell_log lname
+  if ne get g_shell_timed_out ulong 0 ulong 0
+    ret long 124
+  end
+  ret get g_shell_exit ulong 0
+end
+
+fn df_shell_contains needle view uchar * to bool
+  nl = len needle
+  sl = get g_shell_len ulong 0
+  if or eq nl ulong 0 gt nl sl
+    ret false
+  end
+  lim = add sub sl nl ulong 1
+  for i ulong lim bound 262144
+    ok = true
+    for j ulong nl bound 64
+      if ne get g_shell_buf add i j get needle j
+        ok = false
+        break
+      end
+    end
+    if ok
+      ret true
+    end
+  end
+  ret false
+end
+
+fn df_buf_contains_repro needle view uchar * to bool
+  nl = len needle
+  sl = get df_repro_len ulong 0
+  if or eq nl ulong 0 gt nl sl
+    ret false
+  end
+  lim = add sub sl nl ulong 1
+  for i ulong lim bound 2048
+    ok = true
+    for j ulong nl bound 64
+      if ne get df_repro add i j get needle j
+        ok = false
+        break
+      end
+    end
+    if ok
+      ret true
+    end
+  end
+  ret false
+end
+
+fn df_set_env_or_home envk view uchar * defrel view uchar * to ulong
+  el = os_getenv envk
+  if gt el long 0
+    n = ulong el
+    if gt n ulong 1020
+      n = ulong 1020
+    end
+    for i ulong n bound 1024
+      put df_path i get g_env_buf i
+    end
+    ret n
+  end
+  hl = get df_home_len ulong 0
+  pos = ulong 0
+  for i ulong hl bound 1024
+    if lt pos ulong 1020
+      put df_path pos get df_home i
+      pos = add pos ulong 1
+    end
+  end
+  for j ulong len defrel bound 128
+    if lt pos ulong 1020
+      put df_path pos get defrel j
+      pos = add pos ulong 1
+    end
+  end
+  ret pos
+end
+
+fn df_init_tool_paths to void
+  n = df_set_env_or_home df_e_princ df_d_princ
+  for i ulong n bound 1024
+    put df_princ i get df_path i
+  end
+  put df_princ_len ulong 0 n
+
+  n = df_set_env_or_home df_e_omc1 df_d_omc1
+  for i ulong n bound 1024
+    put df_omc1 i get df_path i
+  end
+  put df_omc1_len ulong 0 n
+
+  n = df_set_env_or_home df_e_omc2 df_d_omc2
+  for i ulong n bound 1024
+    put df_omc2 i get df_path i
+  end
+  put df_omc2_len ulong 0 n
+end
+
+fn df_init_bin_paths to void
+  n = df_set_env_or_home df_e_insp df_d_insp
+  for i ulong n bound 1024
+    put df_insp i get df_path i
+  end
+  put df_insp_len ulong 0 n
+
+  n = df_set_env_or_home df_e_lean df_d_lean
+  for i ulong n bound 1024
+    put df_lean_bin i get df_path i
+  end
+  put df_lean_bin_len ulong 0 n
+
+  n = df_set_env_or_home df_e_tect df_d_tect
+  for i ulong n bound 1024
+    put df_tect_bin i get df_path i
+  end
+  put df_tect_bin_len ulong 0 n
+end
+
+fn df_init_pub_env to void
+  pm = os_getenv df_e_pmode
+  if gt pm long 0
+    pn = ulong pm
+    if gt pn ulong 30
+      pn = ulong 30
+    end
+    for i ulong pn bound 32
+      put df_pub_mode i get g_env_buf i
+    end
+    put df_pub_mode_len ulong 0 pn
+  else
+    for i ulong len df_d_pmode bound 32
+      put df_pub_mode i get df_d_pmode i
+    end
+    put df_pub_mode_len ulong 0 len df_d_pmode
+  end
+
+  mu = os_getenv df_e_mock
+  if gt mu long 0
+    mn = ulong mu
+    if gt mn ulong 500
+      mn = ulong 500
+    end
+    for i ulong mn bound 512
+      put df_mock_url i get g_env_buf i
+    end
+    put df_mock_url_len ulong 0 mn
+  else
+    put df_mock_url_len ulong 0 ulong 0
+  end
+end
+
+fn df_init_env to void
+  hl = os_getenv df_e_home
+  if gt hl long 0
+    n = ulong hl
+    if gt n ulong 1020
+      n = ulong 1020
+    end
+    for i ulong n bound 1024
+      put df_home i get g_env_buf i
+    end
+    put df_home_len ulong 0 n
+  end
+  df_init_tool_paths
+  df_init_bin_paths
+  df_init_pub_env
+end
+
+fn df_eq_man_key lo ulong hi ulong k view uchar * to bool
+  if ne sub hi lo len k
+    ret false
+  end
+  for i ulong len k bound 64
+    if ne get df_man_buf add lo i get k i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn df_copy_man_val lo ulong hi ulong dst edit uchar * cap ulong to ulong
+  n = sub hi lo
+  if gt n cap
+    n = cap
+  end
+  for i ulong n bound 8192
+    put dst i get df_man_buf add lo i
+  end
+  ret n
+end
+
+fn df_store_man_b klo ulong khi ulong vlo ulong vhi ulong to void
+  tb = new uchar 8192 0
+  if df_eq_man_key klo khi df_k_dst
+    n = df_copy_man_val vlo vhi tb ulong 30
+    for i ulong n bound 32
+      put df_dstat i get tb i
+    end
+    put df_dstat_len ulong 0 n
+    ret
+  end
+  if df_eq_man_key klo khi df_k_pol
+    n = df_copy_man_val vlo vhi tb ulong 30
+    for i ulong n bound 32
+      put df_policy i get tb i
+    end
+    put df_policy_len ulong 0 n
+    ret
+  end
+  if df_eq_man_key klo khi df_k_stm
+    n = df_copy_man_val vlo vhi tb ulong 90
+    for i ulong n bound 96
+      put df_stem i get tb i
+    end
+    put df_stem_len ulong 0 n
+    ret
+  end
+  if df_eq_man_key klo khi df_k_pay
+    n = df_copy_man_val vlo vhi tb ulong 8100
+    for i ulong n bound 8192
+      put df_payload i get tb i
+    end
+    put df_payload_len ulong 0 n
+  end
+end
+
+fn df_store_manifest_kv klo ulong khi ulong vlo ulong vhi ulong to void
+  tb = new uchar 256 0
+  if df_eq_man_key klo khi df_k_id
+    n = df_copy_man_val vlo vhi tb ulong 60
+    for i ulong n bound 64
+      put df_id i get tb i
+    end
+    put df_id_len ulong 0 n
+    ret
+  end
+  if df_eq_man_key klo khi df_k_utc
+    n = df_copy_man_val vlo vhi tb ulong 30
+    for i ulong n bound 32
+      put df_utc i get tb i
+    end
+    put df_utc_len ulong 0 n
+    ret
+  end
+  if df_eq_man_key klo khi df_k_rep
+    n = df_copy_man_val vlo vhi tb ulong 120
+    for i ulong n bound 128
+      put df_reporter i get tb i
+    end
+    put df_reporter_len ulong 0 n
+    ret
+  end
+  if df_eq_man_key klo khi df_k_pil
+    n = df_copy_man_val vlo vhi tb ulong 60
+    for i ulong n bound 64
+      put df_pillar i get tb i
+    end
+    put df_pillar_len ulong 0 n
+    ret
+  end
+  df_store_man_b klo khi vlo vhi
+end
+
+fn df_load_manifest to bool
+  df_path_reset
+  df_ppdir
+  df_pstr df_s_man
+  pl = get df_path_len ulong 0
+  fd = fopen df_path ulong 0 pl DF_O_RDONLY int 0
+  if lt fd long 0
+    ret false
+  end
+  tot = ulong 0
+  while lt tot ulong 16380 bound 64
+    k = read int fd df_man_buf tot sub ulong 16380 tot
+    if le k long 0
+      break
+    end
+    tot = add tot ulong k
+  end
+  ign = fclose int fd
+  put df_man_len ulong 0 tot
+  pos = ulong 0
+  while lt pos tot bound 256
+    ls = pos
+    tabp = ulong 0
+    has_t = false
+    while lt pos tot bound 8192
+      c = get df_man_buf pos
+      if eq c uchar 10
+        break
+      end
+      if and not has_t eq c uchar 9
+        tabp = pos
+        has_t = true
+      end
+      pos = add pos ulong 1
+    end
+    if has_t
+      df_store_manifest_kv ls tabp add tabp ulong 1 pos
+    end
+    if lt pos tot
+      pos = add pos ulong 1
+    end
+  end
+  if or eq get df_id_len ulong 0 ulong 0 eq get df_stem_len ulong 0 ulong 0
+    ret false
+  end
+  ret true
+end
+
+fn df_pay_key_eq lo ulong hi ulong k view uchar * to bool
+  if ne sub hi lo len k
+    ret false
+  end
+  for i ulong len k bound 32
+    if ne get df_payload add lo i get k i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn df_store_pay_b klo ulong khi ulong vlo ulong vhi ulong to void
+  vn = sub vhi vlo
+  if df_pay_key_eq klo khi df_pk_evid
+    if gt vn ulong 1000
+      vn = ulong 1000
+    end
+    for i ulong vn bound 1024
+      put df_evid i get df_payload add vlo i
+    end
+    put df_evid_len ulong 0 vn
+    ret
+  end
+  if df_pay_key_eq klo khi df_pk_wit
+    if gt vn ulong 1000
+      vn = ulong 1000
+    end
+    for i ulong vn bound 1024
+      put df_cust_wit i get df_payload add vlo i
+    end
+    put df_cust_wit_len ulong 0 vn
+    ret
+  end
+  if df_pay_key_eq klo khi df_pk_lean
+    if gt vn ulong 1000
+      vn = ulong 1000
+    end
+    for i ulong vn bound 1024
+      put df_cust_ln i get df_payload add vlo i
+    end
+    put df_cust_ln_len ulong 0 vn
+    ret
+  end
+  if df_pay_key_eq klo khi df_pk_pub
+    if gt vn ulong 1000
+      vn = ulong 1000
+    end
+    for i ulong vn bound 1024
+      put df_cust_pub i get df_payload add vlo i
+    end
+    put df_cust_pub_len ulong 0 vn
+    ret
+  end
+  if df_pay_key_eq klo khi df_pk_dry
+    if and eq vn ulong 1 eq get df_payload vlo uchar 49
+      put df_dryrun ulong 0 ulong 1
+    end
+  end
+end
+
+fn df_store_pay_kv klo ulong khi ulong vlo ulong vhi ulong to void
+  vn = sub vhi vlo
+  if df_pay_key_eq klo khi df_pk_claim
+    if gt vn ulong 4000
+      vn = ulong 4000
+    end
+    for i ulong vn bound 4096
+      put df_claim i get df_payload add vlo i
+    end
+    put df_claim_len ulong 0 vn
+    ret
+  end
+  if df_pay_key_eq klo khi df_pk_title
+    if gt vn ulong 500
+      vn = ulong 500
+    end
+    for i ulong vn bound 512
+      put df_title i get df_payload add vlo i
+    end
+    put df_title_len ulong 0 vn
+    ret
+  end
+  if df_pay_key_eq klo khi df_pk_repo
+    if gt vn ulong 240
+      vn = ulong 240
+    end
+    for i ulong vn bound 256
+      put df_repo i get df_payload add vlo i
+    end
+    put df_repo_len ulong 0 vn
+    ret
+  end
+  if df_pay_key_eq klo khi df_pk_commit
+    if gt vn ulong 120
+      vn = ulong 120
+    end
+    for i ulong vn bound 128
+      put df_commit i get df_payload add vlo i
+    end
+    put df_commit_len ulong 0 vn
+    ret
+  end
+  if df_pay_key_eq klo khi df_pk_repro
+    if gt vn ulong 2000
+      vn = ulong 2000
+    end
+    for i ulong vn bound 2048
+      put df_repro i get df_payload add vlo i
+    end
+    put df_repro_len ulong 0 vn
+    ret
+  end
+  df_store_pay_b klo khi vlo vhi
+end
+
+fn df_fill_payload_defaults pl ulong to void
+  if eq get df_claim_len ulong 0 ulong 0
+    cn = pl
+    if gt cn ulong 600
+      cn = ulong 600
+    end
+    for i ulong cn bound 640
+      put df_claim i get df_payload i
+    end
+    put df_claim_len ulong 0 cn
+  end
+  if eq get df_title_len ulong 0 ulong 0
+    tp = ulong 0
+    for i ulong len df_t_title_p bound 64
+      put df_title tp get df_t_title_p i
+      tp = add tp ulong 1
+    end
+    for j ulong get df_stem_len ulong 0 bound 96
+      c = get df_stem j
+      if eq c uchar 95
+        c = uchar 32
+      end
+      put df_title tp c
+      tp = add tp ulong 1
+    end
+    put df_title_len ulong 0 tp
+  end
+end
+
+fn df_init_payload_defaults to void
+  for i ulong len df_d_repo bound 32
+    put df_repo i get df_d_repo i
+  end
+  put df_repo_len ulong 0 len df_d_repo
+  for i ulong len df_d_commit bound 32
+    put df_commit i get df_d_commit i
+  end
+  put df_commit_len ulong 0 len df_d_commit
+end
+
+fn df_skip_pay_word pos ulong pl ulong to ulong
+  p = pos
+  while lt p pl bound 8192
+    if eq get df_payload p uchar 32
+      break
+    end
+    p = add p ulong 1
+  end
+  ret p
+end
+
+fn df_parse_payload_kv to void
+  df_init_payload_defaults
+  pl = get df_payload_len ulong 0
+  pos = ulong 0
+  while lt pos pl bound 256
+    while lt pos pl bound 8192
+      if ne get df_payload pos uchar 32
+        break
+      end
+      pos = add pos ulong 1
+    end
+    if ge pos pl
+      break
+    end
+    klo = pos
+    eqp = ulong 0
+    has_eq = false
+    while lt pos pl bound 8192
+      c = get df_payload pos
+      if or eq c uchar 32 eq c uchar 61
+        if eq c uchar 61
+          eqp = pos
+          has_eq = true
+        end
+        break
+      end
+      pos = add pos ulong 1
+    end
+    if not has_eq
+      pos = df_skip_pay_word pos pl
+      continue
+    end
+    pos = add eqp ulong 1
+    vlo = pos
+    vhi = pos
+    if lt pos pl
+      q = get df_payload pos
+      if or eq q uchar 34 eq q uchar 39
+        pos = add pos ulong 1
+        vlo = pos
+        while lt pos pl bound 8192
+          if eq get df_payload pos q
+            break
+          end
+          pos = add pos ulong 1
+        end
+        vhi = pos
+        if lt pos pl
+          pos = add pos ulong 1
+        end
+      else
+        pos = df_skip_pay_word pos pl
+        vhi = pos
+      end
+    end
+    df_store_pay_kv klo eqp vlo vhi
+  end
+  df_fill_payload_defaults pl
+end
+
+fn df_hash_stem to void
+  h = ulong 0x517cc1b727220a95
+  n = get df_stem_len ulong 0
+  for i ulong n bound 96
+    h = df_mix64 h ulong get df_stem i
+  end
+  put df_stem_hash ulong 0 h
+end
+
+fn df_hash_file_gpath to long
+  pl = get df_path_len ulong 0
+  fd = fopen df_path ulong 0 pl DF_O_RDONLY int 0
+  if lt fd long 0
+    ret long -1
+  end
+  buf = new uchar 4096 0
+  h = ulong 0x9e3779b97f4a7c15
+  tot = ulong 0
+  while true bound 1048576
+    k = read int fd buf ulong 0 ulong 4096
+    if le k long 0
+      break
+    end
+    kl = ulong k
+    for i ulong kl bound 4096
+      h = df_mix64 h ulong get buf i
+    end
+    tot = add tot kl
+  end
+  ign = fclose int fd
+  if eq tot ulong 0
+    ret long 0
+  end
+  put df_ev_hash ulong 0 h
+  ret long tot
+end
+
+fn df_mkdir_sub suf view uchar * to void
+  df_path_reset
+  df_ppdir
+  df_pstr suf
+  ign = makedir df_path ulong 0 get df_path_len ulong 0 DF_MODE_755
+end
+
+fn df_set_fail_gate g view uchar * rc long to void
+  n = len g
+  if gt n ulong 60
+    n = ulong 60
+  end
+  for i ulong n bound 64
+    put df_fail_gate i get g i
+  end
+  put df_fail_gate_l ulong 0 n
+  put df_fail_rc ulong 0 rc
+end
+
+fn df_write_result_tail hold view uchar * to void
+  df_gstr df_r_k8
+  df_gdec get df_pdf_bytes ulong 0
+  df_gstr df_nl
+  df_gstr df_r_k9
+  df_gstr hold
+  df_gstr df_nl
+  df_gstr df_r_k10
+  dn = get df_doi_len ulong 0
+  if gt dn ulong 0
+    for i ulong dn bound 128
+      df_gput get df_doi i
+    end
+  else
+    df_gstr df_r_none
+  end
+  df_gstr df_nl
+  df_gstr df_r_k11
+  un = get df_url_len ulong 0
+  if gt un ulong 0
+    for i ulong un bound 256
+      df_gput get df_url i
+    end
+  else
+    df_gstr df_r_none
+  end
+  df_gstr df_nl
+end
+
+fn df_write_result st view uchar * gp ulong hold view uchar * to void
+  df_gen_reset
+  df_gstr df_r_k1
+  df_gstr st
+  df_gstr df_nl
+  df_gstr df_r_k2
+  gn = get df_fail_gate_l ulong 0
+  if gt gn ulong 0
+    for i ulong gn bound 64
+      df_gput get df_fail_gate i
+    end
+  else
+    df_gstr df_g_none
+  end
+  df_gstr df_nl
+  df_gstr df_r_k3
+  rc = get df_fail_rc ulong 0
+  if lt rc long 0
+    df_gdec ulong 1
+  else
+    df_gdec ulong rc
+  end
+  df_gstr df_nl
+  df_gstr df_r_k4
+  df_gdec gp
+  df_gstr df_nl
+  df_gstr df_r_k5
+  df_ghex64 get df_cap_x0 ulong 0
+  df_gstr df_nl
+  df_gstr df_r_k6
+  df_ghex64 get df_cap_root ulong 0
+  df_gstr df_nl
+  df_gstr df_r_k7
+  sn = get df_omp_sha_len ulong 0
+  if gt sn ulong 0
+    for i ulong sn bound 80
+      df_gput get df_omp_sha i
+    end
+  else
+    df_gstr df_r_none
+  end
+  df_gstr df_nl
+  df_write_result_tail hold
+  df_path_reset
+  df_ppdir
+  df_pstr df_s_res
+  ok = df_write_gen_to_path
+end
+
+fn df_emit_summary st view uchar * to void
+  ign = write 1 df_out_pre ulong 0 len df_out_pre
+  ign = write 1 st ulong 0 len st
+  ign = write 1 df_out_g ulong 0 len df_out_g
+  gn = get df_fail_gate_l ulong 0
+  if gt gn ulong 0
+    ign = write 1 df_fail_gate ulong 0 gn
+  else
+    ign = write 1 df_g_none ulong 0 len df_g_none
+  end
+  ign = write 1 df_out_doi ulong 0 len df_out_doi
+  dn = get df_doi_len ulong 0
+  if gt dn ulong 0
+    ign = write 1 df_doi ulong 0 dn
+  else
+    ign = write 1 df_r_none ulong 0 len df_r_none
+  end
+  ign = write 1 df_nl ulong 0 len df_nl
+end
+
+fn df_repro_is_safe to bool
+  if df_buf_contains_repro df_hz_1
+    ret false
+  end
+  if df_buf_contains_repro df_hz_2
+    ret false
+  end
+  if df_buf_contains_repro df_hz_3
+    ret false
+  end
+  if df_buf_contains_repro df_hz_4
+    ret false
+  end
+  if df_buf_contains_repro df_hz_5
+    ret false
+  end
+  if df_buf_contains_repro df_hz_6
+    ret false
+  end
+  if df_buf_contains_repro df_hz_7
+    ret false
+  end
+  if df_buf_contains_repro df_hz_8
+    ret false
+  end
+  if df_buf_contains_repro df_hz_9
+    ret false
+  end
+  if df_buf_contains_repro df_hz_10
+    ret false
+  end
+  ret true
+end
+
+fn df_verify_repro_step rl ulong to int
+  if not df_repro_is_safe
+    df_set_fail_gate df_g_unsafe long DF_REPRO_UNSAFE
+    ret DF_REPRO_UNSAFE
+  end
+  df_cmd_reset
+  for i ulong rl bound 2048
+    df_cput get df_repro i
+  end
+  rc = df_run_logged df_l_repro ulong 120000
+  if ne rc long 0
+    df_set_fail_gate df_g_repro rc
+    ret DF_REPRO_FAIL
+  end
+  df_gen_reset
+  sl = get g_shell_len ulong 0
+  rh = ulong 0x243f6a8885a308d3
+  for j ulong sl bound 262144
+    b = get g_shell_buf j
+    rh = df_mix64 rh ulong b
+    df_gput b
+  end
+  put df_repro_hash ulong 0 rh
+  put df_repro_bytes ulong 0 sl
+  df_path_reset
+  df_ppdir
+  df_pstr df_s_rprec
+  ok = df_write_gen_to_path
+  ret DF_OK
+end
+
+fn df_verify_evidence_and_repro to int
+  el = get df_evid_len ulong 0
+  rl = get df_repro_len ulong 0
+  wl = get df_cust_wit_len ulong 0
+  if and eq el ulong 0 and eq rl ulong 0 eq wl ulong 0
+    df_set_fail_gate df_g_noev long DF_NO_EVIDENCE
+    ret DF_NO_EVIDENCE
+  end
+  if gt el ulong 0
+    df_path_reset
+    for i ulong el bound 1024
+      df_pput get df_evid i
+    end
+    sz = df_hash_file_gpath
+    if le sz long 0
+      df_set_fail_gate df_g_evmiss long DF_EVID_MISSING
+      ret DF_EVID_MISSING
+    end
+    put df_ev_bytes ulong 0 ulong sz
+  else
+    put df_ev_hash ulong 0 df_mix64 get df_stem_hash ulong 0 ulong 0x1122334455667788
+    put df_ev_bytes ulong 0 ulong 0
+  end
+  if gt rl ulong 0
+    ret df_verify_repro_step rl
+  end
+  put df_repro_hash ulong 0 df_mix64 get df_ev_hash ulong 0 ulong 0x99aabbccddeeff00
+  put df_repro_bytes ulong 0 ulong 0
+  ret DF_OK
+end
+
+fn df_copy_custom_file src_buf view uchar * slen ulong dst_kind ulong to bool
+  df_path_reset
+  for i ulong slen bound 1024
+    df_pput get src_buf i
+  end
+  fd = fopen df_path ulong 0 get df_path_len ulong 0 DF_O_RDONLY int 0
+  if lt fd long 0
+    ret false
+  end
+  df_gen_reset
+  buf = new uchar 4096 0
+  while true bound 256
+    k = read int fd buf ulong 0 ulong 4096
+    if le k long 0
+      break
+    end
+    for j ulong ulong k bound 4096
+      df_gput get buf j
+    end
+  end
+  ign = fclose int fd
+  if eq get df_gen_len ulong 0 ulong 0
+    ret false
+  end
+  df_path_reset
+  df_ppdir
+  if eq dst_kind ulong 1
+    df_pstr fg_p_src_pre
+    df_pstem
+    df_pstr fg_p_om_suf
+  else
+    if eq dst_kind ulong 2
+      df_pstr fg_p_ln_pre
+      df_ppascal
+      df_pstr fg_p_ln_suf
+    else
+      df_pstr fg_p_src_pre
+      df_pstem
+      df_pstr fg_p_pub_suf
+    end
+  end
+  ret df_write_gen_to_path
+end
+
+fn df_provision_artifacts to int
+  tmp = new uchar 1024 0
+  wl = get df_cust_wit_len ulong 0
+  if gt wl ulong 0
+    for i ulong wl bound 1024
+      put tmp i get df_cust_wit i
+    end
+    if not df_copy_custom_file tmp wl ulong 1
+      df_set_fail_gate df_g_cust long DF_CUSTOM_MISS
+      ret DF_CUSTOM_MISS
+    end
+  else
+    if not df_generate_witness_om
+      df_set_fail_gate df_g_gen long DF_IO
+      ret DF_IO
+    end
+  end
+
+  ll = get df_cust_ln_len ulong 0
+  if gt ll ulong 0
+    for i ulong ll bound 1024
+      put tmp i get df_cust_ln i
+    end
+    if not df_copy_custom_file tmp ll ulong 2
+      df_set_fail_gate df_g_cust long DF_CUSTOM_MISS
+      ret DF_CUSTOM_MISS
+    end
+  else
+    if not df_generate_lean_proof
+      df_set_fail_gate df_g_gen long DF_IO
+      ret DF_IO
+    end
+  end
+
+  pl = get df_cust_pub_len ulong 0
+  if gt pl ulong 0
+    for i ulong pl bound 1024
+      put tmp i get df_cust_pub i
+    end
+    if not df_copy_custom_file tmp pl ulong 3
+      df_set_fail_gate df_g_cust long DF_CUSTOM_MISS
+      ret DF_CUSTOM_MISS
+    end
+  else
+    if not df_generate_publish_om
+      df_set_fail_gate df_g_gen long DF_IO
+      ret DF_IO
+    end
+  end
+  ret DF_OK
+end
+
+fn df_gate1_inspector_wit to bool
+  df_cmd_reset
+  df_cq_insp
+  df_cstr df_c_s2
+  df_cq_src_wit
+  df_cstr df_c_s1
+  rc = df_run_logged df_l_g1 ulong 60000
+  if or ne rc long 0 not df_shell_contains df_t_clean
+    df_set_fail_gate df_g_g1 rc
+    ret false
+  end
+  ret true
+end
+
+fn df_gate2_inspector_pub to bool
+  df_cmd_reset
+  df_cq_insp
+  df_cstr df_c_s2
+  df_cq_src_pub
+  df_cstr df_c_s1
+  rc = df_run_logged df_l_g2 ulong 60000
+  if or ne rc long 0 not df_shell_contains df_t_clean
+    df_set_fail_gate df_g_g2 rc
+    ret false
+  end
+  ret true
+end
+
+fn df_load_capsule_hdr_and_tamper to bool
+  df_path_reset
+  df_ppdir
+  df_pstr df_p_p_omp
+  df_pstem
+  df_pstr df_p_omp_suf
+  fd = fopen df_path ulong 0 get df_path_len ulong 0 DF_O_RDONLY int 0
+  if lt fd long 0
+    ret false
+  end
+  tot = ulong 0
+  while lt tot ulong 672 bound 16
+    k = read int fd df_cap tot sub ulong 672 tot
+    if le k long 0
+      break
+    end
+    tot = add tot ulong k
+  end
+  ign = fclose int fd
+  if ne tot ulong 672
+    ret false
+  end
+  x0 = ulong 0
+  rd = ulong 0
+  for i ulong ulong 8 bound 8
+    x0 = or x0 shl ulong get df_cap add ulong 16 i mul i ulong 8
+    rd = or rd shl ulong get df_cap add ulong 24 i mul i ulong 8
+  end
+  put df_cap_x0 ulong 0 x0
+  put df_cap_root ulong 0 rd
+  put df_cap ulong 200 xor get df_cap ulong 200 uchar 1
+  df_path_reset
+  df_ppdir
+  df_pstr df_s_tamp
+  tfd = fopen df_path ulong 0 get df_path_len ulong 0 DF_O_WTRUNC DF_MODE_644
+  if lt tfd long 0
+    ret false
+  end
+  w = write int tfd df_cap ulong 0 ulong 672
+  ign2 = fclose int tfd
+  ret eq w long 672
+end
+
+fn df_capture_omp_sha_from_shell to void
+  sl = get g_shell_len ulong 0
+  if lt sl ulong 64
+    ret
+  end
+  pos = sl
+  while gt pos ulong 0 bound 256
+    c = get g_shell_buf sub pos ulong 1
+    if and ne c uchar 10 and ne c uchar 13 ne c uchar 32
+      break
+    end
+    pos = sub pos ulong 1
+  end
+  if lt pos ulong 64
+    ret
+  end
+  st = sub pos ulong 64
+  for i ulong ulong 64 bound 64
+    put df_omp_sha i get g_shell_buf add st i
+  end
+  put df_omp_sha_len ulong 0 ulong 64
+end
+
+fn df_gate3_dual_omc_capsule to bool
+  df_cmd_reset
+  df_cstr df_c_g3_a
+  df_cq_omc1
+  df_cstr df_c_g3_b
+  df_cq_src_wit
+  df_cstr df_c_g3_c
+  df_cq_pdir_suf df_p_b_wit
+  df_cstr df_c_g3_d
+  df_cq_pdir_suf df_p_b_wit
+  df_cstr df_c_g3_e
+  df_cq_pdir_suf df_p_b_wit
+  df_cstr df_c_g3_f
+  df_cq_pdir_suf df_p_b_wit
+  df_cstr df_c_g3_c
+  df_cq_paper_ext df_p_omp_suf
+  df_cstr df_c_g3_j
+  df_cq_omc2
+  df_cstr df_c_g3_k
+  df_cq_omc2
+  df_cstr df_c_g3_b
+  df_cq_src_wit
+  df_cstr df_c_g3_c
+  df_cq_pdir_suf df_p_b_wit2
+  df_cstr df_c_g3_d
+  df_cq_pdir_suf df_p_b_wit2
+  df_cstr df_c_g3_l
+  df_cq_pdir_suf df_p_b_wit2
+  df_cstr df_c_g3_c
+  df_cq_pdir_suf df_p_omp2
+  df_cstr df_c_g3_m
+  df_cq_paper_ext df_p_omp_suf
+  df_cstr df_c_sp
+  df_cq_pdir_suf df_p_omp2
+  df_cstr df_c_g3_n
+  df_cstr df_c_g3_g
+  df_cq_paper_ext df_p_omp_suf
+  df_cstr df_c_g3_h
+  df_cq_paper_ext df_p_omp_suf
+  df_cstr df_c_g3_i
+  rc = df_run_logged df_l_g3 ulong 60000
+  if ne rc long 0
+    df_set_fail_gate df_g_g3 rc
+    ret false
+  end
+  df_capture_omp_sha_from_shell
+  if not df_load_capsule_hdr_and_tamper
+    df_set_fail_gate df_g_g3 long 61
+    ret false
+  end
+  ret true
+end
+
+fn df_gate4_capsule_verify_and_nc to bool
+  df_cmd_reset
+  df_cq_insp
+  df_cstr df_c_s3
+  df_cq_paper_ext df_p_omp_suf
+  df_cstr df_c_s4
+  rc = df_run_logged df_l_g4 ulong 60000
+  if or ne rc long 0 not df_shell_contains df_t_pass
+    df_set_fail_gate df_g_g4 rc
+    ret false
+  end
+  df_cmd_reset
+  df_cq_insp
+  df_cstr df_c_s3
+  df_cq_pdir_suf df_s_tamp
+  df_cstr df_c_s4
+  nrc = df_run_logged df_l_g4 ulong 60000
+  if ne nrc long 61
+    df_set_fail_gate df_g_g4 nrc
+    ret false
+  end
+  ret true
+end
+
+fn df_gate5_s9_publish_and_nc to bool
+  df_cmd_reset
+  df_cstr df_c_g3_a
+  df_cq_omc1
+  df_cstr df_c_g3_b
+  df_cq_src_pub
+  df_cstr df_c_g3_c
+  df_cq_pdir_suf df_p_b_pub
+  df_cstr df_c_g3_d
+  df_cq_pdir_suf df_p_b_pub
+  df_cstr df_c_g5_a
+  df_cq_pdir_suf df_s_tamp
+  df_cstr df_c_g5_b
+  df_cq_pdir_suf df_p_b_pub
+  df_cstr df_c_g5_c
+  df_cstr df_c_g5_d
+  df_cq_paper_ext df_p_omp_suf
+  df_cstr df_c_g5_e
+  df_cq_pdir_suf df_p_b_pub
+  df_cstr df_c_g5_f
+  df_cq_paper_ext df_p_tex_suf
+  df_cstr df_c_g5_g
+  df_cq_paper_ext df_p_omp_suf
+  df_cstr df_c_g5_e
+  df_cq_pdir_suf df_p_b_pub
+  df_cstr df_c_g5_f
+  df_cq_paper_ext df_p_zen_suf
+  df_cstr df_c_g5_h
+  df_cq_paper_ext df_p_omp_suf
+  df_cstr df_c_g5_e
+  df_cq_pdir_suf df_p_b_pub
+  df_cstr df_c_g5_f
+  df_cq_paper_ext df_p_cff_suf
+  df_cstr df_c_g5_i
+  df_cq_paper_ext df_p_zen_suf
+  df_cstr df_c_g5_j
+  rc = df_run_logged df_l_g5 ulong 60000
+  if ne rc long 0
+    df_set_fail_gate df_g_g5 rc
+    ret false
+  end
+  ret true
+end
+
+fn df_gen_count_sub needle view uchar * to ulong
+  nl = len needle
+  gl = get df_gen_len ulong 0
+  if or eq nl ulong 0 gt nl gl
+    ret ulong 0
+  end
+  cnt = ulong 0
+  lim = add sub gl nl ulong 1
+  for i ulong lim bound 262144
+    ok = true
+    for j ulong nl bound 64
+      if ne get df_gen add i j get needle j
+        ok = false
+        break
+      end
+    end
+    if ok
+      cnt = add cnt ulong 1
+    end
+  end
+  ret cnt
+end
+
+fn df_strip_lean_comments_to_gen src view uchar * slen ulong to void
+  df_gen_reset
+  i = ulong 0
+  blk = ulong 0
+  ln = false
+  while lt i slen bound 262144
+    c = get src i
+    nx = uchar 0
+    if lt add i ulong 1 slen
+      nx = get src add i ulong 1
+    end
+    if ln
+      if eq c uchar 10
+        ln = false
+        df_gput c
+      end
+      i = add i ulong 1
+    else
+      if gt blk ulong 0
+        if and eq c uchar 45 eq nx uchar 47
+          blk = sub blk ulong 1
+          i = add i ulong 2
+        else
+          if and eq c uchar 47 eq nx uchar 45
+            blk = add blk ulong 1
+            i = add i ulong 2
+          else
+            i = add i ulong 1
+          end
+        end
+      else
+        if and eq c uchar 47 eq nx uchar 45
+          blk = add blk ulong 1
+          i = add i ulong 2
+        else
+          if and eq c uchar 45 eq nx uchar 45
+            ln = true
+            i = add i ulong 2
+          else
+            df_gput c
+            i = add i ulong 1
+          end
+        end
+      end
+    end
+  end
+end
+
+fn df_audit_lean_source to bool
+  df_path_reset
+  df_ppdir
+  df_pstr fg_p_ln_pre
+  df_ppascal
+  df_pstr fg_p_ln_suf
+  fd = fopen df_path ulong 0 get df_path_len ulong 0 DF_O_RDONLY int 0
+  if lt fd long 0
+    ret false
+  end
+  raw = new uchar 65536 0
+  tot = ulong 0
+  while lt tot ulong 65530 bound 64
+    k = read int fd raw tot sub ulong 65530 tot
+    if le k long 0
+      break
+    end
+    tot = add tot ulong k
+  end
+  ign = fclose int fd
+  if eq tot ulong 0
+    ret false
+  end
+  df_strip_lean_comments_to_gen raw tot
+  if gt df_gen_count_sub df_t_natdec ulong 0
+    ret false
+  end
+  if lt df_gen_count_sub df_t_negc ulong 3
+    ret false
+  end
+  ret true
+end
+
+fn df_gate6_lean4 to bool
+  if not df_audit_lean_source
+    df_set_fail_gate df_g_g6 long 64
+    ret false
+  end
+  df_cmd_reset
+  df_cq_lean_bin
+  df_cstr df_c_g6_a
+  df_cq_proof_lean
+  rc = df_run_logged df_l_g6 ulong 120000
+  if ne rc long 0
+    df_set_fail_gate df_g_g6 rc
+    ret false
+  end
+  if or df_shell_contains df_t_badax1 or df_shell_contains df_t_badax2 df_shell_contains df_t_badax3
+    df_set_fail_gate df_g_g6 long 64
+    ret false
+  end
+  if and not df_shell_contains df_t_ax1 not df_shell_contains df_t_ax2
+    df_set_fail_gate df_g_g6 long 64
+    ret false
+  end
+  ret true
+end
+
+fn df_check_pdf_and_overfull to bool
+  df_path_reset
+  df_ppdir
+  df_pstr df_p_p_omp
+  df_pstem
+  df_pstr df_p_pdf_suf
+  st = new uchar 128 0
+  if lt stat df_path ulong 0 get df_path_len ulong 0 st ulong 0 ulong 128 long 0
+    ret false
+  end
+  psz = os_u64_le st ulong 48
+  if lt psz ulong 1000
+    ret false
+  end
+  put df_pdf_bytes ulong 0 psz
+
+  df_path_reset
+  df_ppdir
+  df_pstr df_p_p_omp
+  df_pstem
+  df_pstr df_p_log_suf
+  fd = fopen df_path ulong 0 get df_path_len ulong 0 DF_O_RDONLY int 0
+  if lt fd long 0
+    ret false
+  end
+  df_gen_reset
+  buf = new uchar 4096 0
+  while true bound 128
+    k = read int fd buf ulong 0 ulong 4096
+    if le k long 0
+      break
+    end
+    for j ulong ulong k bound 4096
+      df_gput get buf j
+    end
+  end
+  ign = fclose int fd
+  if gt df_gen_count_sub df_t_ovfh ulong 0
+    ret false
+  end
+  ret true
+end
+
+fn df_gate7_tectonic to bool
+  df_cmd_reset
+  df_cq_tect_bin
+  df_cstr df_c_g7_a
+  df_cq_pdir_suf df_s_pap
+  df_cstr df_c_sp
+  df_cq_paper_ext df_p_tex_suf
+  rc = df_run_logged df_l_g7 ulong 120000
+  if ne rc long 0
+    df_set_fail_gate df_g_g7 rc
+    ret false
+  end
+  if not df_check_pdf_and_overfull
+    df_set_fail_gate df_g_g7 long 79
+    ret false
+  end
+  ret true
+end
+
+fn df_gate8_paper_lint to bool
+  df_cmd_reset
+  df_cstr df_c_g8_a
+  df_cq_princ_suf df_p_plint_b
+  df_cstr df_c_g8_b
+  df_cq_omc1
+  df_cstr df_c_g8_c
+  df_cq_princ_suf df_p_plint_s
+  df_cstr df_c_g8_d
+  df_cstr df_c_g8_e
+  df_cq_paper_ext df_p_tex_suf
+  df_cstr df_c_g8_f
+  df_cq_paper_ext df_p_zen_suf
+  df_cstr df_c_g8_g
+  rc = df_run_logged df_l_g8 ulong 60000
+  if or ne rc long 0 not df_shell_contains df_t_lintok
+    df_set_fail_gate df_g_g8 rc
+    ret false
+  end
+  ret true
+end
+
+fn df_append_pub_bundle_args is_live bool to void
+  df_cstr df_c_g9_a
+  df_cq_princ_suf df_p_pubsh
+  if is_live
+    df_cstr df_c_g9_live
+  else
+    df_cstr df_c_g9_b
+  end
+  df_cq_paper_ext df_p_pdf_suf
+  df_cstr df_c_g9_c
+  df_cq_paper_ext df_p_tex_suf
+  df_cstr df_c_g9_d
+  df_cq_paper_ext df_p_omp_suf
+  df_cstr df_c_g9_e
+  df_cq_paper_ext df_p_zen_suf
+  df_cstr df_c_g9_f
+  df_cq_paper_ext df_s_pubjsuf
+  df_cstr df_c_g9_g
+  df_cq_src_wit
+  df_cstr df_c_g9_g
+  df_cq_src_pub
+  df_cstr df_c_sp
+  df_cq_stem
+  df_cstr df_c_sp
+  df_cq_proof_lean
+end
+
+fn df_gate9_publish_dryrun to bool
+  df_cmd_reset
+  df_append_pub_bundle_args false
+  rc = df_run_logged df_l_g9 ulong 90000
+  if or ne rc long 0 or not df_shell_contains df_t_dryok not df_shell_contains df_t_authok
+    df_set_fail_gate df_g_g9 rc
+    ret false
+  end
+  ret true
+end
+
+fn df_eq_buf_text buf view uchar * blen ulong s view uchar * to bool
+  if ne blen len s
+    ret false
+  end
+  for i ulong blen bound 64
+    if ne get buf i get s i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn df_policy_is_hold to bool
+  tb = new uchar 64 0
+  n = get df_policy_len ulong 0
+  for i ulong n bound 64
+    put tb i get df_policy i
+  end
+  ret df_eq_buf_text tb n df_p_hold
+end
+
+fn df_pub_mode_is_live to bool
+  tb = new uchar 64 0
+  n = get df_pub_mode_len ulong 0
+  for i ulong n bound 64
+    put tb i get df_pub_mode i
+  end
+  ret df_eq_buf_text tb n df_p_live
+end
+
+fn df_extract_pub_url to void
+  df_cmd_reset
+  df_cstr df_c_jqurl
+  df_cq_paper_ext df_s_pubjsuf
+  rc = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 15000
+  if ne get g_shell_exit ulong 0 long 0
+    ret
+  end
+  ul = get g_shell_len ulong 0
+  while gt ul ulong 0 bound 256
+    c = get g_shell_buf sub ul ulong 1
+    if and ne c uchar 10 ne c uchar 13
+      break
+    end
+    ul = sub ul ulong 1
+  end
+  if gt ul ulong 250
+    ul = ulong 250
+  end
+  for j ulong ul bound 256
+    put df_url j get g_shell_buf j
+  end
+  put df_url_len ulong 0 ul
+end
+
+fn df_extract_pub_record_fields to bool
+  df_cmd_reset
+  df_cstr df_c_jqdoi
+  df_cq_paper_ext df_s_pubjsuf
+  rc = os_run_shell_g get g_cmd_len ulong 0 OS_SHELL_CAP ulong 15000
+  if or ne get g_shell_exit ulong 0 long 0 le get g_shell_len ulong 0 ulong 3
+    ret false
+  end
+  dl = get g_shell_len ulong 0
+  while gt dl ulong 0 bound 256
+    c = get g_shell_buf sub dl ulong 1
+    if and ne c uchar 10 ne c uchar 13
+      break
+    end
+    dl = sub dl ulong 1
+  end
+  if gt dl ulong 120
+    dl = ulong 120
+  end
+  for i ulong dl bound 128
+    put df_doi i get g_shell_buf i
+  end
+  put df_doi_len ulong 0 dl
+  df_extract_pub_url
+  ret gt dl ulong 3
+end
+
+fn df_run_mock_publish to bool
+  df_cmd_reset
+  df_cstr df_c_mock1
+  df_cq_princ
+  df_cstr df_c_mock2
+  df_cq_mock
+  df_cstr df_c_mock3
+  df_cq_stem
+  df_cstr df_c_mock4
+  df_cstr df_c_mock5
+  df_cq_paper_ext df_p_zen_suf
+  df_cstr df_c_mock6
+  df_cstr df_c_mock7
+  df_cq_paper_ext df_p_pdf_suf
+  df_cstr df_c_sp
+  df_cq_paper_ext df_p_tex_suf
+  df_cstr df_c_sp
+  df_cq_paper_ext df_p_omp_suf
+  df_cstr df_c_sp
+  df_cq_proof_lean
+  df_cstr df_c_sp
+  df_cq_src_wit
+  df_cstr df_c_sp
+  df_cq_src_pub
+  df_cstr df_c_mock8
+  df_cq_omc1
+  df_cstr df_c_mock9
+  df_cstr df_c_mock10
+  df_cq_paper_ext df_p_omp_suf
+  df_cstr df_c_mock11
+  df_cstr df_c_mock12
+  df_cstr df_c_mock13
+  df_cstr df_c_mock14
+  df_cq_paper_ext df_p_pdf_suf
+  df_cstr df_c_sp
+  df_cq_paper_ext df_p_tex_suf
+  df_cstr df_c_sp
+  df_cq_paper_ext df_p_omp_suf
+  df_cstr df_c_sp
+  df_cq_proof_lean
+  df_cstr df_c_sp
+  df_cq_src_wit
+  df_cstr df_c_sp
+  df_cq_src_pub
+  df_cstr df_c_mock15
+  df_cstr df_c_mock16
+  df_cstr df_c_mock17
+  df_cstr df_c_mock18
+  df_cstr df_c_mock19
+  df_cq_paper_ext df_s_pubjsuf
+  rc = df_run_logged df_l_pub ulong 90000
+  if ne rc long 0
+    df_set_fail_gate df_g_pub rc
+    ret false
+  end
+  if not df_extract_pub_record_fields
+    df_set_fail_gate df_g_pub long 70
+    ret false
+  end
+  ret true
+end
+
+fn df_run_live_publish to bool
+  df_cmd_reset
+  df_append_pub_bundle_args true
+  rc = df_run_logged df_l_pub ulong 180000
+  if ne rc long 0
+    df_set_fail_gate df_g_pub rc
+    ret false
+  end
+  if not df_extract_pub_record_fields
+    df_set_fail_gate df_g_pub long 70
+    ret false
+  end
+  ret true
+end
+
+fn main to int
+  if not os_init
+    ret DF_IO
+  end
+  if lt os_argc ulong 2
+    ign = write 2 df_usage ulong 0 len df_usage
+    ret DF_USAGE
+  end
+  al = os_argv ulong 1
+  if le al long 0
+    ign = write 2 df_usage ulong 0 len df_usage
+    ret DF_USAGE
+  end
+  pn = ulong al
+  if gt pn ulong 2000
+    pn = ulong 2000
+  end
+  for i ulong pn bound 2048
+    put df_pdir i get g_arg_buf i
+  end
+  put df_pdir_len ulong 0 pn
+
+  df_init_env
+  if not df_load_manifest
+    df_set_fail_gate df_g_gen long DF_IO
+    df_write_result df_st_blk ulong 0 df_h_none
+    df_emit_summary df_st_blk
+    ret DF_IO
+  end
+  df_parse_payload_kv
+  df_build_pascal_from_stem
+  df_hash_stem
+  df_mkdir_sub df_s_src
+  df_mkdir_sub df_s_prf
+  df_mkdir_sub df_s_pap
+  df_mkdir_sub df_s_bld
+  df_mkdir_sub df_s_log
+  df_mkdir_sub df_s_rcp
+
+  r_ev = df_verify_evidence_and_repro
+  if ne r_ev DF_OK
+    df_write_result df_st_blk ulong 0 df_h_none
+    df_emit_summary df_st_blk
+    ret r_ev
+  end
+  r_pr = df_provision_artifacts
+  if ne r_pr DF_OK
+    df_write_result df_st_blk ulong 0 df_h_none
+    df_emit_summary df_st_blk
+    ret r_pr
+  end
+
+  if not df_gate1_inspector_wit
+    df_write_result df_st_blk ulong 0 df_h_none
+    df_emit_summary df_st_blk
+    ret DF_GATE_FAIL
+  end
+  if not df_gate2_inspector_pub
+    df_write_result df_st_blk ulong 1 df_h_none
+    df_emit_summary df_st_blk
+    ret DF_GATE_FAIL
+  end
+  if not df_gate3_dual_omc_capsule
+    df_write_result df_st_blk ulong 2 df_h_none
+    df_emit_summary df_st_blk
+    ret DF_GATE_FAIL
+  end
+  if not df_gate4_capsule_verify_and_nc
+    df_write_result df_st_blk ulong 3 df_h_none
+    df_emit_summary df_st_blk
+    ret DF_GATE_FAIL
+  end
+  if not df_gate5_s9_publish_and_nc
+    df_write_result df_st_blk ulong 4 df_h_none
+    df_emit_summary df_st_blk
+    ret DF_GATE_FAIL
+  end
+  if not df_gate6_lean4
+    df_write_result df_st_blk ulong 5 df_h_none
+    df_emit_summary df_st_blk
+    ret DF_GATE_FAIL
+  end
+  if not df_gate7_tectonic
+    df_write_result df_st_blk ulong 6 df_h_none
+    df_emit_summary df_st_blk
+    ret DF_GATE_FAIL
+  end
+  if not df_gate8_paper_lint
+    df_write_result df_st_blk ulong 7 df_h_none
+    df_emit_summary df_st_blk
+    ret DF_GATE_FAIL
+  end
+  if not df_gate9_publish_dryrun
+    df_write_result df_st_blk ulong 8 df_h_none
+    df_emit_summary df_st_blk
+    ret DF_GATE_FAIL
+  end
+
+  note All 9 verification gates passed! Now dispatch Stage 5 publication by policy.
+  if df_policy_is_hold
+    df_write_result df_st_gp ulong 9 df_h_pau
+    df_emit_summary df_st_gp
+    ret DF_OK
+  end
+  if gt get df_mock_url_len ulong 0 ulong 0
+    if not df_run_mock_publish
+      df_write_result df_st_blk ulong 9 df_h_none
+      df_emit_summary df_st_blk
+      ret DF_PUB_FAIL
+    end
+    df_write_result df_st_pub ulong 9 df_h_none
+    df_emit_summary df_st_pub
+    ret DF_OK
+  end
+  if or ne get df_dryrun ulong 0 ulong 0 not df_pub_mode_is_live
+    df_write_result df_st_gp ulong 9 df_h_dry
+    df_emit_summary df_st_gp
+    ret DF_OK
+  end
+  if not df_run_live_publish
+    df_write_result df_st_blk ulong 9 df_h_none
+    df_emit_summary df_st_blk
+    ret DF_PUB_FAIL
+  end
+  df_write_result df_st_pub ulong 9 df_h_none
+  df_emit_summary df_st_pub
+  ret DF_OK
+end
