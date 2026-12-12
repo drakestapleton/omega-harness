@@ -1,13 +1,14 @@
 note cat: copy standard input to standard output. score.sh runs it through the om2 gate with a program's saved
 note output as input and the task's expected output as the expected stdout, so the comparison is the gate's.
-note A short write continues; a failed write exits 90, a failed read exits 91.
+note A short write continues; a failed write exits 90, a failed read exits 91. The loops are bounded for the
+note inspector: at most 65536 writes per 64 KiB buffer and 16777216 reads (1 TiB) per run.
 global buf uchar 65536
 fn main to int
 n = read 0 buf 0 len buf
-while gt n 0
+while gt n 0 bound 16777216
 p = ulong 0
 e = ulong n
-while lt p e
+while lt p e bound 65536
 k = write 1 buf p sub e p
 if le k 0
 exit 90
