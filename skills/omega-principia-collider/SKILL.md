@@ -1,17 +1,23 @@
 ---
 name: omega-principia-collider
-description: Automatically turn verified Pure-Omega engineering inventions that bypass conventional C/OS/GPU/prose dogma into OMSC01 proof-carrying papers, publish live to Zenodo, and update the Owl Library of Liberty.
+description: Log never-before-documented mathematical, scientific, silicon, or Pure-Omega discoveries onto ~/handoffs/DISCOVERY-BOARD.md, run the continuous droid monitor intake, and turn verified discoveries into OMSC01 proof-carrying collider runs, live Zenodo preprints, and Owl Library updates.
 ---
 
-# Omega Principia Auto-Collider Skill (`omega-principia-collider`)
+# Omega Principia Auto-Collider & Discovery Board Skill (`omega-principia-collider`)
 
 ## When to Trigger
-Activate automatically whenever a task produces a **verified, non-trivial Pure Seeded Omega (`OM-2`) engineering invention** that solves a hard systems, cryptographic, silicon, or scientific problem by engineering around conventional C/`libc`/Linux/CUDA/OpenSSL/prose dogma (for example: zero-C TLS 1.3 edge, driverless SMMUv3/VFIO BAR0 unlock, non-English Omegese droids, trillion-graph register colliders).
+Activate automatically whenever a task produces a **verified, never-before-documented discovery** in mathematics, physics, bare silicon, cryptography, formal verification, or Pure Seeded Omega (`OM-2`) systems engineering (for example: zero-C TLS 1.3 edge, driverless SMMUv3/VFIO BAR0 unlock, non-English Omegese droids, trillion-graph register colliders, new complexity or lattice bounds).
 
-Do **not** trigger for routine bugfixes, copy edits, renames, or unverified prototypes.
+Do **not** trigger for routine bugfixes, copy edits, renames, duplicates already recorded in `~/workspace/omega-principia/docs/library.json`, or unverified prototypes.
+
+## Step 0: Mandatory Discovery Board Intake (`~/handoffs/DISCOVERY-BOARD.md`)
+Before closing a task or pivoting away from a novel discovery, **every agent MUST log it on the permanent Discovery Board** (`~/handoffs/DISCOVERY-BOARD.md`, never 24-hour rotated like `BOARD.md`) so the always-on Principia monitor droid can prepare collider runs and Zenodo publication automatically:
+1. **Deduplicate first:** Check `~/handoffs/DISCOVERY-BOARD.md` and `~/workspace/omega-principia/docs/library.json` (or run `~/.local/bin/discovery-board check <stem_or_keyword>`) to confirm the discovery has never been documented or already queued.
+2. **Post a `NEW` entry atomically:** Use `~/.local/bin/discovery-board post <reporter> <pillar> <stem_hint> "<claim + repo/commit/repro/evidence paths>"` (or append under `flock ~/handoffs/DISCOVERY-BOARD.md.lock`).
+3. **Full schema, state machine, and droid monitor contract:** See [references/discovery-board.md](references/discovery-board.md) (`NEW` -> `TRIAGED` -> `COLLIDER_PREP` -> `GATE_PASS` -> `PUBLISHED` | `DUPLICATE` | `REJECTED`).
 
 ## Mandatory 6-Step `OMSC01` Publication Pipeline
-Work inside `/Users/drakestapleton/workspace/omega-principia` (symlinked at `/Users/drakestapleton/workspace/zenodo`):
+Work inside `~/workspace/omega-principia` (Spark: `/home/drakestapleton/workspace/omega-principia`; MacBook: `/Users/drakestapleton/workspace/omega-principia`, symlinked at `~/workspace/zenodo`):
 
 1. **`omega-inspector` Static, Causal & Capsule Audit:**
    - Audit every `.om` source file with `omega-inspector scan <file.om> --strict --json` (`rc=0` `CLEAN`), inspect discovery/run traces with `omega-inspector inspect`, and verify sealed 672-byte `.omp` capsules with `omega-inspector verify-capsule` (`rc=0` `PASS`; `rc=61` on 1-bit tamper) instead of Wolfram MCP (internal check only; do not advertise "zero Wolfram" in paper prose).
@@ -32,4 +38,5 @@ Work inside `/Users/drakestapleton/workspace/omega-principia` (symlinked at `/Us
 6. **Auto-Sync the Owl *Library of Liberty* & Live Public Sites:**
    - Add the new paper to `src/omsci_library_gen.om`, `sync_library.sh`, `README.md`, and `RECEIPT.md` (`audit_metadata` YAML + `broken_model_controls`).
    - Run `sh gate.sh` and `node ~/workspace/omega-harness/cli/dist/receipt-lint-cli.js all README.md RECEIPT.md` (`0` errors, `100%` HTTP 200).
-   - Land `omega-principia` to Interplane (`spark:git/omega-principia.git`) first, then GitHub (`drakestapleton/omega-principia` — triggers `omp-witness-x86.yml`). Spark's `post-update` hook + 30-min `omega-library-autosync.timer` automatically run `~/.local/bin/omega-library-autosync` (`scripts/sync_library_sites.sh`) to verify live Zenodo DOIs, refresh ORCID `/papers/`, sync Forge `omega-principia`, and republish `/library/` + front-page live counts on both `interplane.io` and `www.aienos.com`.
+   - Land `omega-principia` to Interplane (`spark:git/omega-principia.git`) first, then GitHub (`drakestapleton/omega-principia`, which triggers `omp-witness-x86.yml`). Spark's `post-update` hook + 30-min `omega-library-autosync.timer` automatically run `~/.local/bin/omega-library-autosync` (`scripts/sync_library_sites.sh`) to verify live Zenodo DOIs, refresh ORCID `/papers/`, sync Forge `omega-principia`, and republish `/library/` + front-page live counts on both `interplane.io` and `www.aienos.com`.
+   - If the paper originated from `~/handoffs/DISCOVERY-BOARD.md`, post the closing `PUBLISHED` transition (`doi=10.5281/zenodo.<id> omp_sha256=<hash> paper=<stem>`) via `~/.local/bin/discovery-board state <DISC_ID> PUBLISHED ...` so the monitor droid marks the item complete and never re-queues it.
