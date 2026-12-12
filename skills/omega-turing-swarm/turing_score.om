@@ -19,6 +19,14 @@ const TY_QBITS ulong 16
 const TY_UB_PER_BIT long 1000000
 const TY_MAX_BITS ulong 9000000000000
 
+note Stream parser states (g_pstate[0]); see "Stream mode" below.
+const SP_START ulong 0
+const SP_NUM1 ulong 1
+const SP_SEP ulong 2
+const SP_NUM2 ulong 3
+const SP_REST ulong 4
+const SP_COMMENT ulong 5
+
 text t_cmd_self "self-test"
 text t_cmd_score "score"
 text t_cmd_bits "bits"
@@ -77,7 +85,17 @@ text t_st_p6 "PASS test6_active_split_ig_ub half="
 text t_st_p6b " skew16="
 text t_st_p6c " zero="
 text t_st_p7 "PASS test7_q16_log2_calibration exact=4/4\n"
-text t_st_all "SELF_TEST PASS 7/7\n"
+text t_st_p8 "PASS test8_stream_long_lines n_sealed="
+text t_st_p8b " L_B_ub="
+text t_st_p8c " L_M_ub="
+text t_s8_a "65536 32768\n"
+text t_s8_b "# "
+text t_s8_c "32768"
+text t_s8_d "65536"
+text t_s8_e "16384 65536\n"
+text t_s8_f "99999999999999999999999 1\n"
+text t_s8_g "5"
+text t_st_all "SELF_TEST PASS 8/8\n"
 text t_st_fail "SELF_TEST FAIL\n"
 text t_sp_t " T_ideal/obs="
 
@@ -88,7 +106,6 @@ global g_olen ulong 1
 global g_arg uchar 128
 global g_tmp uchar 32
 global g_inbuf uchar 4096
-global g_line uchar 256
 global g_pstate ulong 4
 global g_sc_u ulong 16
 global g_sc_i long 12
@@ -690,71 +707,45 @@ fn cmd_split ac long to int
 end
 
 note ---- Stream mode: reads "<q_b> <q_m>" per line on stdin ----
+note Every byte is parsed as it arrives, so a line of any length is scored whole: there is no
+note line buffer to fill (Codex on PR #24: a 255-byte buffer silently dropped the rest of a line).
+note g_pstate: [0] parser state (SP_*), [1] number being read, [2] first number of the line.
+note A line is: separators (space, tab, comma), then "#" for a comment or <q_b> separators <q_m>;
+note anything after <q_m> is ignored. A number stops growing at TY_QONE + 1, so a long digit run
+note is refused as out of range and can never wrap back into 1..65536.
 
-fn skip_sep n ulong to void
-  i = get g_pstate 0
-  while lt i n bound 256
-    c = get g_line i
-    if eq c uchar 32
-      i = add i 1
-    else
-      if eq c uchar 9
-        i = add i 1
-      else
-        if eq c uchar 44
-          i = add i 1
-        else
-          break
-        end
-      end
-    end
+fn sp_is_sep c uchar to bool
+  if eq c uchar 32
+    ret true
   end
-  put g_pstate 0 i
+  if eq c uchar 9
+    ret true
+  end
+  if eq c uchar 44
+    ret true
+  end
+  ret false
 end
 
-fn read_dec n ulong to int
-  i = get g_pstate 0
-  v = ulong 0
-  d = ulong 0
-  while lt i n bound 256
-    c = get g_line i
-    if ge c uchar 48
-      if le c uchar 57
-        v = add mul v ulong 10 ulong sub c uchar 48
-        d = add d 1
-        i = add i 1
-        continue
-      end
-    end
-    break
+fn sp_is_digit c uchar to bool
+  if lt c uchar 48
+    ret false
   end
-  put g_pstate 0 i
-  put g_pstate 1 v
-  if eq d 0
-    ret int -1
+  if gt c uchar 57
+    ret false
   end
-  ret int 1
+  ret true
 end
 
-fn parse_stream_line n ulong to int
-  put g_pstate 0 ulong 0
-  skip_sep n
-  i = get g_pstate 0
-  if ge i n
-    ret int 0
+fn sp_digit v ulong c uchar to ulong
+  nv = add mul v ulong 10 ulong sub c uchar 48
+  if gt nv TY_QONE
+    ret add TY_QONE 1
   end
-  if eq get g_line i uchar 35
-    ret int 0
-  end
-  if lt read_dec n int 0
-    ret int -1
-  end
-  v1 = get g_pstate 1
-  skip_sep n
-  if lt read_dec n int 0
-    ret int -1
-  end
-  v2 = get g_pstate 1
+  ret nv
+end
+
+fn sp_score v1 ulong v2 ulong to int
   ub1 = ty_ubits_q16 v1
   ub2 = ty_ubits_q16 v2
   if lt ub1 0
@@ -769,26 +760,103 @@ fn parse_stream_line n ulong to int
   ret int 1
 end
 
+fn sp_reset to void
+  put g_pstate 0 SP_START
+  put g_pstate 1 ulong 0
+  put g_pstate 2 ulong 0
+  put g_sc_i 0 long 0
+  put g_sc_i 1 long 0
+  put g_sc_u 2 ulong 0
+end
+
+fn sp_feed c uchar to int
+  if eq c uchar 13
+    ret int 0
+  end
+  st = get g_pstate 0
+  nl = eq c uchar 10
+  if eq st SP_START
+    if nl
+      ret int 0
+    end
+    if sp_is_sep c
+      ret int 0
+    end
+    if eq c uchar 35
+      put g_pstate 0 SP_COMMENT
+      ret int 0
+    end
+    if sp_is_digit c
+      put g_pstate 1 sp_digit ulong 0 c
+      put g_pstate 0 SP_NUM1
+      ret int 0
+    end
+    ret int -1
+  end
+  if eq st SP_NUM1
+    if sp_is_digit c
+      put g_pstate 1 sp_digit get g_pstate 1 c
+      ret int 0
+    end
+    if sp_is_sep c
+      put g_pstate 2 get g_pstate 1
+      put g_pstate 0 SP_SEP
+      ret int 0
+    end
+    ret int -1
+  end
+  if eq st SP_SEP
+    if sp_is_sep c
+      ret int 0
+    end
+    if sp_is_digit c
+      put g_pstate 1 sp_digit ulong 0 c
+      put g_pstate 0 SP_NUM2
+      ret int 0
+    end
+    ret int -1
+  end
+  if eq st SP_NUM2
+    if sp_is_digit c
+      put g_pstate 1 sp_digit get g_pstate 1 c
+      ret int 0
+    end
+    if lt sp_score get g_pstate 2 get g_pstate 1 int 0
+      ret int -1
+    end
+    put g_pstate 0 SP_REST
+  end
+  note SP_REST and SP_COMMENT (and a just-scored line): skip to the end of the line
+  if nl
+    put g_pstate 0 SP_START
+  end
+  ret int 0
+end
+
+note End of input: a line cut off after <q_b> is invalid; one cut off inside <q_m> is scored.
+fn sp_finish to int
+  st = get g_pstate 0
+  if eq st SP_NUM1
+    ret int -1
+  end
+  if eq st SP_SEP
+    ret int -1
+  end
+  if eq st SP_NUM2
+    if lt sp_score get g_pstate 2 get g_pstate 1 int 0
+      ret int -1
+    end
+    put g_pstate 0 SP_START
+  end
+  ret int 0
+end
+
 fn feed_chunk ur ulong to int
-  llen = get g_pstate 2
   for j ulong ur bound 4096
-    c = get g_inbuf j
-    if eq c uchar 10
-      rc = parse_stream_line llen
-      if lt rc 0
-        ret int -1
-      end
-      llen = ulong 0
-    else
-      if ne c uchar 13
-        if lt llen 255
-          put g_line llen c
-          llen = add llen 1
-        end
-      end
+    if lt sp_feed get g_inbuf j int 0
+      ret int -1
     end
   end
-  put g_pstate 2 llen
   ret int 0
 end
 
@@ -811,10 +879,7 @@ fn cmd_stream ac long to int
     ob_flush
     ret int 2
   end
-  put g_sc_i 0 long 0
-  put g_sc_i 1 long 0
-  put g_sc_u 2 ulong 0
-  put g_pstate 2 ulong 0
+  sp_reset
   done = false
   while not done bound 1000000
     r = read int 0 g_inbuf 0 4096
@@ -833,12 +898,10 @@ fn cmd_stream ac long to int
       end
     end
   end
-  if gt get g_pstate 2 0
-    if lt parse_stream_line get g_pstate 2 int 0
-      ob_txt t_err_in
-      ob_flush
-      ret int 1
-    end
+  if lt sp_finish int 0
+    ob_txt t_err_in
+    ob_flush
+    ret int 1
   end
   ob_txt t_k_mode
   ob_txt t_cmd_stream
@@ -977,15 +1040,135 @@ fn st_part2 to bool
   ret ok
 end
 
+note Feed a text, or n copies of one byte, to the stream parser; -1 when it refuses a byte.
+fn sp_feed_txt s view uchar * to int
+  n = len s
+  for i ulong n bound 512
+    if lt sp_feed get s i int 0
+      ret int -1
+    end
+  end
+  ret int 0
+end
+
+fn sp_feed_rep c uchar n ulong to int
+  for i ulong n bound 4096
+    if lt sp_feed c int 0
+      ret int -1
+    end
+  end
+  ret int 0
+end
+
+note Test 8, stream lines well past 255 bytes: 300 leading spaces, a 400-byte comment,
+note 300 tabs between the two values plus 300 trailing spaces, and 296 leading zeros.
+note Expected: 3 observations, L_B = 0 + 1 + 2 bits, L_M = 1 + 0 + 0 bits.
+fn st_stream_lines to int
+  sp_reset
+  if lt sp_feed_rep uchar 32 ulong 300 int 0
+    ret int -1
+  end
+  if lt sp_feed_txt t_s8_a int 0
+    ret int -1
+  end
+  if lt sp_feed_txt t_s8_b int 0
+    ret int -1
+  end
+  if lt sp_feed_rep uchar 120 ulong 400 int 0
+    ret int -1
+  end
+  if lt sp_feed uchar 10 int 0
+    ret int -1
+  end
+  if lt sp_feed_txt t_s8_c int 0
+    ret int -1
+  end
+  if lt sp_feed_rep uchar 9 ulong 300 int 0
+    ret int -1
+  end
+  if lt sp_feed_txt t_s8_d int 0
+    ret int -1
+  end
+  if lt sp_feed_rep uchar 32 ulong 300 int 0
+    ret int -1
+  end
+  if lt sp_feed uchar 10 int 0
+    ret int -1
+  end
+  if lt sp_feed_rep uchar 48 ulong 296 int 0
+    ret int -1
+  end
+  if lt sp_feed_txt t_s8_e int 0
+    ret int -1
+  end
+  if lt sp_finish int 0
+    ret int -1
+  end
+  ret int 0
+end
+
+note Negative controls: an over-long number is refused, not wrapped into range, and a long
+note line that ends after <q_b> is refused.
+fn st_stream_refusals to bool
+  ok = true
+  sp_reset
+  if ge sp_feed_txt t_s8_f int 0
+    ok = false
+  end
+  sp_reset
+  rc = sp_feed_txt t_s8_g
+  if lt rc int 0
+    ok = false
+  end
+  rc = sp_feed_rep uchar 32 ulong 300
+  if lt rc int 0
+    ok = false
+  end
+  if ge sp_feed uchar 10 int 0
+    ok = false
+  end
+  ret ok
+end
+
+fn st_part3 to bool
+  ok = true
+  if lt st_stream_lines int 0
+    ok = false
+  end
+  if ne get g_sc_u 2 ulong 3
+    ok = false
+  end
+  if ne get g_sc_i 0 long 3000000
+    ok = false
+  end
+  if ne get g_sc_i 1 long 1000000
+    ok = false
+  end
+  ob_txt t_st_p8
+  ob_u64 get g_sc_u 2
+  ob_txt t_st_p8b
+  ob_i64 get g_sc_i 0
+  ob_txt t_st_p8c
+  ob_i64 get g_sc_i 1
+  ob_b uchar 10
+  if not st_stream_refusals
+    ok = false
+  end
+  ret ok
+end
+
 fn cmd_self_test to int
   ob_txt t_st_hdr
   ok1 = st_part1
   ok2 = st_part2
+  ok3 = st_part3
   if ok1
     if ok2
-      ob_txt t_st_all
-      ob_flush
-      ret int 0
+      if ok3
+        ob_txt t_st_all
+        ob_flush
+        ret int 0
+      end
     end
   end
   ob_txt t_st_fail
