@@ -1,0 +1,1526 @@
+om2
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note discovery_monitor_droid.om -- Continuous Pure Seeded OM-2 Principia Discovery Monitor Droid.
+note Watches ~/handoffs/DISCOVERY-BOARD.md (Tier 0, 0 LLM tokens, 0 GPU wakes, zero cron),
+note deduplicates NEW entries against omega-principia/docs/library.json and prior board rows,
+note parses omega-principia/docs/DIRECTION.md pillar policy, stages isolated collider prep
+note workspaces under ~/work/discovery-collider/<DISC_ID>/, emits non-English Omegese T-002
+note wake frames, and writes TRIAGED + COLLIDER_PREP (or DUPLICATE) rows under flock.
+note Usage:
+note   discovery-monitor-droid --once
+note   discovery-monitor-droid --watch [POLL_MS]
+
+const DM_OK          int 0
+const DM_USAGE       int 3
+const DM_IO          int 4
+const DM_ALARM_MEM   int 91
+
+const DM_O_RDONLY_CE int 524288
+const DM_O_LOCK      int 524354
+const DM_O_APPEND    int 525377
+const DM_O_WTRUNC    int 524865
+const DM_MODE_644    int 420
+const DM_MODE_755    int 493
+const DM_LOCK_EX     int 2
+const DM_LOCK_UN     int 8
+
+text t_env_home      "HOME"
+text t_env_board     "DISCOVERY_BOARD_PATH"
+text t_env_lock      "DISCOVERY_BOARD_LOCK"
+text t_env_lib       "PRINCIPIA_LIBRARY_JSON"
+text t_env_dir       "PRINCIPIA_DIRECTION_MD"
+text t_env_prep      "DISCOVERY_PREP_ROOT"
+text t_env_state     "DISCOVERY_STATE_DIR"
+
+text t_def_board     "/handoffs/DISCOVERY-BOARD.md"
+text t_def_lock      "/handoffs/DISCOVERY-BOARD.md.lock"
+text t_def_lib       "/workspace/omega-principia/docs/library.json"
+text t_def_dir       "/workspace/omega-principia/docs/DIRECTION.md"
+text t_def_prep      "/work/discovery-collider"
+text t_def_state     "/.local/state/discovery-monitor"
+
+text t_flg_once      "--once"
+text t_flg_watch     "--watch"
+
+text t_st_new        "NEW"
+text t_st_triaged    "TRIAGED"
+text t_st_prep       "COLLIDER_PREP"
+text t_st_dup        "DUPLICATE"
+text t_st_rej        "REJECTED"
+text t_actor         "principia-monitor-droid"
+
+text t_p_1           "selfplay-ai"
+text t_p_2           "yang-mills"
+text t_p_3           "bare-silicon"
+text t_p_4           "combinatorics"
+text t_p_5           "number-theory"
+text t_p_6           "quantum-sorting"
+text t_p_7           "crypto"
+text t_p_8           "foundations"
+
+text t_dm_1          "Closed-Loop AI"
+text t_dm_2          "Yang-Mills"
+text t_dm_3          "Bare-Silicon"
+text t_dm_4          "Combinatorics"
+text t_dm_5          "Number Theory"
+text t_dm_6          "Quantum Sorting"
+text t_dm_7          "Cryptography"
+text t_dm_8          "Formal Foundations"
+
+text t_tag_act       "`ACTIVE`"
+text t_tag_pau       "`PAUSED`"
+text t_tag_arc       "`ARCHIVE`"
+text t_tag_ret       "`RETIRED`"
+
+text t_ds_act        "ACTIVE"
+text t_ds_pau        "PAUSED"
+text t_ds_arc        "ARCHIVE"
+text t_ds_ret        "RETIRED"
+text t_pol_auto      "AUTO_PUBLISH"
+text t_pol_hold      "HOLD_PAUSED"
+
+text t_sep           " | "
+text t_nl            "\n"
+text t_slash         "/"
+text t_f_man         "/manifest.tsv"
+text t_f_plan        "/collider_prep_plan.md"
+text t_f_scaf_pre    "/omsci_"
+text t_f_scaf_suf    "_scaffold.om"
+text t_f_omw         "/events.omw"
+
+text t_dup_board     "dup_of=board_stem auto_triage=tier0"
+text t_dup_lib       "dup_of=library_json auto_triage=tier0"
+text t_tri_pre       "novel=1 dir_status="
+text t_tri_mid       " prep="
+text t_prep_pre      "workspace="
+text t_prep_mid      " scaffold=omsci_"
+text t_prep_mid2     "_scaffold.om policy="
+
+text t_omw_prep      "T002|+0+|ocb2:317|"
+text t_omw_dup       "T002|0-0|ocb2:318|"
+text t_omw_pipe      "|"
+text t_omw_duptag    "DUP\n"
+
+text t_sw_pre        "DROID_SWEEP processed="
+text t_sw_p          " prepped="
+text t_sw_d          " dup="
+text t_wt_pre        "DROID_WATCH_START poll_ms="
+text t_err_usage     "usage: discovery-monitor-droid [--once | --watch [POLL_MS]]\n"
+text t_err_io        "ERR_IO: discovery-monitor-droid board/lock I/O failure\n"
+text t_err_mem       "ALARM_MEM: growable buffer enlarge refused by host\n"
+
+text t_man_hdr       "key\tvalue\n"
+text t_man_k1        "disc_id\t"
+text t_man_k2        "utc\t"
+text t_man_k3        "reporter\t"
+text t_man_k4        "pillar\t"
+text t_man_k5        "direction_status\t"
+text t_man_k6        "publish_policy\t"
+text t_man_k7        "stem\t"
+text t_man_k8        "target_witness_om\tsrc/omsci_"
+text t_man_k9        "target_publish_om\tsrc/omsci_"
+text t_man_k10       "target_lean\tproofs/"
+text t_man_k11       "payload\t"
+text t_ext_om        ".om\n"
+text t_ext_pub       "_publish.om\n"
+text t_ext_lean      ".lean\n"
+
+text t_pl_1          "# Collider Prep Packet: "
+text t_pl_2          "\n\n- **Stem:** `"
+text t_pl_3          "`\n- **Pillar:** `"
+text t_pl_4          "` (Direction status: `"
+text t_pl_5          "`, Policy: `"
+text t_pl_6          "`)\n- **Reporter:** `"
+text t_pl_7          "`\n- **Claim & Evidence:** "
+text t_pl_8          "\n\n## Exact OMSC01 Verification & Zenodo Pipeline\n1. Implement witness engine `src/omsci_"
+text t_pl_9          ".om` (start from `omsci_"
+text t_pl_10         "_scaffold.om` in this folder) sealing a 672-byte `OMSC01` `.omp` capsule.\n2. Audit `.om` sources: `omega-inspector scan src/omsci_"
+text t_pl_11         ".om --strict --json` (`rc=0 CLEAN`).\n3. Write `proofs/"
+text t_pl_12         ".lean` (`0 sorry`, `0 native_decide`, `>= 3` `neg_ctrl_*` broken-model controls) and verify with `~/.elan/bin/lean`.\n4. Write fail-closed outer translator `src/omsci_"
+text t_pl_13         "_publish.om` and pass `sh gate.sh` + `omsci_paper_lint` (`rc=0`).\n5. Run `sh publish_bundle.sh --zenodo-only "
+text t_pl_14         " "
+text t_pl_15         ".lean` (hold at `GATE_PASS` if policy is `HOLD_PAUSED` until Drake issues `STEER: ACTIVE`).\n6. Close board item:\n   `~/.local/bin/discovery-board state "
+text t_pl_16         " PUBLISHED principia-monitor-droid "
+text t_pl_17         " "
+text t_pl_18         " \"doi=10.5281/zenodo.<ID> omp_sha256=<SHA256>\"`\n"
+
+text t_sc_1          "om2\nnote SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception\nnote Auto-staged OMSC01 witness scaffold for "
+text t_sc_2          "\nnote Stem: "
+text t_sc_3          " | Pillar: "
+text t_sc_4          "\nnote Replace stub witness check with full Goldilocks F_p omh08_x0 + 672-byte OMSC01 capsule seal.\n\ntext t_banner \"OMSC01_SCAFFOLD_READY stem="
+text t_sc_5          "\\n\"\n\nfn main to int\n  ign = write 1 t_banner ulong 0 len t_banner\n  ret int 0\nend\n"
+
+global g_home        uchar 1024
+global g_home_len    ulong 1
+global g_bpath       uchar 1024
+global g_bpath_len   ulong 1
+global g_lpath       uchar 1024
+global g_lpath_len   ulong 1
+global g_libpath     uchar 1024
+global g_libpath_len ulong 1
+global g_dirpath     uchar 1024
+global g_dirpath_len ulong 1
+global g_proot       uchar 1024
+global g_proot_len   ulong 1
+global g_sdir        uchar 1024
+global g_sdir_len    ulong 1
+
+global g_env         uchar 2048
+global g_env_len     ulong 1
+global g_arg0        uchar 128
+global g_arg0_len    ulong 1
+global g_arg1        uchar 128
+global g_arg1_len    ulong 1
+
+global g_board       uchar *
+global g_board_len   ulong 1
+global g_board_cap   ulong 1
+
+global g_lib         uchar *
+global g_lib_len     ulong 1
+global g_lib_cap     ulong 1
+
+global g_dir         uchar *
+global g_dir_len     ulong 1
+global g_dir_cap     ulong 1
+
+global g_ts          uchar 32
+global g_path_tmp    uchar 2048
+global g_path_tmp_l  ulong 1
+global g_wdir        uchar 2048
+global g_wdir_len    ulong 1
+global g_out         uchar 32768
+global g_out_len     ulong 1
+global g_nbuf        uchar 32
+
+global g_row_st_off  ulong *
+global g_row_st_len  ulong *
+global g_row_id_off  ulong *
+global g_row_id_len  ulong *
+global g_row_rp_off  ulong *
+global g_row_rp_len  ulong *
+global g_row_pl_off  ulong *
+global g_row_pl_len  ulong *
+global g_row_sm_off  ulong *
+global g_row_sm_len  ulong *
+global g_row_py_off  ulong *
+global g_row_py_len  ulong *
+global g_row_cnt     ulong 1
+global g_row_cap     ulong 1
+
+global g_st_prev     ulong 3
+global g_st_cur      ulong 3
+global g_cnts        ulong 3
+
+fn w_out s view uchar * to void
+  ign = write 1 s ulong 0 len s
+end
+
+fn w_err s view uchar * to void
+  ign = write 2 s ulong 0 len s
+end
+
+fn w_u64 fd int val ulong to void
+  if eq val ulong 0
+    put g_nbuf ulong 0 uchar 48
+    ign = write fd g_nbuf ulong 0 ulong 1
+    ret
+  end
+  tmp = new uchar 24 0
+  n = ulong 0
+  v = val
+  while gt v ulong 0 bound 24
+    put tmp n uchar add ulong 48 rem v ulong 10
+    v = div v ulong 10
+    n = add n ulong 1
+  end
+  for i ulong n bound 24
+    put g_nbuf i get tmp sub sub n ulong 1 i
+  end
+  ign = write fd g_nbuf ulong 0 n
+end
+
+fn to_low c uchar to uchar
+  if and ge c uchar 65 le c uchar 90
+    ret add c uchar 32
+  end
+  ret c
+end
+
+fn env_match_key k view uchar * elen ulong to bool
+  kn = len k
+  if le elen kn
+    ret false
+  end
+  if ne get g_env kn uchar 61
+    ret false
+  end
+  for i ulong kn bound 128
+    if ne get g_env i get k i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn get_env_val k view uchar * to ulong
+  ec = envcnt
+  if le ec long 0
+    put g_env_len ulong 0 ulong 0
+    ret ulong 0
+  end
+  kn = len k
+  n = ulong ec
+  for i ulong n bound 4096
+    r = envread i g_env ulong 0 ulong 2047
+    if gt r long 0
+      rl = ulong r
+      if env_match_key k rl
+        vlen = sub rl add kn ulong 1
+        for j ulong vlen bound 2048
+          put g_env j get g_env add add kn ulong 1 j
+        end
+        put g_env_len ulong 0 vlen
+        ret vlen
+      end
+    end
+  end
+  put g_env_len ulong 0 ulong 0
+  ret ulong 0
+end
+
+fn set_path_home_or_env envk view uchar * defrel view uchar * dst edit uchar * to ulong
+  el = get_env_val envk
+  if gt el ulong 0
+    if gt el ulong 1020
+      el = ulong 1020
+    end
+    for i ulong el bound 1024
+      put dst i get g_env i
+    end
+    ret el
+  end
+  hl = get g_home_len ulong 0
+  pos = ulong 0
+  for i ulong hl bound 1024
+    put dst pos get g_home i
+    pos = add pos ulong 1
+  end
+  for j ulong len defrel bound 128
+    if lt pos ulong 1020
+      put dst pos get defrel j
+      pos = add pos ulong 1
+    end
+  end
+  ret pos
+end
+
+fn init_paths to void
+  hl = get_env_val t_env_home
+  if gt hl ulong 1020
+    hl = ulong 1020
+  end
+  for i ulong hl bound 1024
+    put g_home i get g_env i
+  end
+  put g_home_len ulong 0 hl
+
+  pb = new uchar 1024 0
+  n = set_path_home_or_env t_env_board t_def_board pb
+  for i ulong n bound 1024
+    put g_bpath i get pb i
+  end
+  put g_bpath_len ulong 0 n
+
+  n = set_path_home_or_env t_env_lock t_def_lock pb
+  for i ulong n bound 1024
+    put g_lpath i get pb i
+  end
+  put g_lpath_len ulong 0 n
+
+  n = set_path_home_or_env t_env_lib t_def_lib pb
+  for i ulong n bound 1024
+    put g_libpath i get pb i
+  end
+  put g_libpath_len ulong 0 n
+
+  n = set_path_home_or_env t_env_dir t_def_dir pb
+  for i ulong n bound 1024
+    put g_dirpath i get pb i
+  end
+  put g_dirpath_len ulong 0 n
+
+  n = set_path_home_or_env t_env_prep t_def_prep pb
+  for i ulong n bound 1024
+    put g_proot i get pb i
+  end
+  put g_proot_len ulong 0 n
+
+  n = set_path_home_or_env t_env_state t_def_state pb
+  for i ulong n bound 1024
+    put g_sdir i get pb i
+  end
+  put g_sdir_len ulong 0 n
+end
+
+fn eq_g0 s view uchar * to bool
+  n = get g_arg0_len ulong 0
+  if ne n len s
+    ret false
+  end
+  for i ulong n bound 128
+    if ne get g_arg0 i get s i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn parse_u64_g1 defv ulong to ulong
+  n = get g_arg1_len ulong 0
+  if eq n ulong 0
+    ret defv
+  end
+  acc = ulong 0
+  for i ulong n bound 20
+    c = get g_arg1 i
+    if or lt c uchar 48 gt c uchar 57
+      ret defv
+    end
+    acc = add mul acc ulong 10 ulong sub c uchar 48
+  end
+  if lt acc ulong 200
+    ret ulong 200
+  end
+  ret acc
+end
+
+fn ensure_board_cap need ulong to bool
+  cur = get g_board_cap ulong 0
+  if ge cur need
+    ret true
+  end
+  nc = ulong 65536
+  while lt nc need bound 32
+    nc = mul nc ulong 2
+  end
+  rc = enlarge g_board nc
+  if lt rc long 0
+    ret false
+  end
+  put g_board_cap ulong 0 nc
+  ret true
+end
+
+fn ensure_lib_cap need ulong to bool
+  cur = get g_lib_cap ulong 0
+  if ge cur need
+    ret true
+  end
+  nc = ulong 131072
+  while lt nc need bound 32
+    nc = mul nc ulong 2
+  end
+  rc = enlarge g_lib nc
+  if lt rc long 0
+    ret false
+  end
+  put g_lib_cap ulong 0 nc
+  ret true
+end
+
+fn ensure_dir_cap need ulong to bool
+  cur = get g_dir_cap ulong 0
+  if ge cur need
+    ret true
+  end
+  nc = ulong 32768
+  while lt nc need bound 32
+    nc = mul nc ulong 2
+  end
+  rc = enlarge g_dir nc
+  if lt rc long 0
+    ret false
+  end
+  put g_dir_cap ulong 0 nc
+  ret true
+end
+
+fn ensure_row_cap_a nc ulong to bool
+  rc = enlarge g_row_st_off nc
+  if lt rc long 0
+    ret false
+  end
+  rc = enlarge g_row_st_len nc
+  if lt rc long 0
+    ret false
+  end
+  rc = enlarge g_row_id_off nc
+  if lt rc long 0
+    ret false
+  end
+  rc = enlarge g_row_id_len nc
+  if lt rc long 0
+    ret false
+  end
+  rc = enlarge g_row_rp_off nc
+  if lt rc long 0
+    ret false
+  end
+  rc = enlarge g_row_rp_len nc
+  if lt rc long 0
+    ret false
+  end
+  ret true
+end
+
+fn ensure_row_cap_b nc ulong to bool
+  rc = enlarge g_row_pl_off nc
+  if lt rc long 0
+    ret false
+  end
+  rc = enlarge g_row_pl_len nc
+  if lt rc long 0
+    ret false
+  end
+  rc = enlarge g_row_sm_off nc
+  if lt rc long 0
+    ret false
+  end
+  rc = enlarge g_row_sm_len nc
+  if lt rc long 0
+    ret false
+  end
+  rc = enlarge g_row_py_off nc
+  if lt rc long 0
+    ret false
+  end
+  rc = enlarge g_row_py_len nc
+  if lt rc long 0
+    ret false
+  end
+  ret true
+end
+
+fn ensure_row_cap need ulong to bool
+  cur = get g_row_cap ulong 0
+  if ge cur need
+    ret true
+  end
+  nc = ulong 256
+  while lt nc need bound 32
+    nc = mul nc ulong 2
+  end
+  if not ensure_row_cap_a nc
+    ret false
+  end
+  if not ensure_row_cap_b nc
+    ret false
+  end
+  put g_row_cap ulong 0 nc
+  ret true
+end
+
+fn u64_le_buf b view uchar * off ulong to ulong
+  acc = ulong 0
+  for i ulong ulong 8 bound 8
+    v = ulong get b add off i
+    acc = or acc shl v mul i ulong 8
+  end
+  ret acc
+end
+
+fn load_board_file to int
+  pl = get g_bpath_len ulong 0
+  fd = fopen g_bpath ulong 0 pl DM_O_RDONLY_CE int 0
+  if lt fd long 0
+    put g_board_len ulong 0 ulong 0
+    ret DM_OK
+  end
+  st = new uchar 128 0
+  if lt fstat int fd st ulong 0 ulong 128 long 0
+    ign = fclose int fd
+    ret DM_IO
+  end
+  fsz = u64_le_buf st ulong 48
+  if not ensure_board_cap add fsz ulong 64
+    ign = fclose int fd
+    ret DM_ALARM_MEM
+  end
+  tot = ulong 0
+  while lt tot fsz bound 1048576
+    rem_b = sub fsz tot
+    if gt rem_b ulong 65536
+      rem_b = ulong 65536
+    end
+    k = read int fd g_board tot rem_b
+    if le k long 0
+      break
+    end
+    tot = add tot ulong k
+  end
+  ign = fclose int fd
+  put g_board_len ulong 0 tot
+  ret DM_OK
+end
+
+fn load_lib_file to int
+  pl = get g_libpath_len ulong 0
+  fd = fopen g_libpath ulong 0 pl DM_O_RDONLY_CE int 0
+  if lt fd long 0
+    put g_lib_len ulong 0 ulong 0
+    ret DM_OK
+  end
+  st = new uchar 128 0
+  if lt fstat int fd st ulong 0 ulong 128 long 0
+    ign = fclose int fd
+    ret DM_IO
+  end
+  fsz = u64_le_buf st ulong 48
+  if not ensure_lib_cap add fsz ulong 64
+    ign = fclose int fd
+    ret DM_ALARM_MEM
+  end
+  tot = ulong 0
+  while lt tot fsz bound 1048576
+    rem_b = sub fsz tot
+    if gt rem_b ulong 65536
+      rem_b = ulong 65536
+    end
+    k = read int fd g_lib tot rem_b
+    if le k long 0
+      break
+    end
+    tot = add tot ulong k
+  end
+  ign = fclose int fd
+  put g_lib_len ulong 0 tot
+  ret DM_OK
+end
+
+fn load_dir_file to int
+  pl = get g_dirpath_len ulong 0
+  fd = fopen g_dirpath ulong 0 pl DM_O_RDONLY_CE int 0
+  if lt fd long 0
+    put g_dir_len ulong 0 ulong 0
+    ret DM_OK
+  end
+  st = new uchar 128 0
+  if lt fstat int fd st ulong 0 ulong 128 long 0
+    ign = fclose int fd
+    ret DM_IO
+  end
+  fsz = u64_le_buf st ulong 48
+  if not ensure_dir_cap add fsz ulong 64
+    ign = fclose int fd
+    ret DM_ALARM_MEM
+  end
+  tot = ulong 0
+  while lt tot fsz bound 1048576
+    rem_b = sub fsz tot
+    if gt rem_b ulong 65536
+      rem_b = ulong 65536
+    end
+    k = read int fd g_dir tot rem_b
+    if le k long 0
+      break
+    end
+    tot = add tot ulong k
+  end
+  ign = fclose int fd
+  put g_dir_len ulong 0 tot
+  ret DM_OK
+end
+
+fn find_pipe start ulong lim ulong to ulong
+  pos = start
+  while lt pos lim bound 65536
+    if eq get g_board pos uchar 124
+      ret pos
+    end
+    pos = add pos ulong 1
+  end
+  ret lim
+end
+
+fn trim_l lo ulong hi ulong to ulong
+  pos = lo
+  while lt pos hi bound 1024
+    c = get g_board pos
+    if and ne c uchar 32 ne c uchar 9
+      ret pos
+    end
+    pos = add pos ulong 1
+  end
+  ret hi
+end
+
+fn trim_r lo ulong hi ulong to ulong
+  pos = hi
+  while gt pos lo bound 1024
+    c = get g_board sub pos ulong 1
+    if and ne c uchar 32 and ne c uchar 9 ne c uchar 13
+      ret pos
+    end
+    pos = sub pos ulong 1
+  end
+  ret lo
+end
+
+fn store_row_fields rcnt ulong p0 ulong p1 ulong p2 ulong p3 ulong to void
+  a = trim_l add p0 ulong 1 p1
+  b = trim_r a p1
+  put g_row_st_off rcnt a
+  put g_row_st_len rcnt sub b a
+  a = trim_l add p1 ulong 1 p2
+  b = trim_r a p2
+  put g_row_id_off rcnt a
+  put g_row_id_len rcnt sub b a
+  a = trim_l add p2 ulong 1 p3
+  b = trim_r a p3
+  put g_row_rp_off rcnt a
+  put g_row_rp_len rcnt sub b a
+end
+
+fn store_row_fields2 rcnt ulong p3 ulong p4 ulong p5 ulong hi ulong to void
+  a = trim_l add p3 ulong 1 p4
+  b = trim_r a p4
+  put g_row_pl_off rcnt a
+  put g_row_pl_len rcnt sub b a
+  a = trim_l add p4 ulong 1 p5
+  b = trim_r a p5
+  put g_row_sm_off rcnt a
+  put g_row_sm_len rcnt sub b a
+  a = trim_l add p5 ulong 1 hi
+  b = trim_r a hi
+  put g_row_py_off rcnt a
+  put g_row_py_len rcnt sub b a
+end
+
+fn parse_one_row lo ulong hi ulong to bool
+  if le hi lo
+    ret true
+  end
+  if eq get g_board lo uchar 35
+    ret true
+  end
+  p0 = find_pipe lo hi
+  if ge p0 hi
+    ret true
+  end
+  p1 = find_pipe add p0 ulong 1 hi
+  if ge p1 hi
+    ret true
+  end
+  p2 = find_pipe add p1 ulong 1 hi
+  if ge p2 hi
+    ret true
+  end
+  p3 = find_pipe add p2 ulong 1 hi
+  if ge p3 hi
+    ret true
+  end
+  p4 = find_pipe add p3 ulong 1 hi
+  if ge p4 hi
+    ret true
+  end
+  p5 = find_pipe add p4 ulong 1 hi
+  if ge p5 hi
+    ret true
+  end
+  rcnt = get g_row_cnt ulong 0
+  if not ensure_row_cap add rcnt ulong 1
+    ret false
+  end
+  store_row_fields rcnt p0 p1 p2 p3
+  store_row_fields2 rcnt p3 p4 p5 hi
+  put g_row_cnt ulong 0 add rcnt ulong 1
+  ret true
+end
+
+fn parse_board_rows to int
+  put g_row_cnt ulong 0 ulong 0
+  blen = get g_board_len ulong 0
+  pos = ulong 0
+  while lt pos blen bound 1048576
+    ls = pos
+    while lt pos blen bound 65536
+      if eq get g_board pos uchar 10
+        break
+      end
+      pos = add pos ulong 1
+    end
+    if not parse_one_row ls pos
+      ret DM_ALARM_MEM
+    end
+    if lt pos blen
+      pos = add pos ulong 1
+    end
+  end
+  ret DM_OK
+end
+
+fn eq_board_text off ulong n ulong s view uchar * to bool
+  if ne n len s
+    ret false
+  end
+  for i ulong n bound 64
+    if ne get g_board add off i get s i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn eq_board_slices o1 ulong n1 ulong o2 ulong n2 ulong to bool
+  if ne n1 n2
+    ret false
+  end
+  for i ulong n1 bound 256
+    if ne get g_board add o1 i get g_board add o2 i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn is_latest_row idx ulong rcnt ulong to bool
+  ioff = get g_row_id_off idx
+  ilen = get g_row_id_len idx
+  j = add idx ulong 1
+  while lt j rcnt bound 1048576
+    if eq_board_slices ioff ilen get g_row_id_off j get g_row_id_len j
+      ret false
+    end
+    j = add j ulong 1
+  end
+  ret true
+end
+
+fn earlier_board_dup_stem idx ulong rcnt ulong to bool
+  so = get g_row_sm_off idx
+  sl = get g_row_sm_len idx
+  io = get g_row_id_off idx
+  il = get g_row_id_len idx
+  for j ulong idx bound 1048576
+    if is_latest_row j rcnt
+      if not eq_board_slices io il get g_row_id_off j get g_row_id_len j
+        if eq_board_slices so sl get g_row_sm_off j get g_row_sm_len j
+          sto = get g_row_st_off j
+          stl = get g_row_st_len j
+          if and not eq_board_text sto stl t_st_rej not eq_board_text sto stl t_st_dup
+            ret true
+          end
+        end
+      end
+    end
+  end
+  ret false
+end
+
+fn lib_matches_stem_at pos ulong so ulong sl ulong to bool
+  for i ulong sl bound 128
+    if ne to_low get g_lib add pos i to_low get g_board add so i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn lib_has_stem so ulong sl ulong to bool
+  llen = get g_lib_len ulong 0
+  if or eq sl ulong 0 lt llen add sl ulong 2
+    ret false
+  end
+  lim = sub llen add sl ulong 1
+  pos = ulong 1
+  while lt pos lim bound 16777216
+    prev = get g_lib sub pos ulong 1
+    if or eq prev uchar 95 eq prev uchar 34
+      nxt = get g_lib add pos sl
+      if eq nxt uchar 34
+        if lib_matches_stem_at pos so sl
+          ret true
+        end
+      end
+    end
+    pos = add pos ulong 1
+  end
+  ret false
+end
+
+fn dir_line_contains lo ulong hi ulong needle view uchar * to bool
+  nl = len needle
+  if gt nl sub hi lo
+    ret false
+  end
+  lim = add sub sub hi lo nl ulong 1
+  for i ulong lim bound 2048
+    ok = true
+    for j ulong nl bound 64
+      if ne get g_dir add add lo i j get needle j
+        ok = false
+        break
+      end
+    end
+    if ok
+      ret true
+    end
+  end
+  ret false
+end
+
+fn lookup_direction_code key view uchar * to ulong
+  dlen = get g_dir_len ulong 0
+  pos = ulong 0
+  while lt pos dlen bound 65536
+    ls = pos
+    while lt pos dlen bound 4096
+      if eq get g_dir pos uchar 10
+        break
+      end
+      pos = add pos ulong 1
+    end
+    if dir_line_contains ls pos key
+      if dir_line_contains ls pos t_tag_act
+        ret ulong 1
+      end
+      if dir_line_contains ls pos t_tag_pau
+        ret ulong 2
+      end
+      if dir_line_contains ls pos t_tag_arc
+        ret ulong 3
+      end
+      if dir_line_contains ls pos t_tag_ret
+        ret ulong 4
+      end
+    end
+    if lt pos dlen
+      pos = add pos ulong 1
+    end
+  end
+  ret ulong 1
+end
+
+fn pillar_direction_code po ulong pl ulong to ulong
+  if eq_board_text po pl t_p_1
+    ret lookup_direction_code t_dm_1
+  end
+  if eq_board_text po pl t_p_2
+    ret lookup_direction_code t_dm_2
+  end
+  if eq_board_text po pl t_p_3
+    ret lookup_direction_code t_dm_3
+  end
+  if eq_board_text po pl t_p_4
+    ret lookup_direction_code t_dm_4
+  end
+  if eq_board_text po pl t_p_5
+    ret lookup_direction_code t_dm_5
+  end
+  if eq_board_text po pl t_p_6
+    ret lookup_direction_code t_dm_6
+  end
+  if eq_board_text po pl t_p_7
+    ret lookup_direction_code t_dm_7
+  end
+  if eq_board_text po pl t_p_8
+    ret lookup_direction_code t_dm_8
+  end
+  ret ulong 1
+end
+
+fn put_dec2 dst edit uchar * off ulong val ulong to void
+  put dst off uchar add ulong 48 rem div val ulong 10 ulong 10
+  put dst add off ulong 1 uchar add ulong 48 rem val ulong 10
+end
+
+fn put_dec4 dst edit uchar * off ulong val ulong to void
+  put dst off uchar add ulong 48 rem div val ulong 1000 ulong 10
+  put dst add off ulong 1 uchar add ulong 48 rem div val ulong 100 ulong 10
+  put dst add off ulong 2 uchar add ulong 48 rem div val ulong 10 ulong 10
+  put dst add off ulong 3 uchar add ulong 48 rem val ulong 10
+end
+
+fn fill_utc_now to void
+  ns = realns
+  secs = div ulong ns ulong 1000000000
+  days = div secs ulong 86400
+  rem_s = rem secs ulong 86400
+  hh = div rem_s ulong 3600
+  mm = div rem rem_s ulong 3600 ulong 60
+  ss = rem rem_s ulong 60
+  z = add days ulong 719468
+  era = div z ulong 146097
+  doe = sub z mul era ulong 146097
+  t1 = sub add sub doe div doe ulong 1460 div doe ulong 36524 div doe ulong 146096
+  yoe = div t1 ulong 365
+  yr = add yoe mul era ulong 400
+  doy = sub doe sub add mul ulong 365 yoe div yoe ulong 4 div yoe ulong 100
+  mp = div add mul ulong 5 doy ulong 2 ulong 153
+  dd = add sub doy div add mul ulong 153 mp ulong 2 ulong 5 ulong 1
+  mo = ulong 0
+  if lt mp ulong 10
+    mo = add mp ulong 3
+  else
+    mo = sub mp ulong 9
+  end
+  if le mo ulong 2
+    yr = add yr ulong 1
+  end
+  tb = new uchar 20 0
+  put_dec4 tb ulong 0 yr
+  put tb ulong 4 uchar 45
+  put_dec2 tb ulong 5 mo
+  put tb ulong 7 uchar 45
+  put_dec2 tb ulong 8 dd
+  put tb ulong 10 uchar 84
+  put_dec2 tb ulong 11 hh
+  put tb ulong 13 uchar 58
+  put_dec2 tb ulong 14 mm
+  put tb ulong 16 uchar 58
+  put_dec2 tb ulong 17 ss
+  put tb ulong 19 uchar 90
+  for i ulong ulong 20 bound 20
+    put g_ts i get tb i
+  end
+end
+
+fn out_reset to void
+  put g_out_len ulong 0 ulong 0
+end
+
+fn out_text s view uchar * to void
+  pos = get g_out_len ulong 0
+  n = len s
+  for i ulong n bound 1024
+    if lt pos ulong 32760
+      put g_out pos get s i
+      pos = add pos ulong 1
+    end
+  end
+  put g_out_len ulong 0 pos
+end
+
+fn out_ts to void
+  pos = get g_out_len ulong 0
+  for i ulong ulong 20 bound 20
+    put g_out pos get g_ts i
+    pos = add pos ulong 1
+  end
+  put g_out_len ulong 0 pos
+end
+
+fn out_board off ulong n ulong to void
+  pos = get g_out_len ulong 0
+  for i ulong n bound 8192
+    if lt pos ulong 32760
+      put g_out pos get g_board add off i
+      pos = add pos ulong 1
+    end
+  end
+  put g_out_len ulong 0 pos
+end
+
+fn out_wdir to void
+  pos = get g_out_len ulong 0
+  n = get g_wdir_len ulong 0
+  for i ulong n bound 2048
+    if lt pos ulong 32760
+      put g_out pos get g_wdir i
+      pos = add pos ulong 1
+    end
+  end
+  put g_out_len ulong 0 pos
+end
+
+fn out_dir_status code ulong to void
+  if eq code ulong 1
+    out_text t_ds_act
+    ret
+  end
+  if eq code ulong 2
+    out_text t_ds_pau
+    ret
+  end
+  if eq code ulong 3
+    out_text t_ds_arc
+    ret
+  end
+  out_text t_ds_ret
+end
+
+fn out_policy code ulong to void
+  if eq code ulong 1
+    out_text t_pol_auto
+    ret
+  end
+  out_text t_pol_hold
+end
+
+fn flush_out_to_fd fd int to bool
+  tot = get g_out_len ulong 0
+  sent = ulong 0
+  while lt sent tot bound 2048
+    k = write fd g_out sent sub tot sent
+    if le k long 0
+      ret false
+    end
+    sent = add sent ulong k
+  end
+  ret true
+end
+
+fn write_out_to_tmp_path flags int to bool
+  pl = get g_path_tmp_l ulong 0
+  fd = fopen g_path_tmp ulong 0 pl flags DM_MODE_644
+  if lt fd long 0
+    ret false
+  end
+  ok = flush_out_to_fd int fd
+  ign1 = fsync int fd
+  ign2 = fclose int fd
+  ret ok
+end
+
+fn append_out_to_board to bool
+  pl = get g_bpath_len ulong 0
+  fd = fopen g_bpath ulong 0 pl DM_O_APPEND DM_MODE_644
+  if lt fd long 0
+    ret false
+  end
+  ok = flush_out_to_fd int fd
+  ign1 = fsync int fd
+  ign2 = fclose int fd
+  ret ok
+end
+
+fn set_wdir_for_row idx ulong to void
+  pos = ulong 0
+  rn = get g_proot_len ulong 0
+  for i ulong rn bound 1024
+    put g_wdir pos get g_proot i
+    pos = add pos ulong 1
+  end
+  put g_wdir pos uchar 47
+  pos = add pos ulong 1
+  io = get g_row_id_off idx
+  il = get g_row_id_len idx
+  for j ulong il bound 64
+    put g_wdir pos get g_board add io j
+    pos = add pos ulong 1
+  end
+  put g_wdir_len ulong 0 pos
+end
+
+fn set_tmp_wdir_suf suf view uchar * to void
+  pos = ulong 0
+  wn = get g_wdir_len ulong 0
+  for i ulong wn bound 2048
+    put g_path_tmp pos get g_wdir i
+    pos = add pos ulong 1
+  end
+  for j ulong len suf bound 128
+    if lt pos ulong 2040
+      put g_path_tmp pos get suf j
+      pos = add pos ulong 1
+    end
+  end
+  put g_path_tmp_l ulong 0 pos
+end
+
+fn set_tmp_scaf_path idx ulong to void
+  pos = ulong 0
+  wn = get g_wdir_len ulong 0
+  for i ulong wn bound 2048
+    put g_path_tmp pos get g_wdir i
+    pos = add pos ulong 1
+  end
+  for j ulong len t_f_scaf_pre bound 32
+    put g_path_tmp pos get t_f_scaf_pre j
+    pos = add pos ulong 1
+  end
+  so = get g_row_sm_off idx
+  sl = get g_row_sm_len idx
+  for k ulong sl bound 128
+    put g_path_tmp pos get g_board add so k
+    pos = add pos ulong 1
+  end
+  for m ulong len t_f_scaf_suf bound 32
+    put g_path_tmp pos get t_f_scaf_suf m
+    pos = add pos ulong 1
+  end
+  put g_path_tmp_l ulong 0 pos
+end
+
+fn set_tmp_omw_path to void
+  pos = ulong 0
+  sn = get g_sdir_len ulong 0
+  for i ulong sn bound 1024
+    put g_path_tmp pos get g_sdir i
+    pos = add pos ulong 1
+  end
+  for j ulong len t_f_omw bound 32
+    put g_path_tmp pos get t_f_omw j
+    pos = add pos ulong 1
+  end
+  put g_path_tmp_l ulong 0 pos
+end
+
+fn write_manifest idx ulong dcode ulong to bool
+  out_reset
+  out_text t_man_hdr
+  out_text t_man_k1
+  out_board get g_row_id_off idx get g_row_id_len idx
+  out_text t_nl
+  out_text t_man_k2
+  out_ts
+  out_text t_nl
+  out_text t_man_k3
+  out_board get g_row_rp_off idx get g_row_rp_len idx
+  out_text t_nl
+  out_text t_man_k4
+  out_board get g_row_pl_off idx get g_row_pl_len idx
+  out_text t_nl
+  out_text t_man_k5
+  out_dir_status dcode
+  out_text t_nl
+  out_text t_man_k6
+  out_policy dcode
+  out_text t_nl
+  out_text t_man_k7
+  out_board get g_row_sm_off idx get g_row_sm_len idx
+  out_text t_nl
+  out_text t_man_k8
+  out_board get g_row_sm_off idx get g_row_sm_len idx
+  out_text t_ext_om
+  out_text t_man_k9
+  out_board get g_row_sm_off idx get g_row_sm_len idx
+  out_text t_ext_pub
+  out_text t_man_k10
+  out_board get g_row_sm_off idx get g_row_sm_len idx
+  out_text t_ext_lean
+  out_text t_man_k11
+  out_board get g_row_py_off idx get g_row_py_len idx
+  out_text t_nl
+  set_tmp_wdir_suf t_f_man
+  ret write_out_to_tmp_path DM_O_WTRUNC
+end
+
+fn write_prep_plan idx ulong dcode ulong to bool
+  out_reset
+  out_text t_pl_1
+  out_board get g_row_id_off idx get g_row_id_len idx
+  out_text t_pl_2
+  out_board get g_row_sm_off idx get g_row_sm_len idx
+  out_text t_pl_3
+  out_board get g_row_pl_off idx get g_row_pl_len idx
+  out_text t_pl_4
+  out_dir_status dcode
+  out_text t_pl_5
+  out_policy dcode
+  out_text t_pl_6
+  out_board get g_row_rp_off idx get g_row_rp_len idx
+  out_text t_pl_7
+  out_board get g_row_py_off idx get g_row_py_len idx
+  out_text t_pl_8
+  out_board get g_row_sm_off idx get g_row_sm_len idx
+  out_text t_pl_9
+  out_board get g_row_sm_off idx get g_row_sm_len idx
+  out_text t_pl_10
+  out_board get g_row_sm_off idx get g_row_sm_len idx
+  out_text t_pl_11
+  out_board get g_row_sm_off idx get g_row_sm_len idx
+  out_text t_pl_12
+  out_board get g_row_sm_off idx get g_row_sm_len idx
+  out_text t_pl_13
+  out_board get g_row_sm_off idx get g_row_sm_len idx
+  out_text t_pl_14
+  out_board get g_row_sm_off idx get g_row_sm_len idx
+  out_text t_pl_15
+  out_board get g_row_id_off idx get g_row_id_len idx
+  out_text t_pl_16
+  out_board get g_row_pl_off idx get g_row_pl_len idx
+  out_text t_pl_17
+  out_board get g_row_sm_off idx get g_row_sm_len idx
+  out_text t_pl_18
+  set_tmp_wdir_suf t_f_plan
+  ret write_out_to_tmp_path DM_O_WTRUNC
+end
+
+fn write_scaffold idx ulong to bool
+  out_reset
+  out_text t_sc_1
+  out_board get g_row_id_off idx get g_row_id_len idx
+  out_text t_sc_2
+  out_board get g_row_sm_off idx get g_row_sm_len idx
+  out_text t_sc_3
+  out_board get g_row_pl_off idx get g_row_pl_len idx
+  out_text t_sc_4
+  out_board get g_row_sm_off idx get g_row_sm_len idx
+  out_text t_sc_5
+  set_tmp_scaf_path idx
+  ret write_out_to_tmp_path DM_O_WTRUNC
+end
+
+fn emit_omw_prep idx ulong dcode ulong to void
+  ign = makedir g_sdir ulong 0 get g_sdir_len ulong 0 DM_MODE_755
+  out_reset
+  out_text t_omw_prep
+  out_board get g_row_id_off idx get g_row_id_len idx
+  out_text t_omw_pipe
+  out_board get g_row_sm_off idx get g_row_sm_len idx
+  out_text t_omw_pipe
+  out_dir_status dcode
+  out_text t_nl
+  set_tmp_omw_path
+  ok = write_out_to_tmp_path DM_O_APPEND
+end
+
+fn emit_omw_dup idx ulong to void
+  ign = makedir g_sdir ulong 0 get g_sdir_len ulong 0 DM_MODE_755
+  out_reset
+  out_text t_omw_dup
+  out_board get g_row_id_off idx get g_row_id_len idx
+  out_text t_omw_pipe
+  out_board get g_row_sm_off idx get g_row_sm_len idx
+  out_text t_omw_pipe
+  out_text t_omw_duptag
+  set_tmp_omw_path
+  ok = write_out_to_tmp_path DM_O_APPEND
+end
+
+fn append_board_state_row idx ulong st view uchar * to void
+  out_ts
+  out_text t_sep
+  out_text st
+  out_text t_sep
+  out_board get g_row_id_off idx get g_row_id_len idx
+  out_text t_sep
+  out_text t_actor
+  out_text t_sep
+  out_board get g_row_pl_off idx get g_row_pl_len idx
+  out_text t_sep
+  out_board get g_row_sm_off idx get g_row_sm_len idx
+  out_text t_sep
+end
+
+fn handle_dup idx ulong is_lib bool to bool
+  fill_utc_now
+  out_reset
+  append_board_state_row idx t_st_dup
+  if is_lib
+    out_text t_dup_lib
+  else
+    out_text t_dup_board
+  end
+  out_text t_nl
+  ok = append_out_to_board
+  emit_omw_dup idx
+  ret ok
+end
+
+fn handle_novel idx ulong to bool
+  dcode = pillar_direction_code get g_row_pl_off idx get g_row_pl_len idx
+  ign1 = makedir g_proot ulong 0 get g_proot_len ulong 0 DM_MODE_755
+  set_wdir_for_row idx
+  ign2 = makedir g_wdir ulong 0 get g_wdir_len ulong 0 DM_MODE_755
+  fill_utc_now
+  if not write_manifest idx dcode
+    ret false
+  end
+  if not write_prep_plan idx dcode
+    ret false
+  end
+  if not write_scaffold idx
+    ret false
+  end
+  out_reset
+  append_board_state_row idx t_st_triaged
+  out_text t_tri_pre
+  out_dir_status dcode
+  out_text t_tri_mid
+  out_wdir
+  out_text t_nl
+  if not append_out_to_board
+    ret false
+  end
+  out_reset
+  append_board_state_row idx t_st_prep
+  out_text t_prep_pre
+  out_wdir
+  out_text t_prep_mid
+  out_board get g_row_sm_off idx get g_row_sm_len idx
+  out_text t_prep_mid2
+  out_policy dcode
+  out_text t_nl
+  if not append_out_to_board
+    ret false
+  end
+  emit_omw_prep idx dcode
+  ret true
+end
+
+fn open_lock to long
+  pl = get g_lpath_len ulong 0
+  lfd = fopen g_lpath ulong 0 pl DM_O_LOCK DM_MODE_644
+  if lt lfd long 0
+    ret long -1
+  end
+  if lt flock int lfd DM_LOCK_EX long 0
+    ign = fclose int lfd
+    ret long -1
+  end
+  ret lfd
+end
+
+fn close_lock lfd long to void
+  ign1 = flock int lfd DM_LOCK_UN
+  ign2 = fclose int lfd
+end
+
+fn run_sweep to int
+  put g_cnts ulong 0 ulong 0
+  put g_cnts ulong 1 ulong 0
+  put g_cnts ulong 2 ulong 0
+  lfd = open_lock
+  if lt lfd long 0
+    w_err t_err_io
+    ret DM_IO
+  end
+  r1 = load_board_file
+  if ne r1 DM_OK
+    close_lock lfd
+    ret r1
+  end
+  r2 = parse_board_rows
+  if ne r2 DM_OK
+    close_lock lfd
+    ret r2
+  end
+  r3 = load_lib_file
+  if ne r3 DM_OK
+    close_lock lfd
+    ret r3
+  end
+  r4 = load_dir_file
+  if ne r4 DM_OK
+    close_lock lfd
+    ret r4
+  end
+  rcnt = get g_row_cnt ulong 0
+  for i ulong rcnt bound 1048576
+    if is_latest_row i rcnt
+      if eq_board_text get g_row_st_off i get g_row_st_len i t_st_new
+        put g_cnts ulong 0 add get g_cnts ulong 0 ulong 1
+        if earlier_board_dup_stem i rcnt
+          if handle_dup i false
+            put g_cnts ulong 2 add get g_cnts ulong 2 ulong 1
+          end
+        else
+          if lib_has_stem get g_row_sm_off i get g_row_sm_len i
+            if handle_dup i true
+              put g_cnts ulong 2 add get g_cnts ulong 2 ulong 1
+            end
+          else
+            if handle_novel i
+              put g_cnts ulong 1 add get g_cnts ulong 1 ulong 1
+            end
+          end
+        end
+      end
+    end
+  end
+  close_lock lfd
+  w_out t_sw_pre
+  w_u64 int 1 get g_cnts ulong 0
+  w_out t_sw_p
+  w_u64 int 1 get g_cnts ulong 1
+  w_out t_sw_d
+  w_u64 int 1 get g_cnts ulong 2
+  w_out t_nl
+  ret DM_OK
+end
+
+fn sample_board_stat to bool
+  st = new uchar 128 0
+  pl = get g_bpath_len ulong 0
+  if lt stat g_bpath ulong 0 pl st ulong 0 ulong 128 long 0
+    put g_st_cur ulong 0 ulong 0
+    put g_st_cur ulong 1 ulong 0
+    put g_st_cur ulong 2 ulong 0
+    ret false
+  end
+  put g_st_cur ulong 0 u64_le_buf st ulong 48
+  put g_st_cur ulong 1 u64_le_buf st ulong 88
+  put g_st_cur ulong 2 u64_le_buf st ulong 96
+  ret true
+end
+
+fn stat_changed to bool
+  if ne get g_st_cur ulong 0 get g_st_prev ulong 0
+    ret true
+  end
+  if ne get g_st_cur ulong 1 get g_st_prev ulong 1
+    ret true
+  end
+  if ne get g_st_cur ulong 2 get g_st_prev ulong 2
+    ret true
+  end
+  ret false
+end
+
+fn sync_stat_prev to void
+  put g_st_prev ulong 0 get g_st_cur ulong 0
+  put g_st_prev ulong 1 get g_st_cur ulong 1
+  put g_st_prev ulong 2 get g_st_cur ulong 2
+end
+
+fn run_watch poll_ms ulong to int
+  w_out t_wt_pre
+  w_u64 int 1 poll_ms
+  w_out t_nl
+  r0 = run_sweep
+  ign0 = sample_board_stat
+  sync_stat_prev
+  sl_ns = long mul poll_ms ulong 1000000
+  keep = true
+  while keep bound 9223372036854775807
+    ign_s = sleepns sl_ns
+    if sample_board_stat
+      if stat_changed
+        rk = run_sweep
+        ign1 = sample_board_stat
+        sync_stat_prev
+      end
+    end
+  end
+  ret DM_OK
+end
+
+fn main to int
+  init_paths
+  ac = argcnt
+  if le ac long 1
+    ret run_sweep
+  end
+  r0 = argread ulong 1 g_arg0 ulong 0 ulong 127
+  if gt r0 long 0
+    put g_arg0_len ulong 0 ulong r0
+  end
+  if gt ac long 2
+    r1 = argread ulong 2 g_arg1 ulong 0 ulong 127
+    if gt r1 long 0
+      put g_arg1_len ulong 0 ulong r1
+    end
+  end
+  if eq_g0 t_flg_once
+    ret run_sweep
+  end
+  if eq_g0 t_flg_watch
+    pms = parse_u64_g1 ulong 3000
+    ret run_watch pms
+  end
+  w_err t_err_usage
+  ret DM_USAGE
+end

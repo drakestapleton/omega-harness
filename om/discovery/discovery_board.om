@@ -1,0 +1,1560 @@
+om2
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note discovery_board.om -- Pure Seeded OM-2 atomic Discovery Board CLI (discovery-board).
+note Commands:
+note   discovery-board check <keyword_or_stem>
+note   discovery-board post <reporter> <pillar> <stem_hint> <payload>
+note   discovery-board state <DISC_ID> <STATE> <actor> <pillar> <stem_hint> <payload>
+note   discovery-board list [STATE]
+note   discovery-board tail [N]
+
+const DB_OK          int 0
+const DB_MATCH       int 2
+const DB_USAGE       int 3
+const DB_IO          int 4
+const DB_BAD_PILLAR  int 10
+const DB_BAD_STEM    int 11
+const DB_BAD_STATE   int 12
+const DB_BAD_FIELD   int 13
+const DB_BAD_ID      int 14
+const DB_UNKNOWN_ID  int 15
+const DB_DUP_STEM    int 21
+const DB_ALARM_MEM   int 91
+
+const DB_O_RDONLY_CE int 524288
+const DB_O_LOCK      int 524354
+const DB_O_APPEND    int 525377
+const DB_MODE_644    int 420
+const DB_LOCK_EX     int 2
+const DB_LOCK_UN     int 8
+
+text t_env_home      "HOME"
+text t_env_board     "DISCOVERY_BOARD_PATH"
+text t_env_lock      "DISCOVERY_BOARD_LOCK"
+text t_env_lib       "PRINCIPIA_LIBRARY_JSON"
+
+text t_def_board     "/handoffs/DISCOVERY-BOARD.md"
+text t_def_lock      "/handoffs/DISCOVERY-BOARD.md.lock"
+text t_def_lib       "/workspace/omega-principia/docs/library.json"
+
+text t_cmd_check     "check"
+text t_cmd_post      "post"
+text t_cmd_state     "state"
+text t_cmd_list      "list"
+text t_cmd_tail      "tail"
+
+text t_st_new        "NEW"
+text t_st_triaged    "TRIAGED"
+text t_st_prep       "COLLIDER_PREP"
+text t_st_gate       "GATE_PASS"
+text t_st_pub        "PUBLISHED"
+text t_st_dup        "DUPLICATE"
+text t_st_rej        "REJECTED"
+
+text t_p_1           "selfplay-ai"
+text t_p_2           "yang-mills"
+text t_p_3           "bare-silicon"
+text t_p_4           "combinatorics"
+text t_p_5           "number-theory"
+text t_p_6           "quantum-sorting"
+text t_p_7           "crypto"
+text t_p_8           "foundations"
+
+text t_disc_pfx      "DISC-"
+text t_sep           " | "
+text t_nl            "\n"
+text t_empty         "EMPTY\n"
+text t_novel         "NOVEL "
+text t_match_b       "MATCH source=board query="
+text t_match_l       "MATCH source=library query="
+text t_ok_pfx        "OK "
+text t_sp            " "
+
+text t_err_usage     "usage: discovery-board <check QUERY | post REPORTER PILLAR STEM PAYLOAD | state DISC_ID STATE ACTOR PILLAR STEM PAYLOAD | list [STATE] | tail [N]>\n"
+text t_err_pillar    "ERR_BAD_PILLAR: use selfplay-ai|yang-mills|bare-silicon|combinatorics|number-theory|quantum-sorting|crypto|foundations\n"
+text t_err_stem      "ERR_BAD_STEM: stem_hint must be 2..64 chars of [a-z0-9_]\n"
+text t_err_state     "ERR_BAD_STATE: state must be NEW|TRIAGED|COLLIDER_PREP|GATE_PASS|PUBLISHED|DUPLICATE|REJECTED\n"
+text t_err_field     "ERR_BAD_FIELD: empty field or forbidden pipe/newline\n"
+text t_err_id        "ERR_BAD_ID: DISC_ID must start with DISC- and be 14..32 safe chars\n"
+text t_err_unk       "ERR_UNKNOWN_ID: DISC_ID not found on board\n"
+text t_err_dup       "ERR_DUP_STEM: active stem_hint already queued on board\n"
+text t_err_io        "ERR_IO: cannot open or write board/lock file\n"
+text t_err_mem       "ALARM_MEM: growable buffer enlarge refused by host\n"
+
+global g_home        uchar 1024
+global g_home_len    ulong 1
+global g_bpath       uchar 1024
+global g_bpath_len   ulong 1
+global g_lpath       uchar 1024
+global g_lpath_len   ulong 1
+global g_libpath     uchar 1024
+global g_libpath_len ulong 1
+
+global g_env         uchar 2048
+global g_env_len     ulong 1
+global g_arg0        uchar 256
+global g_arg0_len    ulong 1
+global g_arg1        uchar 256
+global g_arg1_len    ulong 1
+global g_arg2        uchar 256
+global g_arg2_len    ulong 1
+global g_arg3        uchar 256
+global g_arg3_len    ulong 1
+global g_arg4        uchar 256
+global g_arg4_len    ulong 1
+global g_arg5        uchar 256
+global g_arg5_len    ulong 1
+global g_pay         uchar 8192
+global g_pay_len     ulong 1
+
+global g_board       uchar *
+global g_board_len   ulong 1
+global g_board_cap   ulong 1
+
+global g_lib         uchar *
+global g_lib_len     ulong 1
+global g_lib_cap     ulong 1
+
+global g_ts          uchar 32
+global g_ymd         uchar 16
+global g_id_out      uchar 32
+global g_id_out_len  ulong 1
+global g_line        uchar 12288
+global g_line_len    ulong 1
+
+global g_row_off     ulong *
+global g_row_len     ulong *
+global g_row_id_off  ulong *
+global g_row_id_len  ulong *
+global g_row_st_off  ulong *
+global g_row_st_len  ulong *
+global g_row_sm_off  ulong *
+global g_row_sm_len  ulong *
+global g_row_cnt     ulong 1
+global g_row_cap     ulong 1
+
+fn w_out s view uchar * to void
+  ign = write 1 s ulong 0 len s
+end
+
+fn w_err s view uchar * to void
+  ign = write 2 s ulong 0 len s
+end
+
+fn to_low c uchar to uchar
+  if and ge c uchar 65 le c uchar 90
+    ret add c uchar 32
+  end
+  ret c
+end
+
+fn env_match_key k view uchar * elen ulong to bool
+  kn = len k
+  if le elen kn
+    ret false
+  end
+  if ne get g_env kn uchar 61
+    ret false
+  end
+  for i ulong kn bound 128
+    if ne get g_env i get k i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn get_env_val k view uchar * to ulong
+  ec = envcnt
+  if le ec long 0
+    put g_env_len ulong 0 ulong 0
+    ret ulong 0
+  end
+  kn = len k
+  n = ulong ec
+  for i ulong n bound 4096
+    r = envread i g_env ulong 0 ulong 2047
+    if gt r long 0
+      rl = ulong r
+      if env_match_key k rl
+        vlen = sub rl add kn ulong 1
+        for j ulong vlen bound 2048
+          put g_env j get g_env add add kn ulong 1 j
+        end
+        put g_env_len ulong 0 vlen
+        ret vlen
+      end
+    end
+  end
+  put g_env_len ulong 0 ulong 0
+  ret ulong 0
+end
+
+fn init_paths to void
+  hl = get_env_val t_env_home
+  if gt hl ulong 1020
+    hl = ulong 1020
+  end
+  for i ulong hl bound 1024
+    put g_home i get g_env i
+  end
+  put g_home_len ulong 0 hl
+
+  bl = get_env_val t_env_board
+  if gt bl ulong 0
+    if gt bl ulong 1020
+      bl = ulong 1020
+    end
+    for i ulong bl bound 1024
+      put g_bpath i get g_env i
+    end
+    put g_bpath_len ulong 0 bl
+  else
+    pos = ulong 0
+    for i ulong hl bound 1024
+      put g_bpath pos get g_home i
+      pos = add pos ulong 1
+    end
+    for j ulong len t_def_board bound 128
+      if lt pos ulong 1020
+        put g_bpath pos get t_def_board j
+        pos = add pos ulong 1
+      end
+    end
+    put g_bpath_len ulong 0 pos
+  end
+
+  ll = get_env_val t_env_lock
+  if gt ll ulong 0
+    if gt ll ulong 1020
+      ll = ulong 1020
+    end
+    for i ulong ll bound 1024
+      put g_lpath i get g_env i
+    end
+    put g_lpath_len ulong 0 ll
+  else
+    pos = ulong 0
+    for i ulong hl bound 1024
+      put g_lpath pos get g_home i
+      pos = add pos ulong 1
+    end
+    for j ulong len t_def_lock bound 128
+      if lt pos ulong 1020
+        put g_lpath pos get t_def_lock j
+        pos = add pos ulong 1
+      end
+    end
+    put g_lpath_len ulong 0 pos
+  end
+
+  jl = get_env_val t_env_lib
+  if gt jl ulong 0
+    if gt jl ulong 1020
+      jl = ulong 1020
+    end
+    for i ulong jl bound 1024
+      put g_libpath i get g_env i
+    end
+    put g_libpath_len ulong 0 jl
+  else
+    pos = ulong 0
+    for i ulong hl bound 1024
+      put g_libpath pos get g_home i
+      pos = add pos ulong 1
+    end
+    for j ulong len t_def_lib bound 128
+      if lt pos ulong 1020
+        put g_libpath pos get t_def_lib j
+        pos = add pos ulong 1
+      end
+    end
+    put g_libpath_len ulong 0 pos
+  end
+end
+
+fn read_arg_to idx ulong dst edit uchar * cap ulong to ulong
+  r = argread idx dst ulong 0 cap
+  if lt r long 0
+    ret ulong 0
+  end
+  ret ulong r
+end
+
+fn load_args to ulong
+  ac = argcnt
+  if le ac long 1
+    ret ulong 0
+  end
+  n = ulong ac
+  if gt n ulong 1
+    put g_arg0_len ulong 0 argread_g0 ulong 1
+  end
+  if gt n ulong 2
+    put g_arg1_len ulong 0 argread_g1 ulong 2
+  end
+  if gt n ulong 3
+    put g_arg2_len ulong 0 argread_g2 ulong 3
+  end
+  if gt n ulong 4
+    put g_arg3_len ulong 0 argread_g3 ulong 4
+  end
+  if gt n ulong 5
+    put g_arg4_len ulong 0 argread_g4 ulong 5
+  end
+  if gt n ulong 6
+    put g_arg5_len ulong 0 argread_g5 ulong 6
+  end
+  ret n
+end
+
+fn argread_g0 idx ulong to ulong
+  r = argread idx g_arg0 ulong 0 ulong 255
+  if lt r long 0
+    ret ulong 0
+  end
+  ret ulong r
+end
+
+fn argread_g1 idx ulong to ulong
+  r = argread idx g_arg1 ulong 0 ulong 255
+  if lt r long 0
+    ret ulong 0
+  end
+  ret ulong r
+end
+
+fn argread_g2 idx ulong to ulong
+  r = argread idx g_arg2 ulong 0 ulong 255
+  if lt r long 0
+    ret ulong 0
+  end
+  ret ulong r
+end
+
+fn argread_g3 idx ulong to ulong
+  r = argread idx g_arg3 ulong 0 ulong 255
+  if lt r long 0
+    ret ulong 0
+  end
+  ret ulong r
+end
+
+fn argread_g4 idx ulong to ulong
+  r = argread idx g_arg4 ulong 0 ulong 255
+  if lt r long 0
+    ret ulong 0
+  end
+  ret ulong r
+end
+
+fn argread_g5 idx ulong to ulong
+  r = argread idx g_arg5 ulong 0 ulong 255
+  if lt r long 0
+    ret ulong 0
+  end
+  ret ulong r
+end
+
+fn load_payload_from start_idx ulong ac ulong to ulong
+  pos = ulong 0
+  tmp = new uchar 4096 0
+  idx = start_idx
+  while lt idx ac bound 64
+    r = argread idx tmp ulong 0 ulong 4095
+    if gt r long 0
+      if gt pos ulong 0
+        if lt pos ulong 8190
+          put g_pay pos uchar 32
+          pos = add pos ulong 1
+        end
+      end
+      rl = ulong r
+      for j ulong rl bound 4096
+        if lt pos ulong 8190
+          c = get tmp j
+          if or eq c uchar 10 eq c uchar 13
+            c = uchar 32
+          end
+          if eq c uchar 124
+            c = uchar 47
+          end
+          put g_pay pos c
+          pos = add pos ulong 1
+        end
+      end
+    end
+    idx = add idx ulong 1
+  end
+  put g_pay_len ulong 0 pos
+  ret pos
+end
+
+fn eq_g0 s view uchar * to bool
+  n = get g_arg0_len ulong 0
+  if ne n len s
+    ret false
+  end
+  for i ulong n bound 256
+    if ne get g_arg0 i get s i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn eq_g1 s view uchar * to bool
+  n = get g_arg1_len ulong 0
+  if ne n len s
+    ret false
+  end
+  for i ulong n bound 256
+    if ne get g_arg1 i get s i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn eq_g2 s view uchar * to bool
+  n = get g_arg2_len ulong 0
+  if ne n len s
+    ret false
+  end
+  for i ulong n bound 256
+    if ne get g_arg2 i get s i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn eq_g4 s view uchar * to bool
+  n = get g_arg4_len ulong 0
+  if ne n len s
+    ret false
+  end
+  for i ulong n bound 256
+    if ne get g_arg4 i get s i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn eq_board_text off ulong n ulong s view uchar * to bool
+  if ne n len s
+    ret false
+  end
+  for i ulong n bound 64
+    if ne get g_board add off i get s i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn eq_board_slices o1 ulong n1 ulong o2 ulong n2 ulong to bool
+  if ne n1 n2
+    ret false
+  end
+  for i ulong n1 bound 256
+    if ne get g_board add o1 i get g_board add o2 i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn eq_board_g1 off ulong n ulong to bool
+  gl = get g_arg1_len ulong 0
+  if ne n gl
+    ret false
+  end
+  for i ulong n bound 256
+    if ne get g_board add off i get g_arg1 i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn eq_board_g3 off ulong n ulong to bool
+  gl = get g_arg3_len ulong 0
+  if ne n gl
+    ret false
+  end
+  for i ulong n bound 256
+    if ne get g_board add off i get g_arg3 i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn is_valid_pillar_g2 to bool
+  if or eq_g2 t_p_1 eq_g2 t_p_2
+    ret true
+  end
+  if or eq_g2 t_p_3 eq_g2 t_p_4
+    ret true
+  end
+  if or eq_g2 t_p_5 eq_g2 t_p_6
+    ret true
+  end
+  if or eq_g2 t_p_7 eq_g2 t_p_8
+    ret true
+  end
+  ret false
+end
+
+fn is_valid_pillar_g4 to bool
+  if or eq_g4 t_p_1 eq_g4 t_p_2
+    ret true
+  end
+  if or eq_g4 t_p_3 eq_g4 t_p_4
+    ret true
+  end
+  if or eq_g4 t_p_5 eq_g4 t_p_6
+    ret true
+  end
+  if or eq_g4 t_p_7 eq_g4 t_p_8
+    ret true
+  end
+  ret false
+end
+
+fn is_valid_state_g2 to bool
+  if or eq_g2 t_st_new eq_g2 t_st_triaged
+    ret true
+  end
+  if or eq_g2 t_st_prep eq_g2 t_st_gate
+    ret true
+  end
+  if or eq_g2 t_st_pub eq_g2 t_st_dup
+    ret true
+  end
+  if eq_g2 t_st_rej
+    ret true
+  end
+  ret false
+end
+
+fn is_stem_char c uchar to bool
+  if and ge c uchar 97 le c uchar 122
+    ret true
+  end
+  if and ge c uchar 48 le c uchar 57
+    ret true
+  end
+  if eq c uchar 95
+    ret true
+  end
+  ret false
+end
+
+fn is_valid_stem_g3 to bool
+  n = get g_arg3_len ulong 0
+  if or lt n ulong 2 gt n ulong 64
+    ret false
+  end
+  for i ulong n bound 64
+    if not is_stem_char get g_arg3 i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn is_valid_stem_g5 to bool
+  n = get g_arg5_len ulong 0
+  if or lt n ulong 2 gt n ulong 64
+    ret false
+  end
+  for i ulong n bound 64
+    if not is_stem_char get g_arg5 i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn is_safe_field_g1 to bool
+  n = get g_arg1_len ulong 0
+  if or eq n ulong 0 gt n ulong 128
+    ret false
+  end
+  for i ulong n bound 128
+    c = get g_arg1 i
+    if or eq c uchar 124 or eq c uchar 10 eq c uchar 13
+      ret false
+    end
+  end
+  ret true
+end
+
+fn is_safe_field_g3 to bool
+  n = get g_arg3_len ulong 0
+  if or eq n ulong 0 gt n ulong 128
+    ret false
+  end
+  for i ulong n bound 128
+    c = get g_arg3 i
+    if or eq c uchar 124 or eq c uchar 10 eq c uchar 13
+      ret false
+    end
+  end
+  ret true
+end
+
+fn is_valid_disc_id_g1 to bool
+  n = get g_arg1_len ulong 0
+  if or lt n ulong 14 gt n ulong 32
+    ret false
+  end
+  for i ulong ulong 5 bound 8
+    if ne get g_arg1 i get t_disc_pfx i
+      ret false
+    end
+  end
+  for j ulong n bound 32
+    c = get g_arg1 j
+    if or eq c uchar 124 or eq c uchar 10 or eq c uchar 13 eq c uchar 32
+      ret false
+    end
+  end
+  ret true
+end
+
+fn ensure_board_cap need ulong to bool
+  cur = get g_board_cap ulong 0
+  if ge cur need
+    ret true
+  end
+  nc = ulong 65536
+  while lt nc need bound 32
+    nc = mul nc ulong 2
+  end
+  rc = enlarge g_board nc
+  if lt rc long 0
+    ret false
+  end
+  put g_board_cap ulong 0 nc
+  ret true
+end
+
+fn ensure_lib_cap need ulong to bool
+  cur = get g_lib_cap ulong 0
+  if ge cur need
+    ret true
+  end
+  nc = ulong 131072
+  while lt nc need bound 32
+    nc = mul nc ulong 2
+  end
+  rc = enlarge g_lib nc
+  if lt rc long 0
+    ret false
+  end
+  put g_lib_cap ulong 0 nc
+  ret true
+end
+
+fn ensure_row_cap need ulong to bool
+  cur = get g_row_cap ulong 0
+  if ge cur need
+    ret true
+  end
+  nc = ulong 256
+  while lt nc need bound 32
+    nc = mul nc ulong 2
+  end
+  rc = enlarge g_row_off nc
+  if lt rc long 0
+    ret false
+  end
+  rc = enlarge g_row_len nc
+  if lt rc long 0
+    ret false
+  end
+  rc = enlarge g_row_id_off nc
+  if lt rc long 0
+    ret false
+  end
+  rc = enlarge g_row_id_len nc
+  if lt rc long 0
+    ret false
+  end
+  rc = enlarge g_row_st_off nc
+  if lt rc long 0
+    ret false
+  end
+  rc = enlarge g_row_st_len nc
+  if lt rc long 0
+    ret false
+  end
+  rc = enlarge g_row_sm_off nc
+  if lt rc long 0
+    ret false
+  end
+  rc = enlarge g_row_sm_len nc
+  if lt rc long 0
+    ret false
+  end
+  put g_row_cap ulong 0 nc
+  ret true
+end
+
+fn load_board_file to int
+  pl = get g_bpath_len ulong 0
+  fd = fopen g_bpath ulong 0 pl DB_O_RDONLY_CE int 0
+  if lt fd long 0
+    put g_board_len ulong 0 ulong 0
+    ret DB_OK
+  end
+  st = new uchar 128 0
+  sr = fstat int fd st ulong 0 ulong 128
+  if lt sr long 0
+    ign = fclose int fd
+    ret DB_IO
+  end
+  fsz = ulong 0
+  for i ulong ulong 8 bound 8
+    v = ulong get st add ulong 48 i
+    fsz = or fsz shl v mul i ulong 8
+  end
+  if not ensure_board_cap add fsz ulong 64
+    ign = fclose int fd
+    ret DB_ALARM_MEM
+  end
+  tot = ulong 0
+  while lt tot fsz bound 1048576
+    rem_b = sub fsz tot
+    if gt rem_b ulong 65536
+      rem_b = ulong 65536
+    end
+    k = read int fd g_board tot rem_b
+    if le k long 0
+      break
+    end
+    tot = add tot ulong k
+  end
+  ign = fclose int fd
+  put g_board_len ulong 0 tot
+  ret DB_OK
+end
+
+fn load_lib_file to int
+  pl = get g_libpath_len ulong 0
+  fd = fopen g_libpath ulong 0 pl DB_O_RDONLY_CE int 0
+  if lt fd long 0
+    put g_lib_len ulong 0 ulong 0
+    ret DB_OK
+  end
+  st = new uchar 128 0
+  sr = fstat int fd st ulong 0 ulong 128
+  if lt sr long 0
+    ign = fclose int fd
+    ret DB_IO
+  end
+  fsz = ulong 0
+  for i ulong ulong 8 bound 8
+    v = ulong get st add ulong 48 i
+    fsz = or fsz shl v mul i ulong 8
+  end
+  if not ensure_lib_cap add fsz ulong 64
+    ign = fclose int fd
+    ret DB_ALARM_MEM
+  end
+  tot = ulong 0
+  while lt tot fsz bound 1048576
+    rem_b = sub fsz tot
+    if gt rem_b ulong 65536
+      rem_b = ulong 65536
+    end
+    k = read int fd g_lib tot rem_b
+    if le k long 0
+      break
+    end
+    tot = add tot ulong k
+  end
+  ign = fclose int fd
+  put g_lib_len ulong 0 tot
+  ret DB_OK
+end
+
+fn find_pipe start ulong lim ulong to ulong
+  pos = start
+  while lt pos lim bound 65536
+    if eq get g_board pos uchar 124
+      ret pos
+    end
+    pos = add pos ulong 1
+  end
+  ret lim
+end
+
+fn trim_l lo ulong hi ulong to ulong
+  pos = lo
+  while lt pos hi bound 1024
+    c = get g_board pos
+    if and ne c uchar 32 ne c uchar 9
+      ret pos
+    end
+    pos = add pos ulong 1
+  end
+  ret hi
+end
+
+fn trim_r lo ulong hi ulong to ulong
+  pos = hi
+  while gt pos lo bound 1024
+    c = get g_board sub pos ulong 1
+    if and ne c uchar 32 and ne c uchar 9 ne c uchar 13
+      ret pos
+    end
+    pos = sub pos ulong 1
+  end
+  ret lo
+end
+
+fn parse_one_row lo ulong hi ulong to bool
+  if le hi lo
+    ret true
+  end
+  if eq get g_board lo uchar 35
+    ret true
+  end
+  p0 = find_pipe lo hi
+  if ge p0 hi
+    ret true
+  end
+  p1 = find_pipe add p0 ulong 1 hi
+  if ge p1 hi
+    ret true
+  end
+  p2 = find_pipe add p1 ulong 1 hi
+  if ge p2 hi
+    ret true
+  end
+  p3 = find_pipe add p2 ulong 1 hi
+  if ge p3 hi
+    ret true
+  end
+  p4 = find_pipe add p3 ulong 1 hi
+  if ge p4 hi
+    ret true
+  end
+  p5 = find_pipe add p4 ulong 1 hi
+  if ge p5 hi
+    ret true
+  end
+  rcnt = get g_row_cnt ulong 0
+  if not ensure_row_cap add rcnt ulong 1
+    ret false
+  end
+  put g_row_off rcnt lo
+  put g_row_len rcnt sub hi lo
+  st_a = trim_l add p0 ulong 1 p1
+  st_b = trim_r st_a p1
+  put g_row_st_off rcnt st_a
+  put g_row_st_len rcnt sub st_b st_a
+  id_a = trim_l add p1 ulong 1 p2
+  id_b = trim_r id_a p2
+  put g_row_id_off rcnt id_a
+  put g_row_id_len rcnt sub id_b id_a
+  sm_a = trim_l add p4 ulong 1 p5
+  sm_b = trim_r sm_a p5
+  put g_row_sm_off rcnt sm_a
+  put g_row_sm_len rcnt sub sm_b sm_a
+  put g_row_cnt ulong 0 add rcnt ulong 1
+  ret true
+end
+
+fn parse_board_rows to int
+  put g_row_cnt ulong 0 ulong 0
+  blen = get g_board_len ulong 0
+  pos = ulong 0
+  while lt pos blen bound 1048576
+    ls = pos
+    while lt pos blen bound 65536
+      if eq get g_board pos uchar 10
+        break
+      end
+      pos = add pos ulong 1
+    end
+    if not parse_one_row ls pos
+      ret DB_ALARM_MEM
+    end
+    if lt pos blen
+      pos = add pos ulong 1
+    end
+  end
+  ret DB_OK
+end
+
+fn put_dec2 dst edit uchar * off ulong val ulong to void
+  put dst off uchar add ulong 48 rem div val ulong 10 ulong 10
+  put dst add off ulong 1 uchar add ulong 48 rem val ulong 10
+end
+
+fn put_dec4 dst edit uchar * off ulong val ulong to void
+  put dst off uchar add ulong 48 rem div val ulong 1000 ulong 10
+  put dst add off ulong 1 uchar add ulong 48 rem div val ulong 100 ulong 10
+  put dst add off ulong 2 uchar add ulong 48 rem div val ulong 10 ulong 10
+  put dst add off ulong 3 uchar add ulong 48 rem val ulong 10
+end
+
+fn fill_utc_now to void
+  ns = realns
+  secs = div ulong ns ulong 1000000000
+  days = div secs ulong 86400
+  rem_s = rem secs ulong 86400
+  hh = div rem_s ulong 3600
+  mm = div rem rem_s ulong 3600 ulong 60
+  ss = rem rem_s ulong 60
+  z = add days ulong 719468
+  era = div z ulong 146097
+  doe = sub z mul era ulong 146097
+  t1 = sub add sub doe div doe ulong 1460 div doe ulong 36524 div doe ulong 146096
+  yoe = div t1 ulong 365
+  yr = add yoe mul era ulong 400
+  doy = sub doe sub add mul ulong 365 yoe div yoe ulong 4 div yoe ulong 100
+  mp = div add mul ulong 5 doy ulong 2 ulong 153
+  dd = add sub doy div add mul ulong 153 mp ulong 2 ulong 5 ulong 1
+  mo = ulong 0
+  if lt mp ulong 10
+    mo = add mp ulong 3
+  else
+    mo = sub mp ulong 9
+  end
+  if le mo ulong 2
+    yr = add yr ulong 1
+  end
+  tb = new uchar 20 0
+  put_dec4 tb ulong 0 yr
+  put tb ulong 4 uchar 45
+  put_dec2 tb ulong 5 mo
+  put tb ulong 7 uchar 45
+  put_dec2 tb ulong 8 dd
+  put tb ulong 10 uchar 84
+  put_dec2 tb ulong 11 hh
+  put tb ulong 13 uchar 58
+  put_dec2 tb ulong 14 mm
+  put tb ulong 16 uchar 58
+  put_dec2 tb ulong 17 ss
+  put tb ulong 19 uchar 90
+  for i ulong ulong 20 bound 20
+    put g_ts i get tb i
+  end
+  yb = new uchar 8 0
+  put_dec4 yb ulong 0 yr
+  put_dec2 yb ulong 4 mo
+  put_dec2 yb ulong 6 dd
+  for j ulong ulong 8 bound 8
+    put g_ymd j get yb j
+  end
+end
+
+fn parse_3dig off ulong to ulong
+  d0 = ulong get g_board off
+  d1 = ulong get g_board add off ulong 1
+  d2 = ulong get g_board add off ulong 2
+  if or lt d0 ulong 48 gt d0 ulong 57
+    ret ulong 0
+  end
+  if or lt d1 ulong 48 gt d1 ulong 57
+    ret ulong 0
+  end
+  if or lt d2 ulong 48 gt d2 ulong 57
+    ret ulong 0
+  end
+  ret add add mul sub d0 ulong 48 ulong 100 mul sub d1 ulong 48 ulong 10 sub d2 ulong 48
+end
+
+fn id_matches_today off ulong idlen ulong to bool
+  if lt idlen ulong 17
+    ret false
+  end
+  for i ulong ulong 5 bound 8
+    if ne get g_board add off i get t_disc_pfx i
+      ret false
+    end
+  end
+  for j ulong ulong 8 bound 8
+    if ne get g_board add add off ulong 5 j get g_ymd j
+      ret false
+    end
+  end
+  if ne get g_board add off ulong 13 uchar 45
+    ret false
+  end
+  ret true
+end
+
+fn build_next_disc_id to void
+  mx = ulong 0
+  rcnt = get g_row_cnt ulong 0
+  for i ulong rcnt bound 1048576
+    ioff = get g_row_id_off i
+    ilen = get g_row_id_len i
+    if id_matches_today ioff ilen
+      seq = parse_3dig add ioff ulong 14
+      if gt seq mx
+        mx = seq
+      end
+    end
+  end
+  nxt = add mx ulong 1
+  pos = ulong 0
+  for i ulong ulong 5 bound 8
+    put g_id_out pos get t_disc_pfx i
+    pos = add pos ulong 1
+  end
+  for j ulong ulong 8 bound 8
+    put g_id_out pos get g_ymd j
+    pos = add pos ulong 1
+  end
+  put g_id_out pos uchar 45
+  pos = add pos ulong 1
+  put g_id_out pos uchar add ulong 48 rem div nxt ulong 100 ulong 10
+  pos = add pos ulong 1
+  put g_id_out pos uchar add ulong 48 rem div nxt ulong 10 ulong 10
+  pos = add pos ulong 1
+  put g_id_out pos uchar add ulong 48 rem nxt ulong 10
+  pos = add pos ulong 1
+  put g_id_out_len ulong 0 pos
+end
+
+fn is_latest_row idx ulong rcnt ulong to bool
+  ioff = get g_row_id_off idx
+  ilen = get g_row_id_len idx
+  j = add idx ulong 1
+  while lt j rcnt bound 1048576
+    if eq_board_slices ioff ilen get g_row_id_off j get g_row_id_len j
+      ret false
+    end
+    j = add j ulong 1
+  end
+  ret true
+end
+
+fn has_active_dup_stem_g3 to bool
+  rcnt = get g_row_cnt ulong 0
+  for i ulong rcnt bound 1048576
+    if is_latest_row i rcnt
+      if eq_board_g3 get g_row_sm_off i get g_row_sm_len i
+        soff = get g_row_st_off i
+        slen = get g_row_st_len i
+        if and not eq_board_text soff slen t_st_rej not eq_board_text soff slen t_st_dup
+          ret true
+        end
+      end
+    end
+  end
+  ret false
+end
+
+fn id_exists_g1 to bool
+  rcnt = get g_row_cnt ulong 0
+  for i ulong rcnt bound 1048576
+    if eq_board_g1 get g_row_id_off i get g_row_id_len i
+      ret true
+    end
+  end
+  ret false
+end
+
+fn line_push_text s view uchar * to void
+  pos = get g_line_len ulong 0
+  n = len s
+  for i ulong n bound 256
+    if lt pos ulong 12280
+      put g_line pos get s i
+      pos = add pos ulong 1
+    end
+  end
+  put g_line_len ulong 0 pos
+end
+
+fn line_push_ts to void
+  pos = get g_line_len ulong 0
+  for i ulong ulong 20 bound 20
+    put g_line pos get g_ts i
+    pos = add pos ulong 1
+  end
+  put g_line_len ulong 0 pos
+end
+
+fn line_push_id_out to void
+  pos = get g_line_len ulong 0
+  n = get g_id_out_len ulong 0
+  for i ulong n bound 32
+    put g_line pos get g_id_out i
+    pos = add pos ulong 1
+  end
+  put g_line_len ulong 0 pos
+end
+
+fn line_push_g1 to void
+  pos = get g_line_len ulong 0
+  n = get g_arg1_len ulong 0
+  for i ulong n bound 256
+    put g_line pos get g_arg1 i
+    pos = add pos ulong 1
+  end
+  put g_line_len ulong 0 pos
+end
+
+fn line_push_g2 to void
+  pos = get g_line_len ulong 0
+  n = get g_arg2_len ulong 0
+  for i ulong n bound 256
+    put g_line pos get g_arg2 i
+    pos = add pos ulong 1
+  end
+  put g_line_len ulong 0 pos
+end
+
+fn line_push_g3 to void
+  pos = get g_line_len ulong 0
+  n = get g_arg3_len ulong 0
+  for i ulong n bound 256
+    put g_line pos get g_arg3 i
+    pos = add pos ulong 1
+  end
+  put g_line_len ulong 0 pos
+end
+
+fn line_push_g4 to void
+  pos = get g_line_len ulong 0
+  n = get g_arg4_len ulong 0
+  for i ulong n bound 256
+    put g_line pos get g_arg4 i
+    pos = add pos ulong 1
+  end
+  put g_line_len ulong 0 pos
+end
+
+fn line_push_g5 to void
+  pos = get g_line_len ulong 0
+  n = get g_arg5_len ulong 0
+  for i ulong n bound 256
+    put g_line pos get g_arg5 i
+    pos = add pos ulong 1
+  end
+  put g_line_len ulong 0 pos
+end
+
+fn line_push_pay to void
+  pos = get g_line_len ulong 0
+  n = get g_pay_len ulong 0
+  for i ulong n bound 8192
+    if lt pos ulong 12280
+      put g_line pos get g_pay i
+      pos = add pos ulong 1
+    end
+  end
+  put g_line_len ulong 0 pos
+end
+
+fn append_line_locked to int
+  pl = get g_bpath_len ulong 0
+  fd = fopen g_bpath ulong 0 pl DB_O_APPEND DB_MODE_644
+  if lt fd long 0
+    ret DB_IO
+  end
+  tot = get g_line_len ulong 0
+  sent = ulong 0
+  while lt sent tot bound 1024
+    k = write int fd g_line sent sub tot sent
+    if le k long 0
+      ign = fclose int fd
+      ret DB_IO
+    end
+    sent = add sent ulong k
+  end
+  ign = fsync int fd
+  ign2 = fclose int fd
+  ret DB_OK
+end
+
+fn open_lock to long
+  pl = get g_lpath_len ulong 0
+  lfd = fopen g_lpath ulong 0 pl DB_O_LOCK DB_MODE_644
+  if lt lfd long 0
+    ret long -1
+  end
+  if lt flock int lfd DB_LOCK_EX long 0
+    ign = fclose int lfd
+    ret long -1
+  end
+  ret lfd
+end
+
+fn close_lock lfd long to void
+  ign1 = flock int lfd DB_LOCK_UN
+  ign2 = fclose int lfd
+end
+
+fn match_board_ci_at pos ulong qlen ulong to bool
+  for i ulong qlen bound 256
+    if ne to_low get g_board add pos i to_low get g_arg1 i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn search_board_ci to bool
+  qlen = get g_arg1_len ulong 0
+  rcnt = get g_row_cnt ulong 0
+  for i ulong rcnt bound 1048576
+    ro = get g_row_off i
+    rl = get g_row_len i
+    if ge rl qlen
+      lim = add sub rl qlen ulong 1
+      for j ulong lim bound 65536
+        if match_board_ci_at add ro j qlen
+          ret true
+        end
+      end
+    end
+  end
+  ret false
+end
+
+fn match_lib_ci_at pos ulong qlen ulong to bool
+  for i ulong qlen bound 256
+    if ne to_low get g_lib add pos i to_low get g_arg1 i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn search_lib_ci to bool
+  qlen = get g_arg1_len ulong 0
+  llen = get g_lib_len ulong 0
+  if or eq qlen ulong 0 lt llen qlen
+    ret false
+  end
+  lim = add sub llen qlen ulong 1
+  for i ulong lim bound 16777216
+    if match_lib_ci_at i qlen
+      ret true
+    end
+  end
+  ret false
+end
+
+fn do_check ac ulong to int
+  if lt ac ulong 3
+    w_err t_err_usage
+    ret DB_USAGE
+  end
+  if eq get g_arg1_len ulong 0 ulong 0
+    w_err t_err_field
+    ret DB_BAD_FIELD
+  end
+  r1 = load_board_file
+  if ne r1 DB_OK
+    w_err t_err_io
+    ret r1
+  end
+  r2 = parse_board_rows
+  if ne r2 DB_OK
+    w_err t_err_mem
+    ret r2
+  end
+  if search_board_ci
+    w_out t_match_b
+    ign = write 1 g_arg1 ulong 0 get g_arg1_len ulong 0
+    w_out t_nl
+    ret DB_MATCH
+  end
+  r3 = load_lib_file
+  if ne r3 DB_OK
+    w_err t_err_io
+    ret r3
+  end
+  if search_lib_ci
+    w_out t_match_l
+    ign = write 1 g_arg1 ulong 0 get g_arg1_len ulong 0
+    w_out t_nl
+    ret DB_MATCH
+  end
+  w_out t_novel
+  ign = write 1 g_arg1 ulong 0 get g_arg1_len ulong 0
+  w_out t_nl
+  ret DB_OK
+end
+
+fn do_post ac ulong to int
+  if lt ac ulong 6
+    w_err t_err_usage
+    ret DB_USAGE
+  end
+  if not is_safe_field_g1
+    w_err t_err_field
+    ret DB_BAD_FIELD
+  end
+  if not is_valid_pillar_g2
+    w_err t_err_pillar
+    ret DB_BAD_PILLAR
+  end
+  if not is_valid_stem_g3
+    w_err t_err_stem
+    ret DB_BAD_STEM
+  end
+  pl = load_payload_from ulong 5 ac
+  if eq pl ulong 0
+    w_err t_err_field
+    ret DB_BAD_FIELD
+  end
+  lfd = open_lock
+  if lt lfd long 0
+    w_err t_err_io
+    ret DB_IO
+  end
+  r1 = load_board_file
+  if ne r1 DB_OK
+    close_lock lfd
+    w_err t_err_io
+    ret r1
+  end
+  r2 = parse_board_rows
+  if ne r2 DB_OK
+    close_lock lfd
+    w_err t_err_mem
+    ret r2
+  end
+  if has_active_dup_stem_g3
+    close_lock lfd
+    w_err t_err_dup
+    ret DB_DUP_STEM
+  end
+  fill_utc_now
+  build_next_disc_id
+  put g_line_len ulong 0 ulong 0
+  line_push_ts
+  line_push_text t_sep
+  line_push_text t_st_new
+  line_push_text t_sep
+  line_push_id_out
+  line_push_text t_sep
+  line_push_g1
+  line_push_text t_sep
+  line_push_g2
+  line_push_text t_sep
+  line_push_g3
+  line_push_text t_sep
+  line_push_pay
+  line_push_text t_nl
+  r3 = append_line_locked
+  close_lock lfd
+  if ne r3 DB_OK
+    w_err t_err_io
+    ret r3
+  end
+  ign = write 1 g_id_out ulong 0 get g_id_out_len ulong 0
+  w_out t_nl
+  ret DB_OK
+end
+
+fn do_state ac ulong to int
+  if lt ac ulong 8
+    w_err t_err_usage
+    ret DB_USAGE
+  end
+  if not is_valid_disc_id_g1
+    w_err t_err_id
+    ret DB_BAD_ID
+  end
+  if not is_valid_state_g2
+    w_err t_err_state
+    ret DB_BAD_STATE
+  end
+  if not is_safe_field_g3
+    w_err t_err_field
+    ret DB_BAD_FIELD
+  end
+  if not is_valid_pillar_g4
+    w_err t_err_pillar
+    ret DB_BAD_PILLAR
+  end
+  if not is_valid_stem_g5
+    w_err t_err_stem
+    ret DB_BAD_STEM
+  end
+  pl = load_payload_from ulong 7 ac
+  if eq pl ulong 0
+    w_err t_err_field
+    ret DB_BAD_FIELD
+  end
+  lfd = open_lock
+  if lt lfd long 0
+    w_err t_err_io
+    ret DB_IO
+  end
+  r1 = load_board_file
+  if ne r1 DB_OK
+    close_lock lfd
+    w_err t_err_io
+    ret r1
+  end
+  r2 = parse_board_rows
+  if ne r2 DB_OK
+    close_lock lfd
+    w_err t_err_mem
+    ret r2
+  end
+  if not id_exists_g1
+    close_lock lfd
+    w_err t_err_unk
+    ret DB_UNKNOWN_ID
+  end
+  fill_utc_now
+  put g_line_len ulong 0 ulong 0
+  line_push_ts
+  line_push_text t_sep
+  line_push_g2
+  line_push_text t_sep
+  line_push_g1
+  line_push_text t_sep
+  line_push_g3
+  line_push_text t_sep
+  line_push_g4
+  line_push_text t_sep
+  line_push_g5
+  line_push_text t_sep
+  line_push_pay
+  line_push_text t_nl
+  r3 = append_line_locked
+  close_lock lfd
+  if ne r3 DB_OK
+    w_err t_err_io
+    ret r3
+  end
+  w_out t_ok_pfx
+  ign1 = write 1 g_arg1 ulong 0 get g_arg1_len ulong 0
+  w_out t_sp
+  ign2 = write 1 g_arg2 ulong 0 get g_arg2_len ulong 0
+  w_out t_nl
+  ret DB_OK
+end
+
+fn emit_board_row idx ulong to void
+  ro = get g_row_off idx
+  rl = get g_row_len idx
+  ign = write 1 g_board ro rl
+  w_out t_nl
+end
+
+fn do_list ac ulong to int
+  has_f = gt ac ulong 2
+  r1 = load_board_file
+  if ne r1 DB_OK
+    w_err t_err_io
+    ret r1
+  end
+  r2 = parse_board_rows
+  if ne r2 DB_OK
+    w_err t_err_mem
+    ret r2
+  end
+  rcnt = get g_row_cnt ulong 0
+  shown = ulong 0
+  for i ulong rcnt bound 1048576
+    if is_latest_row i rcnt
+      keep = true
+      if has_f
+        keep = eq_board_g1 get g_row_st_off i get g_row_st_len i
+      end
+      if keep
+        emit_board_row i
+        shown = add shown ulong 1
+      end
+    end
+  end
+  if eq shown ulong 0
+    w_out t_empty
+  end
+  ret DB_OK
+end
+
+fn parse_u64_g1 defv ulong to ulong
+  n = get g_arg1_len ulong 0
+  if eq n ulong 0
+    ret defv
+  end
+  acc = ulong 0
+  for i ulong n bound 20
+    c = get g_arg1 i
+    if or lt c uchar 48 gt c uchar 57
+      ret defv
+    end
+    acc = add mul acc ulong 10 ulong sub c uchar 48
+  end
+  if eq acc ulong 0
+    ret defv
+  end
+  ret acc
+end
+
+fn do_tail ac ulong to int
+  want = ulong 40
+  if gt ac ulong 2
+    want = parse_u64_g1 ulong 40
+  end
+  r1 = load_board_file
+  if ne r1 DB_OK
+    w_err t_err_io
+    ret r1
+  end
+  r2 = parse_board_rows
+  if ne r2 DB_OK
+    w_err t_err_mem
+    ret r2
+  end
+  rcnt = get g_row_cnt ulong 0
+  if eq rcnt ulong 0
+    w_out t_empty
+    ret DB_OK
+  end
+  st_i = ulong 0
+  if gt rcnt want
+    st_i = sub rcnt want
+  end
+  while lt st_i rcnt bound 1048576
+    emit_board_row st_i
+    st_i = add st_i ulong 1
+  end
+  ret DB_OK
+end
+
+fn main to int
+  init_paths
+  ac = load_args
+  if lt ac ulong 2
+    w_err t_err_usage
+    ret DB_USAGE
+  end
+  if eq_g0 t_cmd_check
+    ret do_check ac
+  end
+  if eq_g0 t_cmd_post
+    ret do_post ac
+  end
+  if eq_g0 t_cmd_state
+    ret do_state ac
+  end
+  if eq_g0 t_cmd_list
+    ret do_list ac
+  end
+  if eq_g0 t_cmd_tail
+    ret do_tail ac
+  end
+  w_err t_err_usage
+  ret DB_USAGE
+end
