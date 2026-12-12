@@ -362,6 +362,85 @@ test('Multi-entry portfolio Markdown scopes GPU verdicts per entry without hidin
   assert.ok(overRes.findings.some((f) => f.code === 'GPU_MICROKERNEL_PROSE_OVERCLAIM'));
 });
 
+test('Portfolio GPU entries keep one paper\'s bullets together and inherit only explicit document defaults', () => {
+  // Codex, PR #25: one paper written as two bullets must stay one entry, so its NOT_RUN
+  // still contradicts its own FULL_WORKLOAD_GPU_PASS line.
+  const splitBullets = [
+    '# Portfolio Receipts',
+    '',
+    '## Paper 1',
+    '- GB10 NOT_RUN',
+    '- scope: FULL_WORKLOAD_GPU_PASS, workload_kind=gemm, payload_bytes=524288, XID_DELTA=0',
+    '',
+    '## Paper 2',
+    '- GB10 NOT_RUN',
+  ].join('\n');
+  const splitRes = lintReceiptText(splitBullets);
+  assert.equal(splitRes.ok, false, JSON.stringify(splitRes.findings));
+  assert.ok(splitRes.findings.some((f) => f.code === 'GPU_VERDICT_SCOPE_CONTRADICTION'));
+
+  // Without headings, an indented sub-bullet belongs to the bullet above it.
+  const nestedBullets = [
+    'GPU portfolio',
+    '',
+    '- Paper 1: GB10 GEMM NOT_RUN',
+    '  - scope: FULL_WORKLOAD_GPU_PASS, workload_kind=gemm, payload_bytes=524288, XID_DELTA=0',
+    '- Paper 2: GB10 reflex doorbell MICROKERNEL_SASS_PASS, XID_DELTA=0, payload_bytes=256, workload_kind=microkernel',
+    '- Paper 3: GB10 live silicon NOT_RUN',
+    '- Paper 4: GB10 48-SM GEMM FULL_WORKLOAD_GPU_PASS, workload_kind=gemm, payload_bytes=524288, XID_DELTA=0',
+    '',
+    'Each top-level bullet is one paper.',
+    '',
+  ].join('\n');
+  const nestedRes = lintReceiptText(nestedBullets);
+  assert.equal(nestedRes.ok, false, JSON.stringify(nestedRes.findings));
+  assert.ok(nestedRes.findings.some((f) => f.code === 'GPU_VERDICT_SCOPE_CONTRADICTION'));
+  // Negative control: the same ledger with the sub-bullet removed is clean, so separate
+  // top-level bullets are still separate papers.
+  const nestedClean = lintReceiptText(
+    nestedBullets
+      .split('\n')
+      .filter((l) => !l.startsWith('  - '))
+      .join('\n')
+  );
+  assert.equal(nestedClean.ok, true, JSON.stringify(nestedClean.findings));
+
+  // Codex, PR #25: Paper 2's full-workload pass has no XID_DELTA of its own and must not
+  // borrow Paper 1's.
+  const borrowedXid = [
+    '# Portfolio Receipts',
+    '',
+    '## Paper 1',
+    '- GB10 MICROKERNEL_SASS_PASS, XID_DELTA=0',
+    '',
+    '## Paper 2',
+    '- GB10 FULL_WORKLOAD_GPU_PASS, workload_kind=gemm, payload_bytes=524288',
+  ].join('\n');
+  const borrowedRes = lintReceiptText(borrowedXid);
+  assert.equal(borrowedRes.ok, false, JSON.stringify(borrowedRes.findings));
+  assert.ok(borrowedRes.findings.some((f) => f.code === 'GPU_XID_TELEMETRY_MISSING'));
+
+  // An explicitly shared defaults section may still supply it.
+  const sharedDefaults = [
+    '# Portfolio Receipts',
+    '',
+    '## Shared defaults',
+    '- XID_DELTA=0 measured across the whole session',
+    '',
+    '## Paper 1',
+    '- GB10 MICROKERNEL_SASS_PASS, XID_DELTA=0, payload_bytes=256, workload_kind=microkernel',
+    '',
+    '## Paper 2',
+    '- GB10 FULL_WORKLOAD_GPU_PASS, workload_kind=gemm, payload_bytes=524288',
+  ].join('\n');
+  const sharedRes = lintReceiptText(sharedDefaults);
+  assert.equal(sharedRes.ok, true, JSON.stringify(sharedRes.findings));
+
+  const defaultsLine = ['Defaults: XID_DELTA=0', '', borrowedXid].join('\n');
+  const defaultsLineRes = lintReceiptText(defaultsLine);
+  assert.equal(defaultsLineRes.ok, true, JSON.stringify(defaultsLineRes.findings));
+});
+
 // ============================================================================
 // LANE 2B: Pre-Publish External URL HTTP 200 Verifier & Agent Tool Wiring
 // ============================================================================

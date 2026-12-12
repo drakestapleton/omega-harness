@@ -1136,59 +1136,105 @@ export function lintReceiptText(
     // independent GPU entries so an honest NOT_RUN or MICROKERNEL_SASS_PASS on one paper
     // never falsely collides with a FULL_WORKLOAD_GPU_PASS on a different paper, while
     // any contradiction or overclaim within the same entry is still hard-rejected.
+    //
+    // An entry is one paper, never one bullet: when two or more headings each carry GPU
+    // fields, every heading section is one entry and its bullets and prose stay together
+    // (one paper written as several bullets cannot hide a NOT_RUN beside a pass claim).
+    // Without such headings, a top-level bullet starts an entry and deeper-indented bullets
+    // and continuation lines stay with it. Table rows and fenced blocks are their own entries.
     const gpuTokenRe =
       /\b(?:MICROKERNEL_SASS_PASS|FULL_WORKLOAD_GPU_PASS|XID_DELTA|sm_?121|GB10|GB20B|SASS)\b/i;
-    const rawBlocks: string[] = [];
+    // Document-level defaults come only from an explicitly shared place: a heading named
+    // Defaults / Shared / Common, or a line that starts "Defaults:" / "Shared:" / "Common:".
+    // Another paper's values are never inherited.
+    const defaultsHeadingRe = /^\s*#{1,6}\s+.*\b(?:defaults?|shared|common)\b/i;
+    const defaultsLineRe = /^\s*(?:[-*+]\s+)?(?:\*\*)?(?:defaults?|shared|common)(?:\*\*)?\s*:/i;
+    const headingRe = /^\s*#{1,6}\s+/;
+    const bulletRe = /^(\s*)[-*+]\s+/;
     const lines = text.split(/\r?\n/);
-    let inFence = false;
-    let curBlock: string[] = [];
-    const flushBlock = () => {
-      if (curBlock.length > 0) {
-        const joined = curBlock.join('\n').trim();
-        if (joined) rawBlocks.push(joined);
-        curBlock = [];
-      }
-    };
-    for (const line of lines) {
-      if (/^\s*```/.test(line)) {
-        if (!inFence) {
-          flushBlock();
-          inFence = true;
-          curBlock.push(line);
+
+    type Section = { heading: string | null; body: string[] };
+    const sections: Section[] = [{ heading: null, body: [] }];
+    {
+      let fence = false;
+      for (const line of lines) {
+        if (/^\s*```/.test(line)) fence = !fence;
+        if (!fence && headingRe.test(line)) {
+          sections.push({ heading: line, body: [] });
         } else {
-          curBlock.push(line);
-          inFence = false;
-          flushBlock();
+          sections[sections.length - 1].body.push(line);
         }
-        continue;
       }
-      if (inFence) {
-        curBlock.push(line);
-        continue;
-      }
-      if (/^\s*\|/.test(line)) {
-        flushBlock();
-        rawBlocks.push(line);
-        continue;
-      }
-      if (/^\s*[-*+]\s+/.test(line) || /^\s*#{1,6}\s+/.test(line)) {
-        flushBlock();
-        curBlock.push(line);
-        continue;
-      }
-      if (line.trim() === '') {
-        flushBlock();
-        continue;
-      }
-      curBlock.push(line);
     }
-    flushBlock();
+    const headingLedger =
+      sections.filter((s) => s.heading !== null && gpuTokenRe.test(s.body.join('\n'))).length >= 2;
+
+    const rawBlocks: string[] = [];
+    const defaultsParts: string[] = [];
+    for (const section of sections) {
+      const isDefaultsSection = section.heading !== null && defaultsHeadingRe.test(section.heading);
+      const groupWholeSection = headingLedger && section.heading !== null;
+      let curBlock: string[] = section.heading !== null ? [section.heading] : [];
+      let curIndent = -1; // indent of the bullet that opened curBlock, -1 when none
+      let inFence = false;
+      const flushBlock = () => {
+        if (curBlock.length > 0) {
+          const joined = curBlock.join('\n').trim();
+          if (joined) rawBlocks.push(joined);
+          curBlock = [];
+        }
+        curIndent = -1;
+      };
+      for (const line of section.body) {
+        if (/^\s*```/.test(line)) {
+          if (!inFence) {
+            if (!groupWholeSection) flushBlock();
+            inFence = true;
+            rawBlocks.push(line);
+          } else {
+            rawBlocks[rawBlocks.length - 1] += '\n' + line;
+            inFence = false;
+          }
+          continue;
+        }
+        if (inFence) {
+          rawBlocks[rawBlocks.length - 1] += '\n' + line;
+          continue;
+        }
+        if (isDefaultsSection || defaultsLineRe.test(line)) defaultsParts.push(line);
+        if (/^\s*\|/.test(line)) {
+          if (!groupWholeSection) flushBlock();
+          rawBlocks.push(line);
+          continue;
+        }
+        if (groupWholeSection) {
+          if (line.trim() !== '') curBlock.push(line);
+          continue;
+        }
+        const bullet = line.match(bulletRe);
+        if (bullet) {
+          const indent = bullet[1].replace(/\t/g, '    ').length;
+          if (curIndent < 0 || indent <= curIndent) {
+            flushBlock();
+            curIndent = indent;
+          }
+          curBlock.push(line);
+          continue;
+        }
+        if (line.trim() === '') {
+          flushBlock();
+          continue;
+        }
+        curBlock.push(line);
+      }
+      flushBlock();
+    }
+    const documentDefaults = defaultsParts.join('\n');
 
     const gpuEntries = rawBlocks.filter((b) => gpuTokenRe.test(b));
     const hasMultipleEntries =
       gpuEntries.length > 1 &&
-      rawBlocks.length >= 4 &&
-      lines.length >= 8;
+      (headingLedger || (rawBlocks.length >= 4 && lines.length >= 8));
 
     const extractGpuSynthetic = (chunk: string, inheritFrom?: string): Record<string, unknown> => {
       const scopeMatch = chunk.match(/\b(MICROKERNEL_SASS_PASS|FULL_WORKLOAD_GPU_PASS)\b/);
@@ -1231,8 +1277,9 @@ export function lintReceiptText(
       // In a multi-entry portfolio/ledger document, lint each entry that declares a GPU
       // pass scope or explicit verdict/XID so cross-paper scopes never collide while
       // same-entry contradictions, microkernel overclaims, 512B conflation, and XID>0
-      // are strictly enforced. Document-level workload_kind/payload_bytes/XID_DELTA may
-      // supply defaults for 1-line summary rows, but never override an entry's own values.
+      // are strictly enforced. Explicit document-level defaults (see documentDefaults) may
+      // supply workload_kind/payload_bytes/XID_DELTA for 1-line summary rows, but never
+      // override an entry's own values, and one paper never lends its values to another.
       const scopedEntries = gpuEntries.filter((b) =>
         /\b(?:MICROKERNEL_SASS_PASS|FULL_WORKLOAD_GPU_PASS|verdict\s*[=:])\b/i.test(b)
       );
@@ -1245,7 +1292,7 @@ export function lintReceiptText(
           }
         }
         for (const entry of scopedEntries) {
-          lintGpuSilicon(extractGpuSynthetic(entry, text), findings, file);
+          lintGpuSilicon(extractGpuSynthetic(entry, documentDefaults || undefined), findings, file);
         }
       } else {
         lintGpuSilicon(extractGpuSynthetic(text), findings, file);
