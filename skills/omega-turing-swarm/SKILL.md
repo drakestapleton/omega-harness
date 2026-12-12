@@ -78,31 +78,34 @@ Every measurement receipt MUST pass these mandatory controls (and keep failures 
 
 ## 3. Pure Seeded OM-2 Scorer CLI (`turing_score.om`)
 
-Located alongside this skill at [`turing_score.om`](turing_score.om). 100% Pure Seeded OM-2 (zero C, zero `gcc`, zero Python, zero Wolfram, zero floating-point math); verified `omega-inspector scan --strict --json` (`rc=0 CLEAN`, `max_regs=8`, 0 hazards) and bit-exact identical across Apple Silicon macOS and DGX Spark Linux AArch64.
+Located alongside this skill at [`turing_score.om`](turing_score.om). 100% Pure Seeded OM-2 (zero C, zero `gcc`, zero Python, zero Wolfram, zero floating-point math); verified `omega-inspector scan --strict --json` (`rc=0 CLEAN`, `max_regs=8`, 0 hazards) and bit-exact identical across Apple Silicon macOS and DGX Spark Linux AArch64. Those checks predate the 2026-12-12 stream parser rewrite (lines of any length, Codex on PR #24); rerun the scan and the self-test on both machines before citing them for the current file.
 
 ### Compile & Audit
+Run from the root of an omega-harness checkout. Set `OMC` to the pinned compiler (check its sha256 against `PIN`, as in [omega-encoding section 1a](../omega-encoding/SKILL.md#1a-compile-and-run-linux-aarch64-host-only)) and `OMEGA_INSPECTOR` to your `omega-inspector` binary. Machine-specific locations for both belong in ignored local configuration, not in this skill.
+
 ```sh
+SRC=skills/omega-turing-swarm/turing_score.om
+OUT="${TMPDIR:-/tmp}/turing_score"
+
 # Static hazard audit (must exit 0 CLEAN)
-~/.local/bin/omega-inspector scan ~/workspace/omega-harness/skills/omega-turing-swarm/turing_score.om --strict --json
+"$OMEGA_INSPECTOR" scan "$SRC" --strict --json
 
-# DGX Spark (Linux AArch64 native ELF)
-~/canon/omega-mv/seed/out/omc < ~/workspace/omega-harness/skills/omega-turing-swarm/turing_score.om > /tmp/turing_score \
-  && chmod +x /tmp/turing_score
+# Linux AArch64 native ELF
+"$OMC" < "$SRC" > "$OUT" && chmod +x "$OUT"
 
-# MacBook (Apple Silicon Mach-O)
-{ printf 'target a64macos\n'; cat ~/workspace/omega-harness/skills/omega-turing-swarm/turing_score.om; } \
-  | ~/.local/bin/omc > /tmp/turing_score \
-  && chmod +x /tmp/turing_score && codesign -s - -f /tmp/turing_score
+# Apple Silicon Mach-O (OMC is an omc that accepts `target a64macos`)
+{ printf 'target a64macos\n'; cat "$SRC"; } | "$OMC" > "$OUT" \
+  && chmod +x "$OUT" && codesign -s - -f "$OUT"
 ```
 
 ### Modes & Commands
 | Mode | Invocation | Purpose |
 |---|---|---|
-| **`self-test`** | `turing_score self-test` | Runs 7 built-in checks (paper Sec 5.5 example, positive generalization, zero-gain identity, Lemma 2 memorizer control, shuffled-label null control, split-IG ordering, Q16 log2 calibration). Must print `SELF_TEST PASS 7/7` (`rc=0`). |
+| **`self-test`** | `turing_score self-test` | Runs 8 built-in checks (paper Sec 5.5 example, positive generalization, zero-gain identity, Lemma 2 memorizer control, shuffled-label null control, split-IG ordering, Q16 log2 calibration, stream lines past 255 bytes with over-long-number and cut-off-line refusals). Must print `SELF_TEST PASS 8/8` (`rc=0`). |
 | **`score`** | `turing_score score <lb> <lm> <tr_b1> <tr_b0> <tr_tp> <tr_fp> <tr_fn> <tr_tn> <se_tp> <se_fp> <se_fn> <se_tn>` | Binary sealed-outcome Turing scorer with frozen Q16 KT add-1/2 probabilities from discovery/training counts (`tr_b1=0 tr_b0=0` selects uniform $p=1/2$ baseline) + automatic `T_vs_uniform` sensitivity. |
 | **`bits`** | `turing_score bits <lb_bits> <ld_b_ub> <lm_bits> <ld_m_ub> <n_obs>` | General multi-class / quantized-continuous Turing scorer from precomputed integer micro-bit codelengths. |
 | **`split`** | `turing_score split <k_pos> <m_total> <cost>` | Exact binary-split expected information gain $H_2(k/m)$ in micro-bits and efficiency $I(Y; H)/\mathrm{cost}$ for Active Experiment Selection. |
-| **`stream`** | `turing_score stream <lb_bits> <lm_bits>` | Reads `<q_b> <q_m>` (each `1..65536`) per observation line on stdin (`#` comments ignored) for arbitrary sequential/multi-class Q16 probability streams. |
+| **`stream`** | `turing_score stream <lb_bits> <lm_bits>` | Reads `<q_b> <q_m>` (each `1..65536`) per observation line on stdin (`#` comments ignored; lines of any length, parsed byte by byte) for arbitrary sequential/multi-class Q16 probability streams. |
 
 ---
 
@@ -111,6 +114,6 @@ Located alongside this skill at [`turing_score.om`](turing_score.om). 100% Pure 
 Before declaring any Turing or active-selection `/swarm` complete:
 - [ ] Profile `P` preregistered (`baseline`, `shared_background G`, `candidate_encoding L(M|G)`, `seal_commitment`, `selection_count`, `test_query_history = NONE`).
 - [ ] Matched `Active` vs `Random` arms ran with identical starting evidence, grammar, op budget, and query budget $B_q$, with both rules frozen before sealed evaluation.
-- [ ] `turing_score self-test` passed `7/7` and sealed scores computed in exact integer micro-bits (`T_ideal` + specific `T_ideal/obs` + `baseline_sensitivity`).
+- [ ] `turing_score self-test` passed `8/8` and sealed scores computed in exact integer micro-bits (`T_ideal` + specific `T_ideal/obs` + `baseline_sensitivity`).
 - [ ] Lemma 2 memorizer control and shuffled-label null control both verified $\le 0$ Turings.
 - [ ] Smallest counterexamples preserved; `omega-inspector scan --strict --json` CLEAN on all `.om` files; `omega-receipt-lint` passed on final report.
