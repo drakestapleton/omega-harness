@@ -78,7 +78,7 @@ Every measurement receipt MUST pass these mandatory controls (and keep failures 
 
 ## 3. Pure Seeded OM-2 Scorer CLI (`turing_score.om`)
 
-Located alongside this skill at [`turing_score.om`](turing_score.om). 100% Pure Seeded OM-2 (zero C, zero `gcc`, zero Python, zero Wolfram, zero floating-point math); verified `omega-inspector scan --strict --json` (`rc=0 CLEAN`, `max_regs=8`, 0 hazards) and bit-exact identical across Apple Silicon macOS and DGX Spark Linux AArch64. Those checks predate the 2026-12-12 stream parser rewrite (lines of any length, Codex on PR #24); rerun the scan and the self-test on both machines before citing them for the current file.
+Located alongside this skill at [`turing_score.om`](turing_score.om). 100% Pure Seeded OM-2 (zero C, zero `gcc`, zero Python, zero Wolfram, zero floating-point math); verified `omega-inspector scan --strict --json` (`rc=0 CLEAN`, `max_regs=8`, 0 hazards) and bit-exact identical across Apple Silicon macOS and DGX Spark Linux AArch64. Those checks predate the 2026-12-12 stream parser rewrite (lines of any length, Codex on PR #24). On 2026-12-12 the rewritten file compiled with the pinned omc under qemu-aarch64 on x86_64 Linux and printed `SELF_TEST PASS 8/8` (`rc=0`); the inspector scan and the Apple Silicon and Spark runs have not been repeated for it, so rerun them before citing them for the current file.
 
 ### Compile & Audit
 Run from the root of an omega-harness checkout. Set `OMC` to the pinned compiler (check its sha256 against `PIN`, as in [omega-encoding section 1a](../omega-encoding/SKILL.md#1a-compile-and-run-linux-aarch64-host-only)) and `OMEGA_INSPECTOR` to your `omega-inspector` binary. Machine-specific locations for both belong in ignored local configuration, not in this skill.
