@@ -7,6 +7,10 @@
 #   sh scripts/check-omega-inspector.sh --repo [dir]    Scan all .om files under dir (default .)
 #   sh scripts/check-omega-inspector.sh <file.om ...>   Scan explicit .om files
 #   sh scripts/check-omega-inspector.sh --self-test     Run omega-inspector 8-engine self-test
+#
+# OMEGA_INSPECTOR_OM2=1   Scan each file behind an `om2` header, the way om/build.sh compiles the om/
+#                         modules (a file whose first line is already `om2` is scanned as is). Scanned
+#                         bare, an OM-2 module is judged by the OM-1 register and parameter limits.
 set -eu
 
 if [ "${OMEGA_INSPECTOR_SKIP:-0}" = "1" ]; then
@@ -51,10 +55,16 @@ scan_one() {
   fi
 
   SCAN_TOTAL=$((SCAN_TOTAL + 1))
+  subject="$f"
+  if [ "${OMEGA_INSPECTOR_OM2:-0}" = "1" ] && [ "$(head -n 1 -- "$f")" != "om2" ]; then
+    subject="$(mktemp /tmp/oh_oi_om2.XXXXXX)"
+    { printf 'om2\n'; cat -- "$f"; } > "$subject"
+  fi
   set +e
-  out="$("$INSP" scan "$f" --strict --json 2>/dev/null)"
+  out="$("$INSP" scan "$subject" --strict --json 2>/dev/null)"
   rc=$?
   set -e
+  [ "$subject" = "$f" ] || rm -f -- "$subject"
 
   if [ "$rc" -eq 0 ]; then
     SCAN_CLEAN=$((SCAN_CLEAN + 1))
