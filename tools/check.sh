@@ -155,18 +155,21 @@ rule shared
 date 2026-11-18
 for all
 order 1
+law-id 1
 | SHARED POLICY
 end
 rule only-agents
 date 2026-11-18
 for agents
 order 2
+law-id 2
 | AGENTS ONLY
 end
 rule limited
 date 2026-11-18
 for generic
 order 3
+law-id 3
 | LIMITED ééé
 end
 RULES
