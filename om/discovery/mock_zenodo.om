@@ -1,0 +1,353 @@
+om2
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note om/discovery/mock_zenodo.om -- Pure Seeded OM-2 local HTTP/1.1 Mock Zenodo API Server for hermetic E2E testing.
+note Usage: mock-zenodo <port> <uploads_log_path>
+
+const MZ_AF_INET      int 2
+const MZ_SOCK_STREAM  int 1
+const MZ_SOL_SOCKET   int 1
+const MZ_SO_REUSEADDR int 2
+const MZ_O_APPEND     int 525377
+const MZ_MODE_644     int 420
+
+text mz_p_dep   "POST /api/deposit/depositions "
+text mz_p_pub   "POST /api/deposit/depositions/990001/actions/publish "
+text mz_p_put   "PUT /bucket/990001/"
+text mz_p_rec   "GET /records/990001 "
+text mz_cl_hdr  "content-length:"
+
+text mz_r_201_h1 "HTTP/1.1 201 Created"
+text mz_r_200_h1 "HTTP/1.1 200 OK"
+text mz_r_202_h1 "HTTP/1.1 202 Accepted"
+text mz_r_404_h1 "HTTP/1.1 404 Not Found"
+text mz_h_json   "Content-Type: application/json"
+text mz_h_html   "Content-Type: text/html"
+text mz_h_cls    "Connection: close"
+
+text mz_b_201_a  "{\"id\":990001,\"conceptrecid\":\"990000\",\"state\":\"unsubmitted\",\"submitted\":false,\"links\":{\"bucket\":\"http://127.0.0.1:"
+text mz_b_201_b  "/bucket/990001\",\"self\":\"http://127.0.0.1:"
+text mz_b_201_c  "/api/deposit/depositions/990001\"}}\n"
+text mz_b_200_u  "{\"ok\":true}\n"
+text mz_b_202_a  "{\"id\":990001,\"conceptrecid\":\"990000\",\"doi\":\"10.5281/zenodo.990001\",\"links\":{\"html\":\"http://127.0.0.1:"
+text mz_b_202_b  "/records/990001\"}}\n"
+text mz_b_rec    "<html><body>Mock Zenodo 990001</body></html>\n"
+text mz_b_404    "not found\n"
+text mz_nl      "\n"
+text mz_sp      " "
+
+global g_port_s  uchar 16
+global g_port_l  ulong 1
+global g_log_p   uchar 1024
+global g_log_l   ulong 1
+global g_req     uchar 65536
+global g_req_l   ulong 1
+global g_resp    uchar 4096
+global g_resp_l  ulong 1
+global g_log_b   uchar 512
+global g_log_bl  ulong 1
+
+fn mz_low c uchar to uchar
+  if and ge c uchar 65 le c uchar 90
+    ret add c uchar 32
+  end
+  ret c
+end
+
+fn mz_parse_port to ulong
+  n = get g_port_l ulong 0
+  acc = ulong 0
+  for i ulong n bound 16
+    c = get g_port_s i
+    if or lt c uchar 48 gt c uchar 57
+      ret ulong 0
+    end
+    acc = add mul acc ulong 10 ulong sub c uchar 48
+  end
+  ret acc
+end
+
+fn mz_req_starts s view uchar * to bool
+  nl = len s
+  rl = get g_req_l ulong 0
+  if lt rl nl
+    ret false
+  end
+  for i ulong nl bound 128
+    if ne get g_req i get s i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn mz_find_hdr_end to long
+  rl = get g_req_l ulong 0
+  if lt rl ulong 4
+    ret long -1
+  end
+  lim = sub rl ulong 3
+  for i ulong lim bound 65536
+    if eq get g_req i uchar 13
+      if eq get g_req add i ulong 1 uchar 10
+        if eq get g_req add i ulong 2 uchar 13
+          if eq get g_req add i ulong 3 uchar 10
+            ret long add i ulong 4
+          end
+        end
+      end
+    end
+  end
+  ret long -1
+end
+
+fn mz_parse_content_len hdr_end ulong to ulong
+  nl = len mz_cl_hdr
+  if lt hdr_end nl
+    ret ulong 0
+  end
+  lim = sub hdr_end nl
+  for i ulong lim bound 16384
+    ok = true
+    for j ulong nl bound 32
+      if ne mz_low get g_req add i j get mz_cl_hdr j
+        ok = false
+        break
+      end
+    end
+    if ok
+      p = add i nl
+      while lt p hdr_end bound 64
+        if ne get g_req p uchar 32
+          break
+        end
+        p = add p ulong 1
+      end
+      acc = ulong 0
+      while lt p hdr_end bound 20
+        c = get g_req p
+        if or lt c uchar 48 gt c uchar 57
+          break
+        end
+        acc = add mul acc ulong 10 ulong sub c uchar 48
+        p = add p ulong 1
+      end
+      ret acc
+    end
+  end
+  ret ulong 0
+end
+
+fn mz_rreset to void
+  put g_resp_l ulong 0 ulong 0
+end
+
+fn mz_rstr s view uchar * to void
+  pos = get g_resp_l ulong 0
+  for i ulong len s bound 1024
+    put g_resp pos get s i
+    pos = add pos ulong 1
+  end
+  put g_resp_l ulong 0 pos
+end
+
+fn mz_rcrlf to void
+  pos = get g_resp_l ulong 0
+  put g_resp pos uchar 13
+  put g_resp add pos ulong 1 uchar 10
+  put g_resp_l ulong 0 add pos ulong 2
+end
+
+fn mz_rhdr st view uchar * ct view uchar * to void
+  mz_rstr st
+  mz_rcrlf
+  mz_rstr ct
+  mz_rcrlf
+  mz_rstr mz_h_cls
+  mz_rcrlf
+  mz_rcrlf
+end
+
+fn mz_rport to void
+  pos = get g_resp_l ulong 0
+  for i ulong get g_port_l ulong 0 bound 16
+    put g_resp pos get g_port_s i
+    pos = add pos ulong 1
+  end
+  put g_resp_l ulong 0 pos
+end
+
+fn mz_send_resp cfd int to void
+  tot = get g_resp_l ulong 0
+  sent = ulong 0
+  while lt sent tot bound 64
+    k = send cfd g_resp sent sub tot sent int 0
+    if le k long 0
+      break
+    end
+    sent = add sent ulong k
+  end
+end
+
+fn mz_log_upload body_bytes ulong to void
+  rl = get g_req_l ulong 0
+  st = len mz_p_put
+  pos = ulong 0
+  p = st
+  while lt p rl bound 256
+    c = get g_req p
+    if or eq c uchar 32 or eq c uchar 13 eq c uchar 10
+      break
+    end
+    put g_log_b pos c
+    pos = add pos ulong 1
+    p = add p ulong 1
+  end
+  put g_log_b pos uchar 32
+  pos = add pos ulong 1
+  tmp = new uchar 24 0
+  v = body_bytes
+  dn = ulong 0
+  if eq v ulong 0
+    put tmp ulong 0 uchar 48
+    dn = ulong 1
+  else
+    while gt v ulong 0 bound 24
+      put tmp dn uchar add ulong 48 rem v ulong 10
+      v = div v ulong 10
+      dn = add dn ulong 1
+    end
+  end
+  for i ulong dn bound 24
+    put g_log_b pos get tmp sub sub dn ulong 1 i
+    pos = add pos ulong 1
+  end
+  put g_log_b pos uchar 10
+  pos = add pos ulong 1
+  fd = fopen g_log_p ulong 0 get g_log_l ulong 0 MZ_O_APPEND MZ_MODE_644
+  if ge fd long 0
+    w = write int fd g_log_b ulong 0 pos
+    ign = fclose int fd
+  end
+end
+
+fn mz_drain_body cfd int already ulong clen ulong to ulong
+  got = already
+  tmp = new uchar 4096 0
+  while lt got clen bound 1024
+    k = recv cfd tmp ulong 0 ulong 4096 int 0
+    if le k long 0
+      break
+    end
+    got = add got ulong k
+  end
+  ret got
+end
+
+fn mz_handle_conn cfd int to void
+  put g_req_l ulong 0 ulong 0
+  hdr_end = long -1
+  while lt get g_req_l ulong 0 ulong 65500 bound 64
+    cur = get g_req_l ulong 0
+    k = recv cfd g_req cur sub ulong 65500 cur int 0
+    if le k long 0
+      break
+    end
+    put g_req_l ulong 0 add cur ulong k
+    hdr_end = mz_find_hdr_end
+    if ge hdr_end long 0
+      break
+    end
+  end
+  if lt hdr_end long 0
+    ret
+  end
+  he = ulong hdr_end
+  clen = mz_parse_content_len he
+  have = sub get g_req_l ulong 0 he
+  body_tot = mz_drain_body cfd have clen
+
+  mz_rreset
+  if mz_req_starts mz_p_dep
+    mz_rhdr mz_r_201_h1 mz_h_json
+    mz_rstr mz_b_201_a
+    mz_rport
+    mz_rstr mz_b_201_b
+    mz_rport
+    mz_rstr mz_b_201_c
+  else
+    if mz_req_starts mz_p_pub
+      mz_rhdr mz_r_202_h1 mz_h_json
+      mz_rstr mz_b_202_a
+      mz_rport
+      mz_rstr mz_b_202_b
+    else
+      if mz_req_starts mz_p_put
+        mz_log_upload body_tot
+        mz_rhdr mz_r_200_h1 mz_h_json
+        mz_rstr mz_b_200_u
+      else
+        if mz_req_starts mz_p_rec
+          mz_rhdr mz_r_200_h1 mz_h_html
+          mz_rstr mz_b_rec
+        else
+          mz_rhdr mz_r_404_h1 mz_h_html
+          mz_rstr mz_b_404
+        end
+      end
+    end
+  end
+  mz_send_resp cfd
+end
+
+fn main to int
+  if lt argcnt long 3
+    ret int 2
+  end
+  r1 = argread ulong 1 g_port_s ulong 0 ulong 15
+  if le r1 long 0
+    ret int 2
+  end
+  put g_port_l ulong 0 ulong r1
+  r2 = argread ulong 2 g_log_p ulong 0 ulong 1020
+  if le r2 long 0
+    ret int 2
+  end
+  put g_log_l ulong 0 ulong r2
+  port = mz_parse_port
+  if or eq port ulong 0 gt port ulong 65535
+    ret int 2
+  end
+
+  sfd = socknew MZ_AF_INET MZ_SOCK_STREAM int 0
+  if lt sfd long 0
+    ret int 3
+  end
+  one = new uchar 4 0
+  put one ulong 0 uchar 1
+  so = sockopt int sfd MZ_SOL_SOCKET MZ_SO_REUSEADDR one ulong 0 ulong 4
+  addr = new uchar 16 0
+  put addr ulong 0 uchar 2
+  put addr ulong 2 uchar and shr port ulong 8 ulong 255
+  put addr ulong 3 uchar and port ulong 255
+  put addr ulong 4 uchar 127
+  put addr ulong 5 uchar 0
+  put addr ulong 6 uchar 0
+  put addr ulong 7 uchar 1
+  if lt bind int sfd addr ulong 0 ulong 16 long 0
+    ign = fclose int sfd
+    ret int 4
+  end
+  if lt listen int sfd int 32 long 0
+    ign = fclose int sfd
+    ret int 5
+  end
+  while true bound 100000
+    cfd = accept int sfd int 0
+    if ge cfd long 0
+      mz_handle_conn int cfd
+      ign = fclose int cfd
+    end
+  end
+  ign2 = fclose int sfd
+  ret int 0
+end

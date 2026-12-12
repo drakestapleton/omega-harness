@@ -1,11 +1,15 @@
 om2
 note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 note discovery_monitor_droid.om -- Continuous Pure Seeded OM-2 Principia Discovery Monitor Droid.
-note Watches ~/handoffs/DISCOVERY-BOARD.md (Tier 0, 0 LLM tokens, 0 GPU wakes, zero cron),
-note deduplicates NEW entries against omega-principia/docs/library.json and prior board rows,
-note parses omega-principia/docs/DIRECTION.md pillar policy, stages isolated collider prep
-note workspaces under ~/work/discovery-collider/<DISC_ID>/, emits non-English Omegese T-002
-note wake frames, and writes TRIAGED + COLLIDER_PREP (or DUPLICATE) rows under flock.
+note Watches ~/handoffs/DISCOVERY-BOARD.md (Tier 0, zero cron, zero new systemd units):
+note   1. Locks DISCOVERY-BOARD.md briefly (~2ms), deduplicates against library.json and prior rows,
+note      checks DIRECTION.md pillar status, stages ~/work/discovery-collider/<DISC_ID>/,
+note      writes TRIAGED + COLLIDER_PREP (or DUPLICATE), and releases the board lock.
+note   2. Invokes ~/.local/bin/discovery-fulfill <prep_dir> unlocked (zero board contention)
+note      to verify evidence/repro, execute all 9 OMSC01/Lean4/Tectonic/lint/dry-run gates,
+note      and publish to Zenodo when ACTIVE + live.
+note   3. Re-locks board briefly to record GATE_PASS, PUBLISHED (with DOI/URL/SHA256), or BLOCKED,
+note      and emits non-English Omegese T-002 telemetry frames.
 note Usage:
 note   discovery-monitor-droid --once
 note   discovery-monitor-droid --watch [POLL_MS]
@@ -31,6 +35,8 @@ text t_env_lib       "PRINCIPIA_LIBRARY_JSON"
 text t_env_dir       "PRINCIPIA_DIRECTION_MD"
 text t_env_prep      "DISCOVERY_PREP_ROOT"
 text t_env_state     "DISCOVERY_STATE_DIR"
+text t_env_fulf      "DISCOVERY_FULFILL_BIN"
+text t_env_skip      "DISCOVERY_SKIP_FULFILL"
 
 text t_def_board     "/handoffs/DISCOVERY-BOARD.md"
 text t_def_lock      "/handoffs/DISCOVERY-BOARD.md.lock"
@@ -38,6 +44,25 @@ text t_def_lib       "/workspace/omega-principia/docs/library.json"
 text t_def_dir       "/workspace/omega-principia/docs/DIRECTION.md"
 text t_def_prep      "/work/discovery-collider"
 text t_def_state     "/.local/state/discovery-monitor"
+text t_def_fulf      "/.local/bin/discovery-fulfill"
+text t_devnull       "/dev/null"
+
+text t_ep_home       "HOME="
+text t_ep_user       "USER="
+text t_ep_logn       "LOGNAME="
+text t_ep_path       "PATH="
+text t_ep_lang       "LANG="
+text t_ep_tmp        "TMPDIR="
+text t_ep_sh         "SHELL="
+text t_ep_disc       "DISCOVERY_"
+text t_ep_prin       "PRINCIPIA_"
+text t_ep_omc        "OMC"
+text t_ep_omg        "OMEGA_"
+text t_ep_lean       "LEAN"
+text t_ep_elan       "ELAN_"
+text t_ep_tect       "TECTONIC_"
+text t_ep_zen        "ZENODO_"
+text t_ep_xdg        "XDG_"
 
 text t_flg_once      "--once"
 text t_flg_watch     "--watch"
@@ -45,6 +70,9 @@ text t_flg_watch     "--watch"
 text t_st_new        "NEW"
 text t_st_triaged    "TRIAGED"
 text t_st_prep       "COLLIDER_PREP"
+text t_st_gp         "GATE_PASS"
+text t_st_pub        "PUBLISHED"
+text t_st_blk        "BLOCKED"
 text t_st_dup        "DUPLICATE"
 text t_st_rej        "REJECTED"
 text t_actor         "principia-monitor-droid"
@@ -81,11 +109,11 @@ text t_pol_hold      "HOLD_PAUSED"
 
 text t_sep           " | "
 text t_nl            "\n"
-text t_slash         "/"
 text t_f_man         "/manifest.tsv"
 text t_f_plan        "/collider_prep_plan.md"
-text t_f_scaf_pre    "/omsci_"
-text t_f_scaf_suf    "_scaffold.om"
+text t_f_res         "/fulfill_result.tsv"
+text t_f_logs        "/logs"
+text t_f_flog        "/logs/fulfill_stdout.log"
 text t_f_omw         "/events.omw"
 
 text t_dup_board     "dup_of=board_stem auto_triage=tier0"
@@ -93,21 +121,56 @@ text t_dup_lib       "dup_of=library_json auto_triage=tier0"
 text t_tri_pre       "novel=1 dir_status="
 text t_tri_mid       " prep="
 text t_prep_pre      "workspace="
-text t_prep_mid      " scaffold=omsci_"
-text t_prep_mid2     "_scaffold.om policy="
+text t_prep_pol      " policy="
+
+text t_gp_1          "gates="
+text t_gp_2          "/9 x0="
+text t_gp_3          " root="
+text t_gp_4          " omp_sha256="
+text t_gp_5          " pdf_bytes="
+text t_gp_6          " hold="
+text t_pub_1         "doi="
+text t_pub_2         " url="
+text t_pub_3         " omp_sha256="
+text t_pub_4         " workspace="
+text t_blk_1         "gate="
+text t_blk_2         " rc="
+text t_blk_3         " gates_passed="
+text t_blk_4         " logs="
+text t_blk_unavail   "fulfill_exec_failed"
 
 text t_omw_prep      "T002|+0+|ocb2:317|"
 text t_omw_dup       "T002|0-0|ocb2:318|"
+text t_omw_blk       "T002|-0-|ocb2:319|"
+text t_omw_pub       "T002|+++|ocb2:320|"
+text t_omw_gp        "T002|++0|ocb2:321|"
 text t_omw_pipe      "|"
-text t_omw_duptag    "DUP\n"
+text t_omw_duptag    "DUP"
+text t_omw_pubtag    "PUB"
+text t_omw_gptag     "GATE"
+text t_omw_blktag    "BLK"
+
+text t_rk_status     "status"
+text t_rk_gate       "gate"
+text t_rk_rc         "rc"
+text t_rk_gp         "gates_passed"
+text t_rk_x0         "x0"
+text t_rk_root       "root"
+text t_rk_sha        "omp_sha256"
+text t_rk_pdf        "pdf_bytes"
+text t_rk_hold       "hold"
+text t_rk_doi        "doi"
+text t_rk_url        "url"
 
 text t_sw_pre        "DROID_SWEEP processed="
 text t_sw_p          " prepped="
+text t_sw_g          " gate_pass="
+text t_sw_u          " published="
+text t_sw_b          " blocked="
 text t_sw_d          " dup="
 text t_wt_pre        "DROID_WATCH_START poll_ms="
 text t_err_usage     "usage: discovery-monitor-droid [--once | --watch [POLL_MS]]\n"
 text t_err_io        "ERR_IO: discovery-monitor-droid board/lock I/O failure\n"
-text t_err_mem       "ALARM_MEM: growable buffer enlarge refused by host\n"
 
 text t_man_hdr       "key\tvalue\n"
 text t_man_k1        "disc_id\t"
@@ -132,23 +195,7 @@ text t_pl_4          "` (Direction status: `"
 text t_pl_5          "`, Policy: `"
 text t_pl_6          "`)\n- **Reporter:** `"
 text t_pl_7          "`\n- **Claim & Evidence:** "
-text t_pl_8          "\n\n## Exact OMSC01 Verification & Zenodo Pipeline\n1. Implement witness engine `src/omsci_"
-text t_pl_9          ".om` (start from `omsci_"
-text t_pl_10         "_scaffold.om` in this folder) sealing a 672-byte `OMSC01` `.omp` capsule.\n2. Audit `.om` sources: `omega-inspector scan src/omsci_"
-text t_pl_11         ".om --strict --json` (`rc=0 CLEAN`).\n3. Write `proofs/"
-text t_pl_12         ".lean` (`0 sorry`, `0 native_decide`, `>= 3` `neg_ctrl_*` broken-model controls) and verify with `~/.elan/bin/lean`.\n4. Write fail-closed outer translator `src/omsci_"
-text t_pl_13         "_publish.om` and pass `sh gate.sh` + `omsci_paper_lint` (`rc=0`).\n5. Run `sh publish_bundle.sh --zenodo-only "
-text t_pl_14         " "
-text t_pl_15         ".lean` (hold at `GATE_PASS` if policy is `HOLD_PAUSED` until Drake issues `STEER: ACTIVE`).\n6. Close board item:\n   `~/.local/bin/discovery-board state "
-text t_pl_16         " PUBLISHED principia-monitor-droid "
-text t_pl_17         " "
-text t_pl_18         " \"doi=10.5281/zenodo.<ID> omp_sha256=<SHA256>\"`\n"
-
-text t_sc_1          "om2\nnote SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception\nnote Auto-staged OMSC01 witness scaffold for "
-text t_sc_2          "\nnote Stem: "
-text t_sc_3          " | Pillar: "
-text t_sc_4          "\nnote Replace stub witness check with full Goldilocks F_p omh08_x0 + 672-byte OMSC01 capsule seal.\n\ntext t_banner \"OMSC01_SCAFFOLD_READY stem="
-text t_sc_5          "\\n\"\n\nfn main to int\n  ign = write 1 t_banner ulong 0 len t_banner\n  ret int 0\nend\n"
+text t_pl_8          "\n\n## Automated Fulfillment Engine\nExecuted by `~/.local/bin/discovery-fulfill` (9 fail-closed OMSC01 / Lean 4.36.0 / Tectonic / paper-lint / dry-run gates + Zenodo publish).\n"
 
 global g_home        uchar 1024
 global g_home_len    ulong 1
@@ -164,8 +211,11 @@ global g_proot       uchar 1024
 global g_proot_len   ulong 1
 global g_sdir        uchar 1024
 global g_sdir_len    ulong 1
+global g_fbin        uchar 1024
+global g_fbin_len    ulong 1
+global g_skip_fulf   ulong 1
 
-global g_env         uchar 2048
+global g_env         uchar 4096
 global g_env_len     ulong 1
 global g_arg0        uchar 128
 global g_arg0_len    ulong 1
@@ -193,6 +243,45 @@ global g_out         uchar 32768
 global g_out_len     ulong 1
 global g_nbuf        uchar 32
 
+note Claimed item snapshot (survives unlock during discovery-fulfill execution)
+global g_cl_id       uchar 64
+global g_cl_id_len   ulong 1
+global g_cl_pl       uchar 64
+global g_cl_pl_len   ulong 1
+global g_cl_sm       uchar 96
+global g_cl_sm_len   ulong 1
+global g_cl_dcode    ulong 1
+
+note Exec packet buffers for fork + execenv
+global g_epkt        uchar 4096
+global g_envpkt      uchar 65536
+
+note Parsed fulfill_result.tsv fields
+global g_res_buf     uchar 4096
+global g_res_len     ulong 1
+global g_rf_status   uchar 32
+global g_rf_status_l ulong 1
+global g_rf_gate     uchar 64
+global g_rf_gate_l   ulong 1
+global g_rf_rc       uchar 16
+global g_rf_rc_l     ulong 1
+global g_rf_gp       uchar 16
+global g_rf_gp_l     ulong 1
+global g_rf_x0       uchar 32
+global g_rf_x0_l     ulong 1
+global g_rf_root     uchar 32
+global g_rf_root_l   ulong 1
+global g_rf_sha      uchar 80
+global g_rf_sha_l    ulong 1
+global g_rf_pdf      uchar 32
+global g_rf_pdf_l    ulong 1
+global g_rf_hold     uchar 32
+global g_rf_hold_l   ulong 1
+global g_rf_doi      uchar 128
+global g_rf_doi_l    ulong 1
+global g_rf_url      uchar 256
+global g_rf_url_l    ulong 1
+
 global g_row_st_off  ulong *
 global g_row_st_len  ulong *
 global g_row_id_off  ulong *
@@ -210,7 +299,7 @@ global g_row_cap     ulong 1
 
 global g_st_prev     ulong 3
 global g_st_cur      ulong 3
-global g_cnts        ulong 3
+global g_cnts        ulong 6
 
 fn w_out s view uchar * to void
   ign = write 1 s ulong 0 len s
@@ -272,12 +361,12 @@ fn get_env_val k view uchar * to ulong
   kn = len k
   n = ulong ec
   for i ulong n bound 4096
-    r = envread i g_env ulong 0 ulong 2047
+    r = envread i g_env ulong 0 ulong 4095
     if gt r long 0
       rl = ulong r
       if env_match_key k rl
         vlen = sub rl add kn ulong 1
-        for j ulong vlen bound 2048
+        for j ulong vlen bound 4096
           put g_env j get g_env add add kn ulong 1 j
         end
         put g_env_len ulong 0 vlen
@@ -289,30 +378,63 @@ fn get_env_val k view uchar * to ulong
   ret ulong 0
 end
 
-fn set_path_home_or_env envk view uchar * defrel view uchar * dst edit uchar * to ulong
+fn set_path_home_or_env envk view uchar * defrel view uchar * to ulong
   el = get_env_val envk
   if gt el ulong 0
     if gt el ulong 1020
       el = ulong 1020
     end
     for i ulong el bound 1024
-      put dst i get g_env i
+      put g_path_tmp i get g_env i
     end
     ret el
   end
   hl = get g_home_len ulong 0
   pos = ulong 0
   for i ulong hl bound 1024
-    put dst pos get g_home i
+    put g_path_tmp pos get g_home i
     pos = add pos ulong 1
   end
   for j ulong len defrel bound 128
     if lt pos ulong 1020
-      put dst pos get defrel j
+      put g_path_tmp pos get defrel j
       pos = add pos ulong 1
     end
   end
   ret pos
+end
+
+fn init_paths_part2 to void
+  n = set_path_home_or_env t_env_dir t_def_dir
+  for i ulong n bound 1024
+    put g_dirpath i get g_path_tmp i
+  end
+  put g_dirpath_len ulong 0 n
+
+  n = set_path_home_or_env t_env_prep t_def_prep
+  for i ulong n bound 1024
+    put g_proot i get g_path_tmp i
+  end
+  put g_proot_len ulong 0 n
+
+  n = set_path_home_or_env t_env_state t_def_state
+  for i ulong n bound 1024
+    put g_sdir i get g_path_tmp i
+  end
+  put g_sdir_len ulong 0 n
+
+  n = set_path_home_or_env t_env_fulf t_def_fulf
+  for i ulong n bound 1024
+    put g_fbin i get g_path_tmp i
+  end
+  put g_fbin_len ulong 0 n
+
+  sl = get_env_val t_env_skip
+  if and eq sl ulong 1 eq get g_env ulong 0 uchar 49
+    put g_skip_fulf ulong 0 ulong 1
+  else
+    put g_skip_fulf ulong 0 ulong 0
+  end
 end
 
 fn init_paths to void
@@ -325,42 +447,25 @@ fn init_paths to void
   end
   put g_home_len ulong 0 hl
 
-  pb = new uchar 1024 0
-  n = set_path_home_or_env t_env_board t_def_board pb
+  n = set_path_home_or_env t_env_board t_def_board
   for i ulong n bound 1024
-    put g_bpath i get pb i
+    put g_bpath i get g_path_tmp i
   end
   put g_bpath_len ulong 0 n
 
-  n = set_path_home_or_env t_env_lock t_def_lock pb
+  n = set_path_home_or_env t_env_lock t_def_lock
   for i ulong n bound 1024
-    put g_lpath i get pb i
+    put g_lpath i get g_path_tmp i
   end
   put g_lpath_len ulong 0 n
 
-  n = set_path_home_or_env t_env_lib t_def_lib pb
+  n = set_path_home_or_env t_env_lib t_def_lib
   for i ulong n bound 1024
-    put g_libpath i get pb i
+    put g_libpath i get g_path_tmp i
   end
   put g_libpath_len ulong 0 n
 
-  n = set_path_home_or_env t_env_dir t_def_dir pb
-  for i ulong n bound 1024
-    put g_dirpath i get pb i
-  end
-  put g_dirpath_len ulong 0 n
-
-  n = set_path_home_or_env t_env_prep t_def_prep pb
-  for i ulong n bound 1024
-    put g_proot i get pb i
-  end
-  put g_proot_len ulong 0 n
-
-  n = set_path_home_or_env t_env_state t_def_state pb
-  for i ulong n bound 1024
-    put g_sdir i get pb i
-  end
-  put g_sdir_len ulong 0 n
+  init_paths_part2
 end
 
 fn eq_g0 s view uchar * to bool
@@ -1034,6 +1139,36 @@ fn out_wdir to void
   put g_out_len ulong 0 pos
 end
 
+fn out_cl_hdr st view uchar * to void
+  out_ts
+  out_text t_sep
+  out_text st
+  out_text t_sep
+  pos = get g_out_len ulong 0
+  for i ulong get g_cl_id_len ulong 0 bound 64
+    put g_out pos get g_cl_id i
+    pos = add pos ulong 1
+  end
+  put g_out_len ulong 0 pos
+  out_text t_sep
+  out_text t_actor
+  out_text t_sep
+  pos = get g_out_len ulong 0
+  for j ulong get g_cl_pl_len ulong 0 bound 64
+    put g_out pos get g_cl_pl j
+    pos = add pos ulong 1
+  end
+  put g_out_len ulong 0 pos
+  out_text t_sep
+  pos = get g_out_len ulong 0
+  for k ulong get g_cl_sm_len ulong 0 bound 96
+    put g_out pos get g_cl_sm k
+    pos = add pos ulong 1
+  end
+  put g_out_len ulong 0 pos
+  out_text t_sep
+end
+
 fn out_dir_status code ulong to void
   if eq code ulong 1
     out_text t_ds_act
@@ -1129,30 +1264,6 @@ fn set_tmp_wdir_suf suf view uchar * to void
   put g_path_tmp_l ulong 0 pos
 end
 
-fn set_tmp_scaf_path idx ulong to void
-  pos = ulong 0
-  wn = get g_wdir_len ulong 0
-  for i ulong wn bound 2048
-    put g_path_tmp pos get g_wdir i
-    pos = add pos ulong 1
-  end
-  for j ulong len t_f_scaf_pre bound 32
-    put g_path_tmp pos get t_f_scaf_pre j
-    pos = add pos ulong 1
-  end
-  so = get g_row_sm_off idx
-  sl = get g_row_sm_len idx
-  for k ulong sl bound 128
-    put g_path_tmp pos get g_board add so k
-    pos = add pos ulong 1
-  end
-  for m ulong len t_f_scaf_suf bound 32
-    put g_path_tmp pos get t_f_scaf_suf m
-    pos = add pos ulong 1
-  end
-  put g_path_tmp_l ulong 0 pos
-end
-
 fn set_tmp_omw_path to void
   pos = ulong 0
   sn = get g_sdir_len ulong 0
@@ -1165,6 +1276,63 @@ fn set_tmp_omw_path to void
     pos = add pos ulong 1
   end
   put g_path_tmp_l ulong 0 pos
+end
+
+fn emit_omw_cl pfx view uchar * tag view uchar * to void
+  ign = makedir g_sdir ulong 0 get g_sdir_len ulong 0 DM_MODE_755
+  out_reset
+  out_text pfx
+  pos = get g_out_len ulong 0
+  for i ulong get g_cl_id_len ulong 0 bound 64
+    put g_out pos get g_cl_id i
+    pos = add pos ulong 1
+  end
+  put g_out_len ulong 0 pos
+  out_text t_omw_pipe
+  pos = get g_out_len ulong 0
+  for j ulong get g_cl_sm_len ulong 0 bound 96
+    put g_out pos get g_cl_sm j
+    pos = add pos ulong 1
+  end
+  put g_out_len ulong 0 pos
+  out_text t_omw_pipe
+  out_text tag
+  out_text t_nl
+  set_tmp_omw_path
+  ok = write_out_to_tmp_path DM_O_APPEND
+end
+
+fn snapshot_claimed_row idx ulong dcode ulong to void
+  io = get g_row_id_off idx
+  il = get g_row_id_len idx
+  if gt il ulong 60
+    il = ulong 60
+  end
+  for i ulong il bound 64
+    put g_cl_id i get g_board add io i
+  end
+  put g_cl_id_len ulong 0 il
+
+  po = get g_row_pl_off idx
+  pl = get g_row_pl_len idx
+  if gt pl ulong 60
+    pl = ulong 60
+  end
+  for j ulong pl bound 64
+    put g_cl_pl j get g_board add po j
+  end
+  put g_cl_pl_len ulong 0 pl
+
+  so = get g_row_sm_off idx
+  sl = get g_row_sm_len idx
+  if gt sl ulong 90
+    sl = ulong 90
+  end
+  for k ulong sl bound 96
+    put g_cl_sm k get g_board add so k
+  end
+  put g_cl_sm_len ulong 0 sl
+  put g_cl_dcode ulong 0 dcode
 end
 
 fn write_manifest idx ulong dcode ulong to bool
@@ -1224,91 +1392,15 @@ fn write_prep_plan idx ulong dcode ulong to bool
   out_text t_pl_7
   out_board get g_row_py_off idx get g_row_py_len idx
   out_text t_pl_8
-  out_board get g_row_sm_off idx get g_row_sm_len idx
-  out_text t_pl_9
-  out_board get g_row_sm_off idx get g_row_sm_len idx
-  out_text t_pl_10
-  out_board get g_row_sm_off idx get g_row_sm_len idx
-  out_text t_pl_11
-  out_board get g_row_sm_off idx get g_row_sm_len idx
-  out_text t_pl_12
-  out_board get g_row_sm_off idx get g_row_sm_len idx
-  out_text t_pl_13
-  out_board get g_row_sm_off idx get g_row_sm_len idx
-  out_text t_pl_14
-  out_board get g_row_sm_off idx get g_row_sm_len idx
-  out_text t_pl_15
-  out_board get g_row_id_off idx get g_row_id_len idx
-  out_text t_pl_16
-  out_board get g_row_pl_off idx get g_row_pl_len idx
-  out_text t_pl_17
-  out_board get g_row_sm_off idx get g_row_sm_len idx
-  out_text t_pl_18
   set_tmp_wdir_suf t_f_plan
   ret write_out_to_tmp_path DM_O_WTRUNC
 end
 
-fn write_scaffold idx ulong to bool
-  out_reset
-  out_text t_sc_1
-  out_board get g_row_id_off idx get g_row_id_len idx
-  out_text t_sc_2
-  out_board get g_row_sm_off idx get g_row_sm_len idx
-  out_text t_sc_3
-  out_board get g_row_pl_off idx get g_row_pl_len idx
-  out_text t_sc_4
-  out_board get g_row_sm_off idx get g_row_sm_len idx
-  out_text t_sc_5
-  set_tmp_scaf_path idx
-  ret write_out_to_tmp_path DM_O_WTRUNC
-end
-
-fn emit_omw_prep idx ulong dcode ulong to void
-  ign = makedir g_sdir ulong 0 get g_sdir_len ulong 0 DM_MODE_755
-  out_reset
-  out_text t_omw_prep
-  out_board get g_row_id_off idx get g_row_id_len idx
-  out_text t_omw_pipe
-  out_board get g_row_sm_off idx get g_row_sm_len idx
-  out_text t_omw_pipe
-  out_dir_status dcode
-  out_text t_nl
-  set_tmp_omw_path
-  ok = write_out_to_tmp_path DM_O_APPEND
-end
-
-fn emit_omw_dup idx ulong to void
-  ign = makedir g_sdir ulong 0 get g_sdir_len ulong 0 DM_MODE_755
-  out_reset
-  out_text t_omw_dup
-  out_board get g_row_id_off idx get g_row_id_len idx
-  out_text t_omw_pipe
-  out_board get g_row_sm_off idx get g_row_sm_len idx
-  out_text t_omw_pipe
-  out_text t_omw_duptag
-  set_tmp_omw_path
-  ok = write_out_to_tmp_path DM_O_APPEND
-end
-
-fn append_board_state_row idx ulong st view uchar * to void
-  out_ts
-  out_text t_sep
-  out_text st
-  out_text t_sep
-  out_board get g_row_id_off idx get g_row_id_len idx
-  out_text t_sep
-  out_text t_actor
-  out_text t_sep
-  out_board get g_row_pl_off idx get g_row_pl_len idx
-  out_text t_sep
-  out_board get g_row_sm_off idx get g_row_sm_len idx
-  out_text t_sep
-end
-
-fn handle_dup idx ulong is_lib bool to bool
+fn claim_dup_locked idx ulong is_lib bool to bool
+  snapshot_claimed_row idx ulong 1
   fill_utc_now
   out_reset
-  append_board_state_row idx t_st_dup
+  out_cl_hdr t_st_dup
   if is_lib
     out_text t_dup_lib
   else
@@ -1316,15 +1408,18 @@ fn handle_dup idx ulong is_lib bool to bool
   end
   out_text t_nl
   ok = append_out_to_board
-  emit_omw_dup idx
+  emit_omw_cl t_omw_dup t_omw_duptag
   ret ok
 end
 
-fn handle_novel idx ulong to bool
+fn claim_novel_locked idx ulong to bool
   dcode = pillar_direction_code get g_row_pl_off idx get g_row_pl_len idx
+  snapshot_claimed_row idx dcode
   ign1 = makedir g_proot ulong 0 get g_proot_len ulong 0 DM_MODE_755
   set_wdir_for_row idx
   ign2 = makedir g_wdir ulong 0 get g_wdir_len ulong 0 DM_MODE_755
+  set_tmp_wdir_suf t_f_logs
+  ign3 = makedir g_path_tmp ulong 0 get g_path_tmp_l ulong 0 DM_MODE_755
   fill_utc_now
   if not write_manifest idx dcode
     ret false
@@ -1332,11 +1427,8 @@ fn handle_novel idx ulong to bool
   if not write_prep_plan idx dcode
     ret false
   end
-  if not write_scaffold idx
-    ret false
-  end
   out_reset
-  append_board_state_row idx t_st_triaged
+  out_cl_hdr t_st_triaged
   out_text t_tri_pre
   out_dir_status dcode
   out_text t_tri_mid
@@ -1346,19 +1438,532 @@ fn handle_novel idx ulong to bool
     ret false
   end
   out_reset
-  append_board_state_row idx t_st_prep
+  out_cl_hdr t_st_prep
   out_text t_prep_pre
   out_wdir
-  out_text t_prep_mid
-  out_board get g_row_sm_off idx get g_row_sm_len idx
-  out_text t_prep_mid2
+  out_text t_prep_pol
   out_policy dcode
   out_text t_nl
   if not append_out_to_board
     ret false
   end
-  emit_omw_prep idx dcode
+  if eq dcode ulong 1
+    emit_omw_cl t_omw_prep t_ds_act
+  else
+    if eq dcode ulong 2
+      emit_omw_cl t_omw_prep t_ds_pau
+    else
+      if eq dcode ulong 3
+        emit_omw_cl t_omw_prep t_ds_arc
+      else
+        emit_omw_cl t_omw_prep t_ds_ret
+      end
+    end
+  end
   ret true
+end
+
+fn build_exec_pkt to ulong
+  put g_epkt ulong 0 uchar 2
+  put g_epkt ulong 1 uchar 0
+  pos = ulong 2
+  fn_l = get g_fbin_len ulong 0
+  put g_epkt pos uchar and fn_l ulong 255
+  put g_epkt add pos ulong 1 uchar and shr fn_l ulong 8 ulong 255
+  pos = add pos ulong 2
+  for i ulong fn_l bound 1024
+    put g_epkt pos get g_fbin i
+    pos = add pos ulong 1
+  end
+  wl = get g_wdir_len ulong 0
+  put g_epkt pos uchar and wl ulong 255
+  put g_epkt add pos ulong 1 uchar and shr wl ulong 8 ulong 255
+  pos = add pos ulong 2
+  for j ulong wl bound 2048
+    put g_epkt pos get g_wdir j
+    pos = add pos ulong 1
+  end
+  ret pos
+end
+
+fn env_has_pfx rl ulong pfx view uchar * to bool
+  pn = len pfx
+  if lt rl pn
+    ret false
+  end
+  for i ulong pn bound 32
+    if ne get g_env i get pfx i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn env_want_entry_a rl ulong to bool
+  if or env_has_pfx rl t_ep_home env_has_pfx rl t_ep_user
+    ret true
+  end
+  if or env_has_pfx rl t_ep_logn env_has_pfx rl t_ep_path
+    ret true
+  end
+  if or env_has_pfx rl t_ep_lang env_has_pfx rl t_ep_tmp
+    ret true
+  end
+  if or env_has_pfx rl t_ep_sh env_has_pfx rl t_ep_disc
+    ret true
+  end
+  ret false
+end
+
+fn env_want_entry_b rl ulong to bool
+  if or env_has_pfx rl t_ep_prin env_has_pfx rl t_ep_omc
+    ret true
+  end
+  if or env_has_pfx rl t_ep_omg env_has_pfx rl t_ep_lean
+    ret true
+  end
+  if or env_has_pfx rl t_ep_elan env_has_pfx rl t_ep_tect
+    ret true
+  end
+  if or env_has_pfx rl t_ep_zen env_has_pfx rl t_ep_xdg
+    ret true
+  end
+  ret false
+end
+
+fn build_env_pkt to ulong
+  ec = envcnt
+  if le ec long 0
+    ret ulong 0
+  end
+  n = ulong ec
+  if gt n ulong 512
+    n = ulong 512
+  end
+  pos = ulong 2
+  cnt = ulong 0
+  for i ulong n bound 512
+    if ge cnt ulong 64
+      break
+    end
+    r = envread i g_env ulong 0 ulong 4090
+    if gt r long 0
+      rl = ulong r
+      if or env_want_entry_a rl env_want_entry_b rl
+        if le add pos add ulong 2 rl ulong 4096
+          put g_envpkt pos uchar and rl ulong 255
+          put g_envpkt add pos ulong 1 uchar and shr rl ulong 8 ulong 255
+          pos = add pos ulong 2
+          for j ulong rl bound 4096
+            put g_envpkt pos get g_env j
+            pos = add pos ulong 1
+          end
+          cnt = add cnt ulong 1
+        end
+      end
+    end
+  end
+  if eq cnt ulong 0
+    ret ulong 0
+  end
+  put g_envpkt ulong 0 uchar and cnt ulong 255
+  put g_envpkt ulong 1 uchar and shr cnt ulong 8 ulong 255
+  ret pos
+end
+
+fn run_fulfill_child ep_len ulong ev_len ulong to void
+  dn = fopen t_devnull ulong 0 len t_devnull int 0 int 0
+  if ge dn long 0
+    if ne dn long 0
+      d0 = dupfd int dn int 0 int 0
+    end
+    if gt dn long 2
+      c0 = fclose int dn
+    end
+  end
+  set_tmp_wdir_suf t_f_flog
+  lf = fopen g_path_tmp ulong 0 get g_path_tmp_l ulong 0 DM_O_WTRUNC DM_MODE_644
+  if ge lf long 0
+    d1 = dupfd int lf int 1 int 0
+    d2 = dupfd int lf int 2 int 0
+    if gt lf long 2
+      c1 = fclose int lf
+    end
+  end
+  if gt ev_len ulong 0
+    rx = execenv g_epkt ulong 0 ep_len g_envpkt ulong 0 ev_len
+  else
+    rx2 = execprog g_epkt ulong 0 ep_len
+  end
+  exit int 127
+end
+
+fn invoke_fulfill_unlocked to long
+  ep_len = build_exec_pkt
+  ev_len = build_env_pkt
+  pid = fork
+  if lt pid long 0
+    ret long 126
+  end
+  if eq pid long 0
+    run_fulfill_child ep_len ev_len
+  end
+  st = new uchar 4 0
+  wr = waitpid int pid st ulong 0 ulong 4 int 0
+  if lt wr long 0
+    ret long 125
+  end
+  raw = or ulong get st ulong 0 shl ulong get st ulong 1 ulong 8
+  sig = and raw ulong 127
+  if ne sig ulong 0
+    ret long add ulong 128 sig
+  end
+  ret long and shr raw ulong 8 ulong 255
+end
+
+fn eq_res_key lo ulong hi ulong k view uchar * to bool
+  if ne sub hi lo len k
+    ret false
+  end
+  for i ulong len k bound 32
+    if ne get g_res_buf add lo i get k i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn store_res_kv_b klo ulong khi ulong vlo ulong vhi ulong to void
+  vn = sub vhi vlo
+  if eq_res_key klo khi t_rk_root
+    if gt vn ulong 30
+      vn = ulong 30
+    end
+    for i ulong vn bound 32
+      put g_rf_root i get g_res_buf add vlo i
+    end
+    put g_rf_root_l ulong 0 vn
+    ret
+  end
+  if eq_res_key klo khi t_rk_sha
+    if gt vn ulong 76
+      vn = ulong 76
+    end
+    for i ulong vn bound 80
+      put g_rf_sha i get g_res_buf add vlo i
+    end
+    put g_rf_sha_l ulong 0 vn
+    ret
+  end
+  if eq_res_key klo khi t_rk_pdf
+    if gt vn ulong 30
+      vn = ulong 30
+    end
+    for i ulong vn bound 32
+      put g_rf_pdf i get g_res_buf add vlo i
+    end
+    put g_rf_pdf_l ulong 0 vn
+    ret
+  end
+  if eq_res_key klo khi t_rk_hold
+    if gt vn ulong 30
+      vn = ulong 30
+    end
+    for i ulong vn bound 32
+      put g_rf_hold i get g_res_buf add vlo i
+    end
+    put g_rf_hold_l ulong 0 vn
+    ret
+  end
+  if eq_res_key klo khi t_rk_doi
+    if gt vn ulong 120
+      vn = ulong 120
+    end
+    for i ulong vn bound 128
+      put g_rf_doi i get g_res_buf add vlo i
+    end
+    put g_rf_doi_l ulong 0 vn
+    ret
+  end
+  if eq_res_key klo khi t_rk_url
+    if gt vn ulong 250
+      vn = ulong 250
+    end
+    for i ulong vn bound 256
+      put g_rf_url i get g_res_buf add vlo i
+    end
+    put g_rf_url_l ulong 0 vn
+  end
+end
+
+fn store_res_kv klo ulong khi ulong vlo ulong vhi ulong to void
+  vn = sub vhi vlo
+  if eq_res_key klo khi t_rk_status
+    if gt vn ulong 30
+      vn = ulong 30
+    end
+    for i ulong vn bound 32
+      put g_rf_status i get g_res_buf add vlo i
+    end
+    put g_rf_status_l ulong 0 vn
+    ret
+  end
+  if eq_res_key klo khi t_rk_gate
+    if gt vn ulong 60
+      vn = ulong 60
+    end
+    for i ulong vn bound 64
+      put g_rf_gate i get g_res_buf add vlo i
+    end
+    put g_rf_gate_l ulong 0 vn
+    ret
+  end
+  if eq_res_key klo khi t_rk_rc
+    if gt vn ulong 14
+      vn = ulong 14
+    end
+    for i ulong vn bound 16
+      put g_rf_rc i get g_res_buf add vlo i
+    end
+    put g_rf_rc_l ulong 0 vn
+    ret
+  end
+  if eq_res_key klo khi t_rk_gp
+    if gt vn ulong 14
+      vn = ulong 14
+    end
+    for i ulong vn bound 16
+      put g_rf_gp i get g_res_buf add vlo i
+    end
+    put g_rf_gp_l ulong 0 vn
+    ret
+  end
+  if eq_res_key klo khi t_rk_x0
+    if gt vn ulong 30
+      vn = ulong 30
+    end
+    for i ulong vn bound 32
+      put g_rf_x0 i get g_res_buf add vlo i
+    end
+    put g_rf_x0_l ulong 0 vn
+    ret
+  end
+  store_res_kv_b klo khi vlo vhi
+end
+
+fn reset_res_fields to void
+  put g_rf_status_l ulong 0 ulong 0
+  put g_rf_gate_l ulong 0 ulong 0
+  put g_rf_rc_l ulong 0 ulong 0
+  put g_rf_gp_l ulong 0 ulong 0
+  put g_rf_x0_l ulong 0 ulong 0
+  put g_rf_root_l ulong 0 ulong 0
+  put g_rf_sha_l ulong 0 ulong 0
+  put g_rf_pdf_l ulong 0 ulong 0
+  put g_rf_hold_l ulong 0 ulong 0
+  put g_rf_doi_l ulong 0 ulong 0
+  put g_rf_url_l ulong 0 ulong 0
+end
+
+fn load_fulfill_result to bool
+  reset_res_fields
+  set_tmp_wdir_suf t_f_res
+  fd = fopen g_path_tmp ulong 0 get g_path_tmp_l ulong 0 DM_O_RDONLY_CE int 0
+  if lt fd long 0
+    ret false
+  end
+  tot = ulong 0
+  while lt tot ulong 4090 bound 32
+    k = read int fd g_res_buf tot sub ulong 4090 tot
+    if le k long 0
+      break
+    end
+    tot = add tot ulong k
+  end
+  ign = fclose int fd
+  put g_res_len ulong 0 tot
+  pos = ulong 0
+  while lt pos tot bound 64
+    ls = pos
+    tp = ulong 0
+    ht = false
+    while lt pos tot bound 1024
+      c = get g_res_buf pos
+      if eq c uchar 10
+        break
+      end
+      if and not ht eq c uchar 9
+        tp = pos
+        ht = true
+      end
+      pos = add pos ulong 1
+    end
+    if ht
+      store_res_kv ls tp add tp ulong 1 pos
+    end
+    if lt pos tot
+      pos = add pos ulong 1
+    end
+  end
+  ret gt get g_rf_status_l ulong 0 ulong 0
+end
+
+fn rf_status_eq s view uchar * to bool
+  n = get g_rf_status_l ulong 0
+  if ne n len s
+    ret false
+  end
+  for i ulong n bound 32
+    if ne get g_rf_status i get s i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn out_rf_gp to void
+  pos = get g_out_len ulong 0
+  for i ulong get g_rf_gp_l ulong 0 bound 16
+    put g_out pos get g_rf_gp i
+    pos = add pos ulong 1
+  end
+  put g_out_len ulong 0 pos
+end
+
+fn out_rf_x0 to void
+  pos = get g_out_len ulong 0
+  for i ulong get g_rf_x0_l ulong 0 bound 32
+    put g_out pos get g_rf_x0 i
+    pos = add pos ulong 1
+  end
+  put g_out_len ulong 0 pos
+end
+
+fn out_rf_root to void
+  pos = get g_out_len ulong 0
+  for i ulong get g_rf_root_l ulong 0 bound 32
+    put g_out pos get g_rf_root i
+    pos = add pos ulong 1
+  end
+  put g_out_len ulong 0 pos
+end
+
+fn out_rf_sha to void
+  pos = get g_out_len ulong 0
+  for i ulong get g_rf_sha_l ulong 0 bound 80
+    put g_out pos get g_rf_sha i
+    pos = add pos ulong 1
+  end
+  put g_out_len ulong 0 pos
+end
+
+fn out_rf_pdf to void
+  pos = get g_out_len ulong 0
+  for i ulong get g_rf_pdf_l ulong 0 bound 32
+    put g_out pos get g_rf_pdf i
+    pos = add pos ulong 1
+  end
+  put g_out_len ulong 0 pos
+end
+
+fn out_rf_hold to void
+  pos = get g_out_len ulong 0
+  for i ulong get g_rf_hold_l ulong 0 bound 32
+    put g_out pos get g_rf_hold i
+    pos = add pos ulong 1
+  end
+  put g_out_len ulong 0 pos
+end
+
+fn out_rf_doi to void
+  pos = get g_out_len ulong 0
+  for i ulong get g_rf_doi_l ulong 0 bound 128
+    put g_out pos get g_rf_doi i
+    pos = add pos ulong 1
+  end
+  put g_out_len ulong 0 pos
+end
+
+fn out_rf_url to void
+  pos = get g_out_len ulong 0
+  for i ulong get g_rf_url_l ulong 0 bound 256
+    put g_out pos get g_rf_url i
+    pos = add pos ulong 1
+  end
+  put g_out_len ulong 0 pos
+end
+
+fn out_rf_gate to void
+  pos = get g_out_len ulong 0
+  n = get g_rf_gate_l ulong 0
+  if eq n ulong 0
+    out_text t_blk_unavail
+    ret
+  end
+  for i ulong n bound 64
+    put g_out pos get g_rf_gate i
+    pos = add pos ulong 1
+  end
+  put g_out_len ulong 0 pos
+end
+
+fn out_rf_rc to void
+  pos = get g_out_len ulong 0
+  for i ulong get g_rf_rc_l ulong 0 bound 16
+    put g_out pos get g_rf_rc i
+    pos = add pos ulong 1
+  end
+  put g_out_len ulong 0 pos
+end
+
+fn post_gate_pass_row to void
+  out_reset
+  out_cl_hdr t_st_gp
+  out_text t_gp_1
+  out_rf_gp
+  out_text t_gp_2
+  out_rf_x0
+  out_text t_gp_3
+  out_rf_root
+  out_text t_gp_4
+  out_rf_sha
+  out_text t_gp_5
+  out_rf_pdf
+  out_text t_gp_6
+  out_rf_hold
+  out_text t_nl
+  ok = append_out_to_board
+end
+
+fn post_published_row to void
+  out_reset
+  out_cl_hdr t_st_pub
+  out_text t_pub_1
+  out_rf_doi
+  out_text t_pub_2
+  out_rf_url
+  out_text t_pub_3
+  out_rf_sha
+  out_text t_pub_4
+  out_wdir
+  out_text t_nl
+  ok = append_out_to_board
+end
+
+fn post_blocked_row to void
+  out_reset
+  out_cl_hdr t_st_blk
+  out_text t_blk_1
+  out_rf_gate
+  out_text t_blk_2
+  out_rf_rc
+  out_text t_blk_3
+  out_rf_gp
+  out_text t_blk_4
+  out_wdir
+  out_text t_f_logs
+  out_text t_nl
+  ok = append_out_to_board
 end
 
 fn open_lock to long
@@ -1379,66 +1984,124 @@ fn close_lock lfd long to void
   ign2 = fclose int lfd
 end
 
-fn run_sweep to int
-  put g_cnts ulong 0 ulong 0
-  put g_cnts ulong 1 ulong 0
-  put g_cnts ulong 2 ulong 0
+note Claim at most ONE pending NEW item under brief board lock.
+note Returns: 0 = none left, 1 = claimed novel (run fulfill unlocked), 2 = closed dup, -1 = I/O err
+fn claim_one_new_item to long
   lfd = open_lock
   if lt lfd long 0
-    w_err t_err_io
-    ret DM_IO
+    ret long -1
   end
-  r1 = load_board_file
-  if ne r1 DM_OK
+  if ne load_board_file DM_OK
     close_lock lfd
-    ret r1
+    ret long -1
   end
-  r2 = parse_board_rows
-  if ne r2 DM_OK
+  if ne parse_board_rows DM_OK
     close_lock lfd
-    ret r2
+    ret long -1
   end
-  r3 = load_lib_file
-  if ne r3 DM_OK
+  if ne load_lib_file DM_OK
     close_lock lfd
-    ret r3
+    ret long -1
   end
-  r4 = load_dir_file
-  if ne r4 DM_OK
+  if ne load_dir_file DM_OK
     close_lock lfd
-    ret r4
+    ret long -1
   end
   rcnt = get g_row_cnt ulong 0
   for i ulong rcnt bound 1048576
     if is_latest_row i rcnt
       if eq_board_text get g_row_st_off i get g_row_st_len i t_st_new
-        put g_cnts ulong 0 add get g_cnts ulong 0 ulong 1
         if earlier_board_dup_stem i rcnt
-          if handle_dup i false
-            put g_cnts ulong 2 add get g_cnts ulong 2 ulong 1
-          end
-        else
-          if lib_has_stem get g_row_sm_off i get g_row_sm_len i
-            if handle_dup i true
-              put g_cnts ulong 2 add get g_cnts ulong 2 ulong 1
-            end
-          else
-            if handle_novel i
-              put g_cnts ulong 1 add get g_cnts ulong 1 ulong 1
-            end
-          end
+          ok = claim_dup_locked i false
+          close_lock lfd
+          ret long 2
         end
+        if lib_has_stem get g_row_sm_off i get g_row_sm_len i
+          ok = claim_dup_locked i true
+          close_lock lfd
+          ret long 2
+        end
+        if claim_novel_locked i
+          close_lock lfd
+          ret long 1
+        end
+        close_lock lfd
+        ret long -1
       end
     end
   end
   close_lock lfd
+  ret long 0
+end
+
+fn record_fulfill_outcome to void
+  has_res = load_fulfill_result
+  lfd = open_lock
+  if lt lfd long 0
+    ret
+  end
+  fill_utc_now
+  if and has_res rf_status_eq t_st_pub
+    post_gate_pass_row
+    post_published_row
+    emit_omw_cl t_omw_pub t_omw_pubtag
+    put g_cnts ulong 2 add get g_cnts ulong 2 ulong 1
+    put g_cnts ulong 3 add get g_cnts ulong 3 ulong 1
+  else
+    if and has_res rf_status_eq t_st_gp
+      post_gate_pass_row
+      emit_omw_cl t_omw_gp t_omw_gptag
+      put g_cnts ulong 2 add get g_cnts ulong 2 ulong 1
+    else
+      post_blocked_row
+      emit_omw_cl t_omw_blk t_omw_blktag
+      put g_cnts ulong 4 add get g_cnts ulong 4 ulong 1
+    end
+  end
+  close_lock lfd
+end
+
+fn print_sweep_summary to void
   w_out t_sw_pre
   w_u64 int 1 get g_cnts ulong 0
   w_out t_sw_p
   w_u64 int 1 get g_cnts ulong 1
-  w_out t_sw_d
+  w_out t_sw_g
   w_u64 int 1 get g_cnts ulong 2
+  w_out t_sw_u
+  w_u64 int 1 get g_cnts ulong 3
+  w_out t_sw_b
+  w_u64 int 1 get g_cnts ulong 4
+  w_out t_sw_d
+  w_u64 int 1 get g_cnts ulong 5
   w_out t_nl
+end
+
+fn run_sweep to int
+  for k ulong ulong 6 bound 6
+    put g_cnts k ulong 0
+  end
+  while true bound 1024
+    st = claim_one_new_item
+    if lt st long 0
+      w_err t_err_io
+      ret DM_IO
+    end
+    if eq st long 0
+      break
+    end
+    put g_cnts ulong 0 add get g_cnts ulong 0 ulong 1
+    if eq st long 2
+      put g_cnts ulong 5 add get g_cnts ulong 5 ulong 1
+    else
+      put g_cnts ulong 1 add get g_cnts ulong 1 ulong 1
+      if eq get g_skip_fulf ulong 0 ulong 0
+        frc = invoke_fulfill_unlocked
+        record_fulfill_outcome
+      end
+    end
+  end
+  print_sweep_summary
   ret DM_OK
 end
 

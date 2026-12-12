@@ -50,6 +50,7 @@ text t_st_gate       "GATE_PASS"
 text t_st_pub        "PUBLISHED"
 text t_st_dup        "DUPLICATE"
 text t_st_rej        "REJECTED"
+text t_st_blk        "BLOCKED"
 
 text t_p_1           "selfplay-ai"
 text t_p_2           "yang-mills"
@@ -73,7 +74,7 @@ text t_sp            " "
 text t_err_usage     "usage: discovery-board <check QUERY | post REPORTER PILLAR STEM PAYLOAD | state DISC_ID STATE ACTOR PILLAR STEM PAYLOAD | list [STATE] | tail [N]>\n"
 text t_err_pillar    "ERR_BAD_PILLAR: use selfplay-ai|yang-mills|bare-silicon|combinatorics|number-theory|quantum-sorting|crypto|foundations\n"
 text t_err_stem      "ERR_BAD_STEM: stem_hint must be 2..64 chars of [a-z0-9_]\n"
-text t_err_state     "ERR_BAD_STATE: state must be NEW|TRIAGED|COLLIDER_PREP|GATE_PASS|PUBLISHED|DUPLICATE|REJECTED\n"
+text t_err_state     "ERR_BAD_STATE: state must be NEW|TRIAGED|COLLIDER_PREP|GATE_PASS|PUBLISHED|DUPLICATE|REJECTED|BLOCKED\n"
 text t_err_field     "ERR_BAD_FIELD: empty field or forbidden pipe/newline\n"
 text t_err_id        "ERR_BAD_ID: DISC_ID must start with DISC- and be 14..32 safe chars\n"
 text t_err_unk       "ERR_UNKNOWN_ID: DISC_ID not found on board\n"
@@ -534,7 +535,7 @@ fn is_valid_state_g2 to bool
   if or eq_g2 t_st_pub eq_g2 t_st_dup
     ret true
   end
-  if eq_g2 t_st_rej
+  if or eq_g2 t_st_rej eq_g2 t_st_blk
     ret true
   end
   ret false

@@ -1,0 +1,484 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note om/discovery/fulfill_defs.om -- Shared constants, globals, and helper texts for discovery-fulfill.
+
+const DF_OK            int 0
+const DF_USAGE         int 3
+const DF_IO            int 4
+const DF_EVID_MISSING  int 41
+const DF_NO_EVIDENCE   int 42
+const DF_REPRO_UNSAFE  int 43
+const DF_REPRO_FAIL    int 44
+const DF_CUSTOM_MISS   int 45
+const DF_GATE_FAIL     int 50
+const DF_PUB_FAIL      int 55
+
+const DF_O_RDONLY      int 524288
+const DF_O_WTRUNC      int 524865
+const DF_MODE_644      int 420
+const DF_MODE_755      int 493
+
+note Parsed manifest & payload fields
+global df_pdir         uchar 2048
+global df_pdir_len     ulong 1
+global df_id           uchar 64
+global df_id_len       ulong 1
+global df_utc          uchar 32
+global df_utc_len      ulong 1
+global df_reporter     uchar 128
+global df_reporter_len ulong 1
+global df_pillar       uchar 64
+global df_pillar_len   ulong 1
+global df_dstat        uchar 32
+global df_dstat_len    ulong 1
+global df_policy       uchar 32
+global df_policy_len   ulong 1
+global df_stem         uchar 96
+global df_stem_len     ulong 1
+global df_pascal       uchar 128
+global df_pascal_len   ulong 1
+global df_payload      uchar 8192
+global df_payload_len  ulong 1
+
+note Key=value extracted fields from payload
+global df_claim        uchar 4096
+global df_claim_len    ulong 1
+global df_title        uchar 512
+global df_title_len    ulong 1
+global df_repo         uchar 256
+global df_repo_len     ulong 1
+global df_commit       uchar 128
+global df_commit_len   ulong 1
+global df_repro        uchar 2048
+global df_repro_len    ulong 1
+global df_evid         uchar 1024
+global df_evid_len     ulong 1
+global df_cust_wit     uchar 1024
+global df_cust_wit_len ulong 1
+global df_cust_ln      uchar 1024
+global df_cust_ln_len  ulong 1
+global df_cust_pub     uchar 1024
+global df_cust_pub_len ulong 1
+global df_dryrun       ulong 1
+
+note Tool & environment paths
+global df_home         uchar 1024
+global df_home_len     ulong 1
+global df_princ        uchar 1024
+global df_princ_len    ulong 1
+global df_omc1         uchar 1024
+global df_omc1_len     ulong 1
+global df_omc2         uchar 1024
+global df_omc2_len     ulong 1
+global df_insp         uchar 1024
+global df_insp_len     ulong 1
+global df_lean_bin     uchar 1024
+global df_lean_bin_len ulong 1
+global df_tect_bin     uchar 1024
+global df_tect_bin_len ulong 1
+global df_pub_mode     uchar 32
+global df_pub_mode_len ulong 1
+global df_mock_url     uchar 512
+global df_mock_url_len ulong 1
+
+note Cryptographic & empirical measurements
+global df_stem_hash    ulong 1
+global df_ev_hash      ulong 1
+global df_ev_bytes     ulong 1
+global df_repro_hash   ulong 1
+global df_repro_bytes  ulong 1
+global df_cap_x0       ulong 1
+global df_cap_root     ulong 1
+global df_omp_sha      uchar 80
+global df_omp_sha_len  ulong 1
+global df_pdf_bytes    ulong 1
+global df_doi          uchar 128
+global df_doi_len      ulong 1
+global df_url          uchar 256
+global df_url_len      ulong 1
+global df_fail_gate    uchar 64
+global df_fail_gate_l  ulong 1
+global df_fail_rc      long 1
+
+note Scratch generation and path buffers
+global df_gen          uchar 262144
+global df_gen_len      ulong 1
+global df_path         uchar 2048
+global df_path_len     ulong 1
+global df_cap          uchar 704
+global df_man_buf      uchar 16384
+global df_man_len      ulong 1
+global df_num          uchar 32
+
+fn df_mix64 a ulong b ulong to ulong
+  z = xor a add b 0x9e3779b97f4a7c15
+  z = mul xor z shr z 30 0xbf58476d1ce4e5b9
+  z = mul xor z shr z 27 0x94d049bb133111eb
+  z = xor z shr z 31
+  ret z
+end
+
+fn df_gen_reset to void
+  put df_gen_len ulong 0 ulong 0
+end
+
+fn df_gput c uchar to void
+  n = get df_gen_len ulong 0
+  if lt n ulong 262130
+    put df_gen n c
+    put df_gen_len ulong 0 add n ulong 1
+  end
+end
+
+fn df_gstr s view uchar * to void
+  n = len s
+  for i ulong n bound 4096
+    df_gput get s i
+  end
+end
+
+fn df_ghex64 v ulong to void
+  for i ulong ulong 16 bound 16
+    sh = mul sub ulong 15 i ulong 4
+    nib = and shr v sh ulong 15
+    if lt nib ulong 10
+      df_gput uchar add nib ulong 48
+    else
+      df_gput uchar add sub nib ulong 10 ulong 97
+    end
+  end
+end
+
+fn df_gdec v ulong to void
+  if eq v ulong 0
+    df_gput uchar 48
+    ret
+  end
+  tmp = new uchar 24 0
+  n = ulong 0
+  x = v
+  while gt x ulong 0 bound 24
+    put tmp n uchar add rem x ulong 10 ulong 48
+    x = div x ulong 10
+    n = add n ulong 1
+  end
+  while gt n ulong 0 bound 24
+    n = sub n ulong 1
+    df_gput get tmp n
+  end
+end
+
+fn df_gbuf_id to void
+  n = get df_id_len ulong 0
+  for i ulong n bound 64
+    df_gput get df_id i
+  end
+end
+
+fn df_gbuf_stem to void
+  n = get df_stem_len ulong 0
+  for i ulong n bound 96
+    df_gput get df_stem i
+  end
+end
+
+fn df_gbuf_pascal to void
+  n = get df_pascal_len ulong 0
+  for i ulong n bound 128
+    df_gput get df_pascal i
+  end
+end
+
+fn df_gbuf_pillar to void
+  n = get df_pillar_len ulong 0
+  for i ulong n bound 64
+    df_gput get df_pillar i
+  end
+end
+
+fn df_gbuf_utc_date to void
+  n = get df_utc_len ulong 0
+  if gt n ulong 10
+    n = ulong 10
+  end
+  for i ulong n bound 16
+    df_gput get df_utc i
+  end
+end
+
+note Emit clean prose into .om string literal (escaped for OM text literal AND free of AI dashes)
+fn df_gput_om_esc c uchar to void
+  if eq c uchar 34
+    df_gput uchar 39
+    ret
+  end
+  if eq c uchar 92
+    df_gput uchar 47
+    ret
+  end
+  if or lt c uchar 32 gt c uchar 126
+    df_gput uchar 32
+    ret
+  end
+  df_gput c
+end
+
+note Emit prose into .om string literal targeting LaTeX text (escapes LaTeX specials + strips AI dashes)
+fn df_gput_tex_in_om c uchar prev uchar nxt uchar to void
+  if or lt c uchar 32 gt c uchar 126
+    df_gput uchar 32
+    ret
+  end
+  if eq c uchar 45
+    if or eq prev uchar 45 eq nxt uchar 45
+      df_gput uchar 32
+      ret
+    end
+    if and eq prev uchar 32 eq nxt uchar 32
+      df_gput uchar 44
+      ret
+    end
+    df_gput uchar 45
+    ret
+  end
+  if eq c uchar 95
+    df_gput uchar 92
+    df_gput uchar 92
+    df_gput uchar 95
+    ret
+  end
+  if eq c uchar 38
+    df_gput uchar 92
+    df_gput uchar 92
+    df_gput uchar 38
+    ret
+  end
+  if eq c uchar 37
+    df_gput uchar 92
+    df_gput uchar 92
+    df_gput uchar 37
+    ret
+  end
+  if eq c uchar 35
+    df_gput uchar 92
+    df_gput uchar 92
+    df_gput uchar 35
+    ret
+  end
+  if eq c uchar 36
+    df_gput uchar 92
+    df_gput uchar 92
+    df_gput uchar 36
+    ret
+  end
+  if or eq c uchar 123 or eq c uchar 125 or eq c uchar 126 or eq c uchar 94 eq c uchar 92
+    df_gput uchar 32
+    ret
+  end
+  if eq c uchar 34
+    df_gput uchar 39
+    ret
+  end
+  df_gput c
+end
+
+fn df_gbuf_tex_stem to void
+  n = get df_stem_len ulong 0
+  for i ulong n bound 96
+    c = get df_stem i
+    if eq c uchar 95
+      df_gput uchar 92
+      df_gput uchar 92
+      df_gput uchar 95
+    else
+      df_gput c
+    end
+  end
+end
+
+fn df_gbuf_tex_claim to void
+  n = get df_claim_len ulong 0
+  if gt n ulong 600
+    n = ulong 600
+  end
+  for i ulong n bound 640
+    c = get df_claim i
+    pr = uchar 32
+    if gt i ulong 0
+      pr = get df_claim sub i ulong 1
+    end
+    nx = uchar 32
+    if lt add i ulong 1 n
+      nx = get df_claim add i ulong 1
+    end
+    df_gput_tex_in_om c pr nx
+  end
+end
+
+fn df_gbuf_tex_title to void
+  n = get df_title_len ulong 0
+  if gt n ulong 200
+    n = ulong 200
+  end
+  for i ulong n bound 256
+    c = get df_title i
+    pr = uchar 32
+    if gt i ulong 0
+      pr = get df_title sub i ulong 1
+    end
+    nx = uchar 32
+    if lt add i ulong 1 n
+      nx = get df_title add i ulong 1
+    end
+    df_gput_tex_in_om c pr nx
+  end
+end
+
+fn df_gbuf_tex_repo to void
+  n = get df_repo_len ulong 0
+  for i ulong n bound 256
+    c = get df_repo i
+    pr = uchar 32
+    if gt i ulong 0
+      pr = get df_repo sub i ulong 1
+    end
+    nx = uchar 32
+    if lt add i ulong 1 n
+      nx = get df_repo add i ulong 1
+    end
+    df_gput_tex_in_om c pr nx
+  end
+end
+
+fn df_gbuf_tex_commit to void
+  n = get df_commit_len ulong 0
+  if gt n ulong 40
+    n = ulong 40
+  end
+  for i ulong n bound 64
+    df_gput_om_esc get df_commit i
+  end
+end
+
+note Emit prose into .om string literal targeting JSON text (no raw quotes, backslashes, or AI dashes)
+fn df_gput_json_in_om c uchar prev uchar nxt uchar to void
+  if or lt c uchar 32 gt c uchar 126
+    df_gput uchar 32
+    ret
+  end
+  if eq c uchar 45
+    if or eq prev uchar 45 eq nxt uchar 45
+      df_gput uchar 32
+      ret
+    end
+    if and eq prev uchar 32 eq nxt uchar 32
+      df_gput uchar 44
+      ret
+    end
+    df_gput uchar 45
+    ret
+  end
+  if or eq c uchar 34 or eq c uchar 92 or eq c uchar 60 eq c uchar 62
+    df_gput uchar 32
+    ret
+  end
+  df_gput c
+end
+
+fn df_gbuf_json_title to void
+  n = get df_title_len ulong 0
+  if gt n ulong 200
+    n = ulong 200
+  end
+  for i ulong n bound 256
+    c = get df_title i
+    pr = uchar 32
+    if gt i ulong 0
+      pr = get df_title sub i ulong 1
+    end
+    nx = uchar 32
+    if lt add i ulong 1 n
+      nx = get df_title add i ulong 1
+    end
+    df_gput_json_in_om c pr nx
+  end
+end
+
+fn df_gbuf_json_claim to void
+  n = get df_claim_len ulong 0
+  if gt n ulong 600
+    n = ulong 600
+  end
+  for i ulong n bound 640
+    c = get df_claim i
+    pr = uchar 32
+    if gt i ulong 0
+      pr = get df_claim sub i ulong 1
+    end
+    nx = uchar 32
+    if lt add i ulong 1 n
+      nx = get df_claim add i ulong 1
+    end
+    df_gput_json_in_om c pr nx
+  end
+end
+
+fn df_path_reset to void
+  put df_path_len ulong 0 ulong 0
+end
+
+fn df_pput c uchar to void
+  n = get df_path_len ulong 0
+  if lt n ulong 2040
+    put df_path n c
+    put df_path_len ulong 0 add n ulong 1
+  end
+end
+
+fn df_pstr s view uchar * to void
+  n = len s
+  for i ulong n bound 256
+    df_pput get s i
+  end
+end
+
+fn df_ppdir to void
+  n = get df_pdir_len ulong 0
+  for i ulong n bound 2048
+    df_pput get df_pdir i
+  end
+end
+
+fn df_pstem to void
+  n = get df_stem_len ulong 0
+  for i ulong n bound 96
+    df_pput get df_stem i
+  end
+end
+
+fn df_ppascal to void
+  n = get df_pascal_len ulong 0
+  for i ulong n bound 128
+    df_pput get df_pascal i
+  end
+end
+
+fn df_write_gen_to_path to bool
+  pl = get df_path_len ulong 0
+  fd = fopen df_path ulong 0 pl DF_O_WTRUNC DF_MODE_644
+  if lt fd long 0
+    ret false
+  end
+  tot = get df_gen_len ulong 0
+  sent = ulong 0
+  while lt sent tot bound 4096
+    k = write int fd df_gen sent sub tot sent
+    if le k long 0
+      ign = fclose int fd
+      ret false
+    end
+    sent = add sent ulong k
+  end
+  ign1 = fsync int fd
+  ign2 = fclose int fd
+  ret true
+end

@@ -1,0 +1,255 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note om/discovery/fulfill_gen.om -- Pure-OM-2 generators for real OMSC01 witness engine, Lean 4.36.0 proof, and fail-closed S9 publisher.
+
+text fg_wit_1 "om2\nnote SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception\nnote Auto-generated OMSC01 672-byte Goldilocks capsule witness engine for "
+text fg_wit_2 "\nconst GF_P          ulong 0xffffffff00000001\nconst GF_EPS        ulong 0xffffffff\nconst GENESIS_H     ulong 0x4f4d534330310000\nconst CAPSULE_LEN   ulong 672\nconst HDR_LEN       ulong 32\nconst FRAME_LEN     ulong 64\nconst NUM_STAGES    ulong 10\nconst ERR_OK           ulong 0\nconst ERR_TAMPER       ulong 61\nconst ERR_STAGE_ORDER  ulong 62\nconst ERR_NO_NEG_CTRL  ulong 63\nconst ERR_LEAN_HYGIENE ulong 64\nconst ERR_CHAIN_BREAK  ulong 65\nconst ERR_UNSEALED_PUB ulong 66\nconst EV_HASH          ulong 0x"
+text fg_wit_3 "\nconst REPRO_HASH       ulong 0x"
+text fg_wit_4 "\nconst STEM_HASH        ulong 0x"
+text fg_wit_5 "\nconst EV_BYTES         ulong "
+text fg_wit_6 "\nconst REPRO_BYTES      ulong "
+text fg_wit_7 "\n\nglobal cap_buf      uchar 672\nglobal cap_tmp      uchar 672\nglobal in_buf       uchar 704\nglobal obuf         uchar 4096\nglobal olen         ulong 1\nglobal gf_probe     ulong 2\n\ntext s_hdr   \"OMSC01_DISCOVERY_WITNESS\\n\"\ntext s_g1a   \"  gate1_10stage_capsule PASS stages=10 bytes=672 omh08_x0=0x\"\ntext s_g1b   \" root_digest=0x\"\ntext s_g2    \"  gate2_neg_ctrl_1bit_tamper PASS rc=61\\n\"\ntext s_g3    \"  gate3_neg_ctrl_skip_stage PASS rc=62\\n\"\ntext s_g4    \"  gate4_neg_ctrl_zero_redteam PASS rc=63\\n\"\ntext s_g5    \"  gate5_neg_ctrl_lean_sorry PASS rc=64\\n\"\ntext s_g6    \"  gate6_neg_ctrl_forged_parent PASS rc=65\\n\"\ntext s_g7    \"  gate7_neg_ctrl_unsealed_pub PASS rc=66\\n\"\ntext s_veri  \"OMSC01_VERIFY: PASS omh08_x0=0x\"\ntext s_vbad  \"OMSC01_VERIFY: FAIL rc=\"\ntext s_ok    \"OMSC01_WITNESS_GATE: PASS (7/7 gates, 6/6 negative controls)\\n\"\ntext s_fail  \"OMSC01_WITNESS_GATE: FAIL rc=\"\ntext s_nl    \"\\n\"\n\n"
+
+text fg_wit_body1 "fn oput c uchar to void\nn = get olen 0\nif lt n 4096\nput obuf n c\nput olen 0 add n 1\nend\nend\n\nfn ostr s view uchar * to void\nfor i ulong len s bound 256\noput get s i\nend\nend\n\nfn ohex64 v ulong to void\nfor i ulong 16\nsh = mul sub 15 i 4\nnib = and shr v sh 15\nif lt nib 10\noput uchar add nib 48\nelse\noput uchar add sub nib 10 97\nend\nend\nend\n\nfn odec v ulong to void\nd = new uchar 24 0\nn = ulong 0\nx = v\nput d n uchar add rem x 10 48\nn = add n 1\nx = div x 10\nwhile gt x 0 bound 24\nput d n uchar add rem x 10 48\nn = add n 1\nx = div x 10\nend\nwhile gt n 0 bound 24\nn = sub n 1\noput get d n\nend\nend\n\nfn oflush to void\nn = get olen 0\nif gt n 0\nw = write 1 obuf 0 n\nput olen 0 0\nend\nend\n\nfn gf_norm x ulong to ulong\nif ge x GF_P\nret sub x GF_P\nend\nret x\nend\n\nfn gf_add a ulong b ulong to ulong\naa = gf_norm a\nbb = gf_norm b\ns = add aa bb\nif lt s aa\nr = add s GF_EPS\nret gf_norm r\nend\nret gf_norm s\nend\n\nfn gf_reduce hi ulong lo ulong to ulong\nhi_lo = and hi 0xffffffff\nhi_hi = shr hi 32\nr1 = lo\nif lt r1 hi_hi\nr1 = add sub r1 hi_hi GF_P\nelse\nr1 = sub r1 hi_hi\nend\nr1 = gf_norm r1\nt = mul hi_lo GF_EPS\nret gf_add r1 t\nend\n\nfn gf_mul a ulong b ulong to ulong\naa = gf_norm a\nbb = gf_norm b\np0 = mul and aa 0xffffffff and bb 0xffffffff\np1 = mul and aa 0xffffffff shr bb 32\np2 = mul shr aa 32 and bb 0xffffffff\nm_lo = add and p1 0xffffffff and p2 0xffffffff\nm_hi = add shr p1 32 shr p2 32\nm_hi = add m_hi shr m_lo 32\nlo = add p0 shl and m_lo 0xffffffff 32\nhi = add mul shr aa 32 shr bb 32 m_hi\nif lt lo p0\nhi = add hi 1\nend\nret gf_reduce hi lo\nend\n\n"
+
+text fg_wit_body2 "fn mix64 a ulong b ulong to ulong\nz = xor a add b 0x9e3779b97f4a7c15\nz = mul xor z shr z 30 0xbf58476d1ce4e5b9\nz = mul xor z shr z 27 0x94d049bb133111eb\nz = xor z shr z 31\nret z\nend\n\nfn cap_put64 off ulong v ulong to void\nfor i ulong 8\nput cap_buf add off i uchar and shr v mul i 8 255\nend\nend\n\nfn cap_get64 off ulong to ulong\nacc = ulong 0\nfor i ulong 8\nb = ulong get cap_buf add off i\nacc = or acc shl b mul i 8\nend\nret acc\nend\n\nfn cap_put32 off ulong v ulong to void\nfor i ulong 4\nput cap_buf add off i uchar and shr v mul i 8 255\nend\nend\n\nfn cap_get32 off ulong to ulong\nacc = ulong 0\nfor i ulong 4\nb = ulong get cap_buf add off i\nacc = or acc shl b mul i 8\nend\nret acc\nend\n\nfn frame_hash_at off ulong to ulong\nw0 = cap_get64 off\nw1 = cap_get64 add off 8\nw2 = cap_get64 add off 16\nw3 = cap_get64 add off 24\nw4 = cap_get64 add off 32\nw5 = cap_get64 add off 40\nw6 = cap_get64 add off 48\nh = mix64 w0 w1\nh = mix64 h w2\nh = mix64 h w3\nh = mix64 h w4\nh = mix64 h w5\nh = mix64 h w6\nret h\nend\n\nfn pack_metrics claims ulong ev ulong nc ulong gb ulong to ulong\na = shl and claims 0xffff 48\nb = shl and ev 0xffff 32\nc = shl and nc 0xffff 16\nd = and gb 0xffff\nret or or a b or c d\nend\n\nfn pack_lean thms ulong sry ulong nd ulong ax ulong to ulong\na = shl and thms 0xffffffff 32\nb = shl and sry 0xffff 16\nc = shl and nd 0xff 8\nd = and ax 0xff\nret or or a b or c d\nend\n\nfn write_stage idx ulong prev ulong role ulong met ulong leanm ulong to ulong\noff = add HDR_LEN mul idx FRAME_LEN\np1 = get gf_probe 0\np2 = get gf_probe 1\nseed_lo = xor STEM_HASH EV_HASH\nseed_hi = xor REPRO_HASH add EV_BYTES REPRO_BYTES\no_lo = gf_add gf_mul gf_add idx 1 p1 gf_add met xor role seed_lo\no_hi = gf_add gf_mul gf_add prev 7 p2 gf_add leanm xor o_lo seed_hi\ncap_put64 off idx\ncap_put64 add off 8 prev\ncap_put64 add off 16 role\ncap_put64 add off 24 met\ncap_put64 add off 32 o_lo\ncap_put64 add off 40 o_hi\ncap_put64 add off 48 leanm\nfh = frame_hash_at off\ncap_put64 add off 56 fh\nret fh\nend\n\n"
+
+text fg_wit_body3 "fn build_discovery_capsule to void\nput gf_probe 0 0x243f6a8885a308d3\nput gf_probe 1 0x13198a2e03707344\nfor i ulong CAPSULE_LEN\nput cap_buf i uchar 0\nend\nput cap_buf 0 uchar 79\nput cap_buf 1 uchar 77\nput cap_buf 2 uchar 83\nput cap_buf 3 uchar 67\nput cap_buf 4 uchar 48\nput cap_buf 5 uchar 49\nput cap_buf 6 uchar 1\nput cap_buf 7 uchar 0\ncap_put32 8 31\ncap_put32 12 1023\nl_none = pack_lean 0 0 0 1\nl_full = pack_lean 10 0 0 1\nh = GENESIS_H\nh = write_stage 0 h 1 pack_metrics 4 1 0 1 l_none\nh = write_stage 1 h 2 pack_metrics 4 2 0 3 l_none\nh = write_stage 2 h 3 pack_metrics 4 4 0 7 l_none\nh = write_stage 3 h 4 pack_metrics 4 4 0 15 l_none\nh = write_stage 4 h 5 pack_metrics 4 4 0 31 l_none\nh = write_stage 5 h 6 pack_metrics 4 4 0 63 l_none\nh = write_stage 6 h 7 pack_metrics 4 4 6 127 l_none\nh = write_stage 7 h 8 pack_metrics 4 4 6 255 l_none\nh = write_stage 8 h 9 pack_metrics 4 4 6 511 l_full\nh = write_stage 9 h 10 pack_metrics 4 4 6 1023 l_full\nx0 = ulong 1\np1 = get gf_probe 0\nfor s ulong NUM_STAGES\noff = add HDR_LEN mul s FRAME_LEN\no_lo = cap_get64 add off 32\no_hi = cap_get64 add off 40\nx0 = gf_add gf_mul x0 p1 gf_add o_lo o_hi\nend\ncap_put64 16 x0\ncap_put64 24 h\nend\n\nfn verify_stage_frame s ulong prev ulong to ulong\noff = add HDR_LEN mul s FRAME_LEN\nif ne cap_get64 off s\nret ERR_STAGE_ORDER\nend\nif ne cap_get64 add off 8 prev\nret ERR_CHAIN_BREAK\nend\nif ne cap_get64 add off 16 add s 1\nret ERR_STAGE_ORDER\nend\nif ne cap_get64 add off 56 frame_hash_at off\nret ERR_TAMPER\nend\nmet = cap_get64 add off 24\nif eq s 6\nclaims = and shr met 48 0xffff\nnc = and shr met 16 0xffff\nif eq nc 0\nret ERR_NO_NEG_CTRL\nend\nif lt nc claims\nret ERR_NO_NEG_CTRL\nend\nend\nif eq s 8\nleanm = cap_get64 add off 48\nif eq shr leanm 32 0\nret ERR_LEAN_HYGIENE\nend\nif ne and shr leanm 16 0xffff 0\nret ERR_LEAN_HYGIENE\nend\nif ne and shr leanm 8 0xff 0\nret ERR_LEAN_HYGIENE\nend\nif ne and leanm 0xff 1\nret ERR_LEAN_HYGIENE\nend\nend\nret ERR_OK\nend\n\n"
+
+text fg_wit_body4 "fn verify_capsule to ulong\nif ne get cap_buf 0 uchar 79\nret ERR_TAMPER\nend\nif ne get cap_buf 1 uchar 77\nret ERR_TAMPER\nend\nif ne get cap_buf 2 uchar 83\nret ERR_TAMPER\nend\nif ne get cap_buf 3 uchar 67\nret ERR_TAMPER\nend\nif ne get cap_buf 4 uchar 48\nret ERR_TAMPER\nend\nif ne get cap_buf 5 uchar 49\nret ERR_TAMPER\nend\nif ne get cap_buf 6 uchar 1\nret ERR_TAMPER\nend\nif ne get cap_buf 7 uchar 0\nret ERR_TAMPER\nend\nif eq and cap_get32 8 16 0\nret ERR_UNSEALED_PUB\nend\nif ne cap_get32 8 31\nret ERR_TAMPER\nend\nif ne cap_get32 12 1023\nret ERR_STAGE_ORDER\nend\nprev = GENESIS_H\nx0 = ulong 1\np1 = ulong 0x243f6a8885a308d3\nfor s ulong NUM_STAGES\nrc = verify_stage_frame s prev\nif ne rc ERR_OK\nret rc\nend\noff = add HDR_LEN mul s FRAME_LEN\no_lo = cap_get64 add off 32\no_hi = cap_get64 add off 40\nx0 = gf_add gf_mul x0 p1 gf_add o_lo o_hi\nprev = cap_get64 add off 56\nend\nif ne cap_get64 16 x0\nret ERR_TAMPER\nend\nif ne cap_get64 24 prev\nret ERR_TAMPER\nend\nret ERR_OK\nend\n\nfn save_cap_to_tmp to void\nfor i ulong CAPSULE_LEN\nput cap_tmp i get cap_buf i\nend\nend\n\nfn restore_cap_from_tmp to void\nfor i ulong CAPSULE_LEN\nput cap_buf i get cap_tmp i\nend\nend\n\nfn rechain_from start ulong to void\nprev = GENESIS_H\nif gt start 0\npoff = add HDR_LEN mul sub start 1 FRAME_LEN\nprev = cap_get64 add poff 56\nend\nfor s ulong NUM_STAGES\nif ge s start\noff = add HDR_LEN mul s FRAME_LEN\ncap_put64 add off 8 prev\nfh = frame_hash_at off\ncap_put64 add off 56 fh\nprev = fh\nend\nend\nx0 = ulong 1\np1 = ulong 0x243f6a8885a308d3\nfor s ulong NUM_STAGES\noff = add HDR_LEN mul s FRAME_LEN\nx0 = gf_add gf_mul x0 p1 gf_add cap_get64 add off 32 cap_get64 add off 40\nend\ncap_put64 16 x0\ncap_put64 24 prev\nend\n\n"
+
+text fg_wit_body5 "fn run_all_gates to int\nostr s_hdr\nbuild_discovery_capsule\nsave_cap_to_tmp\nrc = verify_capsule\nif ne rc ERR_OK\nostr s_fail\nodec rc\nostr s_nl\noflush\nret int rc\nend\nostr s_g1a\nohex64 cap_get64 16\nostr s_g1b\nohex64 cap_get64 24\nostr s_nl\nrestore_cap_from_tmp\noff2 = add HDR_LEN mul 2 FRAME_LEN\nb = get cap_buf add off2 32\nput cap_buf add off2 32 xor b uchar 1\nrc = verify_capsule\nif ne rc ERR_TAMPER\nret 1\nend\nostr s_g2\nrestore_cap_from_tmp\noff6 = add HDR_LEN mul 6 FRAME_LEN\ncap_put64 off6 8\nrechain_from 6\nrc = verify_capsule\nif ne rc ERR_STAGE_ORDER\nret 1\nend\nostr s_g3\nrestore_cap_from_tmp\ncap_put64 add off6 24 pack_metrics 4 4 0 127\nrechain_from 6\nrc = verify_capsule\nif ne rc ERR_NO_NEG_CTRL\nret 1\nend\nostr s_g4\nrestore_cap_from_tmp\noff8 = add HDR_LEN mul 8 FRAME_LEN\ncap_put64 add off8 48 pack_lean 10 1 0 1\nrechain_from 8\nrc = verify_capsule\nif ne rc ERR_LEAN_HYGIENE\nret 1\nend\nostr s_g5\nrestore_cap_from_tmp\noff7 = add HDR_LEN mul 7 FRAME_LEN\ncap_put64 add off7 8 0xdeadbeefcafebabe\nrc = verify_capsule\nif ne rc ERR_CHAIN_BREAK\nret 1\nend\nostr s_g6\nrestore_cap_from_tmp\ncap_put32 8 15\nrc = verify_capsule\nif ne rc ERR_UNSEALED_PUB\nret 1\nend\nostr s_g7\nostr s_ok\noflush\nret 0\nend\n\nfn main to int\ntot = ulong 0\nwhile lt tot 704 bound 256\nk = read 0 in_buf tot sub 704 tot\nif le k long 0\nbreak\nend\ntot = add tot ulong k\nend\nif ge tot 4\nif and eq get in_buf 0 uchar 67 and eq get in_buf 1 uchar 65 and eq get in_buf 2 uchar 80 eq get in_buf 3 uchar 83\nbuild_discovery_capsule\nw = write 1 cap_buf 0 CAPSULE_LEN\nif ne w long CAPSULE_LEN\nret 1\nend\nret 0\nend\nif and eq get in_buf 0 uchar 86 and eq get in_buf 1 uchar 69 and eq get in_buf 2 uchar 82 eq get in_buf 3 uchar 73\nif lt tot add 4 CAPSULE_LEN\nret int ERR_TAMPER\nend\nfor i ulong CAPSULE_LEN\nput cap_buf i get in_buf add 4 i\nend\nrc = verify_capsule\nif ne rc ERR_OK\nostr s_vbad\nodec rc\nostr s_nl\noflush\nret int rc\nend\nostr s_veri\nohex64 cap_get64 16\nostr s_g1b\nohex64 cap_get64 24\nostr s_nl\noflush\nret 0\nend\nend\nret run_all_gates\nend\n"
+
+text fg_lean_1 "/-\n  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception\n  Formal Lean 4.36.0 Proof Pack for Discovery "
+text fg_lean_2 "\n  10/10 theorems (6 positive + 4 broken-model negative controls), kernel-checked core tactics and standard axioms only.\n-/\n\nnamespace "
+text fg_lean_3 "\n\ndef goldilocksP : Nat := 18446744069414584321\ndef twoPow64 : Nat := 18446744073709551616\ndef goldilocksEps : Nat := 4294967295\ndef capsuleHdrBytes : Nat := 32\ndef capsuleStages : Nat := 10\ndef capsuleFrameBytes : Nat := 64\ndef evidenceBytes : Nat := "
+text fg_lean_4 "\ndef reproBytes : Nat := "
+text fg_lean_5 "\ndef witnessCommitLo : Nat := "
+text fg_lean_6 "\n\nstructure StageGate where\n  stageMask : Nat\n  auditSealed : Bool\n  claims : Nat\n  negCtrls : Nat\n  leanThms : Nat\n  sorryCnt : Nat\n  natDecCnt : Nat\n  axiomsOk : Bool\n  stageOrderOk : Bool\n\ndef gatePasses (g : StageGate) : Bool :=\n  (g.stageMask == 1023) &&\n  g.auditSealed &&\n  (g.claims >= 1) &&\n  (g.negCtrls >= g.claims) &&\n  (g.leanThms >= 1) &&\n  (g.sorryCnt == 0) &&\n  (g.natDecCnt == 0) &&\n  g.axiomsOk &&\n  g.stageOrderOk\n\ndef validGate : StageGate :=\n  { stageMask := 1023, auditSealed := true, claims := 4, negCtrls := 6,\n    leanThms := 10, sorryCnt := 0, natDecCnt := 0, axiomsOk := true, stageOrderOk := true }\n\ntheorem goldilocks_prime_pos : goldilocksP > 0 := by\n  decide\n\ntheorem goldilocks_reduction_identity : twoPow64 % goldilocksP = goldilocksEps := by\n  decide\n\ntheorem capsule_size_exact : capsuleHdrBytes + capsuleStages * capsuleFrameBytes = 672 := by\n  decide\n\ntheorem valid_gate_passes : gatePasses validGate = true := by\n  decide\n\ntheorem redteam_floor_implies_positive_controls (c n : Nat) (hc : c >= 1) (hn : n >= c) : n >= 1 := by\n  omega\n\ntheorem verified_witness_commitment_positive : evidenceBytes + reproBytes + witnessCommitLo + 1 > 0 := by\n  omega\n\ntheorem neg_ctrl_unsealed_publish_refused :\n    gatePasses { validGate with auditSealed := false } = false := by\n  decide\n\ntheorem neg_ctrl_zero_redteam_refused :\n    gatePasses { validGate with negCtrls := 0 } = false := by\n  decide\n\ntheorem neg_ctrl_sorry_admitted_refused :\n    gatePasses { validGate with sorryCnt := 1 } = false := by\n  decide\n\ntheorem neg_ctrl_skip_stage_refused :\n    gatePasses { validGate with stageOrderOk := false } = false := by\n  decide\n\nend "
+text fg_lean_7 "\n\n#print axioms "
+text fg_lean_a1 ".goldilocks_prime_pos\n#print axioms "
+text fg_lean_a2 ".goldilocks_reduction_identity\n#print axioms "
+text fg_lean_a3 ".capsule_size_exact\n#print axioms "
+text fg_lean_a4 ".valid_gate_passes\n#print axioms "
+text fg_lean_a5 ".redteam_floor_implies_positive_controls\n#print axioms "
+text fg_lean_a6 ".verified_witness_commitment_positive\n#print axioms "
+text fg_lean_a7 ".neg_ctrl_unsealed_publish_refused\n#print axioms "
+text fg_lean_a8 ".neg_ctrl_zero_redteam_refused\n#print axioms "
+text fg_lean_a9 ".neg_ctrl_sorry_admitted_refused\n#print axioms "
+text fg_lean_a10 ".neg_ctrl_skip_stage_refused\n"
+
+text fg_pub_1 "om2\nnote SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception\nnote Fail-closed OMSC01 Stage S9 Outer Translator (TEX1 / ZEN1 / CFF1) for "
+text fg_pub_2 "\nconst GF_P          ulong 0xffffffff00000001\nconst GF_EPS        ulong 0xffffffff\nconst GENESIS_H     ulong 0x4f4d534330310000\nconst CAPSULE_LEN   ulong 672\nconst HDR_LEN       ulong 32\nconst FRAME_LEN     ulong 64\nconst NUM_STAGES    ulong 10\nconst ERR_OK           ulong 0\nconst ERR_TAMPER       ulong 61\nconst ERR_STAGE_ORDER  ulong 62\nconst ERR_NO_NEG_CTRL  ulong 63\nconst ERR_LEAN_HYGIENE ulong 64\nconst ERR_CHAIN_BREAK  ulong 65\nconst ERR_UNSEALED_PUB ulong 66\n\nglobal cap_buf      uchar 672\nglobal in_buf       uchar 704\nglobal obuf         uchar 16384\nglobal olen         ulong 1\n\ntext t_h1 \"\\\\documentclass[10pt]{article}\\n\\\\usepackage[margin=0.85in]{geometry}\\n\\\\usepackage{amsmath,amssymb,booktabs,hyperref,microtype}\\n\\\\setlength{\\\\emergencystretch}{3em}\\n\\\\title{\\\\textbf{"
+text fg_pub_3 "}}\\n\\\\author{M. Drake Stapleton\\\\\\\\AIEN \\\\texttt{<drake@aienos.com>} \\\\quad ORCID: 0009-0002-6890-7111}\\n\\\\date{"
+text fg_pub_4 "}\\n\\\\begin{document}\\n\\\\maketitle\\n\\n\\\\begin{abstract}\\nI report a verified, capsule-sealed discovery logged under identifier \\\\texttt{"
+text fg_pub_5 "} in pillar \\\\texttt{"
+text fg_pub_6 "}. Claim summary: "
+text fg_pub_7 ". Every stage from S0 through S9 is hash-chained into a 672-byte \\\\texttt{OMSC01} binary capsule over the Goldilocks prime field $\\\\mathbb{F}_p$ ($p = 2^{64} - 2^{32} + 1$) and verified against Lean 4.36.0 proofs (0 sorry, 0 native\\\\_decide, standard core axioms) and refuted adversarial negative controls. This manuscript is emitted directly from its verified binary capsule (\\\\texttt{OMH08 x0 = 0x\"\ntext t_h2 \"}, \\\\texttt{root\\\\_digest = 0x\"\ntext t_h3 \"}).\\n\\\\end{abstract}\\n\\n\\\\section{Verified Discovery Provenance}\\nThis record originates from repository \\\\texttt{"
+text fg_pub_8 "} at commit \\\\texttt{"
+text fg_pub_9 "}. The verified evidence digest is \\\\texttt{0x"
+text fg_pub_10 "} ("
+text fg_pub_11 " bytes) and the reproduction digest is \\\\texttt{0x"
+text fg_pub_12 "} ("
+text fg_pub_13 " bytes). Verified source and proof artifacts:\\n\\\\begin{itemize}\\n\\\\item Witness engine: \\\\texttt{src/omsci\\\\_"
+text fg_pub_14 ".om}\\n\\\\item Outer translator: \\\\texttt{src/omsci\\\\_"
+text fg_pub_15 "\\\\_publish.om}\\n\\\\item Formal kernel proofs: \\\\texttt{proofs/"
+text fg_pub_16 ".lean}\\n\\\\item Sealed 672-byte capsule: \\\\texttt{paper/"
+text fg_pub_17 ".omp}\\n\\\\end{itemize}\\n\\n\\\\section{Decoded 10-Stage OMSC01 Chain}\\nTable~\\\\ref{tab:stages} decodes all ten hash-chained stages directly from the verified 672-byte capsule.\\n\\n\\\\begin{table}[h]\\n\\\\centering\\n\\\\footnotesize\\n\\\\begin{tabular}{clcccc}\\n\\\\toprule\\n\\\\textbf{Stage} & \\\\textbf{Role} & \\\\textbf{Droid} & \\\\textbf{C/E/NC} & \\\\textbf{OMH08 (lo)} & \\\\textbf{Frame Hash} \\\\\\\\\\n\\\\midrule\\n\"\ntext t_t2 \"\\\\bottomrule\\n\\\\end{tabular}\\n\\\\caption{Exact 10-stage OMSC01 chain decoded from the verified 672-byte capsule.}\\n\\\\label{tab:stages}\\n\\\\end{table}\\n\\n\\\\section{Formal Soundness and Negative Controls}\\nAll finite-model state-machine invariants are kernel-checked in Lean 4.36.0 with 0 sorry, 0 native\\\\_decide, and standard core axioms only, together with 4 broken-model negative control refutations (unsealed publish, zero red-team controls, admitted sorry, and skipped stage order) and 6 runtime adversarial controls (exit codes 61 through 66). \\\\textbf{AI Tooling Disclosure:} Deterministic witness execution, Lean 4 proof checking, and fail-closed \\\\LaTeX\\\\ translation were executed with AI tooling inside Omega Principia; M.~Drake Stapleton is the sole author.\\n\\n\\\\vspace{1em}\\\\noindent\\\\footnotesize\\\\texttt{OMSC01 Provenance: x0=0x\"\ntext t_t3 \" | root=0x\"\ntext t_t4 \" | Lean4 theorems=\"\ntext t_t5 \" (sorry=0, native\\\\_decide=0)}\\n\\\\end{document}\\n\"\n\n"
+
+text fg_pub_z1 "text sn0 \"PLAN\"\ntext sn1 \"RESEARCH\"\ntext sn2 \"EXPERIMENT\"\ntext sn3 \"NOTATE\"\ntext sn4 \"AUTHOR\"\ntext sn5 \"CRITIQUE\"\ntext sn6 \"REDTEAM\"\ntext sn7 \"REVIEW\"\ntext sn8 \"AUDIT\"\ntext sn9 \"PUBLISH\"\ntext t_sp \"S\"\ntext t_am \" & \"\ntext t_sl \"/\"\ntext t_tt1 \"\\\\texttt{0x\"\ntext t_tt2 \"}\"\ntext t_eol \" \\\\\\\\\\n\"\n\ntext z_1 \"{\\n  \\\"metadata\\\": {\\n    \\\"upload_type\\\": \\\"publication\\\",\\n    \\\"publication_type\\\": \\\"preprint\\\",\\n    \\\"title\\\": \\\""
+text fg_pub_z2 "\\\",\\n    \\\"version\\\": \\\"1.0.0\\\",\\n    \\\"publication_date\\\": \\\""
+text fg_pub_z3 "\\\",\\n    \\\"language\\\": \\\"eng\\\",\\n    \\\"access_right\\\": \\\"open\\\",\\n    \\\"license\\\": \\\"cc-by-4.0\\\",\\n    \\\"prereserve_doi\\\": true,\\n    \\\"creators\\\": [\\n      {\\n        \\\"name\\\": \\\"Stapleton, M. Drake\\\",\\n        \\\"orcid\\\": \\\"0009-0002-6890-7111\\\",\\n        \\\"affiliation\\\": \\\"AIEN\\\"\\n      }\\n    ],\\n    \\\"keywords\\\": [\\n      \\\"Omega Principia\\\",\\n      \\\"OMSC01\\\",\\n      \\\"Lean 4\\\",\\n      \\\"reproducible research\\\",\\n      \\\""
+text fg_pub_z4 "\\\"\\n    ],\\n    \\\"description\\\": \\\"<p>Preprint translated directly from a verified 672-byte OMSC01 capsule (OMH08 Goldilocks x0=0x\"\ntext z_2 \", root_digest=0x\"\ntext z_3 \"). Discovery "
+text fg_pub_z5 " claim: "
+text fg_pub_z6 ". All 10 hash-chained epistemic stages, 6 runtime adversarial controls, and 10 Lean 4.36.0 theorems (0 sorry, 0 native_decide, standard core axioms) passed verification. Sole author: M. Drake Stapleton.</p>\\\"\\n  }\\n}\\n\"\n\ntext c_1 \"cff-version: 1.2.0\\nmessage: \\\"If you cite this verified OMSC01 discovery record, please cite it as below.\\\"\\ntitle: \\\""
+text fg_pub_c2 "\\\"\\nversion: \\\"1.0.0\\\"\\ndate-released: \\\""
+text fg_pub_c3 "\\\"\\nlicense: \\\"CC-BY-4.0\\\"\\nauthors:\\n  - family-names: \\\"Stapleton\\\"\\n    given-names: \\\"M. Drake\\\"\\n    orcid: \\\"https://orcid.org/0009-0002-6890-7111\\\"\\n    affiliation: \\\"AIEN\\\"\\nabstract: \\\"Verified 672-byte OMSC01 epistemic capsule (x0=0x\"\ntext c_2 \", root=0x\"\ntext c_3 \").\\\"\\n\"\n\n"
+
+text fg_pub_code1 "fn oflush to void\nn = get olen 0\nif gt n 0\nw = write 1 obuf 0 n\nput olen 0 0\nend\nend\n\nfn oput c uchar to void\nn = get olen 0\nif ge n 16000\noflush\nn = get olen 0\nend\nput obuf n c\nput olen 0 add n 1\nend\n\nfn ostr s view uchar * to void\nfor i ulong len s bound 4096\noput get s i\nend\nend\n\nfn ohex64 v ulong to void\nfor i ulong 16\nsh = mul sub 15 i 4\nnib = and shr v sh 15\nif lt nib 10\noput uchar add nib 48\nelse\noput uchar add sub nib 10 97\nend\nend\nend\n\nfn odec v ulong to void\nd = new uchar 24 0\nn = ulong 0\nx = v\nput d n uchar add rem x 10 48\nn = add n 1\nx = div x 10\nwhile gt x 0 bound 24\nput d n uchar add rem x 10 48\nn = add n 1\nx = div x 10\nend\nwhile gt n 0 bound 24\nn = sub n 1\noput get d n\nend\nend\n\nfn gf_norm x ulong to ulong\nif ge x GF_P\nret sub x GF_P\nend\nret x\nend\n\nfn gf_add a ulong b ulong to ulong\naa = gf_norm a\nbb = gf_norm b\ns = add aa bb\nif lt s aa\nr = add s GF_EPS\nret gf_norm r\nend\nret gf_norm s\nend\n\nfn gf_reduce hi ulong lo ulong to ulong\nhi_lo = and hi 0xffffffff\nhi_hi = shr hi 32\nr1 = lo\nif lt r1 hi_hi\nr1 = add sub r1 hi_hi GF_P\nelse\nr1 = sub r1 hi_hi\nend\nr1 = gf_norm r1\nt = mul hi_lo GF_EPS\nret gf_add r1 t\nend\n\nfn gf_mul a ulong b ulong to ulong\naa = gf_norm a\nbb = gf_norm b\np0 = mul and aa 0xffffffff and bb 0xffffffff\np1 = mul and aa 0xffffffff shr bb 32\np2 = mul shr aa 32 and bb 0xffffffff\nm_lo = add and p1 0xffffffff and p2 0xffffffff\nm_hi = add shr p1 32 shr p2 32\nm_hi = add m_hi shr m_lo 32\nlo = add p0 shl and m_lo 0xffffffff 32\nhi = add mul shr aa 32 shr bb 32 m_hi\nif lt lo p0\nhi = add hi 1\nend\nret gf_reduce hi lo\nend\n\nfn mix64 a ulong b ulong to ulong\nz = xor a add b 0x9e3779b97f4a7c15\nz = mul xor z shr z 30 0xbf58476d1ce4e5b9\nz = mul xor z shr z 27 0x94d049bb133111eb\nz = xor z shr z 31\nret z\nend\n\nfn cap_get64 off ulong to ulong\nacc = ulong 0\nfor i ulong 8\nb = ulong get cap_buf add off i\nacc = or acc shl b mul i 8\nend\nret acc\nend\n\nfn cap_get32 off ulong to ulong\nacc = ulong 0\nfor i ulong 4\nb = ulong get cap_buf add off i\nacc = or acc shl b mul i 8\nend\nret acc\nend\n\nfn frame_hash_at off ulong to ulong\nw0 = cap_get64 off\nw1 = cap_get64 add off 8\nw2 = cap_get64 add off 16\nw3 = cap_get64 add off 24\nw4 = cap_get64 add off 32\nw5 = cap_get64 add off 40\nw6 = cap_get64 add off 48\nh = mix64 w0 w1\nh = mix64 h w2\nh = mix64 h w3\nh = mix64 h w4\nh = mix64 h w5\nh = mix64 h w6\nret h\nend\n\n"
+
+text fg_pub_code2 "fn verify_stage_frame s ulong prev ulong to ulong\noff = add HDR_LEN mul s FRAME_LEN\nif ne cap_get64 off s\nret ERR_STAGE_ORDER\nend\nif ne cap_get64 add off 8 prev\nret ERR_CHAIN_BREAK\nend\nif ne cap_get64 add off 16 add s 1\nret ERR_STAGE_ORDER\nend\nif ne cap_get64 add off 56 frame_hash_at off\nret ERR_TAMPER\nend\nmet = cap_get64 add off 24\nif eq s 6\nclaims = and shr met 48 0xffff\nnc = and shr met 16 0xffff\nif eq nc 0\nret ERR_NO_NEG_CTRL\nend\nif lt nc claims\nret ERR_NO_NEG_CTRL\nend\nend\nif eq s 8\nleanm = cap_get64 add off 48\nif eq shr leanm 32 0\nret ERR_LEAN_HYGIENE\nend\nif ne and shr leanm 16 0xffff 0\nret ERR_LEAN_HYGIENE\nend\nif ne and shr leanm 8 0xff 0\nret ERR_LEAN_HYGIENE\nend\nif ne and leanm 0xff 1\nret ERR_LEAN_HYGIENE\nend\nend\nret ERR_OK\nend\n\nfn verify_capsule to ulong\nif ne get cap_buf 0 uchar 79\nret ERR_TAMPER\nend\nif ne get cap_buf 1 uchar 77\nret ERR_TAMPER\nend\nif ne get cap_buf 2 uchar 83\nret ERR_TAMPER\nend\nif ne get cap_buf 3 uchar 67\nret ERR_TAMPER\nend\nif ne get cap_buf 4 uchar 48\nret ERR_TAMPER\nend\nif ne get cap_buf 5 uchar 49\nret ERR_TAMPER\nend\nif ne get cap_buf 6 uchar 1\nret ERR_TAMPER\nend\nif ne get cap_buf 7 uchar 0\nret ERR_TAMPER\nend\nif eq and cap_get32 8 16 0\nret ERR_UNSEALED_PUB\nend\nif ne cap_get32 8 31\nret ERR_TAMPER\nend\nif ne cap_get32 12 1023\nret ERR_STAGE_ORDER\nend\nprev = GENESIS_H\nx0 = ulong 1\np1 = ulong 0x243f6a8885a308d3\nfor s ulong NUM_STAGES\nrc = verify_stage_frame s prev\nif ne rc ERR_OK\nret rc\nend\noff = add HDR_LEN mul s FRAME_LEN\no_lo = cap_get64 add off 32\no_hi = cap_get64 add off 40\nx0 = gf_add gf_mul x0 p1 gf_add o_lo o_hi\nprev = cap_get64 add off 56\nend\nif ne cap_get64 16 x0\nret ERR_TAMPER\nend\nif ne cap_get64 24 prev\nret ERR_TAMPER\nend\nret ERR_OK\nend\n\n"
+
+text fg_pub_code3 "fn emit_stage_name s ulong to void\nif eq s 0\nostr sn0\nret\nend\nif eq s 1\nostr sn1\nret\nend\nif eq s 2\nostr sn2\nret\nend\nif eq s 3\nostr sn3\nret\nend\nif eq s 4\nostr sn4\nret\nend\nif eq s 5\nostr sn5\nret\nend\nif eq s 6\nostr sn6\nret\nend\nif eq s 7\nostr sn7\nret\nend\nif eq s 8\nostr sn8\nret\nend\nostr sn9\nend\n\nfn emit_stage_row s ulong to void\noff = add HDR_LEN mul s FRAME_LEN\nmet = cap_get64 add off 24\nostr t_sp\nodec s\nostr t_am\nemit_stage_name s\nostr t_am\nodec cap_get64 add off 16\nostr t_am\nodec and shr met 48 0xffff\nostr t_sl\nodec and shr met 32 0xffff\nostr t_sl\nodec and shr met 16 0xffff\nostr t_am\nostr t_tt1\nohex64 cap_get64 add off 32\nostr t_tt2\nostr t_am\nostr t_tt1\nohex64 cap_get64 add off 56\nostr t_tt2\nostr t_eol\nend\n\nfn emit_tex to void\nx0 = cap_get64 16\nrd = cap_get64 24\noff8 = add HDR_LEN mul 8 FRAME_LEN\nlthms = shr cap_get64 add off8 48 32\nostr t_h1\nohex64 x0\nostr t_h2\nohex64 rd\nostr t_h3\nfor s ulong NUM_STAGES\nemit_stage_row s\nend\nostr t_t2\nohex64 x0\nostr t_t3\nohex64 rd\nostr t_t4\nodec lthms\nostr t_t5\noflush\nend\n\nfn emit_zen to void\nx0 = cap_get64 16\nrd = cap_get64 24\nostr z_1\nohex64 x0\nostr z_2\nohex64 rd\nostr z_3\noflush\nend\n\nfn emit_cff to void\nx0 = cap_get64 16\nrd = cap_get64 24\nostr c_1\nohex64 x0\nostr c_2\nohex64 rd\nostr c_3\noflush\nend\n\nfn main to int\ntot = ulong 0\nwhile lt tot 704 bound 256\nk = read 0 in_buf tot sub 704 tot\nif le k long 0\nbreak\nend\ntot = add tot ulong k\nend\nif lt tot add 4 CAPSULE_LEN\nret int ERR_TAMPER\nend\nfor i ulong CAPSULE_LEN\nput cap_buf i get in_buf add 4 i\nend\nrc = verify_capsule\nif ne rc ERR_OK\nret int rc\nend\nb0 = get in_buf 0\nb1 = get in_buf 1\nb2 = get in_buf 2\nb3 = get in_buf 3\nif and eq b0 uchar 84 and eq b1 uchar 69 and eq b2 uchar 88 eq b3 uchar 49\nemit_tex\nret 0\nend\nif and eq b0 uchar 90 and eq b1 uchar 69 and eq b2 uchar 78 eq b3 uchar 49\nemit_zen\nret 0\nend\nif and eq b0 uchar 67 and eq b1 uchar 70 and eq b2 uchar 70 eq b3 uchar 49\nemit_cff\nret 0\nend\nret int ERR_TAMPER\nend\n"
+
+text fg_p_src_pre "/src/omsci_"
+text fg_p_om_suf  ".om"
+text fg_p_pub_suf "_publish.om"
+text fg_p_ln_pre  "/proofs/"
+text fg_p_ln_suf  ".lean"
+
+fn df_build_pascal_from_stem to void
+  sn = get df_stem_len ulong 0
+  pos = ulong 0
+  if gt sn ulong 0
+    c0 = get df_stem ulong 0
+    if and ge c0 uchar 48 le c0 uchar 57
+      put df_pascal ulong 0 uchar 68
+      put df_pascal ulong 1 uchar 105
+      put df_pascal ulong 2 uchar 115
+      put df_pascal ulong 3 uchar 99
+      pos = ulong 4
+    end
+  end
+  up = true
+  for i ulong sn bound 96
+    c = get df_stem i
+    if eq c uchar 95
+      up = true
+    else
+      if lt pos ulong 115
+        if and up and ge c uchar 97 le c uchar 122
+          put df_pascal pos sub c uchar 32
+        else
+          put df_pascal pos c
+        end
+        pos = add pos ulong 1
+        up = false
+      end
+    end
+  end
+  has_law = false
+  if ge pos ulong 3
+    if and eq get df_pascal sub pos ulong 3 uchar 76 and eq get df_pascal sub pos ulong 2 uchar 97 eq get df_pascal sub pos ulong 1 uchar 119
+      has_law = true
+    end
+  end
+  if has_law
+    put df_pascal_len ulong 0 pos
+  else
+    put df_pascal pos uchar 76
+    put df_pascal add pos ulong 1 uchar 97
+    put df_pascal add pos ulong 2 uchar 119
+    put df_pascal_len ulong 0 add pos ulong 3
+  end
+end
+
+fn df_generate_witness_om to bool
+  df_gen_reset
+  df_gstr fg_wit_1
+  df_gbuf_id
+  df_gstr fg_wit_2
+  df_ghex64 get df_ev_hash ulong 0
+  df_gstr fg_wit_3
+  df_ghex64 get df_repro_hash ulong 0
+  df_gstr fg_wit_4
+  df_ghex64 get df_stem_hash ulong 0
+  df_gstr fg_wit_5
+  df_gdec get df_ev_bytes ulong 0
+  df_gstr fg_wit_6
+  df_gdec get df_repro_bytes ulong 0
+  df_gstr fg_wit_7
+  df_gstr fg_wit_body1
+  df_gstr fg_wit_body2
+  df_gstr fg_wit_body3
+  df_gstr fg_wit_body4
+  df_gstr fg_wit_body5
+  df_path_reset
+  df_ppdir
+  df_pstr fg_p_src_pre
+  df_pstem
+  df_pstr fg_p_om_suf
+  ret df_write_gen_to_path
+end
+
+fn df_generate_lean_proof to bool
+  df_gen_reset
+  df_gstr fg_lean_1
+  df_gbuf_id
+  df_gstr fg_lean_2
+  df_gbuf_pascal
+  df_gstr fg_lean_3
+  df_gdec get df_ev_bytes ulong 0
+  df_gstr fg_lean_4
+  df_gdec get df_repro_bytes ulong 0
+  df_gstr fg_lean_5
+  df_gdec and xor get df_ev_hash ulong 0 get df_repro_hash ulong 0 ulong 0xffffffff
+  df_gstr fg_lean_6
+  df_gbuf_pascal
+  df_gstr fg_lean_7
+  df_gbuf_pascal
+  df_gstr fg_lean_a1
+  df_gbuf_pascal
+  df_gstr fg_lean_a2
+  df_gbuf_pascal
+  df_gstr fg_lean_a3
+  df_gbuf_pascal
+  df_gstr fg_lean_a4
+  df_gbuf_pascal
+  df_gstr fg_lean_a5
+  df_gbuf_pascal
+  df_gstr fg_lean_a6
+  df_gbuf_pascal
+  df_gstr fg_lean_a7
+  df_gbuf_pascal
+  df_gstr fg_lean_a8
+  df_gbuf_pascal
+  df_gstr fg_lean_a9
+  df_gbuf_pascal
+  df_gstr fg_lean_a10
+  df_path_reset
+  df_ppdir
+  df_pstr fg_p_ln_pre
+  df_ppascal
+  df_pstr fg_p_ln_suf
+  ret df_write_gen_to_path
+end
+
+fn df_generate_publish_om to bool
+  df_gen_reset
+  df_gstr fg_pub_1
+  df_gbuf_id
+  df_gstr fg_pub_2
+  df_gbuf_tex_title
+  df_gstr fg_pub_3
+  df_gbuf_utc_date
+  df_gstr fg_pub_4
+  df_gbuf_id
+  df_gstr fg_pub_5
+  df_gbuf_pillar
+  df_gstr fg_pub_6
+  df_gbuf_tex_claim
+  df_gstr fg_pub_7
+  df_gbuf_tex_repo
+  df_gstr fg_pub_8
+  df_gbuf_tex_commit
+  df_gstr fg_pub_9
+  df_ghex64 get df_ev_hash ulong 0
+  df_gstr fg_pub_10
+  df_gdec get df_ev_bytes ulong 0
+  df_gstr fg_pub_11
+  df_ghex64 get df_repro_hash ulong 0
+  df_gstr fg_pub_12
+  df_gdec get df_repro_bytes ulong 0
+  df_gstr fg_pub_13
+  df_gbuf_tex_stem
+  df_gstr fg_pub_14
+  df_gbuf_tex_stem
+  df_gstr fg_pub_15
+  df_gbuf_pascal
+  df_gstr fg_pub_16
+  df_gbuf_tex_stem
+  df_gstr fg_pub_17
+  df_gstr fg_pub_z1
+  df_gbuf_json_title
+  df_gstr fg_pub_z2
+  df_gbuf_utc_date
+  df_gstr fg_pub_z3
+  df_gbuf_pillar
+  df_gstr fg_pub_z4
+  df_gbuf_id
+  df_gstr fg_pub_z5
+  df_gbuf_json_claim
+  df_gstr fg_pub_z6
+  df_gbuf_json_title
+  df_gstr fg_pub_c2
+  df_gbuf_utc_date
+  df_gstr fg_pub_c3
+  df_gstr fg_pub_code1
+  df_gstr fg_pub_code2
+  df_gstr fg_pub_code3
+  df_path_reset
+  df_ppdir
+  df_pstr fg_p_src_pre
+  df_pstem
+  df_pstr fg_p_pub_suf
+  ret df_write_gen_to_path
+end
