@@ -151,7 +151,7 @@ INSP_BIN="${OMEGA_INSPECTOR:-$HOME/.local/bin/omega-inspector}"
 [ -x "$INSP_BIN" ] || fail "omega-inspector not found at $INSP_BIN"
 sh "$REPO_ROOT/scripts/check-omega-inspector.sh" --self-test >/dev/null
 pass "omega-inspector --self-test"
-OMEGA_INSPECTOR_STRICT=1 sh "$REPO_ROOT/scripts/check-omega-inspector.sh" "$SRC_DIR"/*.om "$OM_ROOT"/router/*.om "$SCRIPT_DIR"/*.om
+OMEGA_INSPECTOR_STRICT=1 OMEGA_INSPECTOR_OM2=1 sh "$REPO_ROOT/scripts/check-omega-inspector.sh" "$SRC_DIR"/*.om "$OM_ROOT"/router/*.om "$SCRIPT_DIR"/*.om
 pass "omega-inspector --strict clean across all om/ .om files"
 
 echo "=== 4. Pure-.om Unit Tests ==="
