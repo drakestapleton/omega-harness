@@ -59,9 +59,12 @@ global slOutLen ulong 16
 global slBackEof ulong 16
 global slStartNs ulong 16
 
-global rtBoardBuf uchar 32768
-global rtClaimTags uchar 1024
-global rtClaimLens ulong 16
+const RT_BOARD_CAP ulong 65536
+const RT_CLAIM_SLOTS ulong 32
+
+global rtBoardBuf uchar 65536
+global rtClaimTags uchar 2048
+global rtClaimLens ulong 32
 global rtLockFd int 1
 global rtPrFd int 2
 global rtPrState ulong 2
@@ -174,6 +177,14 @@ text kwClaim "CLAIM"
 text kwRel "RELEASE"
 text kwDone "DONE"
 text kwAll "all"
+text patNoGpu "no gpu"
+text patCpuOnly1 "cpu-only"
+text patCpuOnly2 "cpu only"
+text patOneCpuCore "one cpu core"
+text patDistinctGb10 "distinct gb10 leases"
+text argCheckBoard "--check-board"
+text rtBoardBusyOut "BOARD_BUSY\n"
+text rtBoardIdleOut "BOARD_IDLE\n"
 
 text mthOpt "OPTIONS"
 text mthGet "GET"
@@ -606,9 +617,9 @@ fn rtDaysFromCivil y ulong m ulong d ulong to ulong
   ret sub days 719468
 end
 
-fn rtParseIsoUtcEpoch ls ulong lePos ulong to ulong
+fn rtParseIsoUtcEpoch ls ulong lePos ulong endOut edit ulong 1 to ulong
   ok = new ulong 1 1
-  if lt sub lePos ls 20
+  if lt sub lePos ls 19
     ret 0
   end
   if ne get rtBoardBuf add ls 4 45
@@ -644,8 +655,45 @@ fn rtParseIsoUtcEpoch ls ulong lePos ulong to ulong
   if or gt hh 23 or gt mm 59 gt ss 60
     ret 0
   end
+  e = add ls 19
+  while lt e lePos bound 32
+    if rtBoardIsWs get rtBoardBuf e
+      break
+    end
+    if eq get rtBoardBuf e 124
+      break
+    end
+    e = add e 1
+  end
+  put endOut 0 e
   days = rtDaysFromCivil yr mo dy
   ret add mul days 86400 add mul hh 3600 add mul mm 60 ss
+end
+
+fn rtParseUnixEpoch ls ulong lePos ulong endOut edit ulong 1 to ulong
+  if lt sub lePos ls 10
+    ret 0
+  end
+  v = ulong 0
+  for i ulong 10
+    c = get rtBoardBuf add ls i
+    if or lt c 48 gt c 57
+      ret 0
+    end
+    v = add mul v 10 ulong sub c 48
+  end
+  after = add ls 10
+  if lt after lePos
+    ca = get rtBoardBuf after
+    if and not rtBoardIsWs ca ne ca 124
+      ret 0
+    end
+  end
+  if or lt v 1700000000 gt v 4102444800
+    ret 0
+  end
+  put endOut 0 after
+  ret v
 end
 
 fn rtClaimSlotEq slot ulong ts ulong tl ulong to bool
@@ -679,13 +727,13 @@ fn rtClaimTrack op ulong ts ulong tl ulong isStale bool to void
   end
   if eq op 2
     if rtClaimIsAll ts tl
-      for sa ulong 16
+      for sa ulong RT_CLAIM_SLOTS
         put rtClaimLens sa 0
       end
       ret
     end
   end
-  for s ulong 16
+  for s ulong RT_CLAIM_SLOTS
     if gt get rtClaimLens s 0
       if rtClaimSlotEq s ts tl
         if eq op 2
@@ -699,7 +747,7 @@ fn rtClaimTrack op ulong ts ulong tl ulong isStale bool to void
     if isStale
       ret
     end
-    for s2 ulong 16
+    for s2 ulong RT_CLAIM_SLOTS
       if eq get rtClaimLens s2 0
         base = mul s2 64
         for k ulong tl bound 64
@@ -714,6 +762,65 @@ end
 
 fn rtBoardIsWs c uchar to bool
   ret or eq c 32 eq c 9
+end
+
+fn rtBoardIsTagTrailPunct c uchar to bool
+  ret or eq c 46 or eq c 44 or eq c 58 eq c 59
+end
+
+fn rtBoardMatchCIAt pos ulong lim ulong pat view uchar * to bool
+  pn = len pat
+  if gt add pos pn lim
+    ret false
+  end
+  for i ulong pn bound 32
+    if ne rtToLower get rtBoardBuf add pos i get pat i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn rtBoardLineContainsCI ls ulong lePos ulong pat view uchar * to bool
+  pn = len pat
+  if gt add ls pn lePos
+    ret false
+  end
+  endLim = lePos
+  if gt sub endLim ls 4096
+    endLim = add ls 4096
+  end
+  if gt add ls pn endLim
+    ret false
+  end
+  lim = sub endLim pn
+  p = ls
+  while le p lim bound 4097
+    if rtBoardMatchCIAt p endLim pat
+      ret true
+    end
+    p = add p 1
+  end
+  ret false
+end
+
+fn rtBoardLineIsNonGpu ls ulong lePos ulong to bool
+  if rtBoardLineContainsCI ls lePos patNoGpu
+    ret true
+  end
+  if rtBoardLineContainsCI ls lePos patCpuOnly1
+    ret true
+  end
+  if rtBoardLineContainsCI ls lePos patCpuOnly2
+    ret true
+  end
+  if rtBoardLineContainsCI ls lePos patOneCpuCore
+    ret true
+  end
+  if rtBoardLineContainsCI ls lePos patDistinctGb10
+    ret true
+  end
+  ret false
 end
 
 fn rtBoardMatchWord p ulong lePos ulong kw view uchar * to bool
@@ -746,26 +853,36 @@ end
 
 fn rtBoardRecordTag op ulong q_in ulong lePos ulong isStale bool to void
   q = q_in
-  while lt q lePos bound 32769
+  while lt q lePos bound 65537
     if not rtBoardIsWs get rtBoardBuf q
       break
     end
     q = add q 1
   end
   te = q
-  while lt te lePos bound 32769
+  while lt te lePos bound 65537
     c2 = get rtBoardBuf te
     if or rtBoardIsWs c2 or eq c2 124 eq c2 13
       break
     end
     te = add te 1
   end
+  while gt te q bound 64
+    if not rtBoardIsTagTrailPunct get rtBoardBuf sub te 1
+      break
+    end
+    te = sub te 1
+  end
   rtClaimTrack op q sub te q isStale
 end
 
 fn rtBoardScanLine ls ulong lePos ulong nowSec ulong to void
   offO = new ulong 1 0
-  tsSec = rtParseIsoUtcEpoch ls lePos
+  tsEnd = new ulong 1 0
+  tsSec = rtParseIsoUtcEpoch ls lePos tsEnd
+  if eq tsSec 0
+    tsSec = rtParseUnixEpoch ls lePos tsEnd
+  end
   isStale = false
   if and gt tsSec 0 gt nowSec tsSec
     if gt sub nowSec tsSec 7200
@@ -773,27 +890,42 @@ fn rtBoardScanLine ls ulong lePos ulong nowSec ulong to void
     end
   end
   scanLim = lePos
-  if gt sub scanLim ls 256
-    scanLim = add ls 256
+  if gt sub scanLim ls 48
+    scanLim = add ls 48
   end
   p = ls
-  while lt p scanLim bound 260
-    op = rtBoardDetectOp p lePos offO
-    if gt op 0
-      rtBoardRecordTag op add p get offO 0 lePos isStale
-      ret
+  while lt p scanLim bound 52
+    if eq get rtBoardBuf p 124
+      op = rtBoardDetectOp p lePos offO
+      if gt op 0
+        if eq op 1
+          if rtBoardLineIsNonGpu ls lePos
+            ret
+          end
+        end
+        rtBoardRecordTag op add p get offO 0 lePos isStale
+        ret
+      end
+      break
     end
     p = add p 1
   end
   if gt tsSec 0
-    w = add ls 20
-    while lt w scanLim bound 260
+    w = get tsEnd 0
+    wLim = lePos
+    if gt sub wLim w 64
+      wLim = add w 64
+    end
+    while lt w wLim bound 68
       if not rtBoardIsWs get rtBoardBuf w
         break
       end
       w = add w 1
     end
     if rtBoardMatchWord w lePos kwClaim
+      if rtBoardLineIsNonGpu ls lePos
+        ret
+      end
       rtBoardRecordTag 1 add w len kwClaim lePos isStale
       ret
     end
@@ -807,49 +939,50 @@ fn rtBoardScanLine ls ulong lePos ulong nowSec ulong to void
   end
 end
 
-fn rtReadBoardTail to ulong
+fn rtReadBoardTail truncatedOut edit ulong 1 to ulong
+  put truncatedOut 0 0
   fd = int fopen cfgPaths 3072 get cfgPathLens 6 0 0
   if lt fd 0
     ret 0
   end
-  kept = ulong 0
-  for step ulong 65536
-    r = read fd rtIoBuf 0 16384
+  sz = fseek fd long 0 2
+  if lt sz long 0
+    c0 = fclose fd
+    ret 0
+  end
+  startOff = long 0
+  if gt sz long RT_BOARD_CAP
+    startOff = sub sz long RT_BOARD_CAP
+    put truncatedOut 0 1
+  end
+  sk = fseek fd startOff 0
+  if lt sk long 0
+    c1 = fclose fd
+    ret 0
+  end
+  got = ulong 0
+  for step ulong 64
+    if ge got RT_BOARD_CAP
+      break
+    end
+    want = sub RT_BOARD_CAP got
+    r = read fd rtBoardBuf got want
     if le r 0
       break
     end
-    ru = ulong r
-    if ge ru 32768
-      off = sub ru 32768
-      for i ulong 32768
-        put rtBoardBuf i get rtIoBuf add off i
-      end
-      kept = ulong 32768
-    else
-      if gt add kept ru 32768
-        drop = sub add kept ru 32768
-        remKeep = sub kept drop
-        for m ulong remKeep bound 32769
-          put rtBoardBuf m get rtBoardBuf add drop m
-        end
-        kept = remKeep
-      end
-      for j ulong ru bound 16385
-        put rtBoardBuf add kept j get rtIoBuf j
-      end
-      kept = add kept ru
-    end
+    got = add got ulong r
   end
   c = fclose fd
-  ret kept
+  ret got
 end
 
 fn rtBoardHasActiveClaim to bool
-  n = rtReadBoardTail
+  trunc = new ulong 1 0
+  n = rtReadBoardTail trunc
   if eq n 0
     ret false
   end
-  for s ulong 16
+  for s ulong RT_CLAIM_SLOTS
     put rtClaimLens s 0
   end
   rns = realns
@@ -858,8 +991,8 @@ fn rtBoardHasActiveClaim to bool
     nowSec = div ulong rns 1000000000
   end
   ls = ulong 0
-  if eq n 32768
-    while lt ls n bound 32769
+  if eq get trunc 0 1
+    while lt ls n bound 65537
       if eq get rtBoardBuf ls 10
         ls = add ls 1
         break
@@ -868,7 +1001,7 @@ fn rtBoardHasActiveClaim to bool
     end
   end
   i = ls
-  while lt i n bound 32769
+  while lt i n bound 65537
     if eq get rtBoardBuf i 10
       rtBoardScanLine ls i nowSec
       ls = add i 1
@@ -878,12 +1011,30 @@ fn rtBoardHasActiveClaim to bool
   if lt ls n
     rtBoardScanLine ls n nowSec
   end
-  for s2 ulong 16
+  for s2 ulong RT_CLAIM_SLOTS
     if gt get rtClaimLens s2 0
       ret true
     end
   end
   ret false
+end
+
+fn rtIsArgCheckBoard to bool
+  abuf = new uchar 64 0
+  ac = argcnt
+  if lt ac long 2
+    ret false
+  end
+  r = argread ulong 1 abuf 0 63
+  if ne r long len argCheckBoard
+    ret false
+  end
+  for i ulong len argCheckBoard bound 32
+    if ne get abuf i get argCheckBoard i
+      ret false
+    end
+  end
+  ret true
 end
 
 fn rtStopGpu force bool to void
@@ -2293,6 +2444,14 @@ fn main to int
   put rtPrStartNs 0 0
   put rtPrStartNs 1 0
   rtInitConfig
+  if rtIsArgCheckBoard
+    if rtBoardHasActiveClaim
+      rtPrint rtBoardBusyOut
+      ret 1
+    end
+    rtPrint rtBoardIdleOut
+    ret 0
+  end
   port = get rtSt 0
   put rtSt 1 GPU_OFF
   put rtSt 2 0
