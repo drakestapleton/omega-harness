@@ -1,0 +1,474 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note om/tests/discovery_test_stub.om -- Pure-OM-2 multi-call test stub for discovery safety tests.
+note Dispatches on argv[0] basename (or argv[1] when invoked directly as discovery-test-stub).
+note Never performs network I/O or publishes anywhere.
+
+const TS_O_APPEND int 525377
+const TS_MODE_644 int 420
+
+text ts_self_name   "discovery-test-stub"
+text ts_m_insp      "omega-inspector"
+text ts_m_lean      "lean"
+text ts_m_tect      "tectonic"
+text ts_m_lint      "omsci_paper_lint"
+text ts_m_pub       "publish_stub"
+text ts_m_pub2      "publish"
+text ts_m_fulf      "fulfill_counter"
+
+text ts_a_scan      "scan"
+text ts_a_vcap      "verify-capsule"
+text ts_a_tamp      "tampered"
+text ts_a_outdir    "--outdir"
+text ts_a_dryrun    "--dry-run"
+text ts_a_pubrec    "--pub-record"
+text ts_s_tex       ".tex"
+text ts_s_pdf       ".pdf"
+text ts_s_log       ".log"
+text ts_s_pax       "#print axioms"
+text ts_s_dash3     "---"
+
+text ts_e_badax     "LEAN_TEST_BAD_AXIOM"
+text ts_e_pubcnt    "OMEGA_TEST_PUB_COUNT"
+text ts_e_pubcrsh   "OMEGA_TEST_PUB_CRASH"
+text ts_e_fulcnt    "OMEGA_TEST_FULFILL_COUNT"
+
+text ts_out_clean   "{\"verdict\":\"CLEAN\"}\n"
+text ts_out_pass    "{\"verdict\":\"PASS\"}\n"
+text ts_out_lint    "PAPER_LINT: PASS\n"
+text ts_out_dry     "PUBLISH_BUNDLE_DRY_RUN: PASS\nAUTHORIZED=1\n"
+text ts_out_pub     "PUBLISHED doi=10.5281/zenodo.999999\n"
+text ts_out_pdfhdr  "%PDF-1.4\n% Pure-OM-2 test stub PDF\n"
+text ts_out_tectlog "This is Tectonic test stub\n"
+text ts_out_pubjson "{\"deposition_id\":\"999999\",\"doi\":\"10.5281/zenodo.999999\",\"url\":\"https://zenodo.org/records/999999\",\"status\":\"published\"}\n"
+text ts_out_ax_pre  "'"
+text ts_out_ax_ok   "' depends on axioms: [propext, Classical.choice, Quot.sound]\n"
+text ts_out_ax_bad  "' depends on axioms: [propext, myUncheckedAxiom]\n"
+text ts_one_nl      "1\n"
+
+global ts_mode      uchar 256
+global ts_mode_l    ulong 1
+global ts_outdir    uchar 1024
+global ts_outdir_l  ulong 1
+global ts_stem      uchar 256
+global ts_stem_l    ulong 1
+global ts_pubrec    uchar 1024
+global ts_pubrec_l  ulong 1
+global ts_arg_start ulong 1
+
+fn ts_eq_buf s view uchar * slen ulong lit view uchar * to bool
+  if ne slen len lit
+    ret false
+  end
+  for i ulong slen bound 256
+    if ne get s i get lit i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn ts_eq_arg lit view uchar * to bool
+  al = get g_arg_len ulong 0
+  if ne al len lit
+    ret false
+  end
+  for i ulong al bound 256
+    if ne get g_arg_buf i get lit i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn ts_buf_contains buf view uchar * blen ulong needle view uchar * to bool
+  nl = len needle
+  if or eq nl ulong 0 gt nl blen
+    ret false
+  end
+  lim = add sub blen nl ulong 1
+  for i ulong lim bound 262144
+    ok = true
+    for j ulong nl bound 64
+      if ne get buf add i j get needle j
+        ok = false
+        break
+      end
+    end
+    if ok
+      ret true
+    end
+  end
+  ret false
+end
+
+fn ts_detect_mode to void
+  put ts_arg_start ulong 0 ulong 1
+  r0 = os_argv ulong 0
+  if le r0 long 0
+    put ts_mode_l ulong 0 ulong 0
+    ret
+  end
+  al = get g_arg_len ulong 0
+  st = ulong 0
+  for i ulong al bound 4096
+    if eq get g_arg_buf i uchar 47
+      st = add i ulong 1
+    end
+  end
+  ml = sub al st
+  if gt ml ulong 250
+    ml = ulong 250
+  end
+  for j ulong ml bound 256
+    put ts_mode j get g_arg_buf add st j
+  end
+  put ts_mode_l ulong 0 ml
+  if ts_eq_buf ts_mode ml ts_self_name
+    if gt os_argc ulong 1
+      r1 = os_argv ulong 1
+      if gt r1 long 0
+        m1 = get g_arg_len ulong 0
+        if gt m1 ulong 250
+          m1 = ulong 250
+        end
+        for k ulong m1 bound 256
+          put ts_mode k get g_arg_buf k
+        end
+        put ts_mode_l ulong 0 m1
+        put ts_arg_start ulong 0 ulong 2
+      end
+    end
+  end
+end
+
+fn ts_append_counter envk view uchar * to void
+  el = os_getenv envk
+  if le el long 0
+    ret
+  end
+  n = get g_env_len ulong 0
+  if or eq n ulong 0 ge n OS_PATH_CAP
+    ret
+  end
+  for i ulong n bound 4096
+    put g_path_buf i get g_env_buf i
+  end
+  put g_path_buf n uchar 0
+  fd = fopen g_path_buf ulong 0 n TS_O_APPEND TS_MODE_644
+  if lt fd long 0
+    ret
+  end
+  ign1 = write int fd ts_one_nl ulong 0 len ts_one_nl
+  ign2 = fclose int fd
+end
+
+fn ts_do_inspector to int
+  idx = get ts_arg_start ulong 0
+  if ge idx os_argc
+    ret 2
+  end
+  r1 = os_argv idx
+  if ts_eq_arg ts_a_scan
+    ign = write 1 ts_out_clean ulong 0 len ts_out_clean
+    ret 0
+  end
+  if ts_eq_arg ts_a_vcap
+    idx2 = add idx ulong 1
+    if ge idx2 os_argc
+      ret 61
+    end
+    r2 = os_argv idx2
+    if ts_buf_contains g_arg_buf get g_arg_len ulong 0 ts_a_tamp
+      ret 61
+    end
+    ign = write 1 ts_out_pass ulong 0 len ts_out_pass
+    ret 0
+  end
+  ret 2
+end
+
+fn ts_do_lean to int
+  ac = os_argc
+  st = get ts_arg_start ulong 0
+  if ge st ac
+    ret 2
+  end
+  r_last = os_argv sub ac ulong 1
+  if le r_last long 0
+    ret 2
+  end
+  al = get g_arg_len ulong 0
+  if or eq al ulong 0 ge al OS_PATH_CAP
+    ret 2
+  end
+  for i ulong al bound 4096
+    put g_path_buf i get g_arg_buf i
+  end
+  put g_path_buf al uchar 0
+  put g_path_len ulong 0 al
+  fl = os_read_file_g
+  if lt fl long 0
+    ret 2
+  end
+  bad_ax = false
+  eb = os_getenv ts_e_badax
+  if and gt eb long 0 eq get g_env_buf ulong 0 uchar 49
+    bad_ax = true
+  end
+  tot = get g_file_len ulong 0
+  pos = ulong 0
+  pnl = len ts_s_pax
+  while lt pos tot bound 65536
+    ls = pos
+    while lt pos tot bound 65536
+      if eq get g_file_buf pos uchar 10
+        break
+      end
+      pos = add pos ulong 1
+    end
+    le_end = pos
+    if lt pos tot
+      pos = add pos ulong 1
+    end
+    p = ls
+    while lt p le_end bound 256
+      c = get g_file_buf p
+      if and ne c uchar 32 ne c uchar 9
+        break
+      end
+      p = add p ulong 1
+    end
+    if le add p pnl le_end
+      ok = true
+      for j ulong pnl bound 32
+        if ne get g_file_buf add p j get ts_s_pax j
+          ok = false
+          break
+        end
+      end
+      if ok
+        p = add p pnl
+        while lt p le_end bound 256
+          c = get g_file_buf p
+          if and ne c uchar 32 ne c uchar 9
+            break
+          end
+          p = add p ulong 1
+        end
+        ns = p
+        while lt p le_end bound 512
+          c = get g_file_buf p
+          if or eq c uchar 32 or eq c uchar 9 eq c uchar 13
+            break
+          end
+          p = add p ulong 1
+        end
+        if gt p ns
+          ign1 = write 1 ts_out_ax_pre ulong 0 len ts_out_ax_pre
+          ign2 = write 1 g_file_buf ns sub p ns
+          if bad_ax
+            ign3 = write 1 ts_out_ax_bad ulong 0 len ts_out_ax_bad
+          else
+            ign3 = write 1 ts_out_ax_ok ulong 0 len ts_out_ax_ok
+          end
+        end
+      end
+    end
+  end
+  ret 0
+end
+
+fn ts_set_stem_from_arg to void
+  al = get g_arg_len ulong 0
+  sl = ulong 0
+  for i ulong al bound 4096
+    if eq get g_arg_buf i uchar 47
+      sl = add i ulong 1
+    end
+  end
+  el = al
+  if ge sub al sl ulong 4
+    if and eq get g_arg_buf sub al ulong 4 uchar 46 and eq get g_arg_buf sub al ulong 3 uchar 116 and eq get g_arg_buf sub al ulong 2 uchar 101 eq get g_arg_buf sub al ulong 1 uchar 120
+      el = sub al ulong 4
+    end
+  end
+  n = sub el sl
+  if gt n ulong 250
+    n = ulong 250
+  end
+  for j ulong n bound 256
+    put ts_stem j get g_arg_buf add sl j
+  end
+  put ts_stem_l ulong 0 n
+end
+
+fn ts_build_out_path suf view uchar * to void
+  pos = ulong 0
+  odl = get ts_outdir_l ulong 0
+  for i ulong odl bound 1024
+    put g_path_buf pos get ts_outdir i
+    pos = add pos ulong 1
+  end
+  put g_path_buf pos uchar 47
+  pos = add pos ulong 1
+  sl = get ts_stem_l ulong 0
+  for j ulong sl bound 256
+    put g_path_buf pos get ts_stem j
+    pos = add pos ulong 1
+  end
+  for k ulong len suf bound 32
+    put g_path_buf pos get suf k
+    pos = add pos ulong 1
+  end
+  put g_path_buf pos uchar 0
+  put g_path_len ulong 0 pos
+end
+
+fn ts_do_tectonic to int
+  ac = os_argc
+  i = get ts_arg_start ulong 0
+  while lt i ac bound 64
+    r = os_argv i
+    if ts_eq_arg ts_a_outdir
+      if lt add i ulong 1 ac
+        i = add i ulong 1
+        r2 = os_argv i
+        odl = get g_arg_len ulong 0
+        if gt odl ulong 1000
+          odl = ulong 1000
+        end
+        for k ulong odl bound 1024
+          put ts_outdir k get g_arg_buf k
+        end
+        put ts_outdir_l ulong 0 odl
+      end
+    else
+      if and gt get g_arg_len ulong 0 ulong 0 ne get g_arg_buf ulong 0 uchar 45
+        ts_set_stem_from_arg
+      end
+    end
+    i = add i ulong 1
+  end
+  if or eq get ts_outdir_l ulong 0 ulong 0 eq get ts_stem_l ulong 0 ulong 0
+    ret 2
+  end
+  ts_build_out_path ts_s_pdf
+  hlen = len ts_out_pdfhdr
+  for j ulong hlen bound 64
+    put g_file_buf j get ts_out_pdfhdr j
+  end
+  for m ulong ulong 1600 bound 1600
+    put g_file_buf add hlen m uchar 65
+  end
+  put g_file_buf add hlen ulong 1600 uchar 10
+  if ne os_write_file_g add hlen ulong 1601 long 0
+    ret 4
+  end
+  ts_build_out_path ts_s_log
+  llen = len ts_out_tectlog
+  for n ulong llen bound 64
+    put g_file_buf n get ts_out_tectlog n
+  end
+  if ne os_write_file_g llen long 0
+    ret 4
+  end
+  ret 0
+end
+
+fn ts_do_lint to int
+  tot = ulong 0
+  while lt tot ulong 262000 bound 512
+    k = read int 0 g_file_buf tot sub ulong 262000 tot
+    if le k long 0
+      break
+    end
+    tot = add tot ulong k
+  end
+  if ts_buf_contains g_file_buf tot ts_s_dash3
+    ret 78
+  end
+  ign = write 1 ts_out_lint ulong 0 len ts_out_lint
+  ret 0
+end
+
+fn ts_do_publish to int
+  is_dry = false
+  ac = os_argc
+  i = get ts_arg_start ulong 0
+  while lt i ac bound 128
+    r = os_argv i
+    if ts_eq_arg ts_a_dryrun
+      is_dry = true
+    else
+      if ts_eq_arg ts_a_pubrec
+        if lt add i ulong 1 ac
+          i = add i ulong 1
+          r2 = os_argv i
+          prl = get g_arg_len ulong 0
+          if gt prl ulong 1000
+            prl = ulong 1000
+          end
+          for k ulong prl bound 1024
+            put ts_pubrec k get g_arg_buf k
+          end
+          put ts_pubrec_l ulong 0 prl
+        end
+      end
+    end
+    i = add i ulong 1
+  end
+  if is_dry
+    ign = write 1 ts_out_dry ulong 0 len ts_out_dry
+    ret 0
+  end
+  ts_append_counter ts_e_pubcnt
+  ec = os_getenv ts_e_pubcrsh
+  if and gt ec long 0 eq get g_env_buf ulong 0 uchar 49
+    ret 70
+  end
+  prl = get ts_pubrec_l ulong 0
+  if gt prl ulong 0
+    for m ulong prl bound 1024
+      put g_path_buf m get ts_pubrec m
+    end
+    put g_path_buf prl uchar 0
+    put g_path_len ulong 0 prl
+    jlen = len ts_out_pubjson
+    for n ulong jlen bound 256
+      put g_file_buf n get ts_out_pubjson n
+    end
+    if ne os_write_file_g jlen long 0
+      ret 4
+    end
+  end
+  ign = write 1 ts_out_pub ulong 0 len ts_out_pub
+  ret 0
+end
+
+fn main to int
+  if not os_init
+    ret 4
+  end
+  ts_detect_mode
+  ml = get ts_mode_l ulong 0
+  if ts_eq_buf ts_mode ml ts_m_insp
+    ret ts_do_inspector
+  end
+  if ts_eq_buf ts_mode ml ts_m_lean
+    ret ts_do_lean
+  end
+  if ts_eq_buf ts_mode ml ts_m_tect
+    ret ts_do_tectonic
+  end
+  if ts_eq_buf ts_mode ml ts_m_lint
+    ret ts_do_lint
+  end
+  if or ts_eq_buf ts_mode ml ts_m_pub ts_eq_buf ts_mode ml ts_m_pub2
+    ret ts_do_publish
+  end
+  if ts_eq_buf ts_mode ml ts_m_fulf
+    ts_append_counter ts_e_fulcnt
+    ret 99
+  end
+  ret 2
+end

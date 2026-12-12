@@ -1418,6 +1418,9 @@ fn claim_novel_locked idx ulong to bool
   ign1 = makedir g_proot ulong 0 get g_proot_len ulong 0 DM_MODE_755
   set_wdir_for_row idx
   ign2 = makedir g_wdir ulong 0 get g_wdir_len ulong 0 DM_MODE_755
+  note A result left by an earlier claim of this ID must never be recovered as this claim's outcome.
+  set_tmp_wdir_suf t_f_res
+  ign4 = unlink g_path_tmp ulong 0 get g_path_tmp_l ulong 0
   set_tmp_wdir_suf t_f_logs
   ign3 = makedir g_path_tmp ulong 0 get g_path_tmp_l ulong 0 DM_MODE_755
   fill_utc_now
@@ -1998,6 +2001,42 @@ fn find_new_row_for_id prep_idx ulong rcnt ulong to long
   ret found
 end
 
+note Post GATE_PASS / PUBLISHED / BLOCKED rows from the loaded fulfill_result.tsv. Caller holds the board lock.
+fn post_fulfill_outcome_locked has_res bool to void
+  fill_utc_now
+  if and has_res rf_status_eq t_st_pub
+    post_gate_pass_row
+    post_published_row
+    emit_omw_cl t_omw_pub t_omw_pubtag
+    put g_cnts ulong 2 add get g_cnts ulong 2 ulong 1
+    put g_cnts ulong 3 add get g_cnts ulong 3 ulong 1
+  else
+    if and has_res rf_status_eq t_st_gp
+      post_gate_pass_row
+      emit_omw_cl t_omw_gp t_omw_gptag
+      put g_cnts ulong 2 add get g_cnts ulong 2 ulong 1
+    else
+      post_blocked_row
+      emit_omw_cl t_omw_blk t_omw_blktag
+      put g_cnts ulong 4 add get g_cnts ulong 4 ulong 1
+    end
+  end
+end
+
+note An orphaned COLLIDER_PREP whose fulfillment already finished (the monitor died before it
+note recorded the outcome) is closed from its fulfill_result.tsv instead of being run again,
+note so a restart can never publish the same discovery twice. Caller holds the board lock.
+fn recover_completed_prep_locked new_idx ulong to bool
+  dcode = pillar_direction_code get g_row_pl_off new_idx get g_row_pl_len new_idx
+  snapshot_claimed_row new_idx dcode
+  set_wdir_for_row new_idx
+  if not load_fulfill_result
+    ret false
+  end
+  post_fulfill_outcome_locked true
+  ret true
+end
+
 fn resume_orphan_prep_locked new_idx ulong to bool
   dcode = pillar_direction_code get g_row_pl_off new_idx get g_row_pl_len new_idx
   snapshot_claimed_row new_idx dcode
@@ -2017,7 +2056,7 @@ fn resume_orphan_prep_locked new_idx ulong to bool
 end
 
 note Claim at most ONE pending NEW item (or recover an orphaned COLLIDER_PREP) under brief board lock.
-note Returns: 0 = none left, 1 = claimed novel (run fulfill unlocked), 2 = closed dup/orphan, -1 = I/O err
+note Returns: 0 = none left, 1 = claimed novel (run fulfill unlocked), 2 = closed dup/orphan, 3 = recovered completed prep, -1 = I/O err
 fn claim_one_new_item to long
   lfd = open_lock
   if lt lfd long 0
@@ -2068,6 +2107,10 @@ fn claim_one_new_item to long
         if eq_board_text get g_row_st_off k get g_row_st_len k t_st_prep
           nidx = find_new_row_for_id k rcnt
           if ge nidx long 0
+            if recover_completed_prep_locked ulong nidx
+              close_lock lfd
+              ret long 3
+            end
             if resume_orphan_prep_locked ulong nidx
               close_lock lfd
               ret long 1
@@ -2097,24 +2140,7 @@ fn record_fulfill_outcome to void
   if lt lfd long 0
     ret
   end
-  fill_utc_now
-  if and has_res rf_status_eq t_st_pub
-    post_gate_pass_row
-    post_published_row
-    emit_omw_cl t_omw_pub t_omw_pubtag
-    put g_cnts ulong 2 add get g_cnts ulong 2 ulong 1
-    put g_cnts ulong 3 add get g_cnts ulong 3 ulong 1
-  else
-    if and has_res rf_status_eq t_st_gp
-      post_gate_pass_row
-      emit_omw_cl t_omw_gp t_omw_gptag
-      put g_cnts ulong 2 add get g_cnts ulong 2 ulong 1
-    else
-      post_blocked_row
-      emit_omw_cl t_omw_blk t_omw_blktag
-      put g_cnts ulong 4 add get g_cnts ulong 4 ulong 1
-    end
-  end
+  post_fulfill_outcome_locked has_res
   close_lock lfd
 end
 
@@ -2151,10 +2177,12 @@ fn run_sweep to int
     if eq st long 2
       put g_cnts ulong 5 add get g_cnts ulong 5 ulong 1
     else
-      put g_cnts ulong 1 add get g_cnts ulong 1 ulong 1
-      if eq get g_skip_fulf ulong 0 ulong 0
-        frc = invoke_fulfill_unlocked
-        record_fulfill_outcome
+      if eq st long 1
+        put g_cnts ulong 1 add get g_cnts ulong 1 ulong 1
+        if eq get g_skip_fulf ulong 0 ulong 0
+          frc = invoke_fulfill_unlocked
+          record_fulfill_outcome
+        end
       end
     end
   end
