@@ -1199,6 +1199,7 @@ export function lintReceiptText(
         }
         if (inFence) {
           rawBlocks[rawBlocks.length - 1] += '\n' + line;
+          if (isDefaultsSection) defaultsParts.push(line);
           continue;
         }
         if (isDefaultsSection || defaultsLineRe.test(line)) defaultsParts.push(line);
@@ -1236,6 +1237,15 @@ export function lintReceiptText(
       gpuEntries.length > 1 &&
       (headingLedger || (rawBlocks.length >= 4 && lines.length >= 8));
 
+    const maxXidDelta = (s: string): number | undefined => {
+      let best: number | undefined;
+      for (const m of s.matchAll(/\bXID_DELTA\s*[=:]\s*(\d+)\b/gi)) {
+        const v = Number(m[1]);
+        if (best === undefined || v > best) best = v;
+      }
+      return best;
+    };
+
     const extractGpuSynthetic = (chunk: string, inheritFrom?: string): Record<string, unknown> => {
       const scopeMatch = chunk.match(/\b(MICROKERNEL_SASS_PASS|FULL_WORKLOAD_GPU_PASS)\b/);
       const explicitVerdict = chunk.match(/\bverdict\s*[=:]\s*([A-Z_]+)\b/i);
@@ -1243,9 +1253,8 @@ export function lintReceiptText(
         /\b(BLOCKED_HARDWARE|BLOCKED_OPERATOR|MISSING_IMPLEMENTATION|NOT_RUN|FAIL|PASS)\b/
       );
       const verdictMatch = explicitVerdict || bareVerdict;
-      const xidMatch =
-        chunk.match(/\bXID_DELTA\s*[=:]\s*(\d+)\b/i) ||
-        (inheritFrom ? inheritFrom.match(/\bXID_DELTA\s*[=:]\s*(\d+)\b/i) : null);
+      const xidVal =
+        maxXidDelta(chunk) ?? (inheritFrom ? maxXidDelta(inheritFrom) : undefined);
       const bytesMatch =
         chunk.match(/\b(?:payload_bytes|tensor_bytes|buffer_bytes|kernel_bytes)\s*[=:]\s*(\d+)\b/i) ||
         chunk.match(/\b(\d+)\s*B\b/) ||
@@ -1266,7 +1275,7 @@ export function lintReceiptText(
             ? { verdict: scopeMatch[1] }
             : {}),
         ...(scopeMatch ? { workload_scope: scopeMatch[1] } : {}),
-        ...(xidMatch ? { xid_delta: Number(xidMatch[1]) } : {}),
+        ...(xidVal !== undefined ? { xid_delta: xidVal } : {}),
         ...(bytesMatch ? { payload_bytes: Number(bytesMatch[1]) } : {}),
         ...(kindMatch ? { workload_kind: kindMatch[1] } : {}),
         summary: chunk,
@@ -1286,8 +1295,8 @@ export function lintReceiptText(
       if (scopedEntries.length > 0) {
         // Also flag any nonzero XID_DELTA anywhere in the ledger
         for (const entry of gpuEntries) {
-          const xm = entry.match(/\bXID_DELTA\s*[=:]\s*(\d+)\b/i);
-          if (xm && Number(xm[1]) > 0) {
+          const xv = maxXidDelta(entry);
+          if (xv !== undefined && xv > 0) {
             lintGpuSilicon(extractGpuSynthetic(entry), findings, file);
           }
         }
