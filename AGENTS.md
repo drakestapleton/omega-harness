@@ -38,15 +38,16 @@ The skills live under `skills/<name>/SKILL.md` in the Agent Skills layout (front
 | `skills/omega-communication/SKILL.md` | Format Omega status claims, receipts, PR attributions, handoffs, and corrections precisely using narrow evidence labels and negative controls. |
 | `skills/omega-droids/SKILL.md` | Build and run pure seeded OM-2 droids, encode and replay Helix OMG rules, and verify OLLMSP02 strand sampling, crystallization, and Spark safe drafts. |
 | `skills/omega-encoding/SKILL.md` | Write, review, and explain seeded Omega (.om) syntax, types, traps, bounds, host I/O, wire layouts, and compiler errors at the current PIN. |
-| `skills/omega-game-kit/SKILL.md` | Build proof-carrying 3D video games and graphics effortlessly in Pure Seeded Omega (OM-2), rooted in Omega's Q32.32/Lean-4/Wolfram collider physics, WattCBF, OMEGA-MEMO replay, WebGPU/WebGL2 + 16x16 tile PBR, 22-joint IK, and OLLMCK03 droids. |
+| `skills/omega-game-kit/SKILL.md` | Build proof-carrying 3D video games and graphics in pure seeded Omega with Q32.32 physics, native checks, Lean 4, WattCBF, OMEGA-MEMO replay, WebGPU/WebGL2 + 16x16 tile PBR, 22-joint IK, and OLLMCK03 droids. |
 | `skills/omega-gpu-om/SKILL.md` | Write or migrate Blackwell GB10 GPU planners, QMD packers, and SM121 SASS codegen in pure seeded OM-2, never proposing legacy C shims. |
 | `skills/omega-handbook/SKILL.md` | Complete formal human-readable Omega handbook covering architecture, 4-strand seed bootstrap, OM-1/OM-2/OM-3, omc/ng/ΩIR, memory/effects, Zero-CUDA GPU, Helix/Hive Shield, SI stack, and gates. |
-| `skills/omega-harness/SKILL.md` | Operate in Omega and AIEN repositories with PIN checks, .om-first implementation, Wolfram/Lean gates, reproducible execution, and safe effects. |
+| `skills/omega-harness/SKILL.md` | Operate in Omega and AIEN repositories with PIN checks, .om-first implementation, native Omega calculations, Evidentia and independent Lean checks, reproducible execution, and safe effects. |
 | `skills/omega-helix-dev/SKILL.md` | Build, verify, benchmark, and release the pure-Omega omega-helix repository across macOS ARM64, DGX Spark GB10, Linux x86_64, and CI. |
 | `skills/omega-helix-rlvr/SKILL.md` | Run and extend the pure seeded-Omega Proof-Carrying Evolutionary Helix and closed-loop RLVR + OLLMSP01 specialist training factory on GB10. |
 | `skills/omega-inspector/SKILL.md` | Run pure seeded OM-2 causal trace auditing, minimax poset bisection, static .om hazard scanning, 672-byte OMSC01 capsule verification, and local HUD inspection via omega-inspector. |
 | `skills/omega-macos-macho/SKILL.md` | Cross-compile pure Omega (.om) programs to native Apple Silicon ARM64 Mach-O binaries using Omega NG, AppKit/Foundation, and ad-hoc codesign. |
 | `skills/omega-multi-target-ir/SKILL.md` | Build and verify table-driven pure OM-2 multi-target IR compilers targeting Apple Silicon, Linux ELF, WebAssembly, Vulkan SPIR-V, Xe, and SM121. |
+| `skills/omega-native-math/SKILL.md` | Use native Omega for calculations, constants, units, statistics, symbolic checks and counterexamples. Verify supported obligations with Evidentia and check the model independently with Lean 4. |
 | `skills/omega-ng-simd-parallel/SKILL.md` | Compile and benchmark parallel pure-Omega compute kernels using Omega NG 128-bit AArch64 NEON SIMD and 20-core Grace workers on DGX Spark. |
 | `skills/omega-principia-collider/SKILL.md` | Log never-before-documented mathematical, scientific, silicon, or Pure-Omega discoveries onto ~/handoffs/DISCOVERY-BOARD.md, run the continuous droid monitor intake, and turn verified discoveries into OMSC01 proof-carrying collider runs, live Zenodo preprints, and Owl Library updates. |
 | `skills/omega-si2-stack/SKILL.md` | Build and verify the pure OM-2 Sovereign Intelligence 2.0 stack: ΩIR v2 purity contracts, OMEGA-MEMO, counterfactual replay, physics, and mesh. |
@@ -58,7 +59,6 @@ The skills live under `skills/<name>/SKILL.md` in the Agent Skills layout (front
 | `skills/spark-h2h-benchmark/SKILL.md` | Run, verify, and package fair side-by-side LLM inference benchmarks comparing pure seeded Omega against external engines on DGX Spark GB10. |
 | `skills/spark-model-serving/SKILL.md` | Operate and troubleshoot the pure OM-2 multi-model serving router, 35B/CPU servers, Open WebUI, and MacBook SSH tunnels on DGX Spark. |
 | `skills/spark-q38-stress/SKILL.md` | Replay the physical Spark GB10 Qwen four-layer, eight-stream stress test and paged-attention suite and compare metrics against prior runs. |
-| `skills/wolfram-math/SKILL.md` | Route every computation, derivation, unit conversion, numeric constant, and formula check through Wolfram MCP tools rather than computing by hand. |
 | `skills/writing-omega/SKILL.md` | Portable quick guide to valid .om syntax, generated word/trap/error tables, common mistakes, and tested examples at the pinned compiler. |
 | `skills/yang-mills-gb10-lean/SKILL.md` | Run and extend the pure OM-2 Zero-CUDA GB10 lattice gauge suite, interval verifiers, and Mathlib-linked Lean 4 mass-gap proofs. |
 <!-- /gen:skills -->
@@ -69,7 +69,7 @@ more. `examples/gate.sh OMC` checks the compiler hash against `PIN` and reruns e
 `examples/` and `skills/*/examples/`; run it after any change to an example or a language rule.
 
 <!-- gen:examples -->
-`examples/gate.sh` reruns 132 programs: 127 in `examples/` and 5 in `skills/*/examples/`.
+`examples/gate.sh` reruns 133 programs: 127 in `examples/` and 6 in `skills/*/examples/`.
 <!-- /gen:examples -->
 
 `PIN` is the one place the compiler pin is written. `data/reference.tsv` is omega-mcp's reference data

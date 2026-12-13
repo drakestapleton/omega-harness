@@ -31,16 +31,17 @@ The server runs on the Spark over ssh stdio, pinned to cores 0–1 with `nice -n
 }
 ```
 
-## Lean or Wolfram?
+## Native calculations and independent proof checks
 
 | Question | Tool |
 |---|---|
-| Compute a number, solve, simplify, integrate, convert units, check an identity numerically or symbolically | Wolfram (mandatory, `wolfram-math`) |
+| Compute a number, solve, simplify, integrate, convert units, check an identity numerically or symbolically | A verified Omega unit or `omega-math` via [omega-native-math](../omega-native-math/SKILL.md) |
+| Verify a supported native proof or certificate | Evidentia kernel |
 | "This property holds for **every** state / input / interleaving of the model" | Lean |
 | "These finite sets never overlap", "this arithmetic bound always holds", "two holders can never both own the lease", "the queue never exceeds N" | Lean |
 | A proof someone else must be able to re-check mechanically, with an explicit axiom list | Lean |
 
-Wolfram answers *what is the value*; Lean answers *is this statement true for all cases, with a kernel-checked proof*. Use Wolfram to get a constant, then Lean to prove the invariant that uses it.
+State the assumptions, numeric representation and link from the executable to the model. Check the theorem independently in Lean, inspect its axioms and run a broken control. Keep the native result and certificate with the Lean evidence. Report any unsupported step explicitly.
 
 ## Tools
 

@@ -604,7 +604,7 @@ runs in [`examples/gate.sh`](../../examples/gate.sh) with the programs in the re
 `examples/` directory:
 
 <!-- gen:examples -->
-`examples/gate.sh` reruns 132 programs: 127 in `examples/` and 5 in `skills/*/examples/`.
+`examples/gate.sh` reruns 133 programs: 127 in `examples/` and 6 in `skills/*/examples/`.
 <!-- /gen:examples -->
 
 The gate runs only under the pinned compiler (section 0); the observations
@@ -633,4 +633,4 @@ ret int x
 end
 ```
 
-- Numeric work in or behind an `.om` unit (limits, sizes, masks, checksums, expected values, tolerances) is computed with Wolfram and quoted with the query, never by hand: see `skills/wolfram-math/SKILL.md`.
+- Compute limits, sizes, masks, checksums, expected values and tolerances in native Omega. Keep the inputs, precision and observed results with a failing control. See [omega-native-math](../omega-native-math/SKILL.md).

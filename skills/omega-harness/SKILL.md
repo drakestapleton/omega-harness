@@ -1,6 +1,6 @@
 ---
 name: omega-harness
-description: "Operate in Omega and AIEN repositories with PIN checks, .om-first implementation, Wolfram/Lean gates, reproducible execution, and safe effects."
+description: "Operate in Omega and AIEN repositories with PIN checks, .om-first implementation, native Omega calculations, Evidentia and independent Lean checks, reproducible execution, and safe effects."
 ---
 
 # Omega Harness: operate, encode, communicate
@@ -22,6 +22,7 @@ Companion skills in this package:
   repository's `PIN` file (section 6: the pin and everything derived from it are generated). The older
   language-reference pin `f4df8239` / `3ad9f10f` refuses `execenv`. An omega MCP server reports its own
   compiler: read `compiler_sha256` from a trivial `compile` and compare it with `PIN` first.
+- `omega-native-math` covers calculations, native proof checking and [agent conductor instructions](../omega-native-math/references/agent-conductor.md).
 - `omega-communication`: status labels, reports, handoffs and corrections.
 - `audit-receipt-linter`: 2026-11-28 cryptographic parameter floor guardrails (RLWE/BFV/FHE, ZK-STARK, Lean 4), GPU silicon scope labeling (`MICROKERNEL_SASS_PASS` vs `FULL_WORKLOAD_GPU_PASS`, `XID_DELTA=0`), and pre-publish HTTP 200 URL verification (`omega-receipt-lint`).
 - `aien-repositories`: what AIEN builds and which repository owns a task.
@@ -118,20 +119,19 @@ hardware. So don't protect software. By limiting hardware."
    - The same commands are exposed as MCP tools (`coord_where`, `coord_claim`, `coord_who`, ...) by `synapse-mcp`. A lease is coordination, not authority and not a verification verdict.
    - Scope messages: never write to `agent://all`, which wakes parked agents (on 2026-10-27 one broadcast woke eight finished lanes, including a GPU-renting one). Get a lane's recipients with `synapse-claims list --agent-prefix <Lane>` (MCP `coord_lane`) and message each id.
 
-## Mathematics goes through Wolfram (mandatory)
+## Mathematics and proof
 
-Every computation, derivation, identity check, unit conversion and numeric constant goes through the
-Wolfram tools, not mental arithmetic and not a throwaway script. Read `skills/wolfram-math/SKILL.md`:
-it carries the rule, the MCP setup that any agent can perform without a human, the two verification
-calls, and the failure handling. A session whose Wolfram tools are not mounted is not math-capable:
-say so and stop rather than estimating.
+Start with [omega-native-math](../omega-native-math/SKILL.md) for quantities, units, derivations,
+statistics, symbolic checks and counterexamples. Use a verified native Omega unit or `omega-math`.
+Implement a missing operation as a bounded pure seeded `.om` unit. Record the assumptions, precision,
+compiler and artifact hashes, observed result and a failing control. Keep measurements and model
+predictions distinct. Leave unsupported claims open.
 
-A claim that a property holds for **every** case of a finite model (core sets disjoint, a disk floor
-kept, one lease holder, a bounded queue) is proved in Lean 4, not argued. Read
-`skills/lean-verify/SKILL.md`: it carries the `lean` MCP setup and pins, the rule that a theorem
-proves the model and must name its link to the running system, and the ban on `sorry` and
-non-standard axioms (`#print axioms`). Wolfram computes values; Lean proves statements about them.
-
+Run the native Evidentia kernel on supported obligations and certificates. Use
+[lean-verify](../lean-verify/SKILL.md) independently for the mathematical model, including finite
+invariants. Inspect `#print axioms`, reject `sorry`, `native_decide` and nonstandard axioms and
+challenge a broken model. Document the link between the theorem and the executable. Compile, inspect
+and run the executable even when both proof checks succeed.
 
 ## 2. Implement in the actual language
 

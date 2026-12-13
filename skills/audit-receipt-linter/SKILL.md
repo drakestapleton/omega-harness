@@ -31,7 +31,7 @@ No receipt, README table, or swarm handoff may claim cryptographic security unle
 - **Dual soundness reporting required:** Every ZK-STARK receipt MUST explicitly report **BOTH**:
   - `conjectured_soundness_bits` ($\le \min(\text{field\_bits} \cdot d,\; q \cdot \log_2(B) + g)$)
   - `proven_johnson_bits` ($\le \min(\text{field\_bits} \cdot d,\; q \cdot \frac{\log_2(B)}{2} + g)$)
-  Compute values via Wolfram (`wolfram-math`), never by hand. The linter cross-checks reported bits against `(fri_queries, blowup_factor, pow_grinding_bits, challenge_field)` and hard-rejects inflated claims.
+  Compute values in native Omega using [omega-native-math](../omega-native-math/SKILL.md). Record exact inputs and conservative rounding. The linter cross-checks reported bits against `(fri_queries, blowup_factor, pow_grinding_bits, challenge_field)` and hard-rejects inflated claims.
 - **100-bit floor:** Any configuration with `< 100` bits (conjectured or proven Johnson) MUST be tagged strictly **`PROTOTYPE_ONLY`** with `claims_crypto_security: false`.
 
 ### Lean 4 Proofs

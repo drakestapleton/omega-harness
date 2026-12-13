@@ -1,6 +1,7 @@
 om2
 note rules: the agents' standing rules, from one rules source plus one machine's overlay.
 note
+note   rules stub HEAD                emit the compact agent instructions including native math routing
 note   rules lint SRC [OVL]             check both files; a line of the public SRC may not hold `~/`, `$HOME`,
 note                                    `/home/`, `/Users/`, `/root/`, `/srv/`, `/var/`, `/etc/`, `127.0.0.1`,
 note                                    the host name `spark` (lowercase) or a private repository name
@@ -102,7 +103,7 @@ text k_var "/var/"
 text k_etc "/etc/"
 text k_linear "linear.app/"
 text k_issue "DRA-"
-text m_use "usage: rules lint SRC [OVL] | rules render SRC OVL PROG HEAD [PATH] | rules targets SRC OVL | rules fit SRC OVL HEAD\n"
+text m_use "usage: rules lint SRC [OVL] | rules render SRC OVL PROG HEAD [PATH] | rules targets SRC OVL | rules fit SRC OVL HEAD | rules stub HEAD\n"
 text m_read "rules: cannot read "
 text m_full "rules: refused, the rules files fill the 16777216-byte buffer\n"
 text m_many "rules: refused, more than 65536 rules\n"
@@ -121,7 +122,7 @@ text f_noord "the rule has no order N"
 text f_nolaw "the rule has no law-id N or boundary human tag (prose-only mechanical rules are banned)"
 text f_notext "the rule has no | line"
 text stub_hdr "<!-- omega-harness 2126 routing stub (<=2048 B) head="
-text stub_body " -->\n# Omega & AIEN 2126 Engine Routing Stub\n\n## Binary Control, Proof & Landing Planes (Zero English Internals)\n- Intent & proof capsules (`OMIN01` 256B, `OMRC01` 512B, `OMFB01` 256B), `OSC1IR -> Lean 4` lifting, and binary IR mutant collider: `~/.local/bin/omega-proc`.\n- Signed capability leases & telemetry (`OMFB01`, dual-mirrored with `BOARD.md` during transition): `~/.local/bin/omfb-broker`.\n- Two-tier autonomous landing (`interplane-land 2`, requires verified `OMRC01`, text verdicts retired for engine keys): `~/.local/bin/ipl-v2`.\n- Mechanical law admission & safety boundary gate: `~/.local/bin/omega-law-gate`.\n- Static `.om` hazard scan & `OMSC01` 672B capsule verifier: `~/.local/bin/omega-inspector`.\n- Public README/paper Markdown & URL audit: `omega-receipt-lint`.\n\n## Non-Negotiable Human & Hardware Safety Floor\n1. Plain, direct English to Drake; lead with what an outcome unlocks; distinguish verified evidence from `NOT_RUN`.\n2. NEVER touch Spark UEFI NVRAM, EFI boot vars, or SPI/MTD flash (console-only for Drake).\n3. NEVER alter locked `/srv/aien-keep` harnesses/configs without explicit same-session approval + `sudo aien-keep update`.\n4. Pure seeded `.om` compiled by pinned `omc`/`ng` (zero C/gcc/new Rust in first-party code); no cron, no new systemd units, zero telemetry/trackers.\n5. Interplane canonical first; Apache-2.0 WITH LLVM-exception + NOTICE; root key handovers stay on Mac owner key.\n"
+text stub_body " -->\n# Omega & AIEN 2126 Engine Routing Stub\n\n## Binary Control, Proof & Landing Planes (Zero English Internals)\n- Intent & proof capsules (`OMIN01` 256B, `OMRC01` 512B, `OMFB01` 256B), `OSC1IR -> Lean 4` lifting, and binary IR mutant collider: `~/.local/bin/omega-proc`.\n- Signed capability leases & telemetry (`OMFB01`, dual-mirrored with `BOARD.md` during transition): `~/.local/bin/omfb-broker`.\n- Two-tier autonomous landing (`interplane-land 2`, requires verified `OMRC01`, text verdicts retired for engine keys): `~/.local/bin/ipl-v2`.\n- Mechanical law admission & safety boundary gate: `~/.local/bin/omega-law-gate`.\n- Static `.om` hazard scan & `OMSC01` 672B capsule verifier: `~/.local/bin/omega-inspector`.\n- Use omega-native-math for calculations and symbolic checks. Run a verified Omega unit or omega-math. Extend missing operations in bounded seeded .om. Keep inputs, precision, hashes, output and a failing control. Use native Evidentia for supported proofs and Lean 4 independently. Report open obligations.\n- Public README/paper Markdown & URL audit: `omega-receipt-lint`.\n\n## Non-Negotiable Human & Hardware Safety Floor\n1. Plain, direct English to Drake; lead with what an outcome unlocks; distinguish verified evidence from `NOT_RUN`.\n2. NEVER touch Spark UEFI NVRAM, EFI boot vars, or SPI/MTD flash (console-only for Drake).\n3. NEVER alter locked `/srv/aien-keep` harnesses/configs without explicit same-session approval + `sudo aien-keep update`.\n4. Pure seeded `.om` compiled by pinned `omc`/`ng` (zero C/gcc/new Rust in first-party code); no cron, no new systemd units, zero telemetry/trackers.\n5. Interplane canonical first; Apache-2.0 WITH LLVM-exception + NOTICE; root key handovers stay on Mac owner key.\n"
 text f_open "the file ends inside a rule"
 text f_priv "the public rules source holds a home path, host path, host name or private name; move it to the overlay"
 text f_tgt "a target line is `target PROG PATH`: one program (claude, codex, agents, omp, watchdog or generic), one space, and a path"

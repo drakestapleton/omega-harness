@@ -546,7 +546,7 @@ function lintZkStark(obj: Record<string, unknown>, findings: LintFinding[], file
         category: 'zk_stark',
         file,
         message: `Reported conjectured_soundness_bits=${conjectured} exceeds mathematical ceiling ${derivedConjecturedMax.toFixed(2)} for queries=${queries}, blowup=${blowup}, grinding=${grinding}${challengeFieldBits ? `, challenge_field=${challengeFieldBits}b` : ''}.`,
-        remediation: 'Recompute conjectured_soundness_bits via Wolfram: Min[fieldCap, queries * Log2[blowup] + grinding].',
+        remediation: 'Recompute conjectured_soundness_bits in native Omega with omega-native-math using min(fieldCap, queries * log2(blowup) + grinding).',
       });
     }
 
@@ -557,7 +557,7 @@ function lintZkStark(obj: Record<string, unknown>, findings: LintFinding[], file
         category: 'zk_stark',
         file,
         message: `Reported proven_johnson_bits=${johnson} exceeds Johnson-bound ceiling ${derivedJohnsonMax.toFixed(2)} for queries=${queries}, blowup=${blowup}, grinding=${grinding}${challengeFieldBits ? `, challenge_field=${challengeFieldBits}b` : ''}.`,
-        remediation: 'Recompute proven_johnson_bits via Wolfram: Min[fieldCap, queries * Log2[blowup]/2 + grinding].',
+        remediation: 'Recompute proven_johnson_bits in native Omega with omega-native-math using min(fieldCap, queries * log2(blowup)/2 + grinding).',
       });
     }
   }
