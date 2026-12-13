@@ -5,12 +5,13 @@ Agent skills for working in Omega, the language of intelligence (`.om`) powering
 Skills can't make agents flawless. What these do is turn the mistakes agents keep repeating into checks they must run before they claim anything: stale syntax, guessed compiler limits, compiling without running, labeling host-only runs as qualified, and choosing the wrong repository.
 
 <!-- gen:skills -->
-33 skills, each `skills/<name>/SKILL.md`; the use column is the skill's own frontmatter `description`:
+34 skills, each `skills/<name>/SKILL.md`; the use column is the skill's own frontmatter `description`:
 
 | Skill | Use |
 |---|---|
 | `skills/aien-repositories/SKILL.md` | Route AIEN tasks to the canonical owning repository and authoritative architecture or roadmap docs. Use when choosing a repo or checking ownership. |
 | `skills/aienos-web-deploy/SKILL.md` | Build, verify, and deploy pure-Omega static pages, Ask Aien drawer, and chat gateway updates for aienos.com. Use when editing or shipping aienos.com. |
+| `skills/astra-cortex/SKILL.md` | Query Astra's live Cortex store (wsp-bind-64 semantic IDs, distinguishing witnesses, Lean proof hashes, CXNEUR01 neuron bindings, and manifest integrity) strictly read-only via the Pure Seeded OM-2 astra-cortex MCP server. |
 | `skills/audit-receipt-linter/SKILL.md` | Enforce 2026-11-28 audit floors (RLWE HES, ZK-STARK, Lean 4), GPU scope labels, XID telemetry, and HTTP 200 URL checks via omega-receipt-lint. |
 | `skills/interplane-web-deploy/SKILL.md` | Build, verify, and deploy static and dynamic forge, galaxy, and research pages for interplane.io. Use when editing or shipping interplane.io. |
 | `skills/lean-verify/SKILL.md` | Prove finite-model safety invariants with Lean 4 and Mathlib via the Spark lean MCP server with zero sorry, zero native_decide, and standard axioms. |
@@ -173,9 +174,9 @@ in [`PIN`](PIN), then compiles and runs every program here and in `skills/*/exam
 <!-- gen:pin -->
 | Pin (`PIN`) | Value |
 |---|---|
-| omega-mv commit | `6c562dd1f7ab01fd9a2638e74a7330ec4c941ad8` |
-| `seed/out/omc` sha256 | `34d611ca0415eab1728d3234911d90e74af17ba9ab0c581d559f48274d7ca6d3` |
-| reference data | `data/reference.tsv`: omega-mcp's `data/reference.json` for this pin, with 201 keyword-table entries (80 host words), 30 compiler error codes, 14 traps and 13 topics |
+| omega-mv commit | `67a26bb1be47f8f3af0eb03d22da56092f8408cf` |
+| `seed/out/omc` sha256 | `6ac2b1e7bd9b37f8800a0199960f9cb8170707d9fc58f51f3f00125a2d070173` |
+| reference data | `data/reference.tsv`: omega-mcp's `data/reference.json` for this pin, with 203 keyword-table entries (82 host words), 30 compiler error codes, 14 traps and 13 topics |
 <!-- /gen:pin -->
 
 ```sh
@@ -191,7 +192,7 @@ It prints `PASS name` or `FAIL name: reason` per program and ends with a line li
 
 <!-- gen:gateline -->
 ```text
-GATE PASS examples=132 pass=132 fail=0 omc=34d611ca0415eab1728d3234911d90e74af17ba9ab0c581d559f48274d7ca6d3
+GATE PASS examples=132 pass=132 fail=0 omc=6ac2b1e7bd9b37f8800a0199960f9cb8170707d9fc58f51f3f00125a2d070173
 ```
 <!-- /gen:gateline -->
 
