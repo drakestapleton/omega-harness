@@ -1,6 +1,7 @@
 ---
 name: wolfram-math
 description: "Route every computation, derivation, unit conversion, numeric constant, and formula check through Wolfram MCP tools rather than computing by hand."
+disable-model-invocation: true
 ---
 
 # Mathematics goes through Wolfram. Mandatory.

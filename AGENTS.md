@@ -22,7 +22,7 @@ The skills live under `skills/<name>/SKILL.md` in the Agent Skills layout (front
 `description`, then the body):
 
 <!-- gen:skills -->
-34 skills, each `skills/<name>/SKILL.md`; the use column is the skill's own frontmatter `description`:
+35 skills, each `skills/<name>/SKILL.md`; the use column is the skill's own frontmatter `description`:
 
 | Skill | Use |
 |---|---|
@@ -30,6 +30,7 @@ The skills live under `skills/<name>/SKILL.md` in the Agent Skills layout (front
 | `skills/aienos-web-deploy/SKILL.md` | Build, verify, and deploy pure-Omega static pages, Ask Aien drawer, and chat gateway updates for aienos.com. Use when editing or shipping aienos.com. |
 | `skills/astra-cortex/SKILL.md` | Query Astra's live Cortex store (wsp-bind-64 semantic IDs, distinguishing witnesses, Lean proof hashes, CXNEUR01 neuron bindings, and manifest integrity) strictly read-only via the Pure Seeded OM-2 astra-cortex MCP server. |
 | `skills/audit-receipt-linter/SKILL.md` | Enforce 2026-11-28 audit floors (RLWE HES, ZK-STARK, Lean 4), GPU scope labels, XID telemetry, and HTTP 200 URL checks via omega-receipt-lint. |
+| `skills/cortex/SKILL.md` | Query and store notes in Spark Cortex (Pure Seeded OM-2 on 127.0.0.1:18080 with live :18081 semantic encoder, incremental FTS, supersedes filtering, Company Brain, and Musical Score) for aien-sources, aien-lessons, and omega-conductor-score. |
 | `skills/interplane-web-deploy/SKILL.md` | Build, verify, and deploy static and dynamic forge, galaxy, and research pages for interplane.io. Use when editing or shipping interplane.io. |
 | `skills/lean-verify/SKILL.md` | Prove finite-model safety invariants with Lean 4 and Mathlib via the Spark lean MCP server with zero sorry, zero native_decide, and standard axioms. |
 | `skills/nvidia-gb10/SKILL.md` | Load before touching the Spark GB10 GPU: chip lock, spark-window timing, shared model service, memory guards, and bare-metal/VFIO safety. |
