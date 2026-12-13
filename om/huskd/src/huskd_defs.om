@@ -1,0 +1,268 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note huskd_defs.om: Static fixed-pool definitions, constants, error codes, and texts for Pure-OM-2 om-huskd.
+note Zero post-init heap allocation: MAX_HUSKS=16 fixed state arena (8448 bytes).
+
+const HK_MAX_HUSKS      ulong 16
+const HK_ST_HDR_SZ      ulong 256
+const HK_ST_SLOT_SZ     ulong 512
+const HK_ST_TOTAL_SZ    ulong 8448
+const HK_BIND_SZ        ulong 320
+const HK_BRG_SZ         ulong 192
+const HK_OM4C_SZ        ulong 128
+const HK_OMAR_SZ        ulong 128
+const HK_HIST_SZ        ulong 512
+const HK_NR_SZ          ulong 128
+const HK_OMRC_SZ        ulong 512
+
+const HK_DEF_POLICY_CAP ulong 117776056320
+const HK_DEF_MARGIN     ulong 4294967296
+const HK_U64_MAX        ulong 18446744073709551615
+const HK_FNV_BASIS      ulong 0xcbf29ce484222325
+const HK_FNV_PRIME      ulong 0x100000001b3
+
+const HK_S_EMPTY        ulong 0
+const HK_S_COLD         ulong 1
+const HK_S_WARM         ulong 2
+const HK_S_HOT          ulong 3
+const HK_S_DRAIN        ulong 4
+const HK_S_QUAR         ulong 5
+
+const HK_AD_ARTISAN     ulong 1
+const HK_AD_NEURAL      ulong 2
+const HK_AD_INFER       ulong 3
+const HK_AD_NATIVE      ulong 4
+const HK_AD_NEURALESE   ulong 5
+
+const HK_OK             ulong 0
+const HK_ERR_USAGE      ulong 60
+const HK_ERR_KEY        ulong 61
+const HK_ERR_IO         ulong 62
+const HK_ERR_STATE      ulong 63
+const HK_ERR_OPCODE     ulong 71
+const HK_ERR_OMAR_MASK  ulong 72
+const HK_ERR_RETENTION  ulong 73
+const HK_ERR_DOMAIN     ulong 74
+const HK_ERR_BINDING    ulong 75
+const HK_ERR_SELFCERT   ulong 76
+const HK_ERR_PROOF      ulong 77
+const HK_ERR_RAM        ulong 78
+const HK_ERR_ARCHIVE    ulong 79
+const HK_ERR_WEAVE      ulong 81
+const HK_ERR_EXCLUSIVE  ulong 82
+const HK_ERR_EPOCH      ulong 83
+const HK_ERR_ADAPTER    ulong 84
+const HK_ERR_TEARDOWN   ulong 86
+
+const HK_OBS_FLOOR      ulong 177
+const HK_WIT_FLOOR      ulong 47
+const HK_FULL_OBJ_MASK  ulong 1023
+const HK_FULL_FLD_MASK  ulong 16383
+
+text hk_t_st_magic      "HUSKST1"
+text hk_t_st_seal       "HUSKST1-SEAL-V1"
+text hk_t_bd_magic      "HUSKBD1"
+text hk_t_bd_dom        "HUSKBD1-SIG-V1"
+text hk_t_br_magic      "HUSKBR1"
+text hk_t_br_dom        "HUSKBR1-SIG-V1"
+text hk_t_dh_magic      "HUSKDH1"
+text hk_t_dh_dom        "HUSKDH1-SIG-V1"
+text hk_t_dh_seal       "HUSKDH1-SEAL-V1"
+text hk_t_nr_magic      "HUSKNR1"
+text hk_t_om4c_magic    "OM4C01"
+text hk_t_omar_magic    "OMAR01"
+text hk_t_omev02        "OMEV02"
+text hk_t_omev01        "OMEV01"
+text hk_t_omrc_magic    "OMRC01"
+text hk_t_omrc_seal     "OMRC01_SEAL_V1"
+text hk_t_omrc_sig      "OMRC01_SIG_V1"
+
+text hk_t_st_file       "/huskd.state"
+text hk_t_st_tmp        "/huskd.state.tmp"
+text hk_t_hist_dir      "/history"
+text hk_t_hist_s        "/history/"
+text hk_t_omdh_ext      ".omdh"
+text hk_t_tmp_ext       ".tmp"
+text hk_t_nr_dir        "/neuralese"
+text hk_t_zg_dir        "/zinga"
+text hk_t_zg_front      "/zinga/frontier.sha256"
+text hk_t_zg_omrc       "/zinga/.tmp_huskd_omrc"
+text hk_t_devnull       "/dev/null"
+text hk_t_epath         "PATH=/usr/bin:/bin"
+text hk_t_meminfo       "/proc/meminfo"
+text hk_t_memavail      "MemAvailable:"
+text hk_t_def_zinga     "/home/drakestapleton/workspace/bazinga/bin/zinga"
+text hk_t_def_kernel    "/home/drakestapleton/.local/bin/evidentia_kernel_v2"
+text hk_t_none          "none"
+text hk_t_default       "default"
+text hk_t_warm          "warm"
+text hk_t_cold          "cold"
+text hk_t_bad_order     "--test-bad-order"
+text hk_t_vp_ver        "--verify-v2"
+text hk_t_vp_noax       "--no-axioms"
+text hk_t_vp_root       "--require-root"
+text hk_t_zg_init       "init"
+text hk_t_zg_admit      "admit"
+text hk_t_zg_verify     "verify"
+text hk_t_num100        "100"
+text hk_t_num50         "50"
+text hk_t_num1          "1"
+text hk_t_num0          "0"
+
+text hk_e_usage         "usage: om-huskd keygen|init|set-config|make-om4c|make-omar|make-bridge|make-binding|register|warm|promote|run-pass|drain|evict|quarantine|status|verify-history|self-test ..."
+text hk_e_io            "REFUSED: filesystem I/O error"
+text hk_e_key           "REFUSED: invalid 32-byte key or root key mismatch"
+text hk_e_state         "REFUSED: huskd.state invalid, tampered, or bad slot/state transition"
+text hk_e_arch_fail     "ARCHIVE_FAILED: durable history or zinga verification failed"
+
+text hk_m_kg            "HUSKD_KEYGEN_OK pub="
+text hk_m_init1         "HUSKD_INIT_OK root_pk="
+text hk_m_init2         " policy_cap="
+text hk_m_init3         " safety_margin="
+text hk_m_cfg1          "HUSKD_CONFIG_OK policy_cap="
+text hk_m_cfg2          " safety_margin="
+text hk_m_cfg3          " mem_avail_override="
+text hk_m_om4c1         "HUSKD_OM4C_OK sha256="
+text hk_m_omar1         "HUSKD_OMAR_OK sha256="
+text hk_m_brg1          "HUSKD_BRIDGE_OK omev01_sha256="
+text hk_m_brg2          " omev02_root="
+text hk_m_bd1           "HUSKD_BINDING_OK binding_sha256="
+text hk_m_bd2           " artifact_sha256="
+text hk_m_reg1          "HUSKD_REGISTER_OK slot="
+text hk_m_reg2          " state=COLD adapter="
+text hk_m_reg3          " op="
+text hk_m_warm1         "HUSKD_WARM_OK slot="
+text hk_m_warm2         " state=WARM committed="
+text hk_m_warm3         " mem_avail="
+text hk_m_prom1         "HUSKD_PROMOTE_OK slot="
+text hk_m_prom2         " state=HOT epoch="
+text hk_m_prom3         " committed="
+text hk_m_prom4         " weave_mask=0x"
+text hk_m_pass1         "HUSKD_PASS_OK slot="
+text hk_m_pass2         " adapter="
+text hk_m_pass3         " epoch="
+text hk_m_pass4         " neuralese="
+text hk_m_drn1          "HUSKD_DRAIN_OK slot="
+text hk_m_drn2          " target="
+text hk_m_drn3          " fenced_epoch="
+text hk_m_drn4          " canary_zeroized=4096B committed="
+text hk_m_ev1           "HUSKD_EVICT_OK steps="
+text hk_m_ev2           " evicted="
+text hk_m_ev3           " committed="
+text hk_m_ev4           " free_policy="
+text hk_m_qr1           "HUSKD_QUARANTINE_OK slot="
+text hk_m_qr2           " state=QUARANTINE"
+text hk_m_ref1          "REFUSED rc="
+text hk_m_arch_ok1      " ARCHIVED_OK history="
+text hk_m_arch_ok2      " zinga_frontier="
+text hk_m_arch_bad      " ARCHIVE_FAILED"
+text hk_m_vh1           "HUSKD_VERIFY_HISTORY_OK records="
+text hk_m_vh2           " admitted="
+text hk_m_vh3           " refused="
+text hk_m_vh4           " zinga_ok=1"
+text hk_m_st1           "HUSKD_STATUS policy_cap="
+text hk_m_st2           " safety_margin="
+text hk_m_st3           " mem_avail="
+text hk_m_st4           " committed="
+text hk_m_st5           " epoch="
+text hk_m_st6           " weave_mask=0x"
+text hk_m_st7           " cold="
+text hk_m_st8           " warm="
+text hk_m_st9           " hot="
+text hk_m_st10          " drain="
+text hk_m_st11          " quar="
+text hk_m_sl1           "  slot="
+text hk_m_sl2           " state="
+text hk_m_sl3           " adapter="
+text hk_m_sl4           " excl="
+text hk_m_sl5           " epoch="
+text hk_m_sl6           " ram="
+text hk_m_sl7           " weave=0x"
+text hk_m_sl8           " name="
+text hk_m_self1         "HUSKD_SELFTEST_PASS checks=12/12 ops=13 adapters=5 ram_cap="
+text hk_m_self2         " mem_avail="
+text hk_m_s_empty       "EMPTY"
+text hk_m_s_cold        "COLD"
+text hk_m_s_warm        "WARM"
+text hk_m_s_hot         "HOT"
+text hk_m_s_drain       "DRAIN"
+text hk_m_s_quar        "QUARANTINE"
+
+global hk_stbuf         uchar 8448
+global hk_obuf          uchar 65536
+global hk_on            ulong 1
+global hk_wchunk        uchar 65536
+global hk_fbuf          uchar 262144
+global hk_fn            ulong 1
+global hk_mem_str       uchar 65536
+
+global hk_p1            uchar 4096
+global hk_p1l           ulong 1
+global hk_p2            uchar 4096
+global hk_p2l           ulong 1
+global hk_p3            uchar 4096
+global hk_p3l           ulong 1
+global hk_p4            uchar 4096
+global hk_p4l           ulong 1
+
+global hk_pkt           uchar 8192
+global hk_pkl           ulong 1
+global hk_env           uchar 512
+global hk_envl          ulong 1
+global hk_wst           uchar 8
+
+global hk_seed          uchar 32
+global hk_pub           uchar 32
+global hk_rootpk        uchar 32
+
+global hk_bind          uchar 320
+global hk_brg           uchar 192
+global hk_om4c          uchar 256
+global hk_omar          uchar 160
+global hk_hist          uchar 512
+global hk_hist2         uchar 512
+global hk_nr_in         uchar 128
+global hk_nr_out        uchar 128
+global hk_omrc          uchar 512
+
+global hk_d_art         uchar 32
+global hk_d_om4c        uchar 32
+global hk_d_omar        uchar 32
+global hk_d_root        uchar 32
+global hk_d_bind        uchar 32
+global hk_d_hist        uchar 32
+global hk_d_nr          uchar 32
+global hk_d_idea        uchar 32
+global hk_d_obs         uchar 32
+global hk_d_fr0         uchar 32
+global hk_d_fr1         uchar 32
+
+global hk_kpath         uchar 512
+global hk_kpathl        ulong 1
+global hk_zpath         uchar 512
+global hk_zpathl        ulong 1
+
+global hk_hnames        uchar 65536
+global hk_hnl           ulong 1
+global hk_hoffs         ulong 1024
+global hk_hcnt          ulong 1
+
+global hk_op_min        ulong 16
+global hk_op_max        ulong 16
+global hk_op_ord        ulong 16
+global hk_op_st         ulong 16
+global hk_op_obs        ulong 16
+global hk_op_wit        ulong 16
+global hk_op_ret        ulong 16
+global hk_op_fail       ulong 16
+global hk_ops_init      ulong 1
+
+global hk_add_ovf       ulong 1
+global hk_u64_ok        ulong 1
+global hk_last_rc       ulong 1
+global hk_last_ad       ulong 1
+global hk_last_op       ulong 1
+global hk_last_pbits    ulong 1
+global hk_last_cbits    ulong 1
+global hk_last_epoch    ulong 1
+global hk_last_rep      ulong 1
+global hk_canary_ok     ulong 1

@@ -1,0 +1,115 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note huskd_main.om: CLI entrypoint and command dispatcher for Pure Seeded OM-2 om-huskd.
+
+text hk_c_keygen        "keygen"
+text hk_c_init          "init"
+text hk_c_setcfg        "set-config"
+text hk_c_mk_om4c       "make-om4c"
+text hk_c_mk_omar       "make-omar"
+text hk_c_mk_bridge     "make-bridge"
+text hk_c_mk_bind       "make-binding"
+text hk_c_register      "register"
+text hk_c_warm          "warm"
+text hk_c_promote       "promote"
+text hk_c_run_pass      "run-pass"
+text hk_c_drain         "drain"
+text hk_c_evict         "evict"
+text hk_c_quar          "quarantine"
+text hk_c_status        "status"
+text hk_c_vhist         "verify-history"
+text hk_c_selftest      "self-test"
+
+fn hk_cmd_eq a view uchar * n ulong b view uchar * to bool
+  if ne n len b
+    ret false
+  end
+  for i ulong n bound 64
+    if ne get a i get b i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn hk_dispatch_a cmd view uchar 64 uc ulong to int
+  if hk_cmd_eq cmd uc hk_c_keygen
+    ret hk_cmd_keygen
+  end
+  if hk_cmd_eq cmd uc hk_c_init
+    ret hk_cmd_init
+  end
+  if hk_cmd_eq cmd uc hk_c_setcfg
+    ret hk_cmd_set_config
+  end
+  if hk_cmd_eq cmd uc hk_c_mk_om4c
+    ret hk_cmd_make_om4c
+  end
+  if hk_cmd_eq cmd uc hk_c_mk_omar
+    ret hk_cmd_make_omar
+  end
+  if hk_cmd_eq cmd uc hk_c_mk_bridge
+    ret hk_cmd_make_bridge
+  end
+  if hk_cmd_eq cmd uc hk_c_mk_bind
+    ret hk_cmd_make_binding
+  end
+  if hk_cmd_eq cmd uc hk_c_selftest
+    ret hk_cmd_selftest
+  end
+  ret -1
+end
+
+fn hk_dispatch_b cmd view uchar 64 uc ulong to int
+  if hk_cmd_eq cmd uc hk_c_register
+    ret hk_cmd_register
+  end
+  if hk_cmd_eq cmd uc hk_c_warm
+    ret hk_cmd_warm
+  end
+  if hk_cmd_eq cmd uc hk_c_promote
+    ret hk_cmd_promote
+  end
+  if hk_cmd_eq cmd uc hk_c_run_pass
+    ret hk_cmd_run_pass
+  end
+  if hk_cmd_eq cmd uc hk_c_drain
+    ret hk_cmd_drain
+  end
+  if hk_cmd_eq cmd uc hk_c_evict
+    ret hk_cmd_evict
+  end
+  if hk_cmd_eq cmd uc hk_c_quar
+    ret hk_cmd_quarantine
+  end
+  if hk_cmd_eq cmd uc hk_c_status
+    ret hk_cmd_status
+  end
+  if hk_cmd_eq cmd uc hk_c_vhist
+    ret hk_cmd_verify_history
+  end
+  ret -1
+end
+
+fn main to int
+  cmd = new uchar 64 0
+  if lt hp_argc 2
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  cl = hp_argread 1 cmd 63
+  if or le cl 0 ge cl 63
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  uc = ulong cl
+  r1 = hk_dispatch_a cmd uc
+  if ge r1 0
+    ret r1
+  end
+  r2 = hk_dispatch_b cmd uc
+  if ge r2 0
+    ret r2
+  end
+  hk_err hk_e_usage
+  ret int HK_ERR_USAGE
+end

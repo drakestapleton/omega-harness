@@ -1,0 +1,212 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note huskd_adapters.om: All 5 Mechanism Execution Adapters (1=ARTISAN_COMP, 2=NEURAL_MECH,
+note 3=BOUNDED_INFER, 4=NATIVE_OM, 5=NEURALESE) and HUSKNR1 Neuralese transport codec.
+
+fn hk_nr_p32 buf edit uchar 128 off ulong v ulong to void
+  for i ulong 4
+    put buf add off i uchar and shr v mul i 8 255
+  end
+end
+
+fn hk_nr_p64 buf edit uchar 128 off ulong v ulong to void
+  for i ulong 8
+    put buf add off i uchar and shr v mul i 8 255
+  end
+end
+
+fn hk_nr_u32 buf view uchar 128 off ulong to ulong
+  b0 = ulong get buf off
+  b1 = shl ulong get buf add off 1 8
+  b2 = shl ulong get buf add off 2 16
+  b3 = shl ulong get buf add off 3 24
+  ret or or b0 b1 or b2 b3
+end
+
+fn hk_nr_u64 buf view uchar 128 off ulong to ulong
+  r = ulong 0
+  for i ulong 8
+    r = or r shl ulong get buf add off i mul i 8
+  end
+  ret r
+end
+
+fn hk_nr_fnv64 buf view uchar 128 to ulong
+  h = HK_FNV_BASIS
+  for i ulong 120
+    h = mul xor h ulong get buf i HK_FNV_PRIME
+  end
+  ret h
+end
+
+fn hk_verify_nr_in to bool
+  nb = new uchar 128 0
+  for i ulong HK_NR_SZ
+    put nb i get hk_nr_in i
+  end
+  for m ulong 7
+    if ne get nb m get hk_t_nr_magic m
+      ret false
+    end
+  end
+  if ne get nb 7 0
+    ret false
+  end
+  if ne hk_nr_u32 nb 8 1
+    ret false
+  end
+  ad = hk_nr_u32 nb 12
+  if or lt ad 1 gt ad 5
+    ret false
+  end
+  obs = hk_nr_u32 nb 16
+  if ne and obs HK_OBS_FLOOR HK_OBS_FLOOR
+    ret false
+  end
+  if ne hk_nr_fnv64 nb hk_nr_u64 nb 120
+    ret false
+  end
+  ret true
+end
+
+fn hk_nr_fill_witness nb edit uchar 128 has_in bool to void
+  inb = new uchar 128 0
+  wp = ulong 16
+  wn = ulong 4
+  wra = ulong 2
+  wrt = ulong 1
+  if has_in
+    for j ulong HK_NR_SZ
+      put inb j get hk_nr_in j
+    end
+    wp = add hk_nr_u64 inb 24 1
+    wn = hk_nr_u64 inb 32
+    wra = hk_nr_u64 inb 40
+    wrt = hk_nr_u64 inb 48
+  end
+  hk_nr_p64 nb 24 wp
+  hk_nr_p64 nb 32 wn
+  hk_nr_p64 nb 40 wra
+  hk_nr_p64 nb 48 wrt
+end
+
+fn hk_nr_fill_lineage nb edit uchar 128 base ulong has_in bool to void
+  for i ulong 32
+    put sh_dat i get hk_stbuf add add base 112 i
+    put sh_dat add 32 i get hk_stbuf add add base 144 i
+    if has_in
+      put sh_dat add 64 i get hk_nr_in add 56 i
+    else
+      put sh_dat add 64 i get hk_d_idea i
+    end
+  end
+  sh_all 96
+  for k ulong 32
+    put nb add 56 k get sh_dig k
+    put nb add 88 k get hk_stbuf add add base 144 k
+  end
+end
+
+fn hk_build_nr_out s ulong has_in bool to void
+  nb = new uchar 128 0
+  base = hk_slot_off s
+  ad = hk_st_get32 add base 4
+  obs = hk_st_get32 add base 308
+  if eq obs 0
+    obs = 255
+  end
+  for m ulong 7
+    put nb m get hk_t_nr_magic m
+  end
+  hk_nr_p32 nb 8 1
+  hk_nr_p32 nb 12 ad
+  hk_nr_p32 nb 16 obs
+  rep = ulong 1
+  if eq ad HK_AD_NEURALESE
+    rep = 3
+  end
+  if eq ad HK_AD_NATIVE
+    rep = 4
+  end
+  if eq ad HK_AD_NEURAL
+    rep = 2
+  end
+  put hk_last_rep 0 rep
+  hk_nr_p32 nb 20 rep
+  hk_nr_fill_witness nb has_in
+  hk_nr_fill_lineage nb base has_in
+  hk_nr_p64 nb 120 hk_nr_fnv64 nb
+  for z ulong HK_NR_SZ
+    put hk_nr_out z get nb z
+    put sh_dat z get nb z
+  end
+  sh_all HK_NR_SZ
+  for d ulong 32
+    put hk_d_nr d get sh_dig d
+  end
+end
+
+note Execute verified NATIVE_OM artifact in hk_p2 via raw fork+execenv (CPU-only, zero shell).
+fn hk_exec_native_slot s ulong to ulong
+  base = hk_slot_off s
+  apl = hk_st_get32 add base 28
+  if or eq apl 0 gt apl 160
+    ret HK_ERR_ADAPTER
+  end
+  for i ulong apl bound 160
+    put hk_p2 i get hk_stbuf add add base 320 i
+  end
+  put hk_p2l 0 apl
+  hk_pkt_reset
+  hk_pkt_push_p2
+  hk_env_reset
+  hk_env_push hk_t_epath
+  rc = hp_run_pkt_rc
+  if ne rc 0
+    ret HK_ERR_ADAPTER
+  end
+  ret HK_OK
+end
+
+note Execute adapter pass for slot s; writes HUSKNR1 packet to out_idx path.
+fn hk_execute_adapter_pass s ulong in_idx ulong out_idx ulong to ulong
+  nb = new uchar 128 0
+  base = hk_slot_off s
+  ad = hk_st_get32 add base 4
+  has_in = false
+  if not hk_arg_is_word in_idx hk_t_none
+    if not hk_arg_p2 in_idx
+      ret HK_ERR_ADAPTER
+    end
+    ln = hk_load_p2_fbuf
+    if ne ln long HK_NR_SZ
+      ret HK_ERR_ADAPTER
+    end
+    for i ulong HK_NR_SZ
+      put hk_nr_in i get hk_fbuf i
+    end
+    if not hk_verify_nr_in
+      ret HK_ERR_ADAPTER
+    end
+    has_in = true
+  end
+  if and eq ad HK_AD_NEURALESE not has_in
+    ret HK_ERR_ADAPTER
+  end
+  if eq ad HK_AD_NATIVE
+    nrc = hk_exec_native_slot s
+    if ne nrc HK_OK
+      ret nrc
+    end
+  end
+  hk_build_nr_out s has_in
+  for j ulong HK_NR_SZ
+    put nb j get hk_nr_out j
+  end
+  if not hk_arg_p2 out_idx
+    ret HK_ERR_IO
+  end
+  if not hk_write_p2_raw nb HK_NR_SZ 420
+    ret HK_ERR_IO
+  end
+  ret HK_OK
+end

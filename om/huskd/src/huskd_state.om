@@ -1,0 +1,397 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note huskd_state.om: Fixed 16-slot supervisor state (HUSKST1, 8448B), exact 64-bit checked RAM accounting,
+note EXCLUSIVE_SOLO/WEAVE concurrency gates, bounded LRU eviction (<= 32 steps), and fenced teardown.
+
+fn hk_slot_off s ulong to ulong
+  ret add HK_ST_HDR_SZ mul s HK_ST_SLOT_SZ
+end
+
+fn hk_slot_state s ulong to ulong
+  ret hk_st_get32 hk_slot_off s
+end
+
+fn hk_slot_hot_bytes s ulong to ulong
+  base = hk_slot_off s
+  s1 = hk_add_chk hk_st_get64 add base 48 hk_st_get64 add base 56
+  if ne get hk_add_ovf 0 0
+    ret 0
+  end
+  s2 = hk_add_chk s1 hk_st_get64 add base 64
+  if ne get hk_add_ovf 0 0
+    ret 0
+  end
+  ret hk_add_chk s2 hk_st_get64 add base 72
+end
+
+note Exact bytes charged to slot s: COLD/EMPTY/QUAR=0, WARM=slab, HOT/DRAIN=slab+kv+scratch+neuralese.
+fn hk_slot_ram s ulong to ulong
+  st = hk_slot_state s
+  base = hk_slot_off s
+  if eq st HK_S_WARM
+    put hk_add_ovf 0 0
+    ret hk_st_get64 add base 48
+  end
+  if or eq st HK_S_HOT eq st HK_S_DRAIN
+    ret hk_slot_hot_bytes s
+  end
+  put hk_add_ovf 0 0
+  ret 0
+end
+
+note Recompute committed_bytes, active_weave_mask, and active_excl_slot across all 16 slots.
+fn hk_recompute_state to bool
+  tot = ulong 0
+  wmask = ulong 0
+  excl_s = ulong 255
+  excl_cnt = ulong 0
+  for s ulong HK_MAX_HUSKS
+    st = hk_slot_state s
+    r = hk_slot_ram s
+    if ne get hk_add_ovf 0 0
+      ret false
+    end
+    tot = hk_add_chk tot r
+    if ne get hk_add_ovf 0 0
+      ret false
+    end
+    if or eq st HK_S_HOT eq st HK_S_DRAIN
+      base = hk_slot_off s
+      ef = hk_st_get32 add base 12
+      if eq ef 1
+        excl_s = s
+        excl_cnt = add excl_cnt 1
+      else
+        wm = hk_st_get64 add base 88
+        if ne and wmask wm 0
+          ret false
+        end
+        wmask = or wmask wm
+      end
+    end
+  end
+  if gt excl_cnt 1
+    ret false
+  end
+  if eq excl_cnt 1
+    for s2 ulong HK_MAX_HUSKS
+      st2 = hk_slot_state s2
+      if and ne s2 excl_s or eq st2 HK_S_HOT eq st2 HK_S_DRAIN
+        ret false
+      end
+    end
+  end
+  hk_st_put64 56 tot
+  hk_st_put64 64 wmask
+  hk_st_put64 72 excl_s
+  ret true
+end
+
+fn hk_state_compute_seal dst edit uchar 32 to void
+  dl = len hk_t_st_seal
+  for i ulong dl bound 32
+    put sh_dat i get hk_t_st_seal i
+  end
+  put sh_dat dl 0
+  p = add dl 1
+  for i ulong 224
+    put sh_dat add p i get hk_stbuf i
+  end
+  p2 = add p 224
+  for j ulong 8192
+    put sh_dat add p2 j get hk_stbuf add 256 j
+  end
+  sh_all add p2 8192
+  hk_sha_copy_dig dst
+end
+
+fn hk_state_load_zpath to void
+  zl = ulong 0
+  for i ulong 80
+    c = get hk_stbuf add 144 i
+    if eq c 0
+      break
+    end
+    put hk_zpath i c
+    zl = add zl 1
+  end
+  put hk_zpathl 0 zl
+end
+
+fn hk_state_save to bool
+  sld = new uchar 32 0
+  buf = new uchar 8448 0
+  if not hk_recompute_state
+    ret false
+  end
+  hk_state_compute_seal sld
+  for i ulong 32
+    put hk_stbuf add 224 i get sld i
+  end
+  for j ulong HK_ST_TOTAL_SZ
+    put buf j get hk_stbuf j
+  end
+  if not hk_p1_join_p2 hk_t_st_tmp
+    ret false
+  end
+  if not hk_write_p2_raw buf HK_ST_TOTAL_SZ 420
+    ret false
+  end
+  if not hk_p1_join_p3 hk_t_st_file
+    ret false
+  end
+  ret hp_rename_p2_p3
+end
+
+fn hk_state_load to bool
+  sld = new uchar 32 0
+  got = new uchar 32 0
+  if not hk_p1_join_p2 hk_t_st_file
+    ret false
+  end
+  n = hk_load_p2_fbuf
+  if ne n long HK_ST_TOTAL_SZ
+    ret false
+  end
+  for i ulong HK_ST_TOTAL_SZ
+    put hk_stbuf i get hk_fbuf i
+  end
+  for i ulong 7
+    if ne get hk_stbuf i get hk_t_st_magic i
+      ret false
+    end
+  end
+  if ne get hk_stbuf 7 0
+    ret false
+  end
+  if or ne hk_st_get32 8 1 ne hk_st_get32 12 HK_MAX_HUSKS
+    ret false
+  end
+  hk_state_compute_seal sld
+  for i ulong 32
+    put got i get hk_stbuf add 224 i
+    put hk_rootpk i get hk_stbuf add 112 i
+  end
+  if not hk_eq32 sld got
+    ret false
+  end
+  if not hk_recompute_state
+    ret false
+  end
+  hk_state_load_zpath
+  ret true
+end
+
+fn hk_effective_mem_avail to ulong
+  ov = hk_st_get64 32
+  if gt ov 0
+    ret ov
+  end
+  ret hp_read_mem_available
+end
+
+note Strict RAM fit check: committed + delta <= policy_cap AND mem_avail >= margin AND delta <= mem_avail - margin.
+fn hk_check_ram_fit delta ulong to ulong
+  cap = hk_st_get64 16
+  margin = hk_st_get64 24
+  comm = hk_st_get64 56
+  new_tot = hk_add_chk comm delta
+  if ne get hk_add_ovf 0 0
+    ret HK_ERR_RAM
+  end
+  if gt new_tot cap
+    ret HK_ERR_RAM
+  end
+  ma = hk_effective_mem_avail
+  if lt ma margin
+    ret HK_ERR_RAM
+  end
+  headroom = sub ma margin
+  if gt delta headroom
+    ret HK_ERR_RAM
+  end
+  ret HK_OK
+end
+
+note Concurrency check when promoting slot s to HOT.
+fn hk_check_promote_concur s ulong to ulong
+  base = hk_slot_off s
+  ef = hk_st_get32 add base 12
+  wm = hk_st_get64 add base 88
+  for i ulong HK_MAX_HUSKS
+    if ne i s
+      sti = hk_slot_state i
+      if or eq sti HK_S_HOT eq sti HK_S_DRAIN
+        if eq ef 1
+          ret HK_ERR_EXCLUSIVE
+        end
+        bi = hk_slot_off i
+        if eq hk_st_get32 add bi 12 1
+          ret HK_ERR_EXCLUSIVE
+        end
+        wmi = hk_st_get64 add bi 88
+        if ne and wm wmi 0
+          ret HK_ERR_WEAVE
+        end
+      end
+    end
+  end
+  ret HK_OK
+end
+
+note Verify on-disk artifact SHA-256 matches slot s before mmap/launch, plus read-only mmap probe.
+fn hk_verify_slot_artifact s ulong do_mmap bool to ulong
+  want = new uchar 32 0
+  got = new uchar 32 0
+  base = hk_slot_off s
+  apl = hk_st_get32 add base 28
+  if or eq apl 0 gt apl 160
+    ret HK_ERR_BINDING
+  end
+  for i ulong apl bound 160
+    put hk_p2 i get hk_stbuf add add base 320 i
+  end
+  put hk_p2l 0 apl
+  fsz = hk_sha256_file_p2
+  if lt fsz 0
+    ret HK_ERR_BINDING
+  end
+  hk_sha_copy_dig got
+  for j ulong 32
+    put want j get hk_stbuf add add base 112 j
+  end
+  if not hk_eq32 want got
+    ret HK_ERR_BINDING
+  end
+  if do_mmap
+    if not hp_mmap_probe_p2 ulong fsz
+      ret HK_ERR_IO
+    end
+  end
+  ret HK_OK
+end
+
+note Strict 3-step teardown: fence_lease -> DRAIN(full HOT charge) -> zeroize_canary -> munmap -> target_state.
+fn hk_teardown_slot s ulong req_ep ulong tgt ulong bad_ord bool to ulong
+  st = hk_slot_state s
+  base = hk_slot_off s
+  if and ne st HK_S_HOT ne st HK_S_DRAIN
+    ret HK_ERR_STATE
+  end
+  cur_ep = hk_st_get64 add base 32
+  if ne req_ep cur_ep
+    ret HK_ERR_EPOCH
+  end
+  if bad_ord
+    ret hp_teardown_canary_munmap false true
+  end
+  new_ep = add hk_st_get64 40 1
+  hk_st_put64 40 new_ep
+  hk_st_put32 base HK_S_DRAIN
+  hk_st_put32 add base 24 1
+  if not hk_state_save
+    ret HK_ERR_IO
+  end
+  put hk_canary_ok 0 0
+  trc = hp_teardown_canary_munmap true false
+  if ne trc HK_OK
+    ret trc
+  end
+  if ne get hk_canary_ok 0 1
+    ret HK_ERR_TEARDOWN
+  end
+  hk_st_put32 add base 24 7
+  hk_st_put32 base tgt
+  hk_st_put64 add base 32 0
+  hk_st_put64 80 add hk_st_get64 80 1
+  if not hk_state_save
+    ret HK_ERR_IO
+  end
+  ret HK_OK
+end
+
+note Find LRU WARM slot (returns 255 if none).
+fn hk_find_lru_warm to ulong
+  best = ulong 255
+  best_t = HK_U64_MAX
+  for s ulong HK_MAX_HUSKS
+    if eq hk_slot_state s HK_S_WARM
+      t = hk_st_get64 add hk_slot_off s 40
+      if or eq best 255 lt t best_t
+        best = s
+        best_t = t
+      end
+    end
+  end
+  ret best
+end
+
+note Find lowest-priority LRU HOT slot (returns 255 if none).
+fn hk_find_lru_hot to ulong
+  best = ulong 255
+  best_p = HK_U64_MAX
+  best_t = HK_U64_MAX
+  for s ulong HK_MAX_HUSKS
+    if eq hk_slot_state s HK_S_HOT
+      base = hk_slot_off s
+      pr = hk_st_get32 add base 16
+      t = hk_st_get64 add base 40
+      if eq best 255
+        best = s
+        best_p = pr
+        best_t = t
+      else
+        if lt pr best_p
+          best = s
+          best_p = pr
+          best_t = t
+        else
+          if and eq pr best_p lt t best_t
+            best = s
+            best_t = t
+          end
+        end
+      end
+    end
+  end
+  ret best
+end
+
+note Bounded LRU eviction: strictly <= 2 * MAX_HUSKS (32) steps.
+note Returns packed (steps << 16) | evicted_count.
+fn hk_evict_bounded need ulong to ulong
+  steps = ulong 0
+  evicted = ulong 0
+  for iter ulong 32
+    if eq hk_check_ram_fit need HK_OK
+      break
+    end
+    ws = hk_find_lru_warm
+    if ne ws 255
+      hk_st_put32 hk_slot_off ws HK_S_COLD
+      hk_st_put64 88 add hk_st_get64 88 1
+      if not hk_state_save
+        break
+      end
+      steps = add steps 1
+      evicted = add evicted 1
+      continue
+    end
+    hs = hk_find_lru_hot
+    if ne hs 255
+      ep = hk_st_get64 add hk_slot_off hs 32
+      trc = hk_teardown_slot hs ep HK_S_COLD false
+      if ne trc HK_OK
+        break
+      end
+      hk_st_put64 88 add hk_st_get64 88 1
+      if not hk_state_save
+        break
+      end
+      steps = add steps 2
+      evicted = add evicted 1
+      continue
+    end
+    break
+  end
+  ret or shl steps 16 evicted
+end
