@@ -1,0 +1,254 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note rotor_defs.om: Constants, texts, and static global pools for Pure Seeded OM-2 rotor-audit (EXP-AUDIT-02).
+note Zero post-init heap allocation; 100% CPU-only (zero GPU/VFIO syscalls).
+
+const RA_GROUP_ORDER    ulong 1152
+const RA_B4_ORDER       ulong 384
+const RA_HAD_ORDER      ulong 768
+const RA_HURWITZ_ORDER  ulong 288
+const RA_S4_ORDER       ulong 24
+
+const RA_MAX_L          ulong 16384
+const RA_MAX_C          ulong 256
+const RA_MAX_N          ulong 4194304
+const RA_DEF_L          ulong 16384
+const RA_DEF_C          ulong 64
+const RA_TIMING_REPS    ulong 3
+
+const RA_REP_ARM_A      ulong 1
+const RA_REP_ARM_B      ulong 2
+const RA_REP_ARM_C      ulong 3
+
+const RA_CORPUS_GROUP   ulong 0
+const RA_CORPUS_S4      ulong 1
+const RA_CORPUS_WF4     ulong 2
+const RA_CORPUS_ADV     ulong 3
+
+const RA_TGT_AARCH64    ulong 1
+const RA_TGT_X86_64     ulong 2
+const RA_TGT_GB10_VFIO  ulong 3
+
+const RA_ST_UNMEASURED  ulong 0
+const RA_ST_MEASURED    ulong 1
+
+const RA_RLS_HDR_SZ     ulong 64
+const RA_RLS_REC_SZ     ulong 160
+const RA_RLS_VER        ulong 1
+const RA_RLS_DOMAIN     ulong 2
+const RA_RLS_UNM_POL    ulong 1
+const RA_RLS_MAX_BYTES  ulong 65536
+const RA_RLS_N_RECS     ulong 13
+
+const RA_BRAID_OBS      ulong 247
+const RA_BRAID_WIT      ulong 63
+const RA_BRAID_RET      ulong 7
+const RA_CAST_OBS       ulong 183
+const RA_CAST_WIT       ulong 47
+const RA_CAST_RET       ulong 15
+
+const RA_FNV_BASIS      ulong 0xcbf29ce484222325
+const RA_FNV_PRIME      ulong 0x100000001b3
+
+const RA_GL_P           ulong 18446744069414584321
+const RA_GL_BASIS       ulong 0x9e3779b97f4a7c15
+const RA_GL_MIX_A       ulong 0x517cc1b727220a95
+const RA_LO32_MASK      ulong 4294967295
+const RA_PRNG_LIM       ulong 4294967040
+
+const RC_OK             int 0
+const RC_FAIL           int 1
+const RC_USAGE          int 2
+const RC_IO             int 62
+const RC_MUT01          int 71
+const RC_MUT02          int 72
+const RC_MUT03          int 73
+const RC_TAMPER         int 74
+const RC_HONESTY        int 75
+
+text sh_kiv "1116352408 1899447441 3049323471 3921009573 961987163 1508970993 2453635748 2870763221 3624381080 310598401 607225278 1426881987 1925078388 2162078206 2614888103 3248222580 3835390401 4022224774 264347078 604807628 770255983 1249150122 1555081692 1996064986 2554220882 2821834349 2952996808 3210313671 3336571891 3584528711 113926993 338241895 666307205 773529912 1294757372 1396182291 1695183700 1986661051 2177026350 2456956037 2730485921 2820302411 3259730800 3345764771 3516065817 3600352804 4094571909 275423344 430227734 506948616 659060556 883997877 958139571 1322822218 1537002063 1747873779 1955562222 2024104815 2227730452 2361852424 2428436474 2756734187 3204031479 3329325298 1779033703 3144134277 1013904242 2773480762 1359893119 2600822924 528734635 1541459225"
+
+text ra_t_magic         "ROTORLS1"
+text ra_t_seed_s4       "ROTOR_AUDIT_CORPUS_S4_V1"
+text ra_t_seed_wf4      "ROTOR_AUDIT_CORPUS_WF4_V1"
+text ra_t_seed_adv      "ROTOR_AUDIT_CORPUS_ADV_V1"
+
+text ra_t_f_rls         "/rotor_surface.rotorls1"
+text ra_t_f_json        "/rotor_surface.json"
+
+text ra_c_verify_grp    "verify-group"
+text ra_c_bench         "bench"
+text ra_c_mutant        "mutant"
+text ra_c_mut01         "--mut-01"
+text ra_c_mut02         "--mut-02"
+text ra_c_mut03         "--mut-03"
+text ra_c_verify_surf   "verify-surface"
+text ra_c_neg_gpu       "neg-fake-gpu"
+text ra_c_selftest      "self-test"
+text ra_t_1             "1"
+text ra_t_2             "2"
+text ra_t_3             "3"
+
+text ra_e_usage         "usage: rotor-audit verify-group | bench <out_dir> [channels] [seq_len] | mutant <1|2|3> | --mut-01|--mut-02|--mut-03 | verify-surface <file> | neg-fake-gpu <file> | self-test"
+text ra_e_io            "REFUSED: filesystem I/O error"
+text ra_e_tamper        "REFUSED: ROTORLS1 format or FNV-1a checksum mismatch (tamper detected)"
+text ra_e_honesty       "REFUSED: ROTORLS1 honesty guard violation (unmeasured timing or unattested GB10_SM121_VFIO)"
+text ra_e_group         "FAIL: W(F_4) group audit failed"
+text ra_e_bench         "FAIL: rotor prefix-scan verification mismatch"
+text ra_e_mut_missed    "FAIL: mutant was NOT caught (fail-closed error)"
+
+text ra_m_grp_ok1       "VERIFY_GROUP_PASS wf4_order="
+text ra_m_grp_ok2       " b4="
+text ra_m_grp_ok3       " hadamard="
+text ra_m_grp_ok4       " hurwitz_2t="
+text ra_m_grp_ok5       " hurwitz_2t_odd_s4_ok="
+text ra_m_grp_ok6       " arm_b_odd_s4_ok="
+text ra_m_grp_ok7       " closure_checked="
+text ra_m_grp_ok8       " closure_bad="
+text ra_m_grp_ok9       " ortho_drift="
+
+text ra_m_bench_hdr     "BENCH_PASS target="
+text ra_m_bench_c       " channels="
+text ra_m_bench_l       " seq_len="
+text ra_m_bench_rls     " rotorls1="
+text ra_m_bench_js      " json="
+text ra_m_bench_row1    "CORPUS="
+text ra_m_bench_row2    " armB_p50_us="
+text ra_m_bench_row3    " armC_p50_us="
+text ra_m_bench_row4    " armB_bytes="
+text ra_m_bench_row5    " armC_bytes="
+text ra_m_bench_row6    " bad="
+text ra_m_bench_row7    " drift="
+text ra_m_bench_row8    " gl_hash=0x"
+text ra_m_bench_gpu     "GB10_SM121_VFIO state=UNMEASURED (CPU_ONLY_RUN; PID 198589 untouched)"
+
+text ra_m_mut1_ok       "MUT-01_CAUGHT rc=71 corpus=CORPUS-S4 mismatches="
+text ra_m_mut2_ok       "MUT-02_CAUGHT rc=72 corpus=CORPUS-S4 mismatches="
+text ra_m_mut3_ok       "MUT-03_CAUGHT rc=73 corpus=CORPUS-WF4 mismatches="
+text ra_m_mut_rem       " rem_err="
+
+text ra_m_surf_ok1      "VERIFY_SURFACE_PASS records="
+text ra_m_surf_ok2      " measured="
+text ra_m_surf_ok3      " unmeasured="
+text ra_m_surf_ok4      " gb10_unmeasured="
+text ra_m_surf_ok5      " fnv1a_64=0x"
+
+text ra_m_neg_gpu_ok    "NEG_FAKE_GPU_REFUSED rc=75 (honesty guard caught forged MEASURED GB10_SM121_VFIO after FNV-1a re-sign)"
+text ra_m_st_ok         "SELF_TEST_PASS target="
+
+text ra_t_cn_grp        "GROUP_AUDIT"
+text ra_t_cn_s4         "CORPUS-S4"
+text ra_t_cn_wf4        "CORPUS-WF4"
+text ra_t_cn_adv        "CORPUS-ADVERSARIAL"
+
+text ra_t_rn_a          "ARM_A_HURWITZ_2T"
+text ra_t_rn_b          "ARM_B_DQ_4B"
+text ra_t_rn_c          "ARM_C_MAT_8B"
+text ra_t_tn_a64        "CPU_AARCH64"
+text ra_t_tn_x86        "CPU_QEMU_X86_64"
+text ra_t_tn_gb10       "GB10_SM121_VFIO"
+text ra_t_ms_unm        "UNMEASURED"
+text ra_t_ms_meas       "MEASURED"
+
+text ra_j_h1            "{\n  \"format\": \"ROTOR_SURFACE_V1\",\n  \"binary_format\": \"ROTORLS1\",\n  \"unmeasured_policy\": \"EXPLICIT_UNMEASURED_NEVER_INTERPOLATE\",\n  \"omls01_neural_untouched\": true,\n  \"exec_target\": \""
+text ra_j_h2            "\",\n  \"rotorls1_bytes\": "
+text ra_j_h3            ",\n  \"rotorls1_fnv1a_64\": \"0x"
+text ra_j_h4            "\",\n  \"rotorls1_sha256\": \""
+text ra_j_h5            "\",\n  \"artisan_floors\": {\"braid_obs_mask\":247,\"braid_witness_req\":63,\"braid_retention_mode\":7,\"braid_comm\":0,\"cast_obs_mask\":183,\"cast_witness_req\":47,\"cast_retention_mode\":15},\n  \"group_audit\": {\"wf4_order\":1152,\"b4_order\":384,\"hadamard_order\":768,\"hurwitz_2t_order\":288,\"hurwitz_2t_b4_order\":"
+text ra_j_h6            ",\"hurwitz_2t_hadamard_order\":"
+text ra_j_h7            ",\"hurwitz_2t_odd_s4_swap_exact\":0,\"arm_b_odd_s4_swap_exact\":1,\"arm_b_bytes_per_rotor\":4,\"arm_c_bytes_per_rotor\":8,\"traffic_ratio_c_over_b\":2,\"closure_pairs_verified\":"
+text ra_j_h8            ",\"closure_mismatches\":0,\"mutants_caught_mask\":7},\n  \"records\": [\n"
+text ra_j_r1            "    {\"record_id\":"
+text ra_j_r2            ",\"rep_kind\":\""
+text ra_j_r3            "\",\"group_order\":"
+text ra_j_r4            ",\"bytes_per_rotor\":"
+text ra_j_r5            ",\"corpus\":\""
+text ra_j_r6            "\",\"seq_len\":"
+text ra_j_r7            ",\"channels\":"
+text ra_j_r8            ",\"exec_target\":\""
+text ra_j_r9            "\",\"measurement_state\":\""
+text ra_j_r10           "\",\"p50_us\":"
+text ra_j_r11           ",\"p50_ns\":"
+text ra_j_r12           ",\"bytes_moved\":"
+text ra_j_r13           ",\"mismatch_count\":"
+text ra_j_r14           ",\"ortho_drift\":"
+text ra_j_r15           ",\"s4_exact\":"
+text ra_j_r16           ",\"mutants_caught_mask\":"
+text ra_j_r17           ",\"goldilocks_hash\":\"0x"
+text ra_j_r18           "\"}"
+text ra_j_end           "\n  ]\n}\n"
+
+global sh_k uint 72
+global sh_w uint 64
+global sh_v uint 8
+global sh_h uint 8
+global sh_pad uchar 128
+global sh_dig uchar 32
+global sh_st ulong 2
+global sh_dat uchar 65536
+
+global g_prng_seed uchar 32
+global g_prng_ctr ulong 1
+global g_prng_words uint 8
+global g_prng_pos ulong 1
+
+global g_q2t_w int 24
+global g_q2t_x int 24
+global g_q2t_y int 24
+global g_q2t_z int 24
+
+global g_q2o_w int 24
+global g_q2o_x int 24
+global g_q2o_y int 24
+global g_q2o_z int 24
+
+global g_wf4_b uint 1152
+global g_wf4_c ulong 1152
+global g_wf4_kind uchar 1152
+global g_wf4_s uchar 1152
+global g_wf4_p uchar 1152
+global g_wf4_ready ulong 1
+
+global g_s4_idx ulong 24
+global g_s4_inv ulong 24
+global g_s4_swap_idx ulong 6
+global g_s4_swap01 ulong 1
+global g_s4_swap12 ulong 1
+
+global g_adv_b0 ulong 256
+global g_adv_b1 ulong 256
+global g_adv_b2 ulong 256
+global g_adv_b3 ulong 256
+global g_adv_cnt ulong 4
+
+global g_h2t_c ulong 288
+global g_h2t_stats ulong 8
+global g_grp_stats ulong 8
+
+global g_in_b uint 4194304
+global g_out_b uint 4194304
+global g_in_c ulong 4194304
+global g_out_c ulong 4194304
+
+global g_rls uchar 65536
+global g_rls_len ulong 1
+global g_rls_sha uchar 32
+
+global g_obuf uchar 65536
+global g_on ulong 1
+global g_path uchar 4096
+global g_plen ulong 1
+global g_arg uchar 512
+
+global g_mut_mode ulong 1
+global g_rem_err ulong 1
+global g_tbuf ulong 16
+global g_bstat ulong 32
+global g_res_b_us ulong 4
+global g_res_b_ns ulong 4
+global g_res_c_us ulong 4
+global g_res_c_ns ulong 4
+global g_res_b_bytes ulong 4
+global g_res_c_bytes ulong 4
+global g_res_bad ulong 4
+global g_res_drift ulong 4
+global g_res_hash ulong 4

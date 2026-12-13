@@ -1,0 +1,214 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note rotor_sha256.om: Pure Seeded OM-2 FIPS 180-4 SHA-256 and deterministic counter-mode PRNG.
+
+fn sh_init to void
+  if ne get sh_st 1 0
+    ret
+  end
+  put sh_st 1 1
+  p = ulong 0
+  for i ulong 72
+    v = ulong 0
+    while lt p len sh_kiv bound 4
+      if ge get sh_kiv p 48
+        break
+      end
+      p = add p 1
+    end
+    while lt p len sh_kiv bound 11
+      ch = get sh_kiv p
+      if lt ch 48
+        break
+      end
+      v = add mul v 10 ulong sub ch 48
+      p = add p 1
+    end
+    put sh_k i uint v
+  end
+end
+
+fn sh_rr x uint n uint to uint
+  ret or shr x n shl x sub 32 n
+end
+
+fn sh_s0 a uint to uint
+  ret xor xor sh_rr a 2 sh_rr a 13 sh_rr a 22
+end
+
+fn sh_s1 e uint to uint
+  ret xor xor sh_rr e 6 sh_rr e 11 sh_rr e 25
+end
+
+fn sh_g0 x uint to uint
+  ret xor xor sh_rr x 7 sh_rr x 18 shr x 3
+end
+
+fn sh_g1 x uint to uint
+  ret xor xor sh_rr x 17 sh_rr x 19 shr x 10
+end
+
+fn sh_maj a uint b uint c uint to uint
+  ret xor xor and a b and a c and b c
+end
+
+fn sh_be src ulong o ulong to uint
+  v = uint 0
+  for j ulong 4
+    b = uint 0
+    if eq src 0
+      b = uint get sh_dat add o j
+    else
+      b = uint get sh_pad add o j
+    end
+    v = or shl v 8 b
+  end
+  ret v
+end
+
+fn sh_rnd i ulong to void
+  e = get sh_v 4
+  t1 = add get sh_v 7 sh_s1 e
+  t1 = add t1 xor and e get sh_v 5 and not e get sh_v 6
+  t1 = add t1 add get sh_k i get sh_w i
+  a = get sh_v 0
+  t2 = add sh_s0 a sh_maj a get sh_v 1 get sh_v 2
+  put sh_v 7 get sh_v 6
+  put sh_v 6 get sh_v 5
+  put sh_v 5 e
+  put sh_v 4 add get sh_v 3 t1
+  put sh_v 3 get sh_v 2
+  put sh_v 2 get sh_v 1
+  put sh_v 1 a
+  put sh_v 0 add t1 t2
+end
+
+fn sh_blk src ulong o ulong to void
+  for t ulong 16
+    put sh_w t sh_be src add o mul t 4
+  end
+  for t ulong 48
+    u = add t 16
+    x = add sh_g1 get sh_w sub u 2 get sh_w sub u 7
+    put sh_w u add x add sh_g0 get sh_w sub u 15 get sh_w sub u 16
+  end
+  for j ulong 8
+    put sh_v j get sh_h j
+  end
+  for i ulong 64
+    sh_rnd i
+  end
+  for j ulong 8
+    put sh_h j add get sh_h j get sh_v j
+  end
+end
+
+fn sh_out to void
+  for j ulong 8
+    v = get sh_h j
+    for q ulong 4
+      s = uint mul sub 3 q 8
+      put sh_dig add mul j 4 q uchar and shr v s 255
+    end
+  end
+end
+
+fn sh_all n ulong to void
+  sh_init
+  for j ulong 8
+    put sh_h j get sh_k add j 64
+  end
+  nb = div n 64
+  for b ulong nb bound 1024
+    sh_blk 0 mul b 64
+  end
+  r = rem n 64
+  o = mul nb 64
+  for j ulong 128
+    put sh_pad j 0
+  end
+  for j ulong r bound 64
+    put sh_pad j get sh_dat add o j
+  end
+  put sh_pad r 128
+  e = ulong 64
+  if ge r 56
+    e = 128
+  end
+  bits = mul n 8
+  for j ulong 8
+    put sh_pad sub sub e 1 j uchar and shr bits mul j 8 255
+  end
+  sh_blk 1 0
+  if eq e 128
+    sh_blk 1 64
+  end
+  sh_out
+end
+
+fn sh_hexd x uint to uchar
+  if lt x 10
+    ret uchar add x 48
+  end
+  ret uchar add x 87
+end
+
+fn ra_prng_init seed view uchar * salt ulong to void
+  sl = len seed
+  if gt sl 128
+    sl = 128
+  end
+  for i ulong sl bound 128
+    put sh_dat i get seed i
+  end
+  for j ulong 8
+    put sh_dat add sl j uchar and shr salt mul j 8 255
+  end
+  sh_all add sl 8
+  for k ulong 32
+    put g_prng_seed k get sh_dig k
+  end
+  put g_prng_ctr 0 0
+  put g_prng_pos 0 8
+end
+
+fn ra_prng_refill to void
+  for k ulong 32
+    put sh_dat k get g_prng_seed k
+  end
+  ctr = get g_prng_ctr 0
+  for j ulong 8
+    put sh_dat add 32 j uchar and shr ctr mul j 8 255
+  end
+  put g_prng_ctr 0 add ctr 1
+  sh_all 40
+  for w ulong 8
+    o = mul w 4
+    b0 = uint get sh_dig o
+    b1 = shl uint get sh_dig add o 1 8
+    b2 = shl uint get sh_dig add o 2 16
+    b3 = shl uint get sh_dig add o 3 24
+    put g_prng_words w or or b0 b1 or b2 b3
+  end
+  put g_prng_pos 0 0
+end
+
+fn ra_prng_u32 to uint
+  pos = get g_prng_pos 0
+  if ge pos 8
+    ra_prng_refill
+    pos = 0
+  end
+  v = get g_prng_words pos
+  put g_prng_pos 0 add pos 1
+  ret v
+end
+
+fn ra_prng_wf4 to ulong
+  for tries ulong 64
+    v = ulong ra_prng_u32
+    if lt v RA_PRNG_LIM
+      ret rem v RA_GROUP_ORDER
+    end
+  end
+  ret rem ulong ra_prng_u32 RA_GROUP_ORDER
+end

@@ -1,0 +1,409 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note rotor_group.om: Exact 1,152-element W(F_4) subset O(4) generator, Hurwitz 2T baseline audit,
+note S_4 subgroup extraction, and exhaustive bijection + Cayley closure verification.
+
+fn ra_put_2t idx ulong w int x int y int z int to void
+  put g_q2t_w idx w
+  put g_q2t_x idx x
+  put g_q2t_y idx y
+  put g_q2t_z idx z
+end
+
+fn ra_put_2o idx ulong w int x int y int z int to void
+  put g_q2o_w idx w
+  put g_q2o_x idx x
+  put g_q2o_y idx y
+  put g_q2o_z idx z
+end
+
+note Enumerate the 24 unit Hurwitz quaternions 2T scaled by 2 (norm^2 = 4)
+fn ra_gen_2t to void
+  ra_put_2t 0 2 0 0 0
+  ra_put_2t 1 -2 0 0 0
+  ra_put_2t 2 0 2 0 0
+  ra_put_2t 3 0 -2 0 0
+  ra_put_2t 4 0 0 2 0
+  ra_put_2t 5 0 0 -2 0
+  ra_put_2t 6 0 0 0 2
+  ra_put_2t 7 0 0 0 -2
+  idx = ulong 8
+  for m ulong 16
+    w = int 1
+    if ne and m 1 0
+      w = int -1
+    end
+    x = int 1
+    if ne and m 2 0
+      x = int -1
+    end
+    y = int 1
+    if ne and m 4 0
+      y = int -1
+    end
+    z = int 1
+    if ne and m 8 0
+      z = int -1
+    end
+    ra_put_2t idx w x y z
+    idx = add idx 1
+  end
+end
+
+note Enumerate the 24 coset quaternions (2O \ 2T) scaled by sqrt(2) (norm^2 = 2)
+fn ra_gen_2o_coset to void
+  v = new int 4 0
+  idx = ulong 0
+  for a ulong 4
+    for b ulong 4
+      if lt a b
+        for sg ulong 4
+          put v 0 0
+          put v 1 0
+          put v 2 0
+          put v 3 0
+          sa = int 1
+          if ne and sg 1 0
+            sa = int -1
+          end
+          sb = int 1
+          if ne and sg 2 0
+            sb = int -1
+          end
+          put v a sa
+          put v b sb
+          ra_put_2o idx get v 0 get v 1 get v 2 get v 3
+          idx = add idx 1
+        end
+      end
+    end
+  end
+end
+
+fn ra_q2t_pack idx ulong to uint
+  ret ra_qpack get g_q2t_w idx get g_q2t_x idx get g_q2t_y idx get g_q2t_z idx
+end
+
+fn ra_q2o_pack idx ulong to uint
+  ret ra_qpack get g_q2o_w idx get g_q2o_x idx get g_q2o_y idx get g_q2o_z idx
+end
+
+fn ra_wf4_contains_b cnt ulong w uint to bool
+  for i ulong cnt bound 1152
+    if eq get g_wf4_b i w
+      ret true
+    end
+  end
+  ret false
+end
+
+fn ra_wf4_contains_c cnt ulong m ulong to bool
+  for i ulong cnt bound 1152
+    if eq get g_wf4_c i m
+      ret true
+    end
+  end
+  ret false
+end
+
+fn ra_h2t_contains cnt ulong m ulong to bool
+  for i ulong cnt bound 288
+    if eq get g_h2t_c i m
+      ret true
+    end
+  end
+  ret false
+end
+
+fn ra_push_adv_bucket s uint p uint idx ulong to void
+  b = ulong 3
+  if and eq s 1 eq p 1
+    b = 0
+  else
+    if and eq s 0 eq p 1
+      b = 1
+    else
+      if and eq s 1 eq p 0
+        b = 2
+      end
+    end
+  end
+  cnt = get g_adv_cnt b
+  if lt cnt 256
+    if eq b 0
+      put g_adv_b0 cnt idx
+    else
+      if eq b 1
+        put g_adv_b1 cnt idx
+      else
+        if eq b 2
+          put g_adv_b2 cnt idx
+        else
+          put g_adv_b3 cnt idx
+        end
+      end
+    end
+    put g_adv_cnt b add cnt 1
+  end
+end
+
+fn ra_insert_wf4 cnt ulong s ulong p ulong ql uint qr uint to bool
+  w = ra_dq_canon ra_dq_pack ql qr uint s uint p
+  if ra_wf4_contains_b cnt w
+    ret false
+  end
+  m = ra_dq_phi w
+  if ra_wf4_contains_c cnt m
+    ret false
+  end
+  dr = ra_mat_ortho_drift m
+  if gt dr get g_grp_stats 3
+    put g_grp_stats 3 dr
+  end
+  kd = ra_mat_kind m
+  if eq kd 1
+    put g_grp_stats 1 add get g_grp_stats 1 1
+  else
+    if eq kd 2
+      put g_grp_stats 2 add get g_grp_stats 2 1
+      ra_push_adv_bucket uint s uint p cnt
+    else
+      ret false
+    end
+  end
+  dt = ra_mat_det m
+  if and eq p 0 ne dt 16
+    ret false
+  end
+  if and eq p 1 ne dt -16
+    ret false
+  end
+  put g_wf4_b cnt w
+  put g_wf4_c cnt m
+  put g_wf4_kind cnt kd
+  put g_wf4_s cnt uchar s
+  put g_wf4_p cnt uchar p
+  ret true
+end
+
+note Build exact 1,152-element W(F_4) table, S_4 subgroup, adversarial Hadamard buckets, and Hurwitz 2T baseline
+fn ra_build_group to bool
+  if eq get g_wf4_ready 0 1
+    ret true
+  end
+  put g_mut_mode 0 0
+  put g_rem_err 0 0
+  ra_gen_2t
+  ra_gen_2o_coset
+  for bi ulong 4
+    put g_adv_cnt bi 0
+  end
+  for si ulong 8
+    put g_grp_stats si 0
+  end
+  cnt = ulong 0
+  for s ulong 2
+    for p ulong 2
+      for il ulong 24
+        ql = uint 0
+        if eq s 0
+          ql = ra_q2t_pack il
+        else
+          ql = ra_q2o_pack il
+        end
+        if ra_q_is_neg_lead ql
+          continue
+        end
+        for ir ulong 24
+          qr = uint 0
+          if eq s 0
+            qr = ra_q2t_pack ir
+          else
+            qr = ra_q2o_pack ir
+          end
+          if not ra_insert_wf4 cnt s p ql qr
+            ret false
+          end
+          cnt = add cnt 1
+        end
+      end
+    end
+  end
+  put g_grp_stats 0 cnt
+  if or ne cnt RA_GROUP_ORDER ne get g_grp_stats 1 RA_B4_ORDER
+    ret false
+  end
+  if or ne get g_grp_stats 2 RA_HAD_ORDER ne get g_grp_stats 3 0
+    ret false
+  end
+  if ne get g_rem_err 0 0
+    ret false
+  end
+  if not ra_extract_s4
+    ret false
+  end
+  if not ra_audit_hurwitz_2t
+    ret false
+  end
+  put g_wf4_ready 0 1
+  ret true
+end
+
+note Identify canonical e_0 <-> e_1 and e_1 <-> e_2 matrices in Arm C u64 format
+fn ra_mat_swap01 to ulong
+  m = ulong 0
+  m = or m shl ra_enc4 2 4
+  m = or m shl ra_enc4 2 16
+  m = or m shl ra_enc4 2 40
+  ret or m shl ra_enc4 2 60
+end
+
+fn ra_mat_swap12 to ulong
+  m = ulong 0
+  m = or m shl ra_enc4 2 0
+  m = or m shl ra_enc4 2 24
+  m = or m shl ra_enc4 2 36
+  ret or m shl ra_enc4 2 60
+end
+
+fn ra_mat_ident to ulong
+  m = ulong 0
+  m = or m shl ra_enc4 2 0
+  m = or m shl ra_enc4 2 20
+  m = or m shl ra_enc4 2 40
+  ret or m shl ra_enc4 2 60
+end
+
+fn ra_extract_s4 to bool
+  s4_n = ulong 0
+  sw_n = ulong 0
+  found01 = ulong 0
+  found12 = ulong 0
+  m01 = ra_mat_swap01
+  m12 = ra_mat_swap12
+  mid = ra_mat_ident
+  for i ulong RA_GROUP_ORDER
+    m = get g_wf4_c i
+    if ra_mat_is_s4 m
+      if lt s4_n RA_S4_ORDER
+        put g_s4_idx s4_n i
+        if eq m m01
+          put g_s4_swap01 0 s4_n
+          found01 = 1
+        end
+        if eq m m12
+          put g_s4_swap12 0 s4_n
+          found12 = 1
+        end
+        if and eq get g_wf4_p i 1 eq ra_mat_compose m m mid
+          if lt sw_n 6
+            put g_s4_swap_idx sw_n s4_n
+            sw_n = add sw_n 1
+          end
+        end
+        s4_n = add s4_n 1
+      end
+    end
+  end
+  if or ne s4_n RA_S4_ORDER ne sw_n 6
+    ret false
+  end
+  if or ne found01 1 ne found12 1
+    ret false
+  end
+  for a ulong RA_S4_ORDER
+    ma = get g_wf4_c get g_s4_idx a
+    inv_ok = ulong 0
+    for b ulong RA_S4_ORDER
+      mb = get g_wf4_c get g_s4_idx b
+      if eq ra_mat_compose ma mb mid
+        put g_s4_inv a b
+        inv_ok = 1
+        break
+      end
+    end
+    if ne inv_ok 1
+      ret false
+    end
+  end
+  put g_grp_stats 4 1
+  ret true
+end
+
+note Baseline Arm A (Hurwitz 2T): 2T x 2T / {+-1} covers strictly 288 SO(4) elements and FAILS odd S_4 swaps!
+fn ra_audit_hurwitz_2t to bool
+  cnt = ulong 0
+  b4_c = ulong 0
+  had_c = ulong 0
+  det_neg = ulong 0
+  for il ulong 24
+    ql = ra_q2t_pack il
+    if ra_q_is_neg_lead ql
+      continue
+    end
+    for ir ulong 24
+      qr = ra_q2t_pack ir
+      w = ra_dq_canon ra_dq_pack ql qr 0 0
+      m = ra_dq_phi w
+      if ra_h2t_contains cnt m
+        ret false
+      end
+      put g_h2t_c cnt m
+      kd = ra_mat_kind m
+      if eq kd 1
+        b4_c = add b4_c 1
+      else
+        if eq kd 2
+          had_c = add had_c 1
+        end
+      end
+      if lt ra_mat_det m 0
+        det_neg = add det_neg 1
+      end
+      cnt = add cnt 1
+    end
+  end
+  m01 = ra_mat_swap01
+  has_odd_swap = ulong 0
+  if ra_h2t_contains cnt m01
+    has_odd_swap = 1
+  end
+  put g_h2t_stats 0 cnt
+  put g_h2t_stats 1 b4_c
+  put g_h2t_stats 2 had_c
+  put g_h2t_stats 3 det_neg
+  put g_h2t_stats 4 has_odd_swap
+  if or ne cnt RA_HURWITZ_ORDER ne det_neg 0
+    ret false
+  end
+  ret eq has_odd_swap 0
+end
+
+note Exhaustive 1,152 x 1,152 = 1,327,104 pair Cayley table isomorphism & closure check:
+note Phi(compose_B(a, b)) == compose_C(Phi(a), Phi(b))
+fn ra_verify_closure_full to ulong
+  put g_mut_mode 0 0
+  put g_rem_err 0 0
+  bad = ulong 0
+  checked = ulong 0
+  for a ulong RA_GROUP_ORDER
+    wa = get g_wf4_b a
+    ma = get g_wf4_c a
+    for b ulong RA_GROUP_ORDER
+      wb = get g_wf4_b b
+      mb = get g_wf4_c b
+      wc = ra_dq_compose wa wb
+      mp = ra_dq_phi wc
+      mc = ra_mat_compose ma mb
+      if ne mp mc
+        bad = add bad 1
+      end
+      checked = add checked 1
+    end
+  end
+  if ne get g_rem_err 0 0
+    bad = add bad get g_rem_err 0
+  end
+  put g_grp_stats 5 checked
+  put g_grp_stats 6 bad
+  ret bad
+end

@@ -1,0 +1,384 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note rotor_main.om: CLI entrypoint for Pure Seeded OM-2 rotor-audit (EXP-AUDIT-02).
+
+fn ra_cmd_verify_group to int
+  if not ra_build_group
+    ra_err ra_e_group
+    ret RC_FAIL
+  end
+  bad = ra_verify_closure_full
+  if ne bad 0
+    ra_err ra_e_group
+    ret RC_FAIL
+  end
+  put g_on 0 0
+  ra_ot ra_m_grp_ok1
+  ra_odec get g_grp_stats 0
+  ra_ot ra_m_grp_ok2
+  ra_odec get g_grp_stats 1
+  ra_ot ra_m_grp_ok3
+  ra_odec get g_grp_stats 2
+  ra_ot ra_m_grp_ok4
+  ra_odec get g_h2t_stats 0
+  ra_ot ra_m_grp_ok5
+  ra_odec get g_h2t_stats 4
+  ra_ot ra_m_grp_ok6
+  ra_odec get g_grp_stats 4
+  ra_ot ra_m_grp_ok7
+  ra_odec get g_grp_stats 5
+  ra_ot ra_m_grp_ok8
+  ra_odec get g_grp_stats 6
+  ra_ot ra_m_grp_ok9
+  ra_odec get g_grp_stats 3
+  ra_ob 10
+  ra_oflush 1
+  ret RC_OK
+end
+
+fn ra_check_all_mutants to ulong
+  mask = ulong 0
+  if eq ra_exec_mutant 1 true RC_MUT01
+    mask = or mask 1
+  end
+  if eq ra_exec_mutant 2 true RC_MUT02
+    mask = or mask 2
+  end
+  if eq ra_exec_mutant 3 true RC_MUT03
+    mask = or mask 4
+  end
+  ret mask
+end
+
+fn ra_print_bench_summary channels ulong seq_len ulong to void
+  put g_on 0 0
+  ra_ot ra_m_bench_hdr
+  ra_ot ra_t_target
+  ra_ot ra_m_bench_c
+  ra_odec channels
+  ra_ot ra_m_bench_l
+  ra_odec seq_len
+  ra_ob 10
+  for ci ulong 3
+    cid = add ci 1
+    ra_ot ra_m_bench_row1
+    ra_emit_corpus_name cid
+    ra_ot ra_m_bench_row2
+    ra_odec get g_res_b_us cid
+    ra_ot ra_m_bench_row3
+    ra_odec get g_res_c_us cid
+    ra_ot ra_m_bench_row4
+    ra_odec get g_res_b_bytes cid
+    ra_ot ra_m_bench_row5
+    ra_odec get g_res_c_bytes cid
+    ra_ot ra_m_bench_row6
+    ra_odec get g_res_bad cid
+    ra_ot ra_m_bench_row7
+    ra_odec get g_res_drift cid
+    ra_ot ra_m_bench_row8
+    ra_ohex64 get g_res_hash cid
+    ra_ob 10
+  end
+  ra_ot ra_m_bench_gpu
+  ra_ob 10
+  ra_oflush 1
+end
+
+fn ra_cmd_bench to int
+  ac = ulong argcnt
+  if lt ac 3
+    ra_err ra_e_usage
+    ret RC_USAGE
+  end
+  channels = RA_DEF_C
+  seq_len = RA_DEF_L
+  if ge ac 4
+    al = argread 3 g_arg 0 64
+    if le al 0
+      ra_err ra_e_usage
+      ret RC_USAGE
+    end
+    pv = ra_parse_arg_u64 ulong al
+    if or lt pv 1 gt pv long RA_MAX_C
+      ra_err ra_e_usage
+      ret RC_USAGE
+    end
+    channels = ulong pv
+  end
+  if ge ac 5
+    al2 = argread 4 g_arg 0 64
+    if le al2 0
+      ra_err ra_e_usage
+      ret RC_USAGE
+    end
+    pv2 = ra_parse_arg_u64 ulong al2
+    if or lt pv2 1 gt pv2 long RA_MAX_L
+      ra_err ra_e_usage
+      ret RC_USAGE
+    end
+    seq_len = ulong pv2
+  end
+  if not ra_build_group
+    ra_err ra_e_group
+    ret RC_FAIL
+  end
+  for ci ulong 3
+    cid = add ci 1
+    if not ra_bench_one cid channels seq_len
+      ra_err ra_e_bench
+      ret RC_FAIL
+    end
+  end
+  mut_mask = ra_check_all_mutants
+  if ne mut_mask 7
+    ra_err ra_e_mut_missed
+    ret RC_FAIL
+  end
+  ra_build_surface channels seq_len mut_mask
+  vrc = ra_verify_surface_buf get g_rls_len 0
+  if ne vrc RC_OK
+    ret vrc
+  end
+  if not ra_path_set_arg 2
+    ra_err ra_e_io
+    ret RC_IO
+  end
+  if not ra_mkdir_path
+    ra_err ra_e_io
+    ret RC_IO
+  end
+  if not ra_path_append ra_t_f_rls
+    ra_err ra_e_io
+    ret RC_IO
+  end
+  if not ra_write_file_rls
+    ra_err ra_e_io
+    ret RC_IO
+  end
+  if not ra_path_set_arg 2
+    ra_err ra_e_io
+    ret RC_IO
+  end
+  if not ra_path_append ra_t_f_json
+    ra_err ra_e_io
+    ret RC_IO
+  end
+  ra_format_surface_json
+  if not ra_write_file_obuf
+    ra_err ra_e_io
+    ret RC_IO
+  end
+  ra_print_bench_summary channels seq_len
+  ret RC_OK
+end
+
+fn ra_cmd_verify_surface to int
+  if lt argcnt 3
+    ra_err ra_e_usage
+    ret RC_USAGE
+  end
+  if not ra_path_set_arg 2
+    ra_err ra_e_io
+    ret RC_IO
+  end
+  nr = ra_read_file_rls
+  if le nr 0
+    ra_err ra_e_io
+    ret RC_IO
+  end
+  rc = ra_verify_surface_buf ulong nr
+  if eq rc RC_TAMPER
+    ra_err ra_e_tamper
+    ret rc
+  end
+  if eq rc RC_HONESTY
+    ra_err ra_e_honesty
+    ret rc
+  end
+  if ne rc RC_OK
+    ret rc
+  end
+  put g_on 0 0
+  ra_ot ra_m_surf_ok1
+  ra_odec get g_bstat 10
+  ra_ot ra_m_surf_ok2
+  ra_odec get g_bstat 11
+  ra_ot ra_m_surf_ok3
+  ra_odec get g_bstat 12
+  ra_ot ra_m_surf_ok4
+  ra_odec get g_bstat 13
+  ra_ot ra_m_surf_ok5
+  ra_ohex64 get g_bstat 14
+  ra_ob 10
+  ra_oflush 1
+  ret RC_OK
+end
+
+note Negative control: forge MEASURED + fake timing on a GB10_SM121_VFIO row AND re-sign FNV-1a -> must return RC_HONESTY (75)
+fn ra_cmd_neg_fake_gpu to int
+  if lt argcnt 3
+    ra_err ra_e_usage
+    ret RC_USAGE
+  end
+  if not ra_path_set_arg 2
+    ra_err ra_e_io
+    ret RC_IO
+  end
+  nr = ra_read_file_rls
+  if le nr 0
+    ra_err ra_e_io
+    ret RC_IO
+  end
+  tot = ulong nr
+  rc0 = ra_verify_surface_buf tot
+  if ne rc0 RC_OK
+    ret RC_FAIL
+  end
+  nrecs = ra_rls_g32 20
+  found = ulong 0
+  for i ulong nrecs bound 256
+    o = ra_rls_rec_off i
+    if eq ra_rls_g32 add o 20 RA_TGT_GB10_VFIO
+      ra_rls_p32 add o 24 RA_ST_MEASURED
+      ra_rls_p64 add o 48 42
+      ra_rls_p64 add o 120 42000
+      found = 1
+      break
+    end
+  end
+  if eq found 0
+    ret RC_FAIL
+  end
+  ra_rls_p64 56 ra_rls_fnv64 tot
+  rc1 = ra_verify_surface_buf tot
+  if eq rc1 RC_HONESTY
+    put g_on 0 0
+    ra_ot ra_m_neg_gpu_ok
+    ra_ob 10
+    ra_oflush 1
+    ret RC_HONESTY
+  end
+  ret RC_FAIL
+end
+
+fn ra_cmd_mutant_arg to int
+  if lt argcnt 3
+    ra_err ra_e_usage
+    ret RC_USAGE
+  end
+  al = argread 2 g_arg 0 64
+  if le al 0
+    ra_err ra_e_usage
+    ret RC_USAGE
+  end
+  ul = ulong al
+  if ra_arg_eq ul ra_t_1
+    ret ra_exec_mutant 1 false
+  end
+  if ra_arg_eq ul ra_t_2
+    ret ra_exec_mutant 2 false
+  end
+  if ra_arg_eq ul ra_t_3
+    ret ra_exec_mutant 3 false
+  end
+  ra_err ra_e_usage
+  ret RC_USAGE
+end
+
+fn ra_selftest_surface to bool
+  ra_build_surface 4 1024 7
+  tot = get g_rls_len 0
+  if ne ra_verify_surface_buf tot RC_OK
+    ret false
+  end
+  note Negative control 1: 1-byte tamper must return RC_TAMPER (74)
+  orig = get g_rls 70
+  put g_rls 70 xor orig uchar 1
+  if ne ra_verify_surface_buf tot RC_TAMPER
+    put g_rls 70 orig
+    ret false
+  end
+  put g_rls 70 orig
+  note Negative control 2: forged MEASURED on GB10_SM121_VFIO with re-signed FNV-1a must return RC_HONESTY (75)
+  o = ra_rls_rec_off 7
+  ra_rls_p32 add o 24 RA_ST_MEASURED
+  ra_rls_p64 add o 48 99
+  ra_rls_p64 56 ra_rls_fnv64 tot
+  if ne ra_verify_surface_buf tot RC_HONESTY
+    ret false
+  end
+  ret true
+end
+
+fn ra_cmd_selftest to int
+  if not ra_build_group
+    ra_err ra_e_group
+    ret RC_FAIL
+  end
+  if ne ra_verify_closure_full 0
+    ra_err ra_e_group
+    ret RC_FAIL
+  end
+  for ci ulong 3
+    cid = add ci 1
+    if not ra_bench_one cid 4 1024
+      ra_err ra_e_bench
+      ret RC_FAIL
+    end
+  end
+  if ne ra_check_all_mutants 7
+    ra_err ra_e_mut_missed
+    ret RC_FAIL
+  end
+  if not ra_selftest_surface
+    ra_err ra_e_honesty
+    ret RC_FAIL
+  end
+  put g_on 0 0
+  ra_ot ra_m_st_ok
+  ra_ot ra_t_target
+  ra_ob 10
+  ra_oflush 1
+  ret RC_OK
+end
+
+fn main to int
+  if lt argcnt 2
+    ra_err ra_e_usage
+    ret RC_USAGE
+  end
+  al = argread 1 g_arg 0 64
+  if le al 0
+    ra_err ra_e_usage
+    ret RC_USAGE
+  end
+  ul = ulong al
+  if ra_arg_eq ul ra_c_verify_grp
+    ret ra_cmd_verify_group
+  end
+  if ra_arg_eq ul ra_c_bench
+    ret ra_cmd_bench
+  end
+  if ra_arg_eq ul ra_c_mutant
+    ret ra_cmd_mutant_arg
+  end
+  if ra_arg_eq ul ra_c_mut01
+    ret ra_exec_mutant 1 false
+  end
+  if ra_arg_eq ul ra_c_mut02
+    ret ra_exec_mutant 2 false
+  end
+  if ra_arg_eq ul ra_c_mut03
+    ret ra_exec_mutant 3 false
+  end
+  if ra_arg_eq ul ra_c_verify_surf
+    ret ra_cmd_verify_surface
+  end
+  if ra_arg_eq ul ra_c_neg_gpu
+    ret ra_cmd_neg_fake_gpu
+  end
+  if ra_arg_eq ul ra_c_selftest
+    ret ra_cmd_selftest
+  end
+  ra_err ra_e_usage
+  ret RC_USAGE
+end

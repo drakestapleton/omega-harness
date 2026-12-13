@@ -1,0 +1,110 @@
+=== ROTOR-AUDIT GATE START mode=aarch64 target=CPU_AARCH64 bin=/home/drakestapleton/workspace/omega-harness/om/rotor_audit/bin/rotor-audit ===
+PASS binary_present:aarch64
+PASS build_sha256_manifest (rc=0)
+PASS cpu_only_source_boundary
+PASS inspector_strict:rotor_algebra.om
+PASS inspector_strict:rotor_bench.om
+PASS inspector_strict:rotor_defs.om
+PASS inspector_strict:rotor_group.om
+PASS inspector_strict:rotor_io.om
+PASS inspector_strict:rotor_main.om
+PASS inspector_strict:rotor_sha256.om
+PASS inspector_strict:rotor_surface.om
+PASS inspector_strict:rotor_target_a64.om
+PASS inspector_strict:rotor_target_x86.om
+PASS inspector_strict_total_count=10
+PASS self_test_rc (rc=0)
+PASS self_test_pass
+PASS verify_group_rc (rc=0)
+PASS verify_group_wf4_1152
+PASS verify_group_hurwitz_288_fails_odd_s4
+PASS verify_group_exhaustive_cayley_1327104
+PASS bench_c8_rc (rc=0)
+BENCH_PASS target=CPU_AARCH64 channels=8 seq_len=16384
+CORPUS=CORPUS-S4 armB_p50_us=10907 armC_p50_us=34510 armB_bytes=1048576 armC_bytes=2097152 bad=0 drift=0 gl_hash=0x350c0fbd96bca2d1
+CORPUS=CORPUS-WF4 armB_p50_us=10924 armC_p50_us=34509 armB_bytes=1048576 armC_bytes=2097152 bad=0 drift=0 gl_hash=0x0eccceac0e75dc7a
+CORPUS=CORPUS-ADVERSARIAL armB_p50_us=10911 armC_p50_us=34533 armB_bytes=1048576 armC_bytes=2097152 bad=0 drift=0 gl_hash=0x2a0c227e71bca3a0
+GB10_SM121_VFIO state=UNMEASURED (CPU_ONLY_RUN; PID 198589 untouched)
+PASS bench_c8_header
+PASS bench_c8_s4_exact_2x_and_hash
+PASS bench_c8_s4_bytes_2x
+PASS bench_c8_wf4_bytes_2x
+PASS bench_c8_adv_bytes_2x
+PASS bench_c8_gb10_unmeasured_notice
+PASS bench_c64_rc (rc=0)
+BENCH_PASS target=CPU_AARCH64 channels=64 seq_len=16384
+CORPUS=CORPUS-S4 armB_p50_us=87282 armC_p50_us=276153 armB_bytes=8388608 armC_bytes=16777216 bad=0 drift=0 gl_hash=0x84dc90f1870c8d28
+CORPUS=CORPUS-WF4 armB_p50_us=87340 armC_p50_us=276274 armB_bytes=8388608 armC_bytes=16777216 bad=0 drift=0 gl_hash=0x0ec8a80d256bf1dc
+CORPUS=CORPUS-ADVERSARIAL armB_p50_us=87421 armC_p50_us=276250 armB_bytes=8388608 armC_bytes=16777216 bad=0 drift=0 gl_hash=0x74670b5ea10199e9
+GB10_SM121_VFIO state=UNMEASURED (CPU_ONLY_RUN; PID 198589 untouched)
+PASS bench_c64_header
+PASS bench_c64_s4_exact
+PASS bench_c64_wf4_exact
+PASS bench_c64_adv_exact
+PASS MUT-01_mutant_1_rc (rc=71)
+PASS MUT-01_caught_s4
+PASS MUT-01_flag_alias_rc (rc=71)
+PASS MUT-02_mutant_2_rc (rc=72)
+PASS MUT-02_caught_s4
+PASS MUT-02_flag_alias_rc (rc=72)
+PASS MUT-03_mutant_3_rc (rc=73)
+PASS MUT-03_caught_wf4
+PASS MUT-03_flag_alias_rc (rc=73)
+PASS rotorls1_exact_size_2144B
+PASS verify_surface_clean_rc (rc=0)
+PASS verify_surface_clean_counts
+PASS rotor_surface_json_format
+PASS rotor_surface_json_binary_magic
+PASS rotor_surface_json_unmeasured_policy
+PASS rotor_surface_json_omls01_untouched
+PASS rotor_surface_json_gb10_explicit_unmeasured
+PASS verify_surface_1byte_tamper_rc74 (rc=74)
+PASS verify_surface_fake_gpu_measured_rc75 (rc=75)
+PASS omls01_neural_files_git_clean
+PASS omls01_neural_files_zero_rotorls1_leak
+PASS huskd_keygen_rc (rc=0)
+PASS huskd_init_rc (rc=0)
+PASS huskd_make_om4c_braid (rc=0)
+PASS huskd_make_omar_braid (rc=0)
+PASS huskd_make_binding_braid (rc=0)
+PASS huskd_make_om4c_cast (rc=0)
+PASS huskd_make_omar_cast (rc=0)
+PASS huskd_make_binding_cast (rc=0)
+PASS huskd_reg_rotor_braid (rc=0)
+PASS huskd_reg_rotor_braid_archived
+PASS huskd_warm_rotor_braid (rc=0)
+PASS huskd_promote_rotor_braid (rc=0)
+PASS huskd_runpass_rotor_braid (rc=0)
+PASS huskd_runpass_rotor_braid_archived
+PASS huskd_reg_rotor_cast (rc=0)
+PASS huskd_reg_rotor_cast_archived
+PASS huskd_warm_rotor_cast (rc=0)
+PASS huskd_promote_rotor_cast (rc=0)
+PASS huskd_runpass_rotor_cast (rc=0)
+PASS huskd_runpass_rotor_cast_archived
+PASS huskd_neg_wrong_root_refused (rc=77)
+PASS huskd_neg_wrong_root_archived
+PASS huskd_drain_rotor_braid (rc=0)
+PASS huskd_drain_rotor_cast (rc=0)
+PASS huskd_verify_history_pass (rc=0)
+PASS huskd_verify_history_zinga_ok
+PASS huskd_standalone_zinga_verify (rc=0)
+PASS proof_kernel_v2_rc (rc=0)
+PASS proof_kernel_v2_pass
+PASS proof_kernel_v2_decls_237
+PASS proof_kernel_v2_zero_axioms
+PASS proof_kernel_v2_wrong_root_refused (rc=74)
+PASS proof_kernel_v2_tampered_slab_refused (rc=74)
+PASS zinga_verify_proofs_rc (rc=0)
+PASS zinga_verify_proofs_pass
+PASS evid_manifest_check_rc (rc=0)
+PASS evid_manifest_check_ok
+PASS evidentia_store_goals_rc (rc=0)
+PASS correspondence_manifest_41_of_41_verified
+PASS adversarial_spoof_nat_rejected_by_kernel (rc=75)
+PASS adversarial_inject_axiom_rejected_at_store (rc=85)
+PASS adversarial_wrong_prop_rejected_by_kernel (rc=76)
+PASS clean_room_path_zero_external_solvers
+PASS clean_room_rotor_verify_surface_rc (rc=0)
+PASS clean_room_zinga_verify_proofs_rc (rc=0)
+ROTOR_AUDIT_GATE mode=aarch64 pass=98 fail=0

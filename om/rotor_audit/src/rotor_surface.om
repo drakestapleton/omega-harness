@@ -1,0 +1,348 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note rotor_surface.om: Typed ROTORLS1 binary companion surface (64B header + N*160B records, FNV-1a 64-bit),
+note ROTOR_SURFACE_V1 JSON emitter, tamper & honesty verifier (rc=74 tamper, rc=75 honesty guard).
+note Zero collision with OMLS01 neural landscape files.
+
+fn ra_rls_clear to void
+  tot = add RA_RLS_HDR_SZ mul RA_RLS_N_RECS RA_RLS_REC_SZ
+  for i ulong tot bound 65536
+    put g_rls i 0
+  end
+  put g_rls_len 0 tot
+end
+
+fn ra_rls_write_hdr nrecs ulong flags ulong to void
+  for m ulong 8
+    put g_rls m get ra_t_magic m
+  end
+  ra_rls_p32 8 RA_RLS_VER
+  ra_rls_p32 12 RA_RLS_HDR_SZ
+  ra_rls_p32 16 RA_RLS_REC_SZ
+  ra_rls_p32 20 nrecs
+  ra_rls_p32 24 RA_RLS_DOMAIN
+  ra_rls_p32 28 RA_RLS_UNM_POL
+  ra_rls_p16 32 RA_BRAID_OBS
+  put g_rls 34 uchar RA_BRAID_WIT
+  put g_rls 35 uchar RA_BRAID_RET
+  ra_rls_p16 36 RA_CAST_OBS
+  put g_rls 38 uchar RA_CAST_WIT
+  put g_rls 39 uchar RA_CAST_RET
+  ra_rls_p64 40 flags
+  ra_rls_p64 48 0
+end
+
+fn ra_rls_rec_off idx ulong to ulong inline
+  ret add RA_RLS_HDR_SZ mul idx RA_RLS_REC_SZ
+end
+
+fn ra_rls_set_meta idx ulong rep ulong grp ulong bpr ulong to void
+  o = ra_rls_rec_off idx
+  ra_rls_p32 o idx
+  ra_rls_p32 add o 4 rep
+  ra_rls_p32 add o 8 grp
+  ra_rls_p32 add o 12 bpr
+end
+
+fn ra_rls_set_scope idx ulong cid ulong tgt ulong mst ulong seq ulong ch ulong to void
+  o = ra_rls_rec_off idx
+  ra_rls_p32 add o 16 cid
+  ra_rls_p32 add o 20 tgt
+  ra_rls_p32 add o 24 mst
+  ra_rls_p32 add o 28 0
+  ra_rls_p64 add o 32 seq
+  ra_rls_p64 add o 40 ch
+end
+
+fn ra_rls_set_perf idx ulong pus ulong pns ulong bm ulong bad ulong dr ulong to void
+  o = ra_rls_rec_off idx
+  ra_rls_p64 add o 48 pus
+  ra_rls_p64 add o 56 bm
+  ra_rls_p64 add o 64 bad
+  ra_rls_p64 add o 72 dr
+  ra_rls_p64 add o 120 pns
+end
+
+fn ra_rls_set_audit idx ulong s4ok ulong mutm ulong glh ulong b4c ulong hadc ulong to void
+  o = ra_rls_rec_off idx
+  ra_rls_p64 add o 80 s4ok
+  ra_rls_p64 add o 88 mutm
+  ra_rls_p64 add o 96 glh
+  ra_rls_p64 add o 104 b4c
+  ra_rls_p64 add o 112 hadc
+end
+
+note Populate 13 typed records: 1 Arm A (Hurwitz 2T), 3 Arm B CPU, 3 Arm C CPU, 3 Arm B GB10 UNMEASURED, 3 Arm C GB10 UNMEASURED
+fn ra_build_surface channels ulong seq_len ulong mut_mask ulong to void
+  ra_rls_clear
+  ra_rls_write_hdr RA_RLS_N_RECS 1
+  note Record 0: Arm A Hurwitz 2T baseline group audit (288/1152, fails odd S_4 swaps)
+  ra_rls_set_meta 0 RA_REP_ARM_A RA_HURWITZ_ORDER 4
+  ra_rls_set_scope 0 RA_CORPUS_GROUP RA_EXEC_TARGET RA_ST_MEASURED 0 0
+  ra_rls_set_perf 0 1 1000 0 864 0
+  ra_rls_set_audit 0 0 mut_mask 0 get g_h2t_stats 1 get g_h2t_stats 2
+  note Records 1..3: Arm B (4B u32) CPU measured across 3 corpora
+  for ci ulong 3
+    cid = add ci 1
+    ri = add 1 ci
+    ra_rls_set_meta ri RA_REP_ARM_B RA_GROUP_ORDER 4
+    ra_rls_set_scope ri cid RA_EXEC_TARGET RA_ST_MEASURED seq_len channels
+    ra_rls_set_perf ri get g_res_b_us cid get g_res_b_ns cid get g_res_b_bytes cid get g_res_bad cid get g_res_drift cid
+    ra_rls_set_audit ri 1 mut_mask get g_res_hash cid RA_B4_ORDER RA_HAD_ORDER
+  end
+  note Records 4..6: Arm C (8B u64) CPU measured across 3 corpora
+  for ci ulong 3
+    cid = add ci 1
+    ri = add 4 ci
+    ra_rls_set_meta ri RA_REP_ARM_C RA_GROUP_ORDER 8
+    ra_rls_set_scope ri cid RA_EXEC_TARGET RA_ST_MEASURED seq_len channels
+    ra_rls_set_perf ri get g_res_c_us cid get g_res_c_ns cid get g_res_c_bytes cid get g_res_bad cid get g_res_drift cid
+    ra_rls_set_audit ri 1 mut_mask get g_res_hash cid RA_B4_ORDER RA_HAD_ORDER
+  end
+  note Records 7..9: Arm B (4B u32) GB10_SM121_VFIO explicitly UNMEASURED (never interpolated!)
+  for ci ulong 3
+    cid = add ci 1
+    ri = add 7 ci
+    ra_rls_set_meta ri RA_REP_ARM_B RA_GROUP_ORDER 4
+    ra_rls_set_scope ri cid RA_TGT_GB10_VFIO RA_ST_UNMEASURED seq_len channels
+    ra_rls_set_perf ri 0 0 0 0 0
+    ra_rls_set_audit ri 0 0 0 0 0
+  end
+  note Records 10..12: Arm C (8B u64) GB10_SM121_VFIO explicitly UNMEASURED (never interpolated!)
+  for ci ulong 3
+    cid = add ci 1
+    ri = add 10 ci
+    ra_rls_set_meta ri RA_REP_ARM_C RA_GROUP_ORDER 8
+    ra_rls_set_scope ri cid RA_TGT_GB10_VFIO RA_ST_UNMEASURED seq_len channels
+    ra_rls_set_perf ri 0 0 0 0 0
+    ra_rls_set_audit ri 0 0 0 0 0
+  end
+  tot = get g_rls_len 0
+  fnv = ra_rls_fnv64 tot
+  ra_rls_p64 56 fnv
+  for i ulong tot bound 65536
+    put sh_dat i get g_rls i
+  end
+  sh_all tot
+  for k ulong 32
+    put g_rls_sha k get sh_dig k
+  end
+end
+
+fn ra_rec_has_hw_sha o ulong to bool
+  for i ulong 32
+    if ne get g_rls add add o 128 i 0
+      ret true
+    end
+  end
+  ret false
+end
+
+note Verify ROTORLS1 header, FNV-1a 64-bit checksum (rc=74 on tamper), and honesty guard (rc=75)
+fn ra_verify_surface_buf tot ulong to int
+  if lt tot RA_RLS_HDR_SZ
+    ret RC_TAMPER
+  end
+  for m ulong 8
+    if ne get g_rls m get ra_t_magic m
+      ret RC_TAMPER
+    end
+  end
+  if or ne ra_rls_g32 8 RA_RLS_VER ne ra_rls_g32 12 RA_RLS_HDR_SZ
+    ret RC_TAMPER
+  end
+  if or ne ra_rls_g32 16 RA_RLS_REC_SZ ne ra_rls_g32 24 RA_RLS_DOMAIN
+    ret RC_TAMPER
+  end
+  if ne ra_rls_g32 28 RA_RLS_UNM_POL
+    ret RC_TAMPER
+  end
+  nrecs = ra_rls_g32 20
+  if or eq nrecs 0 gt nrecs 256
+    ret RC_TAMPER
+  end
+  if ne tot add RA_RLS_HDR_SZ mul nrecs RA_RLS_REC_SZ
+    ret RC_TAMPER
+  end
+  if or ne ra_rls_g16 32 RA_BRAID_OBS ne ulong get g_rls 34 RA_BRAID_WIT
+    ret RC_TAMPER
+  end
+  if or ne ulong get g_rls 35 RA_BRAID_RET ne ra_rls_g16 36 RA_CAST_OBS
+    ret RC_TAMPER
+  end
+  if or ne ulong get g_rls 38 RA_CAST_WIT ne ulong get g_rls 39 RA_CAST_RET
+    ret RC_TAMPER
+  end
+  want_fnv = ra_rls_g64 56
+  got_fnv = ra_rls_fnv64 tot
+  if ne want_fnv got_fnv
+    ret RC_TAMPER
+  end
+  hflags = ra_rls_g64 40
+  meas_n = ulong 0
+  unm_n = ulong 0
+  gb_unm = ulong 0
+  for i ulong nrecs bound 256
+    o = ra_rls_rec_off i
+    rep = ra_rls_g32 add o 4
+    tgt = ra_rls_g32 add o 20
+    mst = ra_rls_g32 add o 24
+    att = ra_rls_g32 add o 28
+    if or lt rep 1 gt rep 3
+      ret RC_HONESTY
+    end
+    if or lt tgt 1 gt tgt 3
+      ret RC_HONESTY
+    end
+    if gt mst 1
+      ret RC_HONESTY
+    end
+    if eq mst RA_ST_UNMEASURED
+      unm_n = add unm_n 1
+      if eq tgt RA_TGT_GB10_VFIO
+        gb_unm = add gb_unm 1
+      end
+      if or ne ra_rls_g64 add o 48 0 ne ra_rls_g64 add o 120 0
+        ret RC_HONESTY
+      end
+      if or ne ra_rls_g64 add o 56 0 ne ra_rls_g64 add o 96 0
+        ret RC_HONESTY
+      end
+    else
+      meas_n = add meas_n 1
+      if eq tgt RA_TGT_GB10_VFIO
+        if eq and hflags 2 0
+          ret RC_HONESTY
+        end
+        if eq and att 1 0
+          ret RC_HONESTY
+        end
+        if not ra_rec_has_hw_sha o
+          ret RC_HONESTY
+        end
+      end
+    end
+  end
+  if and ne and hflags 1 0 eq gb_unm 0
+    ret RC_HONESTY
+  end
+  put g_bstat 10 nrecs
+  put g_bstat 11 meas_n
+  put g_bstat 12 unm_n
+  put g_bstat 13 gb_unm
+  put g_bstat 14 got_fnv
+  ret RC_OK
+end
+
+fn ra_emit_rep_name rep ulong to void
+  if eq rep RA_REP_ARM_A
+    ra_ot ra_t_rn_a
+    ret
+  end
+  if eq rep RA_REP_ARM_B
+    ra_ot ra_t_rn_b
+    ret
+  end
+  ra_ot ra_t_rn_c
+end
+
+fn ra_emit_corpus_name cid ulong to void
+  if eq cid RA_CORPUS_GROUP
+    ra_ot ra_t_cn_grp
+    ret
+  end
+  if eq cid RA_CORPUS_S4
+    ra_ot ra_t_cn_s4
+    ret
+  end
+  if eq cid RA_CORPUS_WF4
+    ra_ot ra_t_cn_wf4
+    ret
+  end
+  ra_ot ra_t_cn_adv
+end
+
+fn ra_emit_tgt_name tgt ulong to void
+  if eq tgt RA_TGT_AARCH64
+    ra_ot ra_t_tn_a64
+    ret
+  end
+  if eq tgt RA_TGT_X86_64
+    ra_ot ra_t_tn_x86
+    ret
+  end
+  ra_ot ra_t_tn_gb10
+end
+
+fn ra_emit_json_rec idx ulong to void
+  o = ra_rls_rec_off idx
+  ra_ot ra_j_r1
+  ra_odec ra_rls_g32 o
+  ra_ot ra_j_r2
+  ra_emit_rep_name ra_rls_g32 add o 4
+  ra_ot ra_j_r3
+  ra_odec ra_rls_g32 add o 8
+  ra_ot ra_j_r4
+  ra_odec ra_rls_g32 add o 12
+  ra_ot ra_j_r5
+  ra_emit_corpus_name ra_rls_g32 add o 16
+  ra_ot ra_j_r6
+  ra_odec ra_rls_g64 add o 32
+  ra_ot ra_j_r7
+  ra_odec ra_rls_g64 add o 40
+  ra_ot ra_j_r8
+  ra_emit_tgt_name ra_rls_g32 add o 20
+  ra_ot ra_j_r9
+  if eq ra_rls_g32 add o 24 RA_ST_MEASURED
+    ra_ot ra_t_ms_meas
+  else
+    ra_ot ra_t_ms_unm
+  end
+  ra_ot ra_j_r10
+  ra_odec ra_rls_g64 add o 48
+  ra_ot ra_j_r11
+  ra_odec ra_rls_g64 add o 120
+  ra_ot ra_j_r12
+  ra_odec ra_rls_g64 add o 56
+  ra_ot ra_j_r13
+  ra_odec ra_rls_g64 add o 64
+  ra_ot ra_j_r14
+  ra_odec ra_rls_g64 add o 72
+  ra_ot ra_j_r15
+  ra_odec ra_rls_g64 add o 80
+  ra_ot ra_j_r16
+  ra_odec ra_rls_g64 add o 88
+  ra_ot ra_j_r17
+  ra_ohex64 ra_rls_g64 add o 96
+  ra_ot ra_j_r18
+end
+
+note Format deterministic ROTOR_SURFACE_V1 JSON companion into g_obuf
+fn ra_format_surface_json to void
+  put g_on 0 0
+  tot = get g_rls_len 0
+  fnv = ra_rls_g64 56
+  nrecs = ra_rls_g32 20
+  ra_ot ra_j_h1
+  ra_ot ra_t_target
+  ra_ot ra_j_h2
+  ra_odec tot
+  ra_ot ra_j_h3
+  ra_ohex64 fnv
+  ra_ot ra_j_h4
+  ra_ohex_rls_sha
+  ra_ot ra_j_h5
+  ra_odec get g_h2t_stats 1
+  ra_ot ra_j_h6
+  ra_odec get g_h2t_stats 2
+  ra_ot ra_j_h7
+  ra_odec get g_grp_stats 5
+  ra_ot ra_j_h8
+  for i ulong nrecs bound 256
+    if gt i 0
+      ra_ob 44
+      ra_ob 10
+    end
+    ra_emit_json_rec i
+  end
+  ra_ot ra_j_end
+end

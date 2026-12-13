@@ -1,0 +1,5 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note rotor_target_a64.om: Linux AArch64 execution target metadata.
+
+const RA_EXEC_TARGET    ulong 1
+text ra_t_target        "CPU_AARCH64"
