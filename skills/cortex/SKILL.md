@@ -22,6 +22,10 @@ description: "Query and store notes in Spark Cortex (Pure Seeded OM-2 on 127.0.0
   ```
 - `aien-sources`: File mirrors and digests (memory notes, handoffs, architecture docs). Keep full paths in source provenance; put status notes in `aien-sources`, never `aien-lessons`.
 - `omega-conductor-score`: Live Cortex Musical Score routing space for `omega-conductor` (`bin/conductor-score`), storing the 9-class necessity taxonomy, parent and 17 Specialist Persistent Semantic IDs, and superseded-entry filtering.
+- `science-atlas`: Dedicated science and bio-inspired architecture reference space populated via Pure-OM-2 `~/.local/bin/cortex-digest` (`~/workspace/cortex/om/digest_main.om`). Strictly separate from `aien-lessons` and `aien-sources`. Epistemic classification rules:
+  - `entityType: "reference"` (confidence `0.9`): established reference notes (e.g., `archive: "cortex-neuroscience"`, 182 human brain anatomy, circuit, and predictive-processing notes + external atlas URLs + `child_of`/`links_to` claims).
+  - `entityType: "measurement_residual"` (confidence `0.9`): empirical measurement-residual tables (`nodes/atoms/*.md` from science vaults).
+  - `entityType: "hypothesis"` (confidence `0.3`, tagged `unverified-intuition`): speculative intuition seeds to test or falsify, NEVER treated as verified facts; supersede with verified results once tested.
 - **Company Brain spaces (`/api/cortex/brain/*`):** Strictly append-only contract and decision ledger. Direct `POST /api/cortex/write` against Brain entries returns `409`; always use `/api/cortex/brain/write`.
 - **Legacy `atlas-memory`:** Off limits for new agent notes.
 
