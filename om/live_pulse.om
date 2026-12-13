@@ -1,0 +1,1375 @@
+om2
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note om/live_pulse.om -- Pure Seeded OM-2 live ecosystem pulse & multi-harness hook binary.
+note Zero C, zero Python, zero Node, zero stale static manifests.
+
+const AF_INET int 2
+const SOCK_STREAM int 1
+const SOCK_NONBLOCK int 2048
+const SOCK_CLOEXEC int 524288
+const POLLOUT int 4
+const O_RDONLY int 0
+const O_WRONLY int 1
+const O_CREAT int 64
+const O_TRUNC int 512
+const SEEK_SET int 0
+const SEEK_END int 2
+const MODE_DIR int 493
+const MODE_FILE int 420
+const EINTR long -4
+const EINPROGRESS long -115
+const PROBE_WAIT_NS long 150000000
+
+const PULSE_CAP ulong 2200
+const JOUT_CAP ulong 8192
+const FBUF_CAP ulong 65536
+const STDIN_CAP ulong 16384
+const PATH_CAP ulong 512
+const TMP_CAP ulong 512
+const ID_CAP ulong 128
+
+text t_def_home "/home/drakestapleton"
+text t_env_home "HOME="
+text t_env_board "OMEGA_PULSE_BOARD="
+text t_env_disc "OMEGA_PULSE_DISCOVERY="
+text t_env_sdir "OMEGA_PULSE_STATE_DIR="
+
+text t_arg_raw "--raw"
+text t_arg_codex "--codex-hook"
+text t_arg_agy "--agy-hook"
+text t_arg_probe "--probe-port"
+
+text t_hdr "[OMEGA LIVE PULSE]\nREPOS:\n"
+text t_indent "  "
+text t_at "@"
+text t_nl "\n"
+text t_space " "
+text t_pipe_sp " | "
+text t_dots "..."
+text t_unavail "UNAVAILABLE"
+text t_up "UP"
+text t_down "DOWN"
+
+text t_git_pfx "/git/"
+text t_git_sfx ".git/refs/heads/main"
+text t_git_pack ".git/packed-refs"
+text t_ws_pfx "/workspace/"
+text t_slash "/"
+text t_ref_main "refs/heads/main"
+
+text t_bare_tag " [BARE-ONLY ~/git/"
+text t_bare_end ".git]"
+text t_studio_tag " (Omega Studio)"
+text t_home_mv " (~/omega-mv)"
+
+text t_r_mv "omega-mv"
+text t_r_loom "omega-loom"
+text t_r_mind4d "omega-mind4d"
+text t_r_cortex "cortex"
+text t_r_verdant "omega-verdant"
+text t_r_helix "omega-helix"
+text t_r_droids "omega-droids"
+text t_r_principia "omega-principia"
+text t_r_harness "omega-harness"
+
+text t_ports_hdr "PORTS:"
+text t_p_18140 " :18140(Mind4D/Artisan)="
+text t_p_18080 " :18080(Cortex)="
+text t_p_18090 " :18090(Router35B)="
+text t_p_18091 " :18091(q36-GPU)="
+text t_probe_pfx "127.0.0.1:"
+
+text t_board_rel "/handoffs/BOARD.md"
+text t_disc_rel "/handoffs/DISCOVERY-BOARD.md"
+text t_sdir_l1 "/.local"
+text t_sdir_l2 "/.local/state"
+text t_sdir_l3 "/.local/state/omega-live-pulse"
+text t_seen_pfx "/seen_"
+text t_ppid_pfx "ppid_"
+
+text t_board_hdr "BOARD:\n"
+text t_disc_hdr "DISCOVERY:\n"
+text t_st_new "NEW"
+text t_st_pub "PUBLISHED"
+
+text t_directive "LIVE_PULSE: Trust live repo SHAs, [BARE-ONLY] repos in ~/git/*.git, live ports, and boards above over older repo READMEs/PINs.\n"
+
+text t_codex_pre "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\""
+text t_codex_suf "\"}}\n"
+text t_agy_pre "{\"injectSteps\":[{\"systemMessage\":{\"systemMessage\":\""
+text t_agy_suf "\"}}]}\n"
+
+text t_k_cid1 "\"conversationId\""
+text t_k_cid2 "\"conversation_id\""
+text t_k_sid1 "\"sessionId\""
+text t_k_sid2 "\"session_id\""
+text t_hex "0123456789abcdef"
+text t_marker_val "1\n"
+
+global g_home uchar 256
+global g_home_len ulong 1
+global g_board_path uchar 512
+global g_board_len ulong 1
+global g_disc_path uchar 512
+global g_disc_len ulong 1
+global g_sdir_path uchar 512
+global g_sdir_len ulong 1
+global g_sdir_custom ulong 1
+
+global g_path uchar 512
+global g_path_len ulong 1
+global g_tmp uchar 512
+global g_sha uchar 16
+global g_sha_ok ulong 1
+
+global g_fbuf uchar 65536
+global g_fbuf_len ulong 1
+global g_fbuf_sought ulong 1
+
+global g_lstart ulong 4
+global g_lend ulong 4
+global g_lcnt ulong 1
+
+global g_pulse uchar 2200
+global g_pulse_len ulong 1
+
+global g_stdin uchar 16384
+global g_stdin_len ulong 1
+global g_id uchar 128
+global g_id_len ulong 1
+
+global g_jout uchar 8192
+global g_jout_len ulong 1
+
+fn write_pulse_stdout to void
+  n = get g_pulse_len ulong 0
+  sent = ulong 0
+  while lt sent n bound 65536
+    rem_b = sub n sent
+    k = write int 1 g_pulse sent rem_b
+    if le k long 0
+      break
+    end
+    sent = add sent bitcast ulong k
+  end
+end
+
+fn write_jout_stdout to void
+  n = get g_jout_len ulong 0
+  sent = ulong 0
+  while lt sent n bound 65536
+    rem_b = sub n sent
+    k = write int 1 g_jout sent rem_b
+    if le k long 0
+      break
+    end
+    sent = add sent bitcast ulong k
+  end
+end
+
+fn p_byte c uchar to void
+  pos = get g_pulse_len ulong 0
+  if lt pos PULSE_CAP
+    put g_pulse pos c
+    put g_pulse_len ulong 0 add pos ulong 1
+  end
+end
+
+fn p_text s view uchar * to void
+  n = len s
+  for i ulong n bound 512
+    p_byte get s i
+  end
+end
+
+fn p_fbuf_slice st ulong en ulong maxc ulong to void
+  if ge st en
+    ret
+  end
+  avail = sub en st
+  lim = avail
+  trunc = false
+  if gt lim maxc
+    lim = maxc
+    trunc = true
+  end
+  for i ulong lim bound 512
+    idx = add st i
+    if lt idx FBUF_CAP
+      p_byte get g_fbuf idx
+    end
+  end
+  if trunc
+    p_text t_dots
+  end
+end
+
+fn path_reset to void
+  put g_path_len ulong 0 ulong 0
+end
+
+fn path_byte c uchar to void
+  pos = get g_path_len ulong 0
+  if lt pos PATH_CAP
+    put g_path pos c
+    put g_path_len ulong 0 add pos ulong 1
+  end
+end
+
+fn path_text s view uchar * to void
+  n = len s
+  for i ulong n bound 512
+    path_byte get s i
+  end
+end
+
+fn path_home to void
+  n = get g_home_len ulong 0
+  for i ulong n bound 256
+    path_byte get g_home i
+  end
+end
+
+fn path_sdir to void
+  n = get g_sdir_len ulong 0
+  for i ulong n bound 512
+    path_byte get g_sdir_path i
+  end
+end
+
+fn path_id to void
+  n = get g_id_len ulong 0
+  for i ulong n bound 128
+    path_byte get g_id i
+  end
+end
+
+fn eq_tmp_text n ulong s view uchar * to bool
+  if ne n len s
+    ret false
+  end
+  for i ulong n bound 512
+    if ne get g_tmp i get s i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn tmp_starts_with n ulong pfx view uchar * to bool
+  pn = len pfx
+  if lt n pn
+    ret false
+  end
+  for i ulong pn bound 64
+    if ne get g_tmp i get pfx i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn copy_tmp_to_home off ulong n ulong to void
+  k = ulong 0
+  p = off
+  while lt p n bound 512
+    if ge k ulong 255
+      break
+    end
+    put g_home k get g_tmp p
+    k = add k ulong 1
+    p = add p ulong 1
+  end
+  put g_home_len ulong 0 k
+end
+
+fn copy_tmp_to_board off ulong n ulong to void
+  k = ulong 0
+  p = off
+  while lt p n bound 512
+    if ge k ulong 511
+      break
+    end
+    put g_board_path k get g_tmp p
+    k = add k ulong 1
+    p = add p ulong 1
+  end
+  put g_board_len ulong 0 k
+end
+
+fn copy_tmp_to_disc off ulong n ulong to void
+  k = ulong 0
+  p = off
+  while lt p n bound 512
+    if ge k ulong 511
+      break
+    end
+    put g_disc_path k get g_tmp p
+    k = add k ulong 1
+    p = add p ulong 1
+  end
+  put g_disc_len ulong 0 k
+end
+
+fn copy_tmp_to_sdir off ulong n ulong to void
+  k = ulong 0
+  p = off
+  while lt p n bound 512
+    if ge k ulong 511
+      break
+    end
+    put g_sdir_path k get g_tmp p
+    k = add k ulong 1
+    p = add p ulong 1
+  end
+  put g_sdir_len ulong 0 k
+  put g_sdir_custom ulong 0 ulong 1
+end
+
+fn set_default_paths to void
+  if eq get g_home_len ulong 0 ulong 0
+    nh = len t_def_home
+    for i ulong nh bound 64
+      put g_home i get t_def_home i
+    end
+    put g_home_len ulong 0 nh
+  end
+  if eq get g_board_len ulong 0 ulong 0
+    path_reset
+    path_home
+    path_text t_board_rel
+    nb = get g_path_len ulong 0
+    for i ulong nb bound 512
+      put g_board_path i get g_path i
+    end
+    put g_board_len ulong 0 nb
+  end
+  if eq get g_disc_len ulong 0 ulong 0
+    path_reset
+    path_home
+    path_text t_disc_rel
+    nd = get g_path_len ulong 0
+    for i ulong nd bound 512
+      put g_disc_path i get g_path i
+    end
+    put g_disc_len ulong 0 nd
+  end
+  if eq get g_sdir_len ulong 0 ulong 0
+    path_reset
+    path_home
+    path_text t_sdir_l3
+    ns = get g_path_len ulong 0
+    for i ulong ns bound 512
+      put g_sdir_path i get g_path i
+    end
+    put g_sdir_len ulong 0 ns
+  end
+end
+
+fn init_env to void
+  ec = envcnt
+  if gt ec long 0
+    u_ec = bitcast ulong ec
+    if gt u_ec ulong 2048
+      u_ec = ulong 2048
+    end
+    for i ulong u_ec bound 2048
+      r = envread i g_tmp ulong 0 sub TMP_CAP ulong 1
+      if gt r long 0
+        rn = bitcast ulong r
+        if tmp_starts_with rn t_env_home
+          copy_tmp_to_home len t_env_home rn
+        else
+          if tmp_starts_with rn t_env_board
+            copy_tmp_to_board len t_env_board rn
+          else
+            if tmp_starts_with rn t_env_disc
+              copy_tmp_to_disc len t_env_disc rn
+            else
+              if tmp_starts_with rn t_env_sdir
+                copy_tmp_to_sdir len t_env_sdir rn
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  set_default_paths
+end
+
+fn is_hex c uchar to bool
+  if ge c uchar 48
+    if le c uchar 57
+      ret true
+    end
+  end
+  if ge c uchar 97
+    if le c uchar 102
+      ret true
+    end
+  end
+  if ge c uchar 65
+    if le c uchar 70
+      ret true
+    end
+  end
+  ret false
+end
+
+fn read_g_path_tail to bool
+  put g_fbuf_len ulong 0 ulong 0
+  put g_fbuf_sought ulong 0 ulong 0
+  plen = get g_path_len ulong 0
+  if eq plen ulong 0
+    ret false
+  end
+  fd = fopen g_path ulong 0 plen O_RDONLY int 0
+  if lt fd long 0
+    ret false
+  end
+  sz = fseek int fd long 0 SEEK_END
+  if gt sz long 0
+    usz = bitcast ulong sz
+    if gt usz FBUF_CAP
+      off = sub usz FBUF_CAP
+      sk = fseek int fd long off SEEK_SET
+      put g_fbuf_sought ulong 0 ulong 1
+    else
+      sk = fseek int fd long 0 SEEK_SET
+    end
+  else
+    sk = fseek int fd long 0 SEEK_SET
+  end
+  got = ulong 0
+  while lt got FBUF_CAP bound 256
+    want = sub FBUF_CAP got
+    k = read int fd g_fbuf got want
+    if le k long 0
+      break
+    end
+    got = add got bitcast ulong k
+  end
+  fc = fclose int fd
+  put g_fbuf_len ulong 0 got
+  ret true
+end
+
+fn try_loose_ref repo view uchar * to bool
+  path_reset
+  path_home
+  path_text t_git_pfx
+  path_text repo
+  path_text t_git_sfx
+  plen = get g_path_len ulong 0
+  fd = fopen g_path ulong 0 plen O_RDONLY int 0
+  if lt fd long 0
+    ret false
+  end
+  k = read int fd g_tmp ulong 0 ulong 64
+  fc = fclose int fd
+  if lt k long 9
+    ret false
+  end
+  for i ulong 9
+    c = get g_tmp i
+    if not is_hex c
+      ret false
+    end
+    put g_sha i c
+  end
+  put g_sha_ok ulong 0 ulong 1
+  ret true
+end
+
+fn fbuf_match_ref st ulong en ulong to bool
+  note Line format: <40-hex> <space> refs/heads/main
+  if lt en st
+    ret false
+  end
+  ln = sub en st
+  if lt ln ulong 56
+    ret false
+  end
+  if ne get g_fbuf add st ulong 40 uchar 32
+    ret false
+  end
+  rlen = len t_ref_main
+  if ne sub ln ulong 41 rlen
+    ret false
+  end
+  for i ulong rlen bound 32
+    if ne get g_fbuf add add st ulong 41 i get t_ref_main i
+      ret false
+    end
+  end
+  for j ulong 9
+    if not is_hex get g_fbuf add st j
+      ret false
+    end
+  end
+  for k ulong 9
+    put g_sha k get g_fbuf add st k
+  end
+  put g_sha_ok ulong 0 ulong 1
+  ret true
+end
+
+fn try_packed_ref repo view uchar * to bool
+  path_reset
+  path_home
+  path_text t_git_pfx
+  path_text repo
+  path_text t_git_pack
+  if not read_g_path_tail
+    ret false
+  end
+  n = get g_fbuf_len ulong 0
+  pos = ulong 0
+  while lt pos n bound 65536
+    st = pos
+    while lt pos n bound 65536
+      if eq get g_fbuf pos uchar 10
+        break
+      end
+      pos = add pos ulong 1
+    end
+    en = pos
+    if gt en st
+      if eq get g_fbuf sub en ulong 1 uchar 13
+        en = sub en ulong 1
+      end
+    end
+    if fbuf_match_ref st en
+      ret true
+    end
+    if lt pos n
+      pos = add pos ulong 1
+    end
+  end
+  ret false
+end
+
+fn path_exists to bool
+  plen = get g_path_len ulong 0
+  if eq plen ulong 0
+    ret false
+  end
+  r = faccess g_path ulong 0 plen int 0
+  ret eq r long 0
+end
+
+fn emit_repo repo view uchar * check_home bool is_studio bool to void
+  put g_sha_ok ulong 0 ulong 0
+  ok = try_loose_ref repo
+  if not ok
+    ok = try_packed_ref repo
+  end
+  p_text t_indent
+  p_text repo
+  p_text t_at
+  if eq get g_sha_ok ulong 0 ulong 1
+    for i ulong 9
+      p_byte get g_sha i
+    end
+  else
+    p_text t_unavail
+  end
+  path_reset
+  path_home
+  path_text t_ws_pfx
+  path_text repo
+  has_ws = path_exists
+  has_home = false
+  if not has_ws
+    if check_home
+      path_reset
+      path_home
+      path_text t_slash
+      path_text repo
+      has_home = path_exists
+    end
+  end
+  if has_home
+    p_text t_home_mv
+  else
+    if not has_ws
+      p_text t_bare_tag
+      p_text repo
+      p_text t_bare_end
+      if is_studio
+        p_text t_studio_tag
+      end
+    end
+  end
+  p_text t_nl
+end
+
+fn emit_all_repos to void
+  emit_repo t_r_mv true false
+  emit_repo t_r_loom false false
+  emit_repo t_r_mind4d false false
+  emit_repo t_r_cortex false false
+  emit_repo t_r_verdant false true
+  emit_repo t_r_helix false false
+  emit_repo t_r_droids false false
+  emit_repo t_r_principia false false
+  emit_repo t_r_harness false false
+end
+
+fn probe_port port ulong to bool
+  sa = new uchar 16 0
+  sa2 = new uchar 16 0
+  if eq port ulong 0
+    ret false
+  end
+  if gt port ulong 65535
+    ret false
+  end
+  sk_flags = or SOCK_STREAM or SOCK_NONBLOCK SOCK_CLOEXEC
+  fd = socknew AF_INET sk_flags int 0
+  if lt fd long 0
+    ret false
+  end
+  put sa ulong 0 uchar 2
+  put sa ulong 1 uchar 0
+  put sa ulong 2 uchar and shr port ulong 8 ulong 255
+  put sa ulong 3 uchar and port ulong 255
+  put sa ulong 4 uchar 127
+  put sa ulong 5 uchar 0
+  put sa ulong 6 uchar 0
+  put sa ulong 7 uchar 1
+  cr = connect int fd sa ulong 0 ulong 16
+  if eq cr long 0
+    fc0 = fclose int fd
+    ret true
+  end
+  in_prog = false
+  if eq cr EINPROGRESS
+    in_prog = true
+  else
+    if eq cr EINTR
+      in_prog = true
+    end
+  end
+  if not in_prog
+    fc1 = fclose int fd
+    ret false
+  end
+  wr = waitio int fd POLLOUT PROBE_WAIT_NS
+  if le wr long 0
+    fc2 = fclose int fd
+    ret false
+  end
+  uwr = bitcast ulong wr
+  if ne and uwr ulong 24 ulong 0
+    fc3 = fclose int fd
+    ret false
+  end
+  pr = peername int fd sa2 ulong 0 ulong 16
+  fc4 = fclose int fd
+  ret ge pr long 0
+end
+
+fn emit_port_status label view uchar * port ulong to void
+  p_text label
+  if probe_port port
+    p_text t_up
+  else
+    p_text t_down
+  end
+end
+
+fn emit_all_ports to void
+  p_text t_ports_hdr
+  emit_port_status t_p_18140 ulong 18140
+  emit_port_status t_p_18080 ulong 18080
+  emit_port_status t_p_18090 ulong 18090
+  emit_port_status t_p_18091 ulong 18091
+  p_text t_nl
+end
+
+fn fbuf_trim_end st ulong en ulong to ulong
+  e = en
+  while gt e st bound 65536
+    c = get g_fbuf sub e ulong 1
+    is_ws = false
+    if eq c uchar 13
+      is_ws = true
+    else
+      if eq c uchar 32
+        is_ws = true
+      else
+        if eq c uchar 9
+          is_ws = true
+        end
+      end
+    end
+    if not is_ws
+      break
+    end
+    e = sub e ulong 1
+  end
+  ret e
+end
+
+fn fbuf_min_start to ulong
+  if eq get g_fbuf_sought ulong 0 ulong 0
+    ret ulong 0
+  end
+  n = get g_fbuf_len ulong 0
+  for i ulong n bound 65536
+    if eq get g_fbuf i uchar 10
+      ret add i ulong 1
+    end
+  end
+  ret n
+end
+
+fn emit_board_tail to void
+  p_text t_board_hdr
+  path_reset
+  nb = get g_board_len ulong 0
+  for i ulong nb bound 512
+    path_byte get g_board_path i
+  end
+  if not read_g_path_tail
+    p_text t_indent
+    p_text t_unavail
+    p_text t_nl
+    ret
+  end
+  n = get g_fbuf_len ulong 0
+  min_st = fbuf_min_start
+  put g_lcnt ulong 0 ulong 0
+  pos = n
+  while gt pos min_st bound 65536
+    if ge get g_lcnt ulong 0 ulong 4
+      break
+    end
+    en = pos
+    st = pos
+    while gt st min_st bound 65536
+      if eq get g_fbuf sub st ulong 1 uchar 10
+        break
+      end
+      st = sub st ulong 1
+    end
+    te = fbuf_trim_end st en
+    if gt te st
+      cnt = get g_lcnt ulong 0
+      put g_lstart cnt st
+      put g_lend cnt te
+      put g_lcnt ulong 0 add cnt ulong 1
+    end
+    if gt st min_st
+      pos = sub st ulong 1
+    else
+      pos = min_st
+    end
+  end
+  cnt = get g_lcnt ulong 0
+  if eq cnt ulong 0
+    p_text t_indent
+    p_text t_unavail
+    p_text t_nl
+    ret
+  end
+  idx = cnt
+  while gt idx ulong 0 bound 4
+    idx = sub idx ulong 1
+    p_text t_indent
+    p_fbuf_slice get g_lstart idx get g_lend idx ulong 108
+    p_text t_nl
+  end
+end
+
+fn fbuf_trim_start st ulong en ulong to ulong
+  s = st
+  while lt s en bound 65536
+    c = get g_fbuf s
+    if eq c uchar 32
+      s = add s ulong 1
+    else
+      if eq c uchar 9
+        s = add s ulong 1
+      else
+        break
+      end
+    end
+  end
+  ret s
+end
+
+fn fbuf_field_eq st ulong en ulong pat view uchar * to bool
+  s = fbuf_trim_start st en
+  e = fbuf_trim_end s en
+  pn = len pat
+  if ne sub e s pn
+    ret false
+  end
+  for i ulong pn bound 32
+    if ne get g_fbuf add s i get pat i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn fbuf_find_pipe st ulong en ulong to ulong
+  p = st
+  while lt p en bound 65536
+    if eq get g_fbuf p uchar 124
+      ret p
+    end
+    p = add p ulong 1
+  end
+  ret en
+end
+
+fn disc_line_is_target st ulong en ulong to bool
+  p0 = fbuf_find_pipe st en
+  if ge p0 en
+    ret false
+  end
+  f1_st = add p0 ulong 1
+  p1 = fbuf_find_pipe f1_st en
+  if fbuf_field_eq f1_st p1 t_st_new
+    ret true
+  end
+  if fbuf_field_eq f1_st p1 t_st_pub
+    ret true
+  end
+  ret false
+end
+
+fn emit_disc_field st ulong en ulong maxc ulong with_sep bool to void
+  fs = fbuf_trim_start st en
+  fe = fbuf_trim_end fs en
+  if with_sep
+    p_text t_pipe_sp
+  else
+    p_text t_indent
+  end
+  p_fbuf_slice fs fe maxc
+end
+
+fn emit_disc_tail_fields p2 ulong en ulong to void
+  p3 = fbuf_find_pipe add p2 ulong 1 en
+  if ge p3 en
+    p_text t_nl
+    ret
+  end
+  p4 = fbuf_find_pipe add p3 ulong 1 en
+  if ge p4 en
+    p_text t_nl
+    ret
+  end
+  f5_in = add p4 ulong 1
+  p5 = fbuf_find_pipe f5_in en
+  emit_disc_field f5_in p5 ulong 36 true
+  if lt p5 en
+    f6_in = add p5 ulong 1
+    f6_s = fbuf_trim_start f6_in en
+    f6_e = fbuf_trim_end f6_s en
+    if gt f6_e f6_s
+      p_text t_pipe_sp
+      p_fbuf_slice f6_s f6_e ulong 64
+    end
+  end
+  p_text t_nl
+end
+
+fn emit_disc_compact st ulong en ulong to void
+  p0 = fbuf_find_pipe st en
+  emit_disc_field st p0 ulong 24 false
+  if ge p0 en
+    p_text t_nl
+    ret
+  end
+  f1_in = add p0 ulong 1
+  p1 = fbuf_find_pipe f1_in en
+  emit_disc_field f1_in p1 ulong 12 true
+  if ge p1 en
+    p_text t_nl
+    ret
+  end
+  f2_in = add p1 ulong 1
+  p2 = fbuf_find_pipe f2_in en
+  emit_disc_field f2_in p2 ulong 24 true
+  if ge p2 en
+    p_text t_nl
+    ret
+  end
+  emit_disc_tail_fields p2 en
+end
+
+fn emit_disc_tail to void
+  p_text t_disc_hdr
+  path_reset
+  nd = get g_disc_len ulong 0
+  for i ulong nd bound 512
+    path_byte get g_disc_path i
+  end
+  if not read_g_path_tail
+    p_text t_indent
+    p_text t_unavail
+    p_text t_nl
+    ret
+  end
+  n = get g_fbuf_len ulong 0
+  min_st = fbuf_min_start
+  put g_lcnt ulong 0 ulong 0
+  pos = n
+  while gt pos min_st bound 65536
+    if ge get g_lcnt ulong 0 ulong 4
+      break
+    end
+    en = pos
+    st = pos
+    while gt st min_st bound 65536
+      if eq get g_fbuf sub st ulong 1 uchar 10
+        break
+      end
+      st = sub st ulong 1
+    end
+    te = fbuf_trim_end st en
+    if gt te st
+      if disc_line_is_target st te
+        cnt = get g_lcnt ulong 0
+        put g_lstart cnt st
+        put g_lend cnt te
+        put g_lcnt ulong 0 add cnt ulong 1
+      end
+    end
+    if gt st min_st
+      pos = sub st ulong 1
+    else
+      pos = min_st
+    end
+  end
+  cnt = get g_lcnt ulong 0
+  if eq cnt ulong 0
+    p_text t_indent
+    p_text t_unavail
+    p_text t_nl
+    ret
+  end
+  idx = cnt
+  while gt idx ulong 0 bound 4
+    idx = sub idx ulong 1
+    emit_disc_compact get g_lstart idx get g_lend idx
+  end
+end
+
+fn build_pulse to void
+  put g_pulse_len ulong 0 ulong 0
+  p_text t_hdr
+  emit_all_repos
+  emit_all_ports
+  emit_board_tail
+  emit_disc_tail
+  p_text t_directive
+end
+
+fn j_byte c uchar to void
+  pos = get g_jout_len ulong 0
+  if lt pos JOUT_CAP
+    put g_jout pos c
+    put g_jout_len ulong 0 add pos ulong 1
+  end
+end
+
+fn j_text s view uchar * to void
+  n = len s
+  for i ulong n bound 256
+    j_byte get s i
+  end
+end
+
+fn j_escape_byte c uchar to void
+  if eq c uchar 34
+    j_byte uchar 92
+    j_byte uchar 34
+    ret
+  end
+  if eq c uchar 92
+    j_byte uchar 92
+    j_byte uchar 92
+    ret
+  end
+  if eq c uchar 10
+    j_byte uchar 92
+    j_byte uchar 110
+    ret
+  end
+  if eq c uchar 13
+    j_byte uchar 92
+    j_byte uchar 114
+    ret
+  end
+  if eq c uchar 9
+    j_byte uchar 92
+    j_byte uchar 116
+    ret
+  end
+  if eq c uchar 8
+    j_byte uchar 92
+    j_byte uchar 98
+    ret
+  end
+  if eq c uchar 12
+    j_byte uchar 92
+    j_byte uchar 102
+    ret
+  end
+  if lt c uchar 32
+    j_byte uchar 92
+    j_byte uchar 117
+    j_byte uchar 48
+    j_byte uchar 48
+    hi = ulong shr c uchar 4
+    lo = ulong and c uchar 15
+    j_byte get t_hex hi
+    j_byte get t_hex lo
+    ret
+  end
+  j_byte c
+end
+
+fn j_append_pulse_escaped to void
+  n = get g_pulse_len ulong 0
+  for i ulong n bound 4096
+    j_escape_byte get g_pulse i
+  end
+end
+
+fn read_stdin_all to void
+  got = ulong 0
+  while lt got STDIN_CAP bound 128
+    want = sub STDIN_CAP got
+    k = read int 0 g_stdin got want
+    if le k long 0
+      break
+    end
+    got = add got bitcast ulong k
+  end
+  put g_stdin_len ulong 0 got
+end
+
+fn is_safe_id_char c uchar to bool
+  if ge c uchar 48
+    if le c uchar 57
+      ret true
+    end
+  end
+  if ge c uchar 65
+    if le c uchar 90
+      ret true
+    end
+  end
+  if ge c uchar 97
+    if le c uchar 122
+      ret true
+    end
+  end
+  if eq c uchar 45
+    ret true
+  end
+  if eq c uchar 95
+    ret true
+  end
+  ret false
+end
+
+fn stdin_match_at pos ulong pat view uchar * to bool
+  n = get g_stdin_len ulong 0
+  pn = len pat
+  if gt add pos pn n
+    ret false
+  end
+  for i ulong pn bound 32
+    if ne get g_stdin add pos i get pat i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn extract_json_id_key pat view uchar * to bool
+  n = get g_stdin_len ulong 0
+  pn = len pat
+  if lt n pn
+    ret false
+  end
+  lim = sub n pn
+  pos = ulong 0
+  while le pos lim bound 16384
+    if stdin_match_at pos pat
+      p = add pos pn
+      while lt p n bound 64
+        c = get g_stdin p
+        if eq c uchar 32
+          p = add p ulong 1
+        else
+          if eq c uchar 9
+            p = add p ulong 1
+          else
+            break
+          end
+        end
+      end
+      if lt p n
+        if eq get g_stdin p uchar 58
+          p = add p ulong 1
+          while lt p n bound 64
+            c2 = get g_stdin p
+            if eq c2 uchar 32
+              p = add p ulong 1
+            else
+              if eq c2 uchar 9
+                p = add p ulong 1
+              else
+                break
+              end
+            end
+          end
+          if lt p n
+            if eq get g_stdin p uchar 34
+              p = add p ulong 1
+              idn = ulong 0
+              while lt p n bound 128
+                ch = get g_stdin p
+                if eq ch uchar 34
+                  break
+                end
+                if eq ch uchar 92
+                  p = add p ulong 1
+                  if ge p n
+                    break
+                  end
+                  ch = get g_stdin p
+                end
+                if lt idn ulong 96
+                  if is_safe_id_char ch
+                    put g_id idn ch
+                  else
+                    put g_id idn uchar 95
+                  end
+                  idn = add idn ulong 1
+                end
+                p = add p ulong 1
+              end
+              if gt idn ulong 0
+                put g_id_len ulong 0 idn
+                ret true
+              end
+            end
+          end
+        end
+      end
+    end
+    pos = add pos ulong 1
+  end
+  ret false
+end
+
+fn append_u64_to_id v ulong to void
+  digs = new uchar 24 0
+  if eq v ulong 0
+    idn = get g_id_len ulong 0
+    if lt idn ulong 96
+      put g_id idn uchar 48
+      put g_id_len ulong 0 add idn ulong 1
+    end
+    ret
+  end
+  cnt = ulong 0
+  cur = v
+  while gt cur ulong 0 bound 24
+    rem_d = rem cur ulong 10
+    put digs cnt uchar add ulong 48 rem_d
+    cnt = add cnt ulong 1
+    cur = div cur ulong 10
+  end
+  while gt cnt ulong 0 bound 24
+    cnt = sub cnt ulong 1
+    idn = get g_id_len ulong 0
+    if lt idn ulong 96
+      put g_id idn get digs cnt
+      put g_id_len ulong 0 add idn ulong 1
+    end
+  end
+end
+
+fn resolve_agy_id to void
+  put g_id_len ulong 0 ulong 0
+  if extract_json_id_key t_k_cid1
+    ret
+  end
+  if extract_json_id_key t_k_cid2
+    ret
+  end
+  if extract_json_id_key t_k_sid1
+    ret
+  end
+  if extract_json_id_key t_k_sid2
+    ret
+  end
+  pn = len t_ppid_pfx
+  for i ulong pn bound 16
+    put g_id i get t_ppid_pfx i
+  end
+  put g_id_len ulong 0 pn
+  pp = getppid
+  if gt pp long 0
+    append_u64_to_id bitcast ulong pp
+  else
+    p = getpid
+    if gt p long 0
+      append_u64_to_id bitcast ulong p
+    else
+      append_u64_to_id ulong 0
+    end
+  end
+end
+
+fn ensure_state_dir to void
+  if eq get g_sdir_custom ulong 0 ulong 0
+    path_reset
+    path_home
+    path_text t_sdir_l1
+    r1 = makedir g_path ulong 0 get g_path_len ulong 0 MODE_DIR
+    path_reset
+    path_home
+    path_text t_sdir_l2
+    r2 = makedir g_path ulong 0 get g_path_len ulong 0 MODE_DIR
+  end
+  path_reset
+  path_sdir
+  r3 = makedir g_path ulong 0 get g_path_len ulong 0 MODE_DIR
+end
+
+fn check_and_mark_seen to bool
+  ensure_state_dir
+  path_reset
+  path_sdir
+  path_text t_seen_pfx
+  path_id
+  if path_exists
+    ret true
+  end
+  flags = or O_WRONLY or O_CREAT O_TRUNC
+  fd = fopen g_path ulong 0 get g_path_len ulong 0 flags MODE_FILE
+  if ge fd long 0
+    w = write int fd t_marker_val ulong 0 len t_marker_val
+    fc = fclose int fd
+  end
+  ret false
+end
+
+fn parse_u64_tmp n ulong to ulong
+  if eq n ulong 0
+    ret ulong 0
+  end
+  v = ulong 0
+  for i ulong n bound 16
+    c = get g_tmp i
+    if lt c uchar 48
+      ret ulong 0
+    end
+    if gt c uchar 57
+      ret ulong 0
+    end
+    v = add mul v ulong 10 ulong sub c uchar 48
+    if gt v ulong 65535
+      ret ulong 0
+    end
+  end
+  ret v
+end
+
+fn run_probe_port_mode port_str_len ulong to void
+  port = parse_u64_tmp port_str_len
+  put g_pulse_len ulong 0 ulong 0
+  p_text t_probe_pfx
+  for i ulong port_str_len bound 16
+    p_byte get g_tmp i
+  end
+  p_text t_space
+  if probe_port port
+    p_text t_up
+  else
+    p_text t_down
+  end
+  p_text t_nl
+  write_pulse_stdout
+end
+
+fn main to int
+  init_env
+  run_mode = ulong 0
+  ac = argcnt
+  if gt ac long 1
+    r1 = argread ulong 1 g_tmp ulong 0 sub TMP_CAP ulong 1
+    if gt r1 long 0
+      n1 = bitcast ulong r1
+      if eq_tmp_text n1 t_arg_raw
+        run_mode = ulong 0
+      else
+        if eq_tmp_text n1 t_arg_codex
+          run_mode = ulong 1
+        else
+          if eq_tmp_text n1 t_arg_agy
+            run_mode = ulong 2
+          else
+            if eq_tmp_text n1 t_arg_probe
+              run_mode = ulong 3
+            end
+          end
+        end
+      end
+    end
+  end
+  if eq run_mode ulong 3
+    if gt ac long 2
+      r2 = argread ulong 2 g_tmp ulong 0 sub TMP_CAP ulong 1
+      if gt r2 long 0
+        run_probe_port_mode bitcast ulong r2
+        ret 0
+      end
+    end
+    put g_pulse_len ulong 0 ulong 0
+    p_text t_down
+    p_text t_nl
+    write_pulse_stdout
+    ret 0
+  end
+  if eq run_mode ulong 1
+    read_stdin_all
+    build_pulse
+    put g_jout_len ulong 0 ulong 0
+    j_text t_codex_pre
+    j_append_pulse_escaped
+    j_text t_codex_suf
+    write_jout_stdout
+    ret 0
+  end
+  if eq run_mode ulong 2
+    read_stdin_all
+    resolve_agy_id
+    if check_and_mark_seen
+      ret 0
+    end
+    build_pulse
+    put g_jout_len ulong 0 ulong 0
+    j_text t_agy_pre
+    j_append_pulse_escaped
+    j_text t_agy_suf
+    write_jout_stdout
+    ret 0
+  end
+  build_pulse
+  write_pulse_stdout
+  ret 0
+end
