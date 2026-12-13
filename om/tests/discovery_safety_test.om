@@ -1,5 +1,5 @@
 note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-note om/tests/discovery_safety_test.om -- Pure-OM-2 safety test suite (10 in-process unit checks + 7 real-process E2E checks).
+note om/tests/discovery_safety_test.om -- Pure-OM-2 safety test suite (12 in-process unit checks + 7 real-process E2E checks).
 note Links against fulfill_defs.om, fulfill_gen.om, and fulfill_core.om. Never publishes anything.
 
 const DST_O_CREATE int 524865
@@ -7,7 +7,7 @@ const DST_O_CREATE int 524865
 text dst_msg_u_ok   "PASS unit_"
 text dst_msg_e_ok   "PASS e2e_"
 text dst_msg_fail   "FAIL "
-text dst_msg_done   "DISCOVERY_SAFETY_PASS (18/18: 11 in-process unit + 7 process E2E)\n"
+text dst_msg_done   "DISCOVERY_SAFETY_PASS (19/19: 12 in-process unit + 7 process E2E)\n"
 text dst_nl         "\n"
 text dst_sp         " "
 
@@ -28,6 +28,12 @@ text dst_u11_pay_b  "claim=provenance multi word evidence=/tmp/e.md lean=/tmp/a.
 text dst_u11_exp_b  "provenance multi word"
 text dst_u11_exp_ev "/tmp/e.md"
 text dst_u11_exp_ln "/tmp/a.lean"
+text dst_u12_name   "lean_private_theorem_skip"
+text dst_lean_u12a  "namespace P\nprivate theorem helper_a : True := trivial\n@[simp] private lemma helper_b : True := trivial\ntheorem pub_main : True := helper_a\ntheorem neg_ctrl_1 : False -> False := id\ntheorem neg_ctrl_2 : False -> False := id\ntheorem neg_ctrl_3 : False -> False := id\nend P\n"
+text dst_sh_u12a    "'P.pub_main' does not depend on any axioms\n'P.neg_ctrl_1' depends on axioms: [propext]\n'P.neg_ctrl_2' does not depend on any axioms\n'P.neg_ctrl_3' does not depend on any axioms\n"
+text dst_lean_u12b  "private theorem bad_priv : False := sorry\ntheorem pub_ok : True := trivial\ntheorem neg_ctrl_1 : True := trivial\ntheorem neg_ctrl_2 : True := trivial\ntheorem neg_ctrl_3 : True := trivial\n"
+text dst_lean_u12c  "private theorem only_priv : True := trivial\n"
+text dst_lean_u12d  "def notprivate : Nat := 1\ntheorem after_ident : True := trivial\n"
 
 text dst_e1_name    "provenance_only_hold"
 text dst_e2_name    "lean_missing_axiom_blocked"
@@ -589,6 +595,42 @@ fn dst_unit_11 to bool
     ret false
   end
   ret dst_buf_eq_lean dst_u11_exp_ln
+end
+
+fn dst_unit_12 to bool
+  note Positive: private theorem/lemma helpers skipped; public + neg_ctrl theorems collected and verified
+  df_strip_lean_comments_to_gen dst_lean_u12a len dst_lean_u12a
+  if not df_collect_theorem_names
+    ret false
+  end
+  if ne get df_thm_cnt ulong 0 ulong 4
+    ret false
+  end
+  dst_set_shell_buf dst_sh_u12a
+  if not df_axiom_lists_allowed
+    ret false
+  end
+  for t ulong ulong 4 bound 4
+    if not df_shell_has_axiom_report t
+      ret false
+    end
+  end
+  note Negative A: sorry inside a private theorem is still caught by df_gen_has_word
+  df_strip_lean_comments_to_gen dst_lean_u12b len dst_lean_u12b
+  if not df_gen_has_word df_t_sorry
+    ret false
+  end
+  note Negative B: file with only private theorems (0 public theorems) is still rejected
+  df_strip_lean_comments_to_gen dst_lean_u12c len dst_lean_u12c
+  if df_collect_theorem_names
+    ret false
+  end
+  note Negative C: identifier ending in 'private' before a public theorem must not skip it
+  df_strip_lean_comments_to_gen dst_lean_u12d len dst_lean_u12d
+  if not df_collect_theorem_names
+    ret false
+  end
+  ret eq get df_thm_cnt ulong 0 ulong 1
 end
 
 note ---------------- Layer 2: Real-Process E2E Setup & Runner ----------------
@@ -1394,6 +1436,11 @@ fn main to int
     ret dst_fail dst_u11_name
   end
   dst_ok dst_msg_u_ok dst_u11_name
+  if not dst_unit_12
+    dst_cleanup_tmp
+    ret dst_fail dst_u12_name
+  end
+  dst_ok dst_msg_u_ok dst_u12_name
 
   if not dst_setup_e2e_env
     dst_cleanup_tmp

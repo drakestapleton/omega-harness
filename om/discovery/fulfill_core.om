@@ -119,6 +119,7 @@ text df_t_badax2   "ofReduceBool"
 text df_t_badax3   "trustCompiler"
 text df_t_thm      "theorem"
 text df_t_lemma    "lemma"
+text df_t_priv     "private"
 text df_t_axiom    "axiom"
 text df_t_eval     "#eval"
 text df_t_depsfx   "' depends on axioms:"
@@ -2106,7 +2107,25 @@ fn df_gen_has_eval to bool
   ret false
 end
 
-note Record every theorem/lemma name declared in the comment/string-stripped source held in df_gen.
+note True when the token immediately preceding df_gen[i] (skipping whitespace) is the keyword 'private'.
+fn df_gen_preceded_by_private i ulong to bool
+  b = i
+  while gt b ulong 0 bound 4096
+    if not df_is_lean_ws get df_gen sub b ulong 1
+      break
+    end
+    b = sub b ulong 1
+  end
+  pl = len df_t_priv
+  if lt b pl
+    ret false
+  end
+  ret df_gen_kw_at sub b pl df_t_priv
+end
+
+note Record every non-private theorem/lemma name declared in the comment/string-stripped source held in df_gen.
+note Private helper theorems remain fully scanned by df_audit_lean_source (sorry/native_decide/axiom/#eval)
+note and their transitive axioms are checked whenever any public theorem prints '#print axioms'.
 fn df_collect_theorem_names to bool
   put df_thm_cnt ulong 0 ulong 0
   put df_thm_buf_len ulong 0 ulong 0
@@ -2123,6 +2142,10 @@ fn df_collect_theorem_names to bool
     end
     if eq kw ulong 0
       i = add i ulong 1
+      continue
+    end
+    if df_gen_preceded_by_private i
+      i = add i kw
       continue
     end
     p = add i kw
