@@ -27,7 +27,7 @@ Each row is a program in `examples/` with its observed refusal.
 | `field tag uchar 0 at 0 little` (COUNT 0) | leave COUNT out for one element, or give 1..4096 | error 29 on the `field` line | `mistake_om2_layout_zero_count.om` |
 | a bare call `f 1` with a result | `v = f 1` | error 7 | `mistake_value_stmt.om` |
 | a 7th parameter | a struct or an array | error 9 | `mistake_seven_params.om` |
-| 2 `view T *` plus 3 scalars (7 slots) | a sized view, a struct, or fewer scalars | error 9 | `mistake_om2_param_slots.om` |
+| 2 `view T *` plus 5 scalars (9 slots in OM-2) | a sized view, a struct, or fewer scalars (limit 8 in OM-2 program mode, 6 in OM-1 / function mode) | error 9 | `mistake_om2_param_slots.om` |
 | `emit buf` with `buf` a global | name the global inside the function | error 19 | `err19_global_arg.om` |
 | `a view uchar 8` given a 16-element array | the exact length, or OM-2 `view uchar *` | error 7 | `mistake_param_length.om` |
 | `trap 15` | `trap 1` .. `trap 14` | error 8 | `mistake_trap_range.om` |
@@ -35,7 +35,7 @@ Each row is a program in `examples/` with its observed refusal.
 | `rotr` or hex without `om2` | an `om2` first line | error 3 | `mistake_om1_rotr.om` |
 | `0X10` or `0xFF` | `0x10`, `0xff` | error 6 | `mistake_om2_upper_hex.om` |
 | `int 0xffffffff` | `int -1` | error 8 | `mistake_om2_int_hex.om` |
-| `part` of a global | `part` of a local | error 19 | `mistake_om2_part_global.om` |
+| `part` of a global passed to `edit` | `part` of a local (read-only `view` of a fixed global is allowed in OM-2) | error 19 | `mistake_om2_part_global.om` |
 | `part` to a sized parameter | an unsized `view T *` parameter | error 7 | `mistake_om2_part_sized.om` |
 | `s = part a 0 2` | `part` only as an argument | error 9 | `mistake_om2_part_statement.om` |
 | `if and lt i n eq get a i 0` (C short circuit) | an outer `if lt i n` | trap 3, exit 103 | `mistake_short_circuit.om` |
