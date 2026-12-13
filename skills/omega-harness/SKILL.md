@@ -75,6 +75,10 @@ names, history and never a place to work or a source of current state. Only Drak
 - If an external competition or grading API strictly mandates a `.py` entry file (e.g., GPU MODE `submission.py`), keep Python strictly a minimal thin FFI doorway calling compiled native Pure-OM-2 machine code—zero per-call Python `ctypes` argument boxing, loops, or dispatch on the hot path.
 - Reserve Python exclusively for third-party upstream harnesses we do not own.
 
+**Daily cross-repo alignment check (standing rule, Drake 2026-12-13: "check for all changes to our repos today to ensure you are still aligned with global objectives" / "Can you add that to the harness somewhere? This is a general rule.").**
+- Before starting, pivoting, or closing a milestone (or resuming multi-repo work), scan recent commits across all workspace and bare Interplane repositories, `aien-architecture-mv/registry/MAGIC_REGISTRY.tsv`, the shared hive `BOARD.md`, and `DISCOVERY-BOARD.md`.
+- Confirm global-objective alignment before writing code: never duplicate a capability, wire format, or proof already shipped in a sibling repository, leave dirty sibling worktrees untouched, and inherit newly landed cross-repo contracts, magic codes, and schemas into the active plan.
+
 **No hard caps on our own software (standing rule, Drake 2026-11-11).** In his words:
 "We've hit that cap a couple times. why is it there? I would suggest removing if it isn't going to
 cause problems" / "Instead of caps to prevent something, just put a TEST that will alarm if it passes

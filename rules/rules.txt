@@ -533,3 +533,16 @@ law-id 11
 | - GPU silicon scope and telemetry: label passing GPU receipts explicitly as `MICROKERNEL_SASS_PASS` (for `<= 512 B` arithmetic/SASS probes) or `FULL_WORKLOAD_GPU_PASS` (for full GEMM/attention/transformer runs with scale metadata); never conflate micro-kernels with full workloads, preserve `PASS / FAIL / NOT_RUN / BLOCKED_HARDWARE` discipline, and require `XID_DELTA=0` telemetry on every passing GPU receipt.
 | - Pre-publish URL check: before generating release notes or README tables, run `omega-receipt-lint urls` (or `omega lint-urls`) and verify every referenced external URL (including `interplane.io` and GitHub mirrors) returns HTTP 200.
 end
+
+rule daily-ecosystem-alignment
+date 2026-12-13
+said check for all changes to our repos today to ensure you are still aligned with global objectives
+said Can you add that to the harness somewhere? This is a general rule.
+for all watchdog generic
+order 29
+boundary human
+| ## Daily cross-repo alignment check (Drake standing rule, 2026-12-13)
+| Before starting, pivoting, or closing a milestone (and whenever resuming active multi-repo work), scan recent commits across all workspace and bare Interplane repositories, `aien-architecture-mv/registry/MAGIC_REGISTRY.tsv`, the shared hive `BOARD.md`, and `DISCOVERY-BOARD.md`.
+| - Confirm global-objective alignment before writing code: never duplicate a capability, wire format, or proof already shipped in a sibling repository, and never drift from newly landed cross-repo contracts, magic codes, or pins.
+| - Respect active dirty sibling worktrees without modifying them, fold newly landed upstream milestones and schemas directly into the active plan, and report any roadmap alignment updates explicitly.
+end
