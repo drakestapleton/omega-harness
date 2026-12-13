@@ -1,0 +1,308 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note rotor_io.om: Monotonic clock, buffered stdout/file I/O, formatting, FNV-1a 64-bit, and exact Goldilocks p=2^64-2^32+1 arithmetic.
+
+fn ra_monons to ulong
+  t = monons
+  if lt t 0
+    ret 0
+  end
+  ret ulong t
+end
+
+fn ra_ob c uchar to void
+  n = get g_on 0
+  if lt n 65536
+    put g_obuf n c
+    put g_on 0 add n 1
+  end
+end
+
+fn ra_ot t view uchar * to void
+  tl = len t
+  for i ulong tl bound 8192
+    ra_ob get t i
+  end
+end
+
+fn ra_odec n ulong to void
+  dg = new uchar 24 0
+  k = ulong 0
+  v = n
+  if eq v 0
+    ra_ob 48
+    ret
+  end
+  while gt v 0 bound 24
+    put dg k uchar add 48 rem v 10
+    v = div v 10
+    k = add k 1
+  end
+  while gt k 0 bound 24
+    k = sub k 1
+    ra_ob get dg k
+  end
+end
+
+fn ra_ohex64 v ulong to void
+  for i ulong 16
+    sh = mul sub 15 i 4
+    nib = uint and shr v sh 15
+    ra_ob sh_hexd nib
+  end
+end
+
+fn ra_ohex_rls_sha to void
+  for i ulong 32
+    b = uint get g_rls_sha i
+    ra_ob sh_hexd and shr b 4 15
+    ra_ob sh_hexd and b 15
+  end
+end
+
+fn ra_write_all_obuf fd int to bool
+  tot = get g_on 0
+  k = ulong 0
+  while lt k tot bound 65537
+    nw = write fd g_obuf k sub tot k
+    if eq nw -4
+      continue
+    end
+    if le nw 0
+      ret false
+    end
+    k = add k ulong nw
+  end
+  ret true
+end
+
+fn ra_oflush fd int to void
+  tot = get g_on 0
+  if gt tot 0
+    ok = ra_write_all_obuf fd
+    put g_on 0 0
+  end
+end
+
+fn ra_err t view uchar * to void
+  put g_on 0 0
+  ra_ot t
+  ra_ob 10
+  ra_oflush 2
+end
+
+fn ra_arg_eq al ulong b view uchar * to bool
+  if ne al len b
+    ret false
+  end
+  for i ulong al bound 512
+    if ne get g_arg i get b i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn ra_parse_arg_u64 al ulong to long
+  if or eq al 0 gt al 18
+    ret -1
+  end
+  v = ulong 0
+  for i ulong al bound 20
+    c = get g_arg i
+    if or lt c 48 gt c 57
+      ret -1
+    end
+    v = add mul v 10 ulong sub c 48
+  end
+  ret long v
+end
+
+fn ra_path_set_arg idx ulong to bool
+  r = argread idx g_path 0 4000
+  if le r 0
+    put g_plen 0 0
+    ret false
+  end
+  put g_plen 0 ulong r
+  ret true
+end
+
+fn ra_path_append s view uchar * to bool
+  cur = get g_plen 0
+  sl = len s
+  if gt add cur sl 4090
+    ret false
+  end
+  for i ulong sl bound 512
+    put g_path add cur i get s i
+  end
+  put g_plen 0 add cur sl
+  ret true
+end
+
+fn ra_mkdir_path to bool
+  rc = makedir g_path 0 get g_plen 0 493
+  ret or eq rc 0 eq rc -17
+end
+
+fn ra_write_file_rls to bool
+  tot = get g_rls_len 0
+  fd = fopen g_path 0 get g_plen 0 577 420
+  if lt fd 0
+    ret false
+  end
+  k = ulong 0
+  while lt k tot bound 65537
+    nw = write int fd g_rls k sub tot k
+    if eq nw -4
+      continue
+    end
+    if le nw 0
+      xc1 = fclose int fd
+      ret false
+    end
+    k = add k ulong nw
+  end
+  xc2 = fclose int fd
+  ret eq xc2 0
+end
+
+fn ra_write_file_obuf to bool
+  fd = fopen g_path 0 get g_plen 0 577 420
+  if lt fd 0
+    ret false
+  end
+  ok = ra_write_all_obuf int fd
+  xc = fclose int fd
+  put g_on 0 0
+  ret and ok eq xc 0
+end
+
+fn ra_read_file_rls to long
+  fd = fopen g_path 0 get g_plen 0 0 0
+  if lt fd 0
+    ret -1
+  end
+  tot = ulong 0
+  while lt tot RA_RLS_MAX_BYTES bound 1024
+    nr = read int fd g_rls tot sub RA_RLS_MAX_BYTES tot
+    if eq nr -4
+      continue
+    end
+    if lt nr 0
+      xc1 = fclose int fd
+      ret -1
+    end
+    if eq nr 0
+      break
+    end
+    tot = add tot ulong nr
+  end
+  xc2 = fclose int fd
+  if ne xc2 0
+    ret -1
+  end
+  put g_rls_len 0 tot
+  ret long tot
+end
+
+fn ra_rls_p16 off ulong v ulong to void
+  put g_rls off uchar and v 255
+  put g_rls add off 1 uchar and shr v 8 255
+end
+
+fn ra_rls_p32 off ulong v ulong to void
+  for i ulong 4
+    put g_rls add off i uchar and shr v mul i 8 255
+  end
+end
+
+fn ra_rls_p64 off ulong v ulong to void
+  for i ulong 8
+    put g_rls add off i uchar and shr v mul i 8 255
+  end
+end
+
+fn ra_rls_g16 off ulong to ulong
+  b0 = ulong get g_rls off
+  b1 = shl ulong get g_rls add off 1 8
+  ret or b0 b1
+end
+
+fn ra_rls_g32 off ulong to ulong
+  v = ulong 0
+  for i ulong 4
+    b = ulong get g_rls add off i
+    v = or v shl b mul i 8
+  end
+  ret v
+end
+
+fn ra_rls_g64 off ulong to ulong
+  v = ulong 0
+  for i ulong 8
+    b = ulong get g_rls add off i
+    v = or v shl b mul i 8
+  end
+  ret v
+end
+
+fn ra_rls_fnv64 tot ulong to ulong
+  h = RA_FNV_BASIS
+  for i ulong 56
+    h = mul xor h ulong get g_rls i RA_FNV_PRIME
+  end
+  j = RA_RLS_HDR_SZ
+  while lt j tot bound 65536
+    h = mul xor h ulong get g_rls j RA_FNV_PRIME
+    j = add j 1
+  end
+  ret h
+end
+
+note Exact Goldilocks field arithmetic modulo P = 2^64 - 2^32 + 1
+fn ra_gl_red x ulong to ulong
+  if ge x RA_GL_P
+    ret sub x RA_GL_P
+  end
+  ret x
+end
+
+fn ra_gl_add a ulong b ulong to ulong
+  comp = sub RA_GL_P b
+  if ge a comp
+    ret sub a comp
+  end
+  ret add a b
+end
+
+fn ra_gl_sub a ulong b ulong to ulong
+  if ge a b
+    ret sub a b
+  end
+  ret add a sub RA_GL_P b
+end
+
+fn ra_gl_red128 lo ulong hi ulong to ulong
+  hilo = and hi RA_LO32_MASK
+  hihi = shr hi 32
+  tpos = mul hilo RA_LO32_MASK
+  s = ra_gl_add ra_gl_red lo tpos
+  ret ra_gl_sub s hihi
+end
+
+fn ra_gl_mul a ulong b ulong to ulong
+  p0 = mul and a RA_LO32_MASK and b RA_LO32_MASK
+  p1 = mul and a RA_LO32_MASK shr b 32
+  p2 = mul shr a 32 and b RA_LO32_MASK
+  p3 = mul shr a 32 shr b 32
+  mid = add add shr p0 32 and p1 RA_LO32_MASK and p2 RA_LO32_MASK
+  lo = or and p0 RA_LO32_MASK shl and mid RA_LO32_MASK 32
+  hi = add add p3 add shr p1 32 shr p2 32 shr mid 32
+  ret ra_gl_red128 lo hi
+end
+
+fn ra_gl_step h ulong val ulong to ulong
+  m = ra_gl_mul h RA_GL_MIX_A
+  ret ra_gl_add m ra_gl_red val
+end

@@ -1,0 +1,316 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note rotor_bench.om: Deterministic corpora (CORPUS-S4, CORPUS-WF4, CORPUS-ADVERSARIAL),
+note left-acting prefix-scan engines (Arm B 4B u32 vs Arm C 8B u64), timing, Goldilocks trace hash, and MUT-01/02/03 runners.
+
+fn ra_put_input pos ulong wf4_idx ulong to void
+  put g_in_b pos get g_wf4_b wf4_idx
+  put g_in_c pos get g_wf4_c wf4_idx
+end
+
+fn ra_gen_corpus_s4 channels ulong seq_len ulong to void
+  stk = new ulong 4 0
+  salt = add mul channels 65536 seq_len
+  ra_prng_init ra_t_seed_s4 salt
+  s01 = get g_s4_swap01 0
+  s12 = get g_s4_swap12 0
+  for c ulong channels bound 256
+    base = mul c seq_len
+    for t ulong seq_len bound 16384
+      ph = rem t 16
+      s4i = ulong 0
+      if eq ph 0
+        s4i = s01
+        put stk 0 s4i
+      else
+        if eq ph 1
+          s4i = s12
+          put stk 1 s4i
+        else
+          if lt ph 4
+            s4i = rem ulong ra_prng_u32 RA_S4_ORDER
+            put stk ph s4i
+          else
+            if lt ph 8
+              if eq and ph 1 0
+                s4i = get g_s4_swap_idx rem ulong ra_prng_u32 6
+              else
+                s4i = rem ulong ra_prng_u32 RA_S4_ORDER
+              end
+            else
+              if lt ph 12
+                s4i = get g_s4_inv get stk sub 11 ph
+              else
+                if eq and ph 1 0
+                  s4i = get g_s4_swap_idx rem ulong ra_prng_u32 6
+                else
+                  s4i = rem ulong ra_prng_u32 RA_S4_ORDER
+                end
+              end
+            end
+          end
+        end
+      end
+      ra_put_input add base t get g_s4_idx s4i
+    end
+  end
+end
+
+fn ra_gen_corpus_wf4 channels ulong seq_len ulong to void
+  salt = add mul channels 65536 seq_len
+  ra_prng_init ra_t_seed_wf4 salt
+  for c ulong channels bound 256
+    base = mul c seq_len
+    for t ulong seq_len bound 16384
+      ra_put_input add base t ra_prng_wf4
+    end
+  end
+end
+
+fn ra_adv_pick bucket ulong to ulong
+  cnt = get g_adv_cnt bucket
+  if eq cnt 0
+    ret 0
+  end
+  idx = rem ulong ra_prng_u32 cnt
+  if eq bucket 0
+    ret get g_adv_b0 idx
+  end
+  if eq bucket 1
+    ret get g_adv_b1 idx
+  end
+  if eq bucket 2
+    ret get g_adv_b2 idx
+  end
+  ret get g_adv_b3 idx
+end
+
+fn ra_gen_corpus_adv channels ulong seq_len ulong to void
+  salt = add mul channels 65536 seq_len
+  ra_prng_init ra_t_seed_adv salt
+  for c ulong channels bound 256
+    base = mul c seq_len
+    for t ulong seq_len bound 16384
+      ph = rem t 4
+      b = ulong 0
+      if eq ph 2
+        b = 1
+      else
+        if eq ph 3
+          b = 2
+        end
+      end
+      ra_put_input add base t ra_adv_pick b
+    end
+  end
+end
+
+fn ra_gen_corpus corpus_id ulong channels ulong seq_len ulong to void
+  if eq corpus_id RA_CORPUS_S4
+    ra_gen_corpus_s4 channels seq_len
+    ret
+  end
+  if eq corpus_id RA_CORPUS_WF4
+    ra_gen_corpus_wf4 channels seq_len
+    ret
+  end
+  ra_gen_corpus_adv channels seq_len
+end
+
+note Left-acting prefix scan: acc[t] = r[t] * acc[t-1] (A (x) B = B * A)
+note MUT-01 flips compose order to compose(acc[t-1], r[t]).
+fn ra_scan_b channels ulong seq_len ulong to void
+  flip = eq get g_mut_mode 0 1
+  for c ulong channels bound 256
+    base = mul c seq_len
+    acc = get g_in_b base
+    put g_out_b base acc
+    t = ulong 1
+    while lt t seq_len bound 16384
+      cur = get g_in_b add base t
+      if flip
+        acc = ra_dq_compose acc cur
+      else
+        acc = ra_dq_compose cur acc
+      end
+      put g_out_b add base t acc
+      t = add t 1
+    end
+  end
+end
+
+note Exact Arm C (u64 4x4 matrix) reference left-acting prefix scan
+fn ra_scan_c channels ulong seq_len ulong to void
+  for c ulong channels bound 256
+    base = mul c seq_len
+    acc = get g_in_c base
+    put g_out_c base acc
+    t = ulong 1
+    while lt t seq_len bound 16384
+      cur = get g_in_c add base t
+      acc = ra_mat_compose cur acc
+      put g_out_c add base t acc
+      t = add t 1
+    end
+  end
+end
+
+note Verify bit-exact Phi(out_b) == out_c, zero ortho_drift, and identical Goldilocks causal trace hash
+fn ra_verify_scan corpus_id ulong channels ulong seq_len ulong to void
+  bad = ulong 0
+  max_dr = ulong 0
+  hb = ra_gl_add ra_gl_red RA_GL_BASIS corpus_id
+  hc = hb
+  for c ulong channels bound 256
+    base = mul c seq_len
+    for t ulong seq_len bound 16384
+      pos = add base t
+      mb = ra_dq_phi get g_out_b pos
+      mc = get g_out_c pos
+      if ne mb mc
+        bad = add bad 1
+      end
+      dr = ra_mat_ortho_drift mc
+      if gt dr max_dr
+        max_dr = dr
+      end
+      hb = ra_gl_step hb mb
+      hc = ra_gl_step hc mc
+    end
+  end
+  put g_bstat 0 bad
+  put g_bstat 1 max_dr
+  put g_bstat 2 hb
+  put g_bstat 3 hc
+end
+
+fn ra_sort_tbuf n ulong to void
+  for i ulong n bound 16
+    for j ulong sub n 1 bound 16
+      a = get g_tbuf j
+      b = get g_tbuf add j 1
+      if gt a b
+        put g_tbuf j b
+        put g_tbuf add j 1 a
+      end
+    end
+  end
+end
+
+fn ra_time_scan_b channels ulong seq_len ulong to ulong
+  for r ulong RA_TIMING_REPS
+    t0 = ra_monons
+    ra_scan_b channels seq_len
+    t1 = ra_monons
+    dt = ulong 1
+    if gt t1 t0
+      dt = sub t1 t0
+    end
+    put g_tbuf r dt
+  end
+  ra_sort_tbuf RA_TIMING_REPS
+  ret get g_tbuf div RA_TIMING_REPS 2
+end
+
+fn ra_time_scan_c channels ulong seq_len ulong to ulong
+  for r ulong RA_TIMING_REPS
+    t0 = ra_monons
+    ra_scan_c channels seq_len
+    t1 = ra_monons
+    dt = ulong 1
+    if gt t1 t0
+      dt = sub t1 t0
+    end
+    put g_tbuf r dt
+  end
+  ra_sort_tbuf RA_TIMING_REPS
+  ret get g_tbuf div RA_TIMING_REPS 2
+end
+
+fn ra_ns_to_us ns ulong to ulong
+  u = div add ns 500 1000
+  if eq u 0
+    ret 1
+  end
+  ret u
+end
+
+fn ra_bench_one corpus_id ulong channels ulong seq_len ulong to bool
+  put g_mut_mode 0 0
+  put g_rem_err 0 0
+  ra_gen_corpus corpus_id channels seq_len
+  b_ns = ra_time_scan_b channels seq_len
+  c_ns = ra_time_scan_c channels seq_len
+  ra_verify_scan corpus_id channels seq_len
+  bad = get g_bstat 0
+  dr = get g_bstat 1
+  if ne get g_rem_err 0 0
+    bad = add bad get g_rem_err 0
+  end
+  if ne get g_bstat 2 get g_bstat 3
+    bad = add bad 1
+  end
+  tot = mul channels seq_len
+  put g_res_b_us corpus_id ra_ns_to_us b_ns
+  put g_res_b_ns corpus_id b_ns
+  put g_res_c_us corpus_id ra_ns_to_us c_ns
+  put g_res_c_ns corpus_id c_ns
+  put g_res_b_bytes corpus_id mul tot 8
+  put g_res_c_bytes corpus_id mul tot 16
+  put g_res_bad corpus_id bad
+  put g_res_drift corpus_id dr
+  put g_res_hash corpus_id get g_bstat 3
+  ret and eq bad 0 eq dr 0
+end
+
+note Run mandatory fail-closed mutant (1=MUT-01, 2=MUT-02, 3=MUT-03).
+note Returns RC_MUT01 (71), RC_MUT02 (72), or RC_MUT03 (73) when caught; RC_FAIL (1) if NOT caught.
+fn ra_exec_mutant mut_id ulong quiet bool to int
+  if not ra_build_group
+    ret RC_FAIL
+  end
+  cid = RA_CORPUS_S4
+  if eq mut_id 3
+    cid = RA_CORPUS_WF4
+  end
+  put g_mut_mode 0 0
+  put g_rem_err 0 0
+  ra_gen_corpus cid 2 1024
+  ra_scan_c 2 1024
+  put g_mut_mode 0 mut_id
+  put g_rem_err 0 0
+  ra_scan_b 2 1024
+  rem_e = get g_rem_err 0
+  put g_mut_mode 0 0
+  ra_verify_scan cid 2 1024
+  bad = get g_bstat 0
+  if and eq bad 0 eq rem_e 0
+    if not quiet
+      ra_err ra_e_mut_missed
+    end
+    ret RC_FAIL
+  end
+  if not quiet
+    put g_on 0 0
+    if eq mut_id 1
+      ra_ot ra_m_mut1_ok
+    else
+      if eq mut_id 2
+        ra_ot ra_m_mut2_ok
+      else
+        ra_ot ra_m_mut3_ok
+      end
+    end
+    ra_odec bad
+    ra_ot ra_m_mut_rem
+    ra_odec rem_e
+    ra_ob 10
+    ra_oflush 1
+  end
+  if eq mut_id 1
+    ret RC_MUT01
+  end
+  if eq mut_id 2
+    ret RC_MUT02
+  end
+  ret RC_MUT03
+end
