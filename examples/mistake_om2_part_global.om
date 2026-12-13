@@ -1,7 +1,7 @@
-note mistake_om2_part_global: part of a global is refused like any global argument; slice a local array
+note mistake_om2_part_global: part of a global passed to edit is refused (read-only view is allowed in OM-2); slice a local array
 om2
 global g uchar 8
-fn f a view uchar * to ulong
+fn f a edit uchar * to ulong
 ret len a
 end
 fn main to int

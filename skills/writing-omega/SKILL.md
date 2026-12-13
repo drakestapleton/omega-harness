@@ -15,9 +15,9 @@ read [`skills/omega-encoding/SKILL.md`](../omega-encoding/SKILL.md).
 <!-- gen:pin -->
 | Pin (`PIN`) | Value |
 |---|---|
-| omega-mv commit | `6c562dd1f7ab01fd9a2638e74a7330ec4c941ad8` |
-| `seed/out/omc` sha256 | `34d611ca0415eab1728d3234911d90e74af17ba9ab0c581d559f48274d7ca6d3` |
-| reference data | `data/reference.tsv`: omega-mcp's `data/reference.json` for this pin, with 201 keyword-table entries (80 host words), 30 compiler error codes, 14 traps and 13 topics |
+| omega-mv commit | `67a26bb1be47f8f3af0eb03d22da56092f8408cf` |
+| `seed/out/omc` sha256 | `6ac2b1e7bd9b37f8800a0199960f9cb8170707d9fc58f51f3f00125a2d070173` |
+| reference data | `data/reference.tsv`: omega-mcp's `data/reference.json` for this pin, with 203 keyword-table entries (82 host words), 30 compiler error codes, 14 traps and 13 topics |
 <!-- /gen:pin -->
 
 The pin is written once, in this repository's `PIN` file. The table above, the word, trap and error
@@ -98,9 +98,10 @@ end
   `mul add a b c`, `lt i n`. Each word has a fixed number of values. Parentheses may group a value
   and add nothing: `(add a b)`.
 - **Comments are `note` lines.** `//` and `#` are refused (error 16).
-- **`fn NAME p1 T1 p2 T2 ... to R`**, result `R` a type or `void`. Parameters fill **6 slots**: an
-  OM-2 unsized `view T *` / `edit T *` takes 2 (pointer and count), every other parameter 1 (a
-  scalar, a sized array, a struct). Two unsized views plus three scalars is error 9
+- **`fn NAME p1 T1 p2 T2 ... to R`**, result `R` a type or `void`. Parameters fill **6 slots** in
+  OM-1 and function mode, or **8 slots** in OM-2 program mode: an OM-2 unsized `view T *` /
+  `edit T *` takes 2 (pointer and count), every other parameter 1 (a scalar, a sized array, a
+  struct). Two unsized views plus five scalars (9 slots) is error 9
   ([`examples/om2_param_slots.om`](../../examples/om2_param_slots.om),
   `mistake_om2_param_slots.om`). `fn main to int` takes no parameters and its `ret` value is the exit
   status (0..255).
@@ -170,7 +171,7 @@ Every declaration and statement form at the pin (OMEGESE sections 9 to 12 are th
 ## 4. Words
 
 <!-- gen:words -->
-The keyword table at the pin has 201 entries; the 80 host words are in the host-word table. The rest, by kind:
+The keyword table at the pin has 203 entries; the 82 host words are in the host-word table. The rest, by kind:
 
 | Kind | Words |
 |---|---|
@@ -367,14 +368,14 @@ records. A reserved word used as a name inside `fn main` is error 16. An unreser
 program compiles.
 
 <!-- gen:hostwords -->
-The keyword table at the pin has 80 host words, each shown with its values:
+The keyword table at the pin has 82 host words, each shown with its values:
 
 | Kind | Words |
 |---|---|
 | host-file | `fopen A off n flags mode`, `fclose fd`, `fsync fd`, `fdsync fd`, `memfd A off n flags`, `fchmod fd mode`, `chmod A off n mode`, `faccess A off n mode`, `syncfs fd`, `flock fd op`, `umask mask`, `fseek fd offset whence`, `ftrunc fd length`, `truncate A off n length`, `unlink A off n`, `fstat fd A off n`, `stat A off n B off capacity`, `lstat A off n B off capacity`, `pread fd A off n pos`, `pwrite fd A off n pos` |
 | host-dir | `chown A off n uid gid`, `fchdir fd`, `makedir A off n mode`, `rmdir A off n`, `cwd A off capacity`, `chdir A off n`, `readlnk PATH off n OUT off capacity`, `getdnts fd A off n`, `renames A off n flags`, `link A off n`, `symlnk A off n` |
 | host-process | `getuid`, `geteuid`, `getgid`, `getegid`, `getppid`, `setsid`, `getpgid pid`, `getsid pid`, `setpgid pid pgid`, `fork`, `getpid`, `killpid pid signal`, `waitpid pid A off n options`, `pipefds A off n flags`, `dupfd fd target flags`, `execprog A off n`, `argcnt`, `argread index A off capacity`, `envcnt`, `envread index A off capacity`, `execenv A off n B off m`, `prlimit pid res A off n`, `cpuset pid A off n`, `cpuget pid A off n`, `cpunow`, `setprio which who priority`, `getprio which who`, `execpure A off n` |
-| host-net | `shutdown fd how`, `socknew domain kind protocol`, `bind fd A off n`, `connect fd A off n`, `listen fd backlog`, `accept fd flags`, `sockname fd A off n`, `sockopt fd level option A off n`, `recv fd A off n flags`, `send fd A off n flags`, `waitio fd events interval`, `peercred fd A off capacity`, `pollfds A off n interval`, `sendmsg fd A off n flags`, `peername fd A off n` |
+| host-net | `shutdown fd how`, `socknew domain kind protocol`, `bind fd A off n`, `connect fd A off n`, `listen fd backlog`, `accept fd flags`, `sockname fd A off n`, `sockopt fd level option A off n`, `recv fd A off n flags`, `send fd A off n flags`, `waitio fd events interval`, `peercred fd A off capacity`, `pollfds A off n interval`, `sendmsg fd A off n flags`, `peername fd A off n`, `sendfd fd target A off n`, `recvfd fd A off n OUT off m` |
 | host-time | `monons`, `realns`, `sleepns interval`, `random A off n flags` |
 | host-cpu | `dit v`, `scrub n` |
 <!-- /gen:hostwords -->
