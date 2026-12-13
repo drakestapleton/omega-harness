@@ -28,16 +28,15 @@ law-id 2
 | - Never spawn separate external reviewers or review-desk runs unless explicitly requested by the operator.
 end
 
-rule no-github
-date 2026-11-11
-said No more GitHub? Everything goes to interplane.
+rule interplane-first-github-sync
+date 2026-12-13
 for all watchdog
 order 20
 law-id 3
-| ## No GitHub: everything goes to Interplane (Drake standing rule, 2026-11-11)
-| Drake: "No more GitHub? Everything goes to interplane."
-| - Interplane (interplane.io) is the only forge and the canonical source of code, history and decisions. Never push to a GitHub remote, open or update a GitHub PR or issue, publish with `gh`, or treat a GitHub branch as current state.
-| - Where these instructions or a skill say PR, push, merge or land, use Interplane's own route (the rule above says what to do until it exists): lane head, gates on a fresh clone, a receipt, project shown on interplane.io. GitHub links, `aien-dev` names and Radicle IDs are history. Only Drake reverses this, in a direct message.
+| ## Interplane canonical first, then GitHub sync (supersedes 2026-11-11 GitHub ban)
+| - Canonical core beliefs live in `rules/CORE_BELIEFS.md` and Cortex space `core-beliefs`.
+| - Interplane (interplane.io) is the canonical forge and source of truth. Land and verify every merge on Interplane `main` first with verified merge evidence and `SHA256SUMS.txt`, verify live HTTP 200 read-back, then sync `main` to GitHub (`github.com/drakestapleton/<repo>`) where configured.
+| - Legacy `aien-dev` names and Radicle IDs are historical provenance only; never treat Radicle as canonical.
 end
 
 rule receipts-not-approvals
@@ -337,11 +336,11 @@ boundary human
 end
 
 rule agents-publishing-identity
-date 2026-11-11
+date 2026-12-13
 for agents claude
 order 190
 boundary human
-| ## Publishing identity (GitHub retired 2026-11-11, see the No GitHub rule above)
+| ## Publishing identity (Interplane canonical first, then GitHub sync)
 |
 | - New commits use `Drake Stapleton <213298340+drakestapleton@users.noreply.github.com>`. Do not rewrite existing commit authors or history.
 | - Authentication identity does not change repository ownership. Preserve existing upstream owners and remotes unless the task explicitly changes the destination.
