@@ -158,6 +158,9 @@ test('STARK math overclaim and base-field challenges over 64-bit Goldilocks are 
   assert.equal(overclaim.ok, false);
   assert.ok(overclaim.findings.some((f) => f.code === 'STARK_CONJECTURED_MATH_OVERCLAIM'));
   assert.ok(overclaim.findings.some((f) => f.code === 'STARK_JOHNSON_MATH_OVERCLAIM'));
+  for (const finding of overclaim.findings.filter((f) => f.code.endsWith('_MATH_OVERCLAIM'))) {
+    assert.match(finding.remediation ?? '', /native Omega with omega-native-math/);
+  }
 
   // 64-bit base field without extension field fails even with many queries
   const baseOnly = lintReceiptObject({

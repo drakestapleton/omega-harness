@@ -62,7 +62,7 @@ Both `omega-mv/seed/wasm/irwasm.om` and `omega-mv/seed/spirv/vkspirv.om` are **O
 ## 5. Spark Telemetry, Asymmetric Cores & Checksum Discipline
 
 - **PCI driver check:** Use `[ -L /sys/bus/pci/devices/000f:01:00.0/driver ]`, never bare `readlink -f` (which prints the nonexistent path instead of `UNBOUND`).
-- **Spark Grace heterogeneous variance:** Unpinned runs bounce between `Cortex-X925` (big) and `Cortex-A725` (efficiency); always run 5 trials, report min/median/max via Wolfram, and note core-class spread.
+- **Spark Grace heterogeneous variance:** Unpinned runs bounce between `Cortex-X925` (big) and `Cortex-A725` (efficiency); always run 5 trials, compute min/median/max in native Omega using [omega-native-math](../omega-native-math/SKILL.md) and keep the raw trials, and note core-class spread.
 - **Evidence badges:** Strictly separate `HOST-VERIFIED` (physical CPU / Node WASM), `ELF BUILT + EMULATED` (`qemu-x86_64`/`qemu-riscv64`), `SPEC-VALIDATED` / `ISA-VALIDATED` / `MONK-VERIFIED`, and `NOT_RUN` (never claim physical GPU execution without a live silicon receipt).
 - **Checksum hygiene:** When generating `receipts/SHA256SUMS.txt` from repo root, always exclude `SHA256SUMS.txt` itself (`grep -v 'SHA256SUMS\.txt$'`) and verify `shasum -a 256 -c receipts/SHA256SUMS.txt` exits `0` with zero warnings.
 

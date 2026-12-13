@@ -59,8 +59,7 @@ If a record and this file disagree, the record wins. Section 11 lists what the r
 - "Hardware first" (2026-10-24): reason from the chip, memory movement and measured bottlenecks; new code is Omega.
 - "Build our own, close to the metal" (2026-10-16): outside tools are research or a comparison point, never the
   plan. Report speed against the hardware ceiling, not only the old baseline.
-- "Mathematics goes through Wolfram and the calculator" and "No estimates without a receipt": every figure comes
-  from `aien-calc eval` (cite `calc:<id>`) or Wolfram; otherwise write "not measured".
+- Cite recorded measurements. Derive quantities in native Omega with [omega-native-math](../omega-native-math/SKILL.md) and retain inputs, units and outputs. Label missing measurements explicitly.
 - "Harness lock": never swap which model serves on MODEL_PORT unless its four conditions hold (Drake's words from
   this session quoted on the board, replacement proven, undo written first, plain note to Drake).
 - "Spark is for development, not serving" (Drake, 2026-11-14): never leave any model running when you are not
@@ -216,7 +215,7 @@ Automatic actors you will meet:
 ## 9. Where evidence goes
 
 - Windows: `YARDSTICKS/windows/<id>/open.json`, `close.json`. Receipts: `YARDSTICKS/receipts/`.
-- Numbers: `aien-calc eval "<expr>"` (cite `calc:<id>`); `aien-calc export` copies a receipt next to evidence.
+- Keep native Omega calculation receipts beside the underlying logs, including units and precision.
 - Facts others need: one BOARD line; lasting facts one line in `HANDOFFS/TEAM-MEMORY.md`; progress in the ledger
   (`ledger note ID "TEXT"`, `ledger done ID "EVIDENCE"`).
 - Lessons: Cortex `aien-lessons` (Symptom / Root cause / Fix / Verified). Hardware investigations follow the

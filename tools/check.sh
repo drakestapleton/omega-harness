@@ -61,6 +61,38 @@ expect "rules lint: $(cat "$tmp/r.out")" 0 $?
 { "$tmp/rules" render rules/rules.txt /dev/null claude x > "$tmp/r1" && "$tmp/rules" render rules/rules.txt /dev/null claude x > "$tmp/r2" && cmp -s "$tmp/r1" "$tmp/r2"; }
 expect "rules render is deterministic" 0 $?
 
+# Check the route as an agent receives it. Historical receipts remain outside this test.
+(
+    set -e
+    test -s skills/omega-native-math/SKILL.md
+    test -s skills/omega-native-math/references/agent-conductor.md
+    test ! -e skills/wolfram-math
+    for prog in agents claude codex omp watchdog generic; do
+        "$tmp/rules" render rules/rules.txt /dev/null "$prog" HEAD > "$tmp/$prog.rules"
+        grep -q 'omega-native-math' "$tmp/$prog.rules"
+        grep -q 'Evidentia' "$tmp/$prog.rules"
+        grep -q 'conductor passes' "$tmp/$prog.rules"
+    done
+    "$tmp/rules" stub HEAD > "$tmp/compact.rules"
+    grep -q 'omega-native-math' "$tmp/compact.rules"
+    grep -q 'Evidentia' "$tmp/compact.rules"
+    if grep -iq 'wolfram' "$tmp/"*.rules skills/*/SKILL.md cli/src/receipt-linter.ts; then exit 1; else test "$?" = 1; fi
+    ex=skills/omega-native-math/examples/margin
+    "$omc" < "$ex.om" > "$tmp/margin"
+    chmod +x "$tmp/margin"
+    "$tmp/margin" < "$ex.stdin" > "$tmp/decision"
+    cmp "$tmp/decision" "$ex.stdout"
+    rc=0
+    printf 952 | "$tmp/margin" > "$tmp/decision" || rc=$?
+    test "$rc" = 73
+    printf 'N\n' | cmp - "$tmp/decision"
+    rc=0
+    printf 9x0 | "$tmp/margin" > "$tmp/decision" || rc=$?
+    test "$rc" = 76
+    test ! -s "$tmp/decision"
+)
+expect "math: native skill, routing, strict margin and invalid input" 0 $?
+
 # negative controls on a scratch copy of the tracked files
 copy() {
     rm -rf "$tmp/c" && mkdir -p "$tmp/c" &&
