@@ -1,0 +1,12 @@
+format = "OMEV02-MANIFEST-V1"
+repo = "rotor-audit"
+evidentia_kernel_commit = "61ed15d6327b"
+evidentia_max_axioms = 0
+module_count = 1
+
+[[evp_module]]
+name = "RotorAuditLaw"
+file = "RotorAuditLaw.evp"
+sha256 = "4cda7e7de71032b9ca6cc8940f534894d3c157ff2c6ba9248b97562dcfe8bb77"
+
+body_sha256 = "f499bdbc5499fa2416cac3c67bf3a994dbb2e79993905e6a315f2d72b9474afe"

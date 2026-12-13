@@ -1,0 +1,4 @@
+; Adversarial negative control 2: forbidden axiom/postulate injection.
+; BOTH evidentia_store author AND evidentia_kernel_v2 --no-axioms MUST reject fail-closed.
+axiom RotorAdversarial.ForbiddenPostulate (forall P Prop P)
+theorem RotorAdversarial.ExploitViaAxiom (forall P Prop P) RotorAdversarial.ForbiddenPostulate

@@ -1,0 +1,5 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note rotor_target_x86.om: Linux x86_64 execution target metadata (QEMU or native x86_64).
+
+const RA_EXEC_TARGET    ulong 2
+text ra_t_target        "CPU_QEMU_X86_64"

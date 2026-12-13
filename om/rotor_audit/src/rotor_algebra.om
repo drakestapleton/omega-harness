@@ -1,0 +1,325 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note rotor_algebra.om: Exact integer W(F_4) subset O(4) Arm B (4B u32 Double-Quaternion) and Arm C (8B u64 4x4 Matrix) kernels.
+
+note --- 3-bit and 4-bit branchless two's-complement codecs ---
+fn ra_dec3 u uint to int inline
+  ret sub int xor and u 7 4 4
+end
+
+fn ra_enc3 v int to uint inline
+  ret and uint add v 8 7
+end
+
+fn ra_dec4 u ulong to int inline
+  ret sub int xor and u 15 8 8
+end
+
+fn ra_enc4 v int to ulong inline
+  ret and ulong add v 16 15
+end
+
+fn ra_qpack w int x int y int z int to uint inline
+  p0 = ra_enc3 w
+  p1 = shl ra_enc3 x 3
+  p2 = shl ra_enc3 y 6
+  p3 = shl ra_enc3 z 9
+  ret or or p0 p1 or p2 p3
+end
+
+fn ra_qneg q uint to uint
+  w = neg ra_dec3 q
+  x = neg ra_dec3 shr q 3
+  y = neg ra_dec3 shr q 6
+  z = neg ra_dec3 shr q 9
+  ret ra_qpack w x y z
+end
+
+fn ra_qconj q uint to uint
+  w = ra_dec3 q
+  x = neg ra_dec3 shr q 3
+  y = neg ra_dec3 shr q 6
+  z = neg ra_dec3 shr q 9
+  ret ra_qpack w x y z
+end
+
+fn ra_q_is_neg_lead q uint to bool
+  w = ra_dec3 q
+  if ne w 0
+    ret lt w 0
+  end
+  x = ra_dec3 shr q 3
+  if ne x 0
+    ret lt x 0
+  end
+  y = ra_dec3 shr q 6
+  if ne y 0
+    ret lt y 0
+  end
+  z = ra_dec3 shr q 9
+  ret lt z 0
+end
+
+fn ra_rshift_exact v int k int to int inline
+  if ne and v k 0
+    put g_rem_err 0 add get g_rem_err 0 1
+  end
+  ret shr v k
+end
+
+fn ra_qmul_w q2 uint q1 uint to int inline
+  t = mul ra_dec3 q2 ra_dec3 q1
+  t = sub t mul ra_dec3 shr q2 3 ra_dec3 shr q1 3
+  t = sub t mul ra_dec3 shr q2 6 ra_dec3 shr q1 6
+  ret sub t mul ra_dec3 shr q2 9 ra_dec3 shr q1 9
+end
+
+fn ra_qmul_x q2 uint q1 uint to int inline
+  t = mul ra_dec3 q2 ra_dec3 shr q1 3
+  t = add t mul ra_dec3 shr q2 3 ra_dec3 q1
+  t = add t mul ra_dec3 shr q2 6 ra_dec3 shr q1 9
+  ret sub t mul ra_dec3 shr q2 9 ra_dec3 shr q1 6
+end
+
+fn ra_qmul_y q2 uint q1 uint to int inline
+  t = mul ra_dec3 q2 ra_dec3 shr q1 6
+  t = sub t mul ra_dec3 shr q2 3 ra_dec3 shr q1 9
+  t = add t mul ra_dec3 shr q2 6 ra_dec3 q1
+  ret add t mul ra_dec3 shr q2 9 ra_dec3 shr q1 3
+end
+
+fn ra_qmul_z q2 uint q1 uint to int inline
+  t = mul ra_dec3 q2 ra_dec3 shr q1 9
+  t = add t mul ra_dec3 shr q2 3 ra_dec3 shr q1 6
+  t = sub t mul ra_dec3 shr q2 6 ra_dec3 shr q1 3
+  ret add t mul ra_dec3 shr q2 9 ra_dec3 q1
+end
+
+fn ra_qmul_shift q2 uint q1 uint k int to uint
+  rw = ra_rshift_exact ra_qmul_w q2 q1 k
+  rx = ra_rshift_exact ra_qmul_x q2 q1 k
+  ry = ra_rshift_exact ra_qmul_y q2 q1 k
+  rz = ra_rshift_exact ra_qmul_z q2 q1 k
+  ret ra_qpack rw rx ry rz
+end
+
+note --- Arm B (ExactInt-DQ, exact 4 bytes = u32) ---
+fn ra_dq_pack ql uint qr uint s uint p uint to uint inline
+  b = or and ql 4095 shl and qr 4095 12
+  ret or b or shl and s 1 24 shl and p 1 25
+end
+
+fn ra_dq_canon w uint to uint
+  ql = and w 4095
+  qr = and shr w 12 4095
+  if ra_q_is_neg_lead ql
+    ql = ra_qneg ql
+    qr = ra_qneg qr
+  end
+  s = and shr w 24 1
+  p = and shr w 25 1
+  ret ra_dq_pack ql qr s p
+end
+
+note Exact branchless composition: (q_L2, q_R2, s2, p2) * (q_L1, q_R1, s1, p1)
+note Supports MUT-02 (disable parity swap) and MUT-03 (force k=1 unconditionally).
+fn ra_dq_compose w2 uint w1 uint to uint
+  p2 = and shr w2 25 1
+  s2 = and shr w2 24 1
+  s1 = and shr w1 24 1
+  ql1 = and w1 4095
+  qr1 = and shr w1 12 4095
+  mask = sub uint 0 p2
+  if eq get g_mut_mode 0 2
+    mask = uint 0
+  end
+  diff = and xor ql1 qr1 mask
+  k = int sub uint 1 and s2 s1
+  if eq get g_mut_mode 0 3
+    k = int 1
+  end
+  ql_o = ra_qmul_shift and w2 4095 xor ql1 diff k
+  qr_o = ra_qmul_shift and shr w2 12 4095 xor qr1 diff k
+  p_o = xor p2 and shr w1 25 1
+  ret ra_dq_pack ql_o qr_o xor s2 s1 p_o
+end
+
+note Exact isomorphism Phi(q_L, q_R, s, p) -> Q_hat (u64, row-major 16 x 4-bit signed nibbles)
+fn ra_dq_col_q ql uint col ulong p uint to uint
+  w = ra_dec3 ql
+  x = ra_dec3 shr ql 3
+  y = ra_dec3 shr ql 6
+  z = ra_dec3 shr ql 9
+  if eq col 0
+    ret ra_qpack w x y z
+  end
+  sgn = int 1
+  if ne p 0
+    sgn = int -1
+  end
+  if eq col 1
+    ret ra_qpack mul sgn neg x mul sgn w mul sgn z mul sgn neg y
+  end
+  if eq col 2
+    ret ra_qpack mul sgn neg y mul sgn neg z mul sgn w mul sgn x
+  end
+  ret ra_qpack mul sgn neg z mul sgn y mul sgn neg x mul sgn w
+end
+
+fn ra_mat_put_col m ulong col ulong qcol uint to ulong
+  r0 = ra_enc4 ra_dec3 qcol
+  r1 = ra_enc4 ra_dec3 shr qcol 3
+  r2 = ra_enc4 ra_dec3 shr qcol 6
+  r3 = ra_enc4 ra_dec3 shr qcol 9
+  sh0 = mul col 4
+  sh1 = mul add 4 col 4
+  sh2 = mul add 8 col 4
+  sh3 = mul add 12 col 4
+  t = or m shl r0 sh0
+  t = or t shl r1 sh1
+  t = or t shl r2 sh2
+  ret or t shl r3 sh3
+end
+
+fn ra_dq_phi w uint to ulong
+  ql = and w 4095
+  qr_c = ra_qconj and shr w 12 4095
+  s = and shr w 24 1
+  p = and shr w 25 1
+  k = int sub uint 1 s
+  m = ulong 0
+  for col ulong 4
+    lhs = ra_dq_col_q ql col p
+    qcol = ra_qmul_shift lhs qr_c k
+    m = ra_mat_put_col m col qcol
+  end
+  ret m
+end
+
+note --- Arm C (OM4-O4-Matrix, exact 8 bytes = u64, row-major 4-bit signed nibbles) ---
+fn ra_mat_get m ulong r ulong c ulong to int inline
+  sh = mul add mul r 4 c 4
+  ret ra_dec4 shr m sh
+end
+
+fn ra_mat_dot m2 ulong m1 ulong r ulong c ulong to int
+  t = mul ra_mat_get m2 r 0 ra_mat_get m1 0 c
+  t = add t mul ra_mat_get m2 r 1 ra_mat_get m1 1 c
+  t = add t mul ra_mat_get m2 r 2 ra_mat_get m1 2 c
+  ret add t mul ra_mat_get m2 r 3 ra_mat_get m1 3 c
+end
+
+fn ra_mat_compose m2 ulong m1 ulong to ulong
+  acc = ulong 0
+  for r ulong 4
+    for c ulong 4
+      d = ra_mat_dot m2 m1 r c
+      v = ra_rshift_exact d 1
+      sh = mul add mul r 4 c 4
+      acc = or acc shl ra_enc4 v sh
+    end
+  end
+  ret acc
+end
+
+fn ra_abs_i x int to ulong inline
+  if lt x 0
+    ret ulong neg x
+  end
+  ret ulong x
+end
+
+fn ra_mat_gram_dot m ulong ci ulong cj ulong to int
+  t = mul ra_mat_get m 0 ci ra_mat_get m 0 cj
+  t = add t mul ra_mat_get m 1 ci ra_mat_get m 1 cj
+  t = add t mul ra_mat_get m 2 ci ra_mat_get m 2 cj
+  ret add t mul ra_mat_get m 3 ci ra_mat_get m 3 cj
+end
+
+note Exact orthogonality drift: max_{i,j} | (Q_hat^T Q_hat)[i,j] - 4 * delta_{ij} |
+fn ra_mat_ortho_drift m ulong to ulong
+  mx = ulong 0
+  for i ulong 4
+    for j ulong 4
+      g = ra_mat_gram_dot m i j
+      tgt = int 0
+      if eq i j
+        tgt = int 4
+      end
+      df = ra_abs_i sub g tgt
+      if gt df mx
+        mx = df
+      end
+    end
+  end
+  ret mx
+end
+
+note Classify Q_hat: 1 = B_4 signed permutation ({-2,0,+2}), 2 = dyadic Hadamard ({-1,+1}), 0 = invalid
+fn ra_mat_kind m ulong to uchar
+  cnt2 = ulong 0
+  cnt1 = ulong 0
+  cnt0 = ulong 0
+  for r ulong 4
+    for c ulong 4
+      a = ra_abs_i ra_mat_get m r c
+      if eq a 2
+        cnt2 = add cnt2 1
+      else
+        if eq a 1
+          cnt1 = add cnt1 1
+        else
+          if eq a 0
+            cnt0 = add cnt0 1
+          else
+            ret uchar 0
+          end
+        end
+      end
+    end
+  end
+  if and eq cnt2 4 eq cnt0 12
+    ret uchar 1
+  end
+  if eq cnt1 16
+    ret uchar 2
+  end
+  ret uchar 0
+end
+
+note True iff Q_hat is in S_4 subset B_4 (entries strictly in {0, +2}, exactly 4 entries equal +2)
+fn ra_mat_is_s4 m ulong to bool
+  cnt2 = ulong 0
+  for r ulong 4
+    for c ulong 4
+      v = ra_mat_get m r c
+      if eq v 2
+        cnt2 = add cnt2 1
+      else
+        if ne v 0
+          ret false
+        end
+      end
+    end
+  end
+  ret eq cnt2 4
+end
+
+note Exact 3x3 minor of rows 1,2,3 across columns c0,c1,c2
+fn ra_mat_det3 m ulong c0 ulong c1 ulong c2 ulong to int
+  t0 = sub mul ra_mat_get m 2 c1 ra_mat_get m 3 c2 mul ra_mat_get m 2 c2 ra_mat_get m 3 c1
+  t1 = sub mul ra_mat_get m 2 c0 ra_mat_get m 3 c2 mul ra_mat_get m 2 c2 ra_mat_get m 3 c0
+  t2 = sub mul ra_mat_get m 2 c0 ra_mat_get m 3 c1 mul ra_mat_get m 2 c1 ra_mat_get m 3 c0
+  a = mul ra_mat_get m 1 c0 t0
+  b = mul ra_mat_get m 1 c1 t1
+  c = mul ra_mat_get m 1 c2 t2
+  ret add sub a b c
+end
+
+note Exact det(Q_hat) = 16 * det(Q) in {-16, +16}
+fn ra_mat_det m ulong to int
+  d0 = mul ra_mat_get m 0 0 ra_mat_det3 m 1 2 3
+  d1 = mul ra_mat_get m 0 1 ra_mat_det3 m 0 2 3
+  d2 = mul ra_mat_get m 0 2 ra_mat_det3 m 0 1 3
+  d3 = mul ra_mat_get m 0 3 ra_mat_det3 m 0 1 2
+  ret sub add sub d0 d1 d2 d3
+end

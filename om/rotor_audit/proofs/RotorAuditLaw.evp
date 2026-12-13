@@ -1,0 +1,1818 @@
+; RotorAuditLaw.evp
+; Native Zero-Axiom OMEV02 Proof Library for Milestone 2 (EXP-AUDIT-02: W(F_4) Rotor Audit & ROTORLS1 Honesty)
+; Foundation: empty environment, zero axioms, zero postulates, zero external solvers.
+;
+; Proves all 5 rotor-audit & honesty invariants (R1..R5) plus 4 broken-model
+; negative controls (neg_ctrl_r01..neg_ctrl_r04):
+;   R1: WF4_GroupOrderAndDecomposition (|W(F_4)|=1152=384+768, 288<1152, naive 2T misses 864 incl. odd S_4 swaps)
+;   R2: ExactBitPackingAndTwoXTraffic (Arm B 26<=32 in 4B w/ 6 spare bits, Arm C 16*4=64 in 8B, exact 2x traffic)
+;   R3: CosetShiftAndParitySwapLaws (s_out=xor s2 s1, k=1-(s2&s1) norm exactness, O(4) parity-swap closure)
+;   R4: NonCommutativeScanOrderLaw (A(x)B=B*A associative, S_4 swaps non-commutative, MUT-01 breaks trajectory)
+;   R5: RotorLs1HonestyAndArtisanBraidCastLaw (64B+160B ROTORLS1 vs OMLS01, GB10 UNMEASURED honesty, BRAID/CAST floors)
+;   neg_ctrl_r01..neg_ctrl_r04: Broken-model refutations for Hurwitz 2T, MUT-03, MUT-02, and fake GB10 MEASURED.
+
+; ============================================================================
+; Section 0: Core Empty-Environment Foundation
+; ============================================================================
+
+recursive Nat 0 0 2 Type
+ctor Nat.zero 0 Nat
+ctor Nat.succ 1 (forall n Nat Nat)
+rec Nat.rec@u
+  (forall motive (forall n Nat Sort@u)
+    (forall base (motive Nat.zero)
+      (forall step (forall n Nat (forall ih (motive n) (motive (Nat.succ n))))
+        (forall n Nat (motive n)))))
+
+inductive Eq@u_1 2 1 1
+  (forall A Sort@u_1 (forall a A (forall b A Prop)))
+ctor Eq.refl@u_1 0
+  (forall A Sort@u_1 (forall a A (Eq@u_1 A a a)))
+recK Eq.rec@u,u_1
+  (forall A Sort@u_1 (forall a A
+    (forall motive (forall b A (forall h (Eq@u_1 A a b) Sort@u))
+      (forall base (motive a (Eq.refl@u_1 A a))
+        (forall b A (forall h (Eq@u_1 A a b) (motive b h)))))))
+
+inductive Bool 0 0 2 Type
+ctor Bool.false 0 Bool
+ctor Bool.true 0 Bool
+rec Bool.rec@u
+  (forall motive (forall t Bool Sort@u)
+    (forall f (motive Bool.false)
+      (forall t (motive Bool.true)
+        (forall b Bool (motive b)))))
+
+inductive Iff 2 0 1 (forall a Prop (forall b Prop Prop))
+ctor Iff.intro 2
+  (forall a Prop (forall b Prop
+    (forall mp (forall h a b)
+      (forall mpr (forall h b a) (Iff a b)))))
+rec Iff.rec@u
+  (forall a Prop (forall b Prop
+    (forall motive (forall h (Iff a b) Sort@u)
+      (forall f (forall mp (forall h a b) (forall mpr (forall h b a) (motive (Iff.intro a b mp mpr))))
+        (forall h (Iff a b) (motive h))))))
+
+inductive False 0 0 0 Prop
+rec False.rec@u
+  (forall motive (forall h False Sort@u) (forall h False (motive h)))
+
+def Not (forall P Prop Prop)
+  (fun P Prop (forall h P False))
+
+inductive True 0 0 1 Prop
+ctor True.intro 0 True
+rec True.rec@u
+  (forall motive (forall h True Sort@u)
+    (forall base (motive True.intro) (forall h True (motive h))))
+
+inductive And 2 0 1 (forall a Prop (forall b Prop Prop))
+ctor And.intro 2
+  (forall a Prop (forall b Prop
+    (forall left a (forall right b (And a b)))))
+rec And.rec@u
+  (forall a Prop (forall b Prop
+    (forall motive (forall h (And a b) Sort@u)
+      (forall f (forall left a (forall right b (motive (And.intro a b left right))))
+        (forall h (And a b) (motive h))))))
+
+inductive Or 2 0 2 (forall a Prop (forall b Prop Prop))
+ctor Or.inl 1 (forall a Prop (forall b Prop (forall h a (Or a b))))
+ctor Or.inr 1 (forall a Prop (forall b Prop (forall h b (Or a b))))
+rec Or.rec
+  (forall a Prop (forall b Prop
+    (forall motive (forall h (Or a b) Prop)
+      (forall fl (forall h a (motive (Or.inl a b h)))
+        (forall fr (forall h b (motive (Or.inr a b h)))
+          (forall h (Or a b) (motive h)))))))
+
+; --- Equality & Propositional Helpers ---
+
+theorem Eq.symm@u
+  (forall A Sort@u (forall a A (forall b A (forall h (Eq@u A a b) (Eq@u A b a)))))
+  (fun A Sort@u (fun a A (fun b A (fun h (Eq@u A a b)
+    (Eq.rec@0,u A a (fun x A (fun p (Eq@u A a x) (Eq@u A x a))) (Eq.refl@u A a) b h)))))
+
+theorem Eq.trans@u
+  (forall A Sort@u (forall a A (forall b A (forall c A
+    (forall h1 (Eq@u A a b) (forall h2 (Eq@u A b c) (Eq@u A a c)))))))
+  (fun A Sort@u (fun a A (fun b A (fun c A (fun h1 (Eq@u A a b) (fun h2 (Eq@u A b c)
+    (Eq.rec@0,u A b (fun x A (fun p (Eq@u A b x) (Eq@u A a x))) h1 c h2)))))))
+
+theorem Eq.congrArg@u,v
+  (forall A Sort@u (forall B Sort@v (forall f (forall x A B)
+    (forall a A (forall b A (forall h (Eq@u A a b) (Eq@v B (f a) (f b))))))))
+  (fun A Sort@u (fun B Sort@v (fun f (forall x A B) (fun a A (fun b A (fun h (Eq@u A a b)
+    (Eq.rec@0,u A a (fun x A (fun p (Eq@u A a x) (Eq@v B (f a) (f x)))) (Eq.refl@v B (f a)) b h)))))))
+
+theorem Eq.subst@u
+  (forall A Sort@u (forall P (forall x A Prop) (forall a A (forall b A
+    (forall h (Eq@u A a b) (forall pa (P a) (P b)))))))
+  (fun A Sort@u (fun P (forall x A Prop) (fun a A (fun b A (fun h (Eq@u A a b) (fun pa (P a)
+    (Eq.rec@0,u A a (fun x A (fun p (Eq@u A a x) (P x))) pa b h)))))))
+
+theorem And.left
+  (forall a Prop (forall b Prop (forall h (And a b) a)))
+  (fun a Prop (fun b Prop (fun h (And a b)
+    (And.rec@0 a b (fun p (And a b) a) (fun l a (fun r b l)) h))))
+
+theorem And.right
+  (forall a Prop (forall b Prop (forall h (And a b) b)))
+  (fun a Prop (fun b Prop (fun h (And a b)
+    (And.rec@0 a b (fun p (And a b) b) (fun l a (fun r b r)) h))))
+
+theorem And.elim
+  (forall a Prop (forall b Prop (forall c Prop
+    (forall f (forall hl a (forall hr b c)) (forall h (And a b) c)))))
+  (fun a Prop (fun b Prop (fun c Prop (fun f (forall hl a (forall hr b c)) (fun h (And a b)
+    (And.rec@0 a b (fun _ (And a b) c) f h))))))
+
+theorem Or.elim
+  (forall a Prop (forall b Prop (forall c Prop
+    (forall fl (forall hl a c) (forall fr (forall hr b c) (forall h (Or a b) c))))))
+  (fun a Prop (fun b Prop (fun c Prop (fun fl (forall hl a c) (fun fr (forall hr b c) (fun h (Or a b)
+    (Or.rec a b (fun _ (Or a b) c) fl fr h)))))))
+
+theorem Iff.mp
+  (forall a Prop (forall b Prop (forall h (Iff a b) (forall ha a b))))
+  (fun a Prop (fun b Prop (fun h (Iff a b)
+    (Iff.rec@0 a b (fun p (Iff a b) (forall ha a b))
+      (fun mp (forall x a b) (fun mpr (forall y b a) mp)) h))))
+
+theorem Iff.mpr
+  (forall a Prop (forall b Prop (forall h (Iff a b) (forall hb b a))))
+  (fun a Prop (fun b Prop (fun h (Iff a b)
+    (Iff.rec@0 a b (fun p (Iff a b) (forall hb b a))
+      (fun mp (forall x a b) (fun mpr (forall y b a) mpr)) h))))
+
+theorem Iff.trans
+  (forall a Prop (forall b Prop (forall c Prop
+    (forall h1 (Iff a b) (forall h2 (Iff b c) (Iff a c))))))
+  (fun a Prop (fun b Prop (fun c Prop (fun h1 (Iff a b) (fun h2 (Iff b c)
+    (Iff.intro a c
+      (fun ha a (Iff.mp b c h2 (Iff.mp a b h1 ha)))
+      (fun hc c (Iff.mpr a b h1 (Iff.mpr b c h2 hc)))))))))
+
+theorem Iff.and_congr
+  (forall A1 Prop (forall B1 Prop (forall A2 Prop (forall B2 Prop
+    (forall h1 (Iff A1 B1) (forall h2 (Iff A2 B2) (Iff (And A1 A2) (And B1 B2))))))))
+  (fun A1 Prop (fun B1 Prop (fun A2 Prop (fun B2 Prop (fun h1 (Iff A1 B1) (fun h2 (Iff A2 B2)
+    (Iff.intro (And A1 A2) (And B1 B2)
+      (fun ha (And A1 A2)
+        (And.intro B1 B2
+          (Iff.mp A1 B1 h1 (And.left A1 A2 ha))
+          (Iff.mp A2 B2 h2 (And.right A1 A2 ha))))
+      (fun hb (And B1 B2)
+        (And.intro A1 A2
+          (Iff.mpr A1 B1 h1 (And.left B1 B2 hb))
+          (Iff.mpr A2 B2 h2 (And.right B1 B2 hb)))))))))))
+
+theorem Iff.refl_prop
+  (forall A Prop (Iff A A))
+  (fun A Prop (Iff.intro A A (fun h A h) (fun h A h)))
+
+; --- Boolean Operations & Discrimination ---
+
+def Core.notB (forall b Bool Bool)
+  (fun b Bool (Bool.rec@1 (fun x Bool Bool) Bool.true Bool.false b))
+
+def Core.andB (forall a Bool (forall b Bool Bool))
+  (fun a Bool (fun b Bool (Bool.rec@1 (fun x Bool Bool) Bool.false b a)))
+
+def Core.orB (forall a Bool (forall b Bool Bool))
+  (fun a Bool (fun b Bool (Bool.rec@1 (fun x Bool Bool) b Bool.true a)))
+
+def Core.xorB (forall a Bool (forall b Bool Bool))
+  (fun a Bool (fun b Bool (Bool.rec@1 (fun x Bool Bool) b (Core.notB b) a)))
+
+def Core.boolEq (forall a Bool (forall b Bool Bool))
+  (fun a Bool (fun b Bool (Bool.rec@1 (fun _ Bool Bool) (Core.notB b) b a)))
+
+def Core.ifB@u (forall A Sort@u (forall c Bool (forall t A (forall e A A))))
+  (fun A Sort@u (fun c Bool (fun t A (fun e A
+    (Bool.rec@u (fun x Bool A) e t c)))))
+
+def Core.boolProp (forall b Bool Prop)
+  (fun b Bool (Bool.rec@1 (fun x Bool Prop) False True b))
+
+theorem Bool.true_ne_false
+  (Not (Eq@1 Bool Bool.true Bool.false))
+  (fun h (Eq@1 Bool Bool.true Bool.false)
+    (Eq.subst@1 Bool Core.boolProp Bool.true Bool.false h True.intro))
+
+theorem Bool.false_ne_true
+  (Not (Eq@1 Bool Bool.false Bool.true))
+  (fun h (Eq@1 Bool Bool.false Bool.true)
+    (Bool.true_ne_false (Eq.symm@1 Bool Bool.false Bool.true h)))
+
+theorem Core.andB_false_right
+  (forall a Bool (Eq@1 Bool (Core.andB a Bool.false) Bool.false))
+  by cases
+
+theorem Core.andB_eq_false_of_left
+  (forall a Bool (forall b Bool (forall ha (Eq@1 Bool a Bool.false) (Eq@1 Bool (Core.andB a b) Bool.false))))
+  (fun a Bool (fun b Bool (fun ha (Eq@1 Bool a Bool.false)
+    (Eq.congrArg@1,1 Bool Bool (fun x Bool (Core.andB x b)) a Bool.false ha))))
+
+theorem Core.andB_eq_false_of_right
+  (forall a Bool (forall b Bool (forall hb (Eq@1 Bool b Bool.false) (Eq@1 Bool (Core.andB a b) Bool.false))))
+  (fun a Bool (fun b Bool (fun hb (Eq@1 Bool b Bool.false)
+    (Eq.trans@1 Bool (Core.andB a b) (Core.andB a Bool.false) Bool.false
+      (Eq.congrArg@1,1 Bool Bool (fun x Bool (Core.andB a x)) b Bool.false hb)
+      (Core.andB_false_right a)))))
+
+theorem Core.andB_true_iff
+  (forall a Bool (forall b Bool
+    (Iff (Eq@1 Bool (Core.andB a b) Bool.true)
+         (And (Eq@1 Bool a Bool.true) (Eq@1 Bool b Bool.true)))))
+  (fun a Bool (fun b Bool
+    (Bool.rec@0
+      (fun x Bool (Iff (Eq@1 Bool (Core.andB x b) Bool.true) (And (Eq@1 Bool x Bool.true) (Eq@1 Bool b Bool.true))))
+      (Iff.intro (Eq@1 Bool Bool.false Bool.true) (And (Eq@1 Bool Bool.false Bool.true) (Eq@1 Bool b Bool.true))
+        (fun h (Eq@1 Bool Bool.false Bool.true) (False.rec@0 (fun _ False (And (Eq@1 Bool Bool.false Bool.true) (Eq@1 Bool b Bool.true))) (Bool.false_ne_true h)))
+        (fun h (And (Eq@1 Bool Bool.false Bool.true) (Eq@1 Bool b Bool.true)) (And.left (Eq@1 Bool Bool.false Bool.true) (Eq@1 Bool b Bool.true) h)))
+      (Iff.intro (Eq@1 Bool b Bool.true) (And (Eq@1 Bool Bool.true Bool.true) (Eq@1 Bool b Bool.true))
+        (fun hb (Eq@1 Bool b Bool.true) (And.intro (Eq@1 Bool Bool.true Bool.true) (Eq@1 Bool b Bool.true) (Eq.refl@1 Bool Bool.true) hb))
+        (fun h (And (Eq@1 Bool Bool.true Bool.true) (Eq@1 Bool b Bool.true)) (And.right (Eq@1 Bool Bool.true Bool.true) (Eq@1 Bool b Bool.true) h)))
+      a)))
+
+theorem Core.notB_true_iff
+  (forall b Bool (Iff (Eq@1 Bool (Core.notB b) Bool.true) (Eq@1 Bool b Bool.false)))
+  (fun b Bool
+    (Bool.rec@0 (fun x Bool (Iff (Eq@1 Bool (Core.notB x) Bool.true) (Eq@1 Bool x Bool.false)))
+      (Iff.intro (Eq@1 Bool Bool.true Bool.true) (Eq@1 Bool Bool.false Bool.false)
+        (fun _ (Eq@1 Bool Bool.true Bool.true) (Eq.refl@1 Bool Bool.false))
+        (fun _ (Eq@1 Bool Bool.false Bool.false) (Eq.refl@1 Bool Bool.true)))
+      (Iff.intro (Eq@1 Bool Bool.false Bool.true) (Eq@1 Bool Bool.true Bool.false)
+        (fun h (Eq@1 Bool Bool.false Bool.true) (Eq.symm@1 Bool Bool.false Bool.true h))
+        (fun h (Eq@1 Bool Bool.true Bool.false) (Eq.symm@1 Bool Bool.true Bool.false h)))
+      b))
+
+theorem Core.andB_iff_combine
+  (forall a Bool (forall b Bool (forall PA Prop (forall PB Prop
+    (forall ha (Iff (Eq@1 Bool a Bool.true) PA)
+      (forall hb (Iff (Eq@1 Bool b Bool.true) PB)
+        (Iff (Eq@1 Bool (Core.andB a b) Bool.true) (And PA PB))))))))
+  (fun a Bool (fun b Bool (fun PA Prop (fun PB Prop
+    (fun ha (Iff (Eq@1 Bool a Bool.true) PA) (fun hb (Iff (Eq@1 Bool b Bool.true) PB)
+      (Iff.trans (Eq@1 Bool (Core.andB a b) Bool.true)
+        (And (Eq@1 Bool a Bool.true) (Eq@1 Bool b Bool.true))
+        (And PA PB)
+        (Core.andB_true_iff a b)
+        (Iff.and_congr (Eq@1 Bool a Bool.true) PA (Eq@1 Bool b Bool.true) PB ha hb))))))))
+
+theorem Core.xorB_false_right
+  (forall a Bool (Eq@1 Bool (Core.xorB a Bool.false) a))
+  by cases
+
+theorem Core.xorB_comm
+  (forall a Bool (forall b Bool (Eq@1 Bool (Core.xorB a b) (Core.xorB b a))))
+  (fun a Bool (fun b Bool
+    (Bool.rec@0 (fun x Bool (Eq@1 Bool (Core.xorB x b) (Core.xorB b x)))
+      (Bool.rec@0 (fun y Bool (Eq@1 Bool (Core.xorB Bool.false y) (Core.xorB y Bool.false)))
+        (Eq.refl@1 Bool Bool.false) (Eq.refl@1 Bool Bool.true) b)
+      (Bool.rec@0 (fun y Bool (Eq@1 Bool (Core.xorB Bool.true y) (Core.xorB y Bool.true)))
+        (Eq.refl@1 Bool Bool.true) (Eq.refl@1 Bool Bool.false) b)
+      a)))
+
+theorem Core.xorB_assoc
+  (forall a Bool (forall b Bool (forall c Bool
+    (Eq@1 Bool (Core.xorB (Core.xorB a b) c) (Core.xorB a (Core.xorB b c))))))
+  (fun a Bool (fun b Bool (fun c Bool
+    (Bool.rec@0 (fun x Bool (Eq@1 Bool (Core.xorB (Core.xorB x b) c) (Core.xorB x (Core.xorB b c))))
+      (Eq.refl@1 Bool (Core.xorB b c))
+      (Bool.rec@0 (fun y Bool (Eq@1 Bool (Core.xorB (Core.notB y) c) (Core.notB (Core.xorB y c))))
+        (Eq.refl@1 Bool (Core.notB c))
+        (Bool.rec@0 (fun z Bool (Eq@1 Bool z (Core.notB (Core.notB z))))
+          (Eq.refl@1 Bool Bool.false) (Eq.refl@1 Bool Bool.true) c)
+        b)
+      a))))
+
+; --- Nat Arithmetic, Equality, Order & Bitwise Ops ---
+
+def Core.add (forall a Nat (forall b Nat Nat))
+  (fun a Nat (fun b Nat
+    (Nat.rec@1 (fun x Nat Nat) b (fun n Nat (fun ih Nat (Nat.succ ih))) a)))
+
+def Core.double (forall n Nat Nat)
+  (fun n Nat (Core.add n n))
+
+def Core.mul (forall a Nat (forall b Nat Nat))
+  (fun a Nat (fun b Nat
+    (Nat.rec@1 (fun _ Nat Nat) 0 (fun _ Nat (fun ih Nat (Core.add b ih))) a)))
+
+def Core.sub (forall a Nat (forall b Nat Nat))
+  (fun a Nat
+    (Nat.rec@1 (fun _ Nat (forall y Nat Nat))
+      (fun y Nat 0)
+      (fun n Nat (fun ih (forall y Nat Nat)
+        (fun y Nat (Nat.rec@1 (fun _ Nat Nat) (Nat.succ n) (fun m Nat (fun _ Nat (ih m))) y))))
+      a))
+
+def Core.beq (forall a Nat (forall b Nat Bool))
+  (fun a Nat
+    (Nat.rec@1 (fun x Nat (forall y Nat Bool))
+      (fun y Nat (Nat.rec@1 (fun z Nat Bool) Bool.true (fun m Nat (fun _ Bool Bool.false)) y))
+      (fun n Nat (fun ih (forall y Nat Bool)
+        (fun y Nat (Nat.rec@1 (fun z Nat Bool) Bool.false (fun m Nat (fun _ Bool (ih m))) y))))
+      a))
+
+def Core.leB (forall a Nat (forall b Nat Bool))
+  (fun a Nat
+    (Nat.rec@1 (fun x Nat (forall y Nat Bool))
+      (fun y Nat Bool.true)
+      (fun n Nat (fun ih (forall y Nat Bool)
+        (fun y Nat (Nat.rec@1 (fun z Nat Bool) Bool.false (fun m Nat (fun _ Bool (ih m))) y))))
+      a))
+
+def Core.ltB (forall a Nat (forall b Nat Bool))
+  (fun a Nat (fun b Nat (Core.leB (Nat.succ a) b)))
+
+def Core.le (forall a Nat (forall b Nat Prop))
+  (fun a Nat (fun b Nat (Eq@1 Bool (Core.leB a b) Bool.true)))
+
+def Core.lt (forall a Nat (forall b Nat Prop))
+  (fun a Nat (fun b Nat (Eq@1 Bool (Core.ltB a b) Bool.true)))
+
+def Core.isZero (forall n Nat Bool)
+  (fun n Nat (Nat.rec@1 (fun x Nat Bool) Bool.true (fun k Nat (fun _ Bool Bool.false)) n))
+
+def Core.isZeroProp (forall n Nat Prop)
+  (fun n Nat (Nat.rec@1 (fun x Nat Prop) True (fun k Nat (fun _ Prop False)) n))
+
+theorem Nat.zero_ne_succ
+  (forall n Nat (Not (Eq@1 Nat 0 (Nat.succ n))))
+  (fun n Nat (fun h (Eq@1 Nat 0 (Nat.succ n))
+    (Eq.subst@1 Nat Core.isZeroProp 0 (Nat.succ n) h True.intro)))
+
+theorem Nat.succ_ne_zero
+  (forall n Nat (Not (Eq@1 Nat (Nat.succ n) 0)))
+  (fun n Nat (fun h (Eq@1 Nat (Nat.succ n) 0)
+    (Nat.zero_ne_succ n (Eq.symm@1 Nat (Nat.succ n) 0 h))))
+
+theorem Nat.succ_congr
+  (forall a Nat (forall b Nat (forall h (Eq@1 Nat a b) (Eq@1 Nat (Nat.succ a) (Nat.succ b)))))
+  (fun a Nat (fun b Nat (fun h (Eq@1 Nat a b) (Eq.congrArg@1,1 Nat Nat Nat.succ a b h))))
+
+theorem Core.add_zero_right
+  (forall a Nat (Eq@1 Nat (Core.add a 0) a))
+  (fun a Nat
+    (Nat.rec@0 (fun k Nat (Eq@1 Nat (Core.add k 0) k))
+      (Eq.refl@1 Nat 0)
+      (fun k Nat (fun ih (Eq@1 Nat (Core.add k 0) k) (Nat.succ_congr (Core.add k 0) k ih))) a))
+
+theorem Core.add_succ_right
+  (forall a Nat (forall b Nat (Eq@1 Nat (Core.add a (Nat.succ b)) (Nat.succ (Core.add a b)))))
+  (fun a Nat (fun b Nat
+    (Nat.rec@0 (fun k Nat (Eq@1 Nat (Core.add k (Nat.succ b)) (Nat.succ (Core.add k b))))
+      (Eq.refl@1 Nat (Nat.succ b))
+      (fun k Nat (fun ih (Eq@1 Nat (Core.add k (Nat.succ b)) (Nat.succ (Core.add k b)))
+        (Nat.succ_congr (Core.add k (Nat.succ b)) (Nat.succ (Core.add k b)) ih))) a)))
+
+theorem Core.add_comm
+  (forall a Nat (forall b Nat (Eq@1 Nat (Core.add a b) (Core.add b a))))
+  (fun a Nat (fun b Nat
+    (Nat.rec@0 (fun k Nat (Eq@1 Nat (Core.add k b) (Core.add b k)))
+      (Eq.symm@1 Nat (Core.add b 0) b (Core.add_zero_right b))
+      (fun k Nat (fun ih (Eq@1 Nat (Core.add k b) (Core.add b k))
+        (Eq.trans@1 Nat (Nat.succ (Core.add k b)) (Nat.succ (Core.add b k)) (Core.add b (Nat.succ k))
+          (Nat.succ_congr (Core.add k b) (Core.add b k) ih)
+          (Eq.symm@1 Nat (Core.add b (Nat.succ k)) (Nat.succ (Core.add b k)) (Core.add_succ_right b k)))))
+      a)))
+
+theorem Core.add_assoc
+  (forall a Nat (forall b Nat (forall c Nat
+    (Eq@1 Nat (Core.add (Core.add a b) c) (Core.add a (Core.add b c))))))
+  (fun a Nat (fun b Nat (fun c Nat
+    (Nat.rec@0 (fun k Nat (Eq@1 Nat (Core.add (Core.add k b) c) (Core.add k (Core.add b c))))
+      (Eq.refl@1 Nat (Core.add b c))
+      (fun k Nat (fun ih (Eq@1 Nat (Core.add (Core.add k b) c) (Core.add k (Core.add b c)))
+        (Nat.succ_congr (Core.add (Core.add k b) c) (Core.add k (Core.add b c)) ih))) a))))
+
+theorem Core.mul_add_left
+  (forall a Nat (forall b Nat (forall n Nat
+    (Eq@1 Nat (Core.mul (Core.add a b) n) (Core.add (Core.mul a n) (Core.mul b n))))))
+  (fun a Nat (fun b Nat (fun n Nat
+    (Nat.rec@0 (fun k Nat (Eq@1 Nat (Core.mul (Core.add k b) n) (Core.add (Core.mul k n) (Core.mul b n))))
+      (Eq.refl@1 Nat (Core.mul b n))
+      (fun k Nat (fun ih (Eq@1 Nat (Core.mul (Core.add k b) n) (Core.add (Core.mul k n) (Core.mul b n)))
+        (Eq.trans@1 Nat
+          (Core.add n (Core.mul (Core.add k b) n))
+          (Core.add n (Core.add (Core.mul k n) (Core.mul b n)))
+          (Core.add (Core.add n (Core.mul k n)) (Core.mul b n))
+          (Eq.congrArg@1,1 Nat Nat (fun x Nat (Core.add n x))
+            (Core.mul (Core.add k b) n) (Core.add (Core.mul k n) (Core.mul b n)) ih)
+          (Eq.symm@1 Nat
+            (Core.add (Core.add n (Core.mul k n)) (Core.mul b n))
+            (Core.add n (Core.add (Core.mul k n) (Core.mul b n)))
+            (Core.add_assoc n (Core.mul k n) (Core.mul b n))))))
+      a))))
+
+theorem Core.beq_refl
+  (forall n Nat (Eq@1 Bool (Core.beq n n) Bool.true))
+  (fun n Nat
+    (Nat.rec@0 (fun k Nat (Eq@1 Bool (Core.beq k k) Bool.true))
+      (Eq.refl@1 Bool Bool.true)
+      (fun k Nat (fun ih (Eq@1 Bool (Core.beq k k) Bool.true) ih)) n))
+
+theorem Core.beq_of_eq
+  (forall a Nat (forall b Nat (forall h (Eq@1 Nat a b) (Eq@1 Bool (Core.beq a b) Bool.true))))
+  (fun a Nat (fun b Nat (fun h (Eq@1 Nat a b)
+    (Eq.subst@1 Nat (fun x Nat (Eq@1 Bool (Core.beq a x) Bool.true)) a b h (Core.beq_refl a)))))
+
+theorem Core.beq_eq
+  (forall a Nat (forall b Nat (forall h (Eq@1 Bool (Core.beq a b) Bool.true) (Eq@1 Nat a b))))
+  (fun a Nat
+    (Nat.rec@0 (fun x Nat (forall y Nat (forall h (Eq@1 Bool (Core.beq x y) Bool.true) (Eq@1 Nat x y))))
+      (fun y Nat
+        (Nat.rec@0 (fun z Nat (forall h (Eq@1 Bool (Core.beq 0 z) Bool.true) (Eq@1 Nat 0 z)))
+          (fun _ (Eq@1 Bool Bool.true Bool.true) (Eq.refl@1 Nat 0))
+          (fun m Nat (fun _ (forall h (Eq@1 Bool (Core.beq 0 m) Bool.true) (Eq@1 Nat 0 m))
+            (fun h (Eq@1 Bool Bool.false Bool.true)
+              (False.rec@0 (fun _ False (Eq@1 Nat 0 (Nat.succ m))) (Bool.false_ne_true h)))))
+          y))
+      (fun n Nat (fun ih (forall y Nat (forall h (Eq@1 Bool (Core.beq n y) Bool.true) (Eq@1 Nat n y)))
+        (fun y Nat
+          (Nat.rec@0 (fun z Nat (forall h (Eq@1 Bool (Core.beq (Nat.succ n) z) Bool.true) (Eq@1 Nat (Nat.succ n) z)))
+            (fun h (Eq@1 Bool Bool.false Bool.true)
+              (False.rec@0 (fun _ False (Eq@1 Nat (Nat.succ n) 0)) (Bool.false_ne_true h)))
+            (fun m Nat (fun _ (forall h (Eq@1 Bool (Core.beq (Nat.succ n) m) Bool.true) (Eq@1 Nat (Nat.succ n) m))
+              (fun h (Eq@1 Bool (Core.beq n m) Bool.true)
+                (Nat.succ_congr n m (ih m h)))))
+            y))))
+      a))
+
+theorem Core.beq_true_iff
+  (forall a Nat (forall b Nat (Iff (Eq@1 Bool (Core.beq a b) Bool.true) (Eq@1 Nat a b))))
+  (fun a Nat (fun b Nat
+    (Iff.intro (Eq@1 Bool (Core.beq a b) Bool.true) (Eq@1 Nat a b)
+      (Core.beq_eq a b) (Core.beq_of_eq a b))))
+
+inductive DivMod2 0 0 1 Type
+ctor DivMod2.mk 2 (forall q Nat (forall r Bool DivMod2))
+rec DivMod2.rec@u
+  (forall motive (forall d DivMod2 Sort@u)
+    (forall f (forall q Nat (forall r Bool (motive (DivMod2.mk q r))))
+      (forall d DivMod2 (motive d))))
+
+def Core.divMod2 (forall n Nat DivMod2)
+  (fun n Nat
+    (Nat.rec@1 (fun x Nat DivMod2)
+      (DivMod2.mk 0 Bool.false)
+      (fun k Nat (fun ih DivMod2
+        (DivMod2.rec@1 (fun d DivMod2 DivMod2)
+          (fun q Nat (fun r Bool
+            (Bool.rec@1 (fun b Bool DivMod2)
+              (DivMod2.mk q Bool.true)
+              (DivMod2.mk (Nat.succ q) Bool.false) r)))
+          ih)))
+      n))
+
+def Core.div2 (forall n Nat Nat)
+  (fun n Nat (DivMod2.rec@1 (fun d DivMod2 Nat) (fun q Nat (fun r Bool q)) (Core.divMod2 n)))
+
+def Core.bitAndFuel (forall fuel Nat (forall a Nat (forall b Nat Nat)))
+  (fun fuel Nat
+    (Nat.rec@1 (fun x Nat (forall a Nat (forall b Nat Nat)))
+      (fun a Nat (fun b Nat 0))
+      (fun k Nat (fun ih (forall a Nat (forall b Nat Nat))
+        (fun a Nat (fun b Nat
+          (Core.ifB@1 Nat (Core.isZero a) 0
+            (DivMod2.rec@1 (fun d DivMod2 Nat)
+              (fun qa Nat (fun ra Bool
+                (DivMod2.rec@1 (fun d2 DivMod2 Nat)
+                  (fun qb Nat (fun rb Bool
+                    (Core.add (Core.ifB@1 Nat (Core.andB ra rb) 1 0)
+                              (Core.double (ih qa qb)))))
+                  (Core.divMod2 b))))
+              (Core.divMod2 a)))))))
+      fuel))
+
+def Core.bitAnd (forall a Nat (forall b Nat Nat))
+  (fun a Nat (fun b Nat (Core.bitAndFuel a a b)))
+
+; ============================================================================
+; Section 1: R1 - WF4_GroupOrderAndDecomposition
+;   |W(F_4)| = 1152 = 384 (B_4) + 768 (dyadic Hadamard)
+;   288 < 1152 (naive 24 Hurwitz 2T pairs cover strictly 288 SO(4) rotations,
+;   missing 864 elements including all odd S_4 swaps with det=-1).
+; ============================================================================
+
+def Rotor.cardS4 Nat 24
+def Rotor.cardSigns4 Nat 16
+def Rotor.cardB4 Nat (Core.mul Rotor.cardSigns4 Rotor.cardS4)
+def Rotor.cardHadamard Nat (Core.double Rotor.cardB4)
+def Rotor.cardWF4 Nat (Core.add Rotor.cardB4 Rotor.cardHadamard)
+
+def Rotor.card2T Nat 24
+def Rotor.card2O Nat (Core.add Rotor.card2T Rotor.card2T)
+def Rotor.cardHurwitz2TPairs Nat (Core.div2 (Core.mul Rotor.card2T Rotor.card2T))
+def Rotor.cardWF4Proper Nat (Core.add Rotor.cardHurwitz2TPairs Rotor.cardHurwitz2TPairs)
+def Rotor.cardWF4FromDQ Nat (Core.double Rotor.cardWF4Proper)
+def Rotor.cardHurwitz2TMissing Nat (Core.sub Rotor.cardWF4 Rotor.cardHurwitz2TPairs)
+
+; Coverage predicates parameterized by coset bit s (false=2T, true=2O\2T) and parity bit p (false=det+1, true=det-1)
+def Rotor.hurwitz2TCovers (forall s Bool (forall p Bool Bool))
+  (fun s Bool (fun p Bool (Core.andB (Core.notB s) (Core.notB p))))
+
+def Rotor.armBCovers (forall s Bool (forall p Bool Bool))
+  (fun s Bool (fun p Bool Bool.true))
+
+theorem Rotor.R1_B4_and_Hadamard_decomposition
+  (And (Eq@1 Nat Rotor.cardB4 384)
+  (And (Eq@1 Nat Rotor.cardHadamard 768)
+  (And (Eq@1 Nat (Core.add 384 768) 1152)
+       (Eq@1 Nat Rotor.cardWF4 1152))))
+  by split_rfl
+
+theorem Rotor.R1_doubleQuaternion_quotient_order
+  (And (Eq@1 Nat Rotor.card2O 48)
+  (And (Eq@1 Nat Rotor.cardHurwitz2TPairs 288)
+  (And (Eq@1 Nat Rotor.cardWF4Proper 576)
+  (And (Eq@1 Nat Rotor.cardWF4FromDQ 1152)
+       (Eq@1 Nat Rotor.cardWF4FromDQ Rotor.cardWF4)))))
+  by split_rfl
+
+theorem Rotor.R1_hurwitz2T_strict_subset_missing_864
+  (And (Core.lt Rotor.cardHurwitz2TPairs Rotor.cardWF4)
+  (And (Eq@1 Nat Rotor.cardHurwitz2TMissing 864)
+       (Eq@1 Nat (Core.add Rotor.cardHurwitz2TPairs Rotor.cardHurwitz2TMissing) Rotor.cardWF4)))
+  (And.intro (Core.lt Rotor.cardHurwitz2TPairs Rotor.cardWF4)
+    (And (Eq@1 Nat Rotor.cardHurwitz2TMissing 864) (Eq@1 Nat (Core.add Rotor.cardHurwitz2TPairs Rotor.cardHurwitz2TMissing) Rotor.cardWF4))
+    (Eq.refl@1 Bool Bool.true)
+  (And.intro (Eq@1 Nat Rotor.cardHurwitz2TMissing 864)
+    (Eq@1 Nat (Core.add Rotor.cardHurwitz2TPairs Rotor.cardHurwitz2TMissing) Rotor.cardWF4)
+    (Eq.refl@1 Nat 864)
+    (Eq.refl@1 Nat 1152)))
+
+theorem Rotor.R1_hurwitz2T_excludes_all_odd_det
+  (forall s Bool
+    (And (Eq@1 Bool (Rotor.hurwitz2TCovers s Bool.true) Bool.false)
+         (Eq@1 Bool (Rotor.armBCovers s Bool.true) Bool.true)))
+  (fun s Bool
+    (Bool.rec@0
+      (fun x Bool (And (Eq@1 Bool (Rotor.hurwitz2TCovers x Bool.true) Bool.false) (Eq@1 Bool (Rotor.armBCovers x Bool.true) Bool.true)))
+      (And.intro (Eq@1 Bool Bool.false Bool.false) (Eq@1 Bool Bool.true Bool.true) (Eq.refl@1 Bool Bool.false) (Eq.refl@1 Bool Bool.true))
+      (And.intro (Eq@1 Bool Bool.false Bool.false) (Eq@1 Bool Bool.true Bool.true) (Eq.refl@1 Bool Bool.false) (Eq.refl@1 Bool Bool.true))
+      s))
+
+theorem Rotor.R1_hurwitz2T_excludes_s1_coset
+  (forall p Bool
+    (And (Eq@1 Bool (Rotor.hurwitz2TCovers Bool.true p) Bool.false)
+         (Eq@1 Bool (Rotor.armBCovers Bool.true p) Bool.true)))
+  (fun p Bool
+    (And.intro (Eq@1 Bool Bool.false Bool.false) (Eq@1 Bool Bool.true Bool.true)
+      (Eq.refl@1 Bool Bool.false) (Eq.refl@1 Bool Bool.true)))
+
+theorem Rotor.R1_WF4_GroupOrderAndDecomposition
+  (And (Eq@1 Nat Rotor.cardWF4 1152)
+  (And (Eq@1 Nat Rotor.cardB4 384)
+  (And (Eq@1 Nat Rotor.cardHadamard 768)
+  (And (Eq@1 Nat Rotor.cardWF4FromDQ 1152)
+  (And (Core.lt Rotor.cardHurwitz2TPairs Rotor.cardWF4)
+  (And (Eq@1 Nat Rotor.cardHurwitz2TMissing 864)
+       (forall s Bool (Eq@1 Bool (Rotor.hurwitz2TCovers s Bool.true) Bool.false))))))))
+  (And.intro (Eq@1 Nat Rotor.cardWF4 1152)
+    (And (Eq@1 Nat Rotor.cardB4 384) (And (Eq@1 Nat Rotor.cardHadamard 768) (And (Eq@1 Nat Rotor.cardWF4FromDQ 1152) (And (Core.lt Rotor.cardHurwitz2TPairs Rotor.cardWF4) (And (Eq@1 Nat Rotor.cardHurwitz2TMissing 864) (forall s Bool (Eq@1 Bool (Rotor.hurwitz2TCovers s Bool.true) Bool.false)))))))
+    (Eq.refl@1 Nat 1152)
+  (And.intro (Eq@1 Nat Rotor.cardB4 384)
+    (And (Eq@1 Nat Rotor.cardHadamard 768) (And (Eq@1 Nat Rotor.cardWF4FromDQ 1152) (And (Core.lt Rotor.cardHurwitz2TPairs Rotor.cardWF4) (And (Eq@1 Nat Rotor.cardHurwitz2TMissing 864) (forall s Bool (Eq@1 Bool (Rotor.hurwitz2TCovers s Bool.true) Bool.false))))))
+    (Eq.refl@1 Nat 384)
+  (And.intro (Eq@1 Nat Rotor.cardHadamard 768)
+    (And (Eq@1 Nat Rotor.cardWF4FromDQ 1152) (And (Core.lt Rotor.cardHurwitz2TPairs Rotor.cardWF4) (And (Eq@1 Nat Rotor.cardHurwitz2TMissing 864) (forall s Bool (Eq@1 Bool (Rotor.hurwitz2TCovers s Bool.true) Bool.false)))))
+    (Eq.refl@1 Nat 768)
+  (And.intro (Eq@1 Nat Rotor.cardWF4FromDQ 1152)
+    (And (Core.lt Rotor.cardHurwitz2TPairs Rotor.cardWF4) (And (Eq@1 Nat Rotor.cardHurwitz2TMissing 864) (forall s Bool (Eq@1 Bool (Rotor.hurwitz2TCovers s Bool.true) Bool.false))))
+    (Eq.refl@1 Nat 1152)
+  (And.intro (Core.lt Rotor.cardHurwitz2TPairs Rotor.cardWF4)
+    (And (Eq@1 Nat Rotor.cardHurwitz2TMissing 864) (forall s Bool (Eq@1 Bool (Rotor.hurwitz2TCovers s Bool.true) Bool.false)))
+    (Eq.refl@1 Bool Bool.true)
+  (And.intro (Eq@1 Nat Rotor.cardHurwitz2TMissing 864)
+    (forall s Bool (Eq@1 Bool (Rotor.hurwitz2TCovers s Bool.true) Bool.false))
+    (Eq.refl@1 Nat 864)
+    (fun s Bool (And.left (Eq@1 Bool (Rotor.hurwitz2TCovers s Bool.true) Bool.false) (Eq@1 Bool (Rotor.armBCovers s Bool.true) Bool.true) (Rotor.R1_hurwitz2T_excludes_all_odd_det s)))))))))
+
+; ============================================================================
+; Section 2: R2 - ExactBitPackingAndTwoXTraffic
+;   Arm B: 4*3 + 4*3 + 1 + 1 = 26 <= 32 bits -> exact 4 bytes (u32) w/ 6 spare tag bits.
+;   Arm C: 16*4 = 64 bits -> exact 8 bytes (u64).
+;   2 * 4 = 8 and universally trafficBytes 8 n = 2 * trafficBytes 4 n for all n.
+; ============================================================================
+
+def Rotor.armB_qL_bits Nat (Core.mul 4 3)
+def Rotor.armB_qR_bits Nat (Core.mul 4 3)
+def Rotor.armB_used_bits Nat (Core.add (Core.add Rotor.armB_qL_bits Rotor.armB_qR_bits) (Core.add 1 1))
+def Rotor.armB_bytes Nat 4
+def Rotor.armB_word_bits Nat (Core.mul Rotor.armB_bytes 8)
+def Rotor.armB_spare_bits Nat (Core.sub Rotor.armB_word_bits Rotor.armB_used_bits)
+
+def Rotor.armC_entries Nat (Core.mul 4 4)
+def Rotor.armC_nibble_bits Nat 4
+def Rotor.armC_used_bits Nat (Core.mul Rotor.armC_entries Rotor.armC_nibble_bits)
+def Rotor.armC_bytes Nat 8
+def Rotor.armC_word_bits Nat (Core.mul Rotor.armC_bytes 8)
+
+def Rotor.trafficBytes (forall bytesPerRotor Nat (forall count Nat Nat))
+  (fun bytesPerRotor Nat (fun count Nat (Core.mul bytesPerRotor count)))
+
+theorem Rotor.R2_armB_fits_u32_with_6_spare
+  (And (Eq@1 Nat Rotor.armB_used_bits 26)
+  (And (Core.le Rotor.armB_used_bits Rotor.armB_word_bits)
+  (And (Eq@1 Nat Rotor.armB_word_bits 32)
+  (And (Eq@1 Nat Rotor.armB_spare_bits 6)
+       (Eq@1 Nat (Core.add Rotor.armB_used_bits Rotor.armB_spare_bits) Rotor.armB_word_bits)))))
+  (And.intro (Eq@1 Nat Rotor.armB_used_bits 26)
+    (And (Core.le Rotor.armB_used_bits Rotor.armB_word_bits) (And (Eq@1 Nat Rotor.armB_word_bits 32) (And (Eq@1 Nat Rotor.armB_spare_bits 6) (Eq@1 Nat (Core.add Rotor.armB_used_bits Rotor.armB_spare_bits) Rotor.armB_word_bits))))
+    (Eq.refl@1 Nat 26)
+  (And.intro (Core.le Rotor.armB_used_bits Rotor.armB_word_bits)
+    (And (Eq@1 Nat Rotor.armB_word_bits 32) (And (Eq@1 Nat Rotor.armB_spare_bits 6) (Eq@1 Nat (Core.add Rotor.armB_used_bits Rotor.armB_spare_bits) Rotor.armB_word_bits)))
+    (Eq.refl@1 Bool Bool.true)
+  (And.intro (Eq@1 Nat Rotor.armB_word_bits 32)
+    (And (Eq@1 Nat Rotor.armB_spare_bits 6) (Eq@1 Nat (Core.add Rotor.armB_used_bits Rotor.armB_spare_bits) Rotor.armB_word_bits))
+    (Eq.refl@1 Nat 32)
+  (And.intro (Eq@1 Nat Rotor.armB_spare_bits 6)
+    (Eq@1 Nat (Core.add Rotor.armB_used_bits Rotor.armB_spare_bits) Rotor.armB_word_bits)
+    (Eq.refl@1 Nat 6)
+    (Eq.refl@1 Nat 32)))))
+
+theorem Rotor.R2_armC_exact_u64
+  (And (Eq@1 Nat Rotor.armC_entries 16)
+  (And (Eq@1 Nat Rotor.armC_used_bits 64)
+  (And (Eq@1 Nat Rotor.armC_word_bits 64)
+       (Eq@1 Nat Rotor.armC_used_bits Rotor.armC_word_bits))))
+  by split_rfl
+
+theorem Rotor.R2_two_times_four_eq_eight
+  (And (Eq@1 Nat (Core.mul 2 Rotor.armB_bytes) Rotor.armC_bytes)
+       (Core.lt Rotor.armB_bytes Rotor.armC_bytes))
+  (And.intro (Eq@1 Nat (Core.mul 2 Rotor.armB_bytes) Rotor.armC_bytes)
+    (Core.lt Rotor.armB_bytes Rotor.armC_bytes)
+    (Eq.refl@1 Nat 8)
+    (Eq.refl@1 Bool Bool.true))
+
+theorem Rotor.R2_traffic_exact_twoX_all_n
+  (forall n Nat
+    (Eq@1 Nat (Rotor.trafficBytes Rotor.armC_bytes n)
+              (Core.double (Rotor.trafficBytes Rotor.armB_bytes n))))
+  (fun n Nat (Core.mul_add_left 4 4 n))
+
+theorem Rotor.R2_ExactBitPackingAndTwoXTraffic
+  (And (Eq@1 Nat Rotor.armB_used_bits 26)
+  (And (Core.le Rotor.armB_used_bits 32)
+  (And (Eq@1 Nat Rotor.armB_spare_bits 6)
+  (And (Eq@1 Nat Rotor.armC_used_bits 64)
+  (And (Eq@1 Nat (Core.mul 2 Rotor.armB_bytes) Rotor.armC_bytes)
+       (forall n Nat (Eq@1 Nat (Rotor.trafficBytes 8 n) (Core.double (Rotor.trafficBytes 4 n)))))))))
+  (And.intro (Eq@1 Nat Rotor.armB_used_bits 26)
+    (And (Core.le Rotor.armB_used_bits 32) (And (Eq@1 Nat Rotor.armB_spare_bits 6) (And (Eq@1 Nat Rotor.armC_used_bits 64) (And (Eq@1 Nat (Core.mul 2 Rotor.armB_bytes) Rotor.armC_bytes) (forall n Nat (Eq@1 Nat (Rotor.trafficBytes 8 n) (Core.double (Rotor.trafficBytes 4 n))))))))
+    (Eq.refl@1 Nat 26)
+  (And.intro (Core.le Rotor.armB_used_bits 32)
+    (And (Eq@1 Nat Rotor.armB_spare_bits 6) (And (Eq@1 Nat Rotor.armC_used_bits 64) (And (Eq@1 Nat (Core.mul 2 Rotor.armB_bytes) Rotor.armC_bytes) (forall n Nat (Eq@1 Nat (Rotor.trafficBytes 8 n) (Core.double (Rotor.trafficBytes 4 n)))))))
+    (Eq.refl@1 Bool Bool.true)
+  (And.intro (Eq@1 Nat Rotor.armB_spare_bits 6)
+    (And (Eq@1 Nat Rotor.armC_used_bits 64) (And (Eq@1 Nat (Core.mul 2 Rotor.armB_bytes) Rotor.armC_bytes) (forall n Nat (Eq@1 Nat (Rotor.trafficBytes 8 n) (Core.double (Rotor.trafficBytes 4 n))))))
+    (Eq.refl@1 Nat 6)
+  (And.intro (Eq@1 Nat Rotor.armC_used_bits 64)
+    (And (Eq@1 Nat (Core.mul 2 Rotor.armB_bytes) Rotor.armC_bytes) (forall n Nat (Eq@1 Nat (Rotor.trafficBytes 8 n) (Core.double (Rotor.trafficBytes 4 n)))))
+    (Eq.refl@1 Nat 64)
+  (And.intro (Eq@1 Nat (Core.mul 2 Rotor.armB_bytes) Rotor.armC_bytes)
+    (forall n Nat (Eq@1 Nat (Rotor.trafficBytes 8 n) (Core.double (Rotor.trafficBytes 4 n))))
+    (Eq.refl@1 Nat 8)
+    Rotor.R2_traffic_exact_twoX_all_n)))))
+
+; ============================================================================
+; Section 3: R3 - CosetShiftAndParitySwapLaws
+;   - Coset shift: s_out = xor s2 s1, k = 1 - (s2 & s1)
+;     preserves exact integer norm^2 across all 4 (s2, s1) pairs:
+;     normSq(s2) * normSq(s1) == 4^k * normSq(s_out)
+;     with k = 0 iff (s2 = true /\ s1 = true), k = 1 otherwise.
+;   - Parity swap: p_out = xor p2 p1, swapping (q_L1, q_R1) iff p2 = true
+;     is associative over any associative monoid and is an exact action
+;     homomorphism for O(4) double-quaternion reflections & rotations.
+; ============================================================================
+
+def Rotor.cosetOut (forall s2 Bool (forall s1 Bool Bool))
+  (fun s2 Bool (fun s1 Bool (Core.xorB s2 s1)))
+
+def Rotor.cosetShiftK (forall s2 Bool (forall s1 Bool Nat))
+  (fun s2 Bool (fun s1 Bool (Core.sub 1 (Core.ifB@1 Nat (Core.andB s2 s1) 1 0))))
+
+def Rotor.cosetNormSq (forall s Bool Nat)
+  (fun s Bool (Core.ifB@1 Nat s 2 4))
+
+def Rotor.pow4 (forall k Nat Nat)
+  (fun k Nat (Nat.rec@1 (fun _ Nat Nat) 1 (fun _ Nat (fun ih Nat (Core.mul 4 ih))) k))
+
+def Rotor.parityOut (forall p2 Bool (forall p1 Bool Bool))
+  (fun p2 Bool (fun p1 Bool (Core.xorB p2 p1)))
+
+theorem Rotor.R3_cosetShiftK_zero_iff
+  (forall s2 Bool (forall s1 Bool
+    (Iff (Eq@1 Nat (Rotor.cosetShiftK s2 s1) 0)
+         (And (Eq@1 Bool s2 Bool.true) (Eq@1 Bool s1 Bool.true)))))
+  (fun s2 Bool (fun s1 Bool
+    (Bool.rec@0
+      (fun x Bool (Iff (Eq@1 Nat (Rotor.cosetShiftK x s1) 0) (And (Eq@1 Bool x Bool.true) (Eq@1 Bool s1 Bool.true))))
+      (Iff.intro (Eq@1 Nat 1 0) (And (Eq@1 Bool Bool.false Bool.true) (Eq@1 Bool s1 Bool.true))
+        (fun h (Eq@1 Nat 1 0) (False.rec@0 (fun _ False (And (Eq@1 Bool Bool.false Bool.true) (Eq@1 Bool s1 Bool.true))) (Nat.succ_ne_zero 0 h)))
+        (fun h (And (Eq@1 Bool Bool.false Bool.true) (Eq@1 Bool s1 Bool.true))
+          (False.rec@0 (fun _ False (Eq@1 Nat 1 0)) (Bool.false_ne_true (And.left (Eq@1 Bool Bool.false Bool.true) (Eq@1 Bool s1 Bool.true) h)))))
+      (Bool.rec@0
+        (fun y Bool (Iff (Eq@1 Nat (Rotor.cosetShiftK Bool.true y) 0) (And (Eq@1 Bool Bool.true Bool.true) (Eq@1 Bool y Bool.true))))
+        (Iff.intro (Eq@1 Nat 1 0) (And (Eq@1 Bool Bool.true Bool.true) (Eq@1 Bool Bool.false Bool.true))
+          (fun h (Eq@1 Nat 1 0) (False.rec@0 (fun _ False (And (Eq@1 Bool Bool.true Bool.true) (Eq@1 Bool Bool.false Bool.true))) (Nat.succ_ne_zero 0 h)))
+          (fun h (And (Eq@1 Bool Bool.true Bool.true) (Eq@1 Bool Bool.false Bool.true))
+            (False.rec@0 (fun _ False (Eq@1 Nat 1 0)) (Bool.false_ne_true (And.right (Eq@1 Bool Bool.true Bool.true) (Eq@1 Bool Bool.false Bool.true) h)))))
+        (Iff.intro (Eq@1 Nat 0 0) (And (Eq@1 Bool Bool.true Bool.true) (Eq@1 Bool Bool.true Bool.true))
+          (fun _ (Eq@1 Nat 0 0) (And.intro (Eq@1 Bool Bool.true Bool.true) (Eq@1 Bool Bool.true Bool.true) (Eq.refl@1 Bool Bool.true) (Eq.refl@1 Bool Bool.true)))
+          (fun _ (And (Eq@1 Bool Bool.true Bool.true) (Eq@1 Bool Bool.true Bool.true)) (Eq.refl@1 Nat 0)))
+        s1)
+      s2)))
+
+theorem Rotor.R3_cosetShiftK_one_iff
+  (forall s2 Bool (forall s1 Bool
+    (Iff (Eq@1 Nat (Rotor.cosetShiftK s2 s1) 1)
+         (Or (Eq@1 Bool s2 Bool.false) (Eq@1 Bool s1 Bool.false)))))
+  (fun s2 Bool (fun s1 Bool
+    (Bool.rec@0
+      (fun x Bool (Iff (Eq@1 Nat (Rotor.cosetShiftK x s1) 1) (Or (Eq@1 Bool x Bool.false) (Eq@1 Bool s1 Bool.false))))
+      (Iff.intro (Eq@1 Nat 1 1) (Or (Eq@1 Bool Bool.false Bool.false) (Eq@1 Bool s1 Bool.false))
+        (fun _ (Eq@1 Nat 1 1) (Or.inl (Eq@1 Bool Bool.false Bool.false) (Eq@1 Bool s1 Bool.false) (Eq.refl@1 Bool Bool.false)))
+        (fun _ (Or (Eq@1 Bool Bool.false Bool.false) (Eq@1 Bool s1 Bool.false)) (Eq.refl@1 Nat 1)))
+      (Bool.rec@0
+        (fun y Bool (Iff (Eq@1 Nat (Rotor.cosetShiftK Bool.true y) 1) (Or (Eq@1 Bool Bool.true Bool.false) (Eq@1 Bool y Bool.false))))
+        (Iff.intro (Eq@1 Nat 1 1) (Or (Eq@1 Bool Bool.true Bool.false) (Eq@1 Bool Bool.false Bool.false))
+          (fun _ (Eq@1 Nat 1 1) (Or.inr (Eq@1 Bool Bool.true Bool.false) (Eq@1 Bool Bool.false Bool.false) (Eq.refl@1 Bool Bool.false)))
+          (fun _ (Or (Eq@1 Bool Bool.true Bool.false) (Eq@1 Bool Bool.false Bool.false)) (Eq.refl@1 Nat 1)))
+        (Iff.intro (Eq@1 Nat 0 1) (Or (Eq@1 Bool Bool.true Bool.false) (Eq@1 Bool Bool.true Bool.false))
+          (fun h (Eq@1 Nat 0 1) (False.rec@0 (fun _ False (Or (Eq@1 Bool Bool.true Bool.false) (Eq@1 Bool Bool.true Bool.false))) (Nat.zero_ne_succ 0 h)))
+          (fun h (Or (Eq@1 Bool Bool.true Bool.false) (Eq@1 Bool Bool.true Bool.false))
+            (Or.elim (Eq@1 Bool Bool.true Bool.false) (Eq@1 Bool Bool.true Bool.false) (Eq@1 Nat 0 1)
+              (fun ht (Eq@1 Bool Bool.true Bool.false) (False.rec@0 (fun _ False (Eq@1 Nat 0 1)) (Bool.true_ne_false ht)))
+              (fun ht (Eq@1 Bool Bool.true Bool.false) (False.rec@0 (fun _ False (Eq@1 Nat 0 1)) (Bool.true_ne_false ht)))
+              h)))
+        s1)
+      s2)))
+
+theorem Rotor.R3_coset_norm_exact_all4
+  (forall s2 Bool (forall s1 Bool
+    (Eq@1 Nat
+      (Core.mul (Rotor.cosetNormSq s2) (Rotor.cosetNormSq s1))
+      (Core.mul (Rotor.pow4 (Rotor.cosetShiftK s2 s1)) (Rotor.cosetNormSq (Rotor.cosetOut s2 s1))))))
+  (fun s2 Bool (fun s1 Bool
+    (Bool.rec@0
+      (fun x Bool (Eq@1 Nat (Core.mul (Rotor.cosetNormSq x) (Rotor.cosetNormSq s1)) (Core.mul (Rotor.pow4 (Rotor.cosetShiftK x s1)) (Rotor.cosetNormSq (Rotor.cosetOut x s1)))))
+      (Bool.rec@0
+        (fun y Bool (Eq@1 Nat (Core.mul (Rotor.cosetNormSq Bool.false) (Rotor.cosetNormSq y)) (Core.mul (Rotor.pow4 (Rotor.cosetShiftK Bool.false y)) (Rotor.cosetNormSq (Rotor.cosetOut Bool.false y)))))
+        (Eq.refl@1 Nat 16) (Eq.refl@1 Nat 8) s1)
+      (Bool.rec@0
+        (fun y Bool (Eq@1 Nat (Core.mul (Rotor.cosetNormSq Bool.true) (Rotor.cosetNormSq y)) (Core.mul (Rotor.pow4 (Rotor.cosetShiftK Bool.true y)) (Rotor.cosetNormSq (Rotor.cosetOut Bool.true y)))))
+        (Eq.refl@1 Nat 8) (Eq.refl@1 Nat 4) s1)
+      s2)))
+
+theorem Rotor.R3_parity_xor_group_laws
+  (forall p3 Bool (forall p2 Bool (forall p1 Bool
+    (And (Eq@1 Bool (Rotor.parityOut (Rotor.parityOut p3 p2) p1) (Rotor.parityOut p3 (Rotor.parityOut p2 p1)))
+    (And (Eq@1 Bool (Rotor.parityOut p2 p1) (Rotor.parityOut p1 p2))
+    (And (Eq@1 Bool (Rotor.parityOut p1 Bool.false) p1)
+         (Eq@1 Bool (Rotor.parityOut Bool.true Bool.true) Bool.false)))))))
+  (fun p3 Bool (fun p2 Bool (fun p1 Bool
+    (And.intro (Eq@1 Bool (Rotor.parityOut (Rotor.parityOut p3 p2) p1) (Rotor.parityOut p3 (Rotor.parityOut p2 p1)))
+      (And (Eq@1 Bool (Rotor.parityOut p2 p1) (Rotor.parityOut p1 p2)) (And (Eq@1 Bool (Rotor.parityOut p1 Bool.false) p1) (Eq@1 Bool (Rotor.parityOut Bool.true Bool.true) Bool.false)))
+      (Core.xorB_assoc p3 p2 p1)
+    (And.intro (Eq@1 Bool (Rotor.parityOut p2 p1) (Rotor.parityOut p1 p2))
+      (And (Eq@1 Bool (Rotor.parityOut p1 Bool.false) p1) (Eq@1 Bool (Rotor.parityOut Bool.true Bool.true) Bool.false))
+      (Core.xorB_comm p2 p1)
+    (And.intro (Eq@1 Bool (Rotor.parityOut p1 Bool.false) p1)
+      (Eq@1 Bool (Rotor.parityOut Bool.true Bool.true) Bool.false)
+      (Core.xorB_false_right p1)
+      (Eq.refl@1 Bool Bool.false)))))))
+
+; Abstract Double-Quaternion O(4) Semidirect Product over any involutive monoid (G, mul, conj)
+inductive Rotor.DQPair 1 0 1
+  (forall G Type Type)
+ctor Rotor.DQPair.mk 3
+  (forall G Type (forall qL G (forall qR G (forall p Bool (Rotor.DQPair G)))))
+rec Rotor.DQPair.rec@u
+  (forall G Type
+    (forall motive (forall g (Rotor.DQPair G) Sort@u)
+      (forall f (forall qL G (forall qR G (forall p Bool (motive (Rotor.DQPair.mk G qL qR p)))))
+        (forall g (Rotor.DQPair G) (motive g)))))
+
+def Rotor.DQPair.qL (forall G Type (forall g (Rotor.DQPair G) G))
+  (fun G Type (fun g (Rotor.DQPair G)
+    (Rotor.DQPair.rec@1 G (fun _ (Rotor.DQPair G) G) (fun l G (fun r G (fun p Bool l))) g)))
+
+def Rotor.DQPair.qR (forall G Type (forall g (Rotor.DQPair G) G))
+  (fun G Type (fun g (Rotor.DQPair G)
+    (Rotor.DQPair.rec@1 G (fun _ (Rotor.DQPair G) G) (fun l G (fun r G (fun p Bool r))) g)))
+
+def Rotor.DQPair.p (forall G Type (forall g (Rotor.DQPair G) Bool))
+  (fun G Type (fun g (Rotor.DQPair G)
+    (Rotor.DQPair.rec@1 G (fun _ (Rotor.DQPair G) Bool) (fun l G (fun r G (fun p Bool p))) g)))
+
+def Rotor.dqCompose
+  (forall G Type (forall mul (forall a G (forall b G G))
+    (forall g2 (Rotor.DQPair G) (forall g1 (Rotor.DQPair G) (Rotor.DQPair G)))))
+  (fun G Type (fun mul (forall a G (forall b G G))
+    (fun g2 (Rotor.DQPair G) (fun g1 (Rotor.DQPair G)
+      (Rotor.DQPair.rec@1 G (fun _ (Rotor.DQPair G) (Rotor.DQPair G))
+        (fun l2 G (fun r2 G (fun p2 Bool
+          (Rotor.DQPair.rec@1 G (fun _ (Rotor.DQPair G) (Rotor.DQPair G))
+            (fun l1 G (fun r1 G (fun p1 Bool
+              (Rotor.DQPair.mk G
+                (mul l2 (Core.ifB@1 G p2 r1 l1))
+                (mul r2 (Core.ifB@1 G p2 l1 r1))
+                (Rotor.parityOut p2 p1)))))
+            g1))))
+        g2)))))
+
+def Rotor.dqAction
+  (forall G Type (forall mul (forall a G (forall b G G)) (forall conj (forall x G G)
+    (forall g (Rotor.DQPair G) (forall x G G)))))
+  (fun G Type (fun mul (forall a G (forall b G G)) (fun conj (forall x G G)
+    (fun g (Rotor.DQPair G) (fun x G
+      (Rotor.DQPair.rec@1 G (fun _ (Rotor.DQPair G) G)
+        (fun l G (fun r G (fun p Bool
+          (mul (mul l (Core.ifB@1 G p (conj x) x)) (conj r)))))
+        g))))))
+
+theorem Rotor.DQPair.mk_congr
+  (forall G Type (forall l1 G (forall l2 G (forall r1 G (forall r2 G (forall p1 Bool (forall p2 Bool
+    (forall hl (Eq@1 G l1 l2) (forall hr (Eq@1 G r1 r2) (forall hp (Eq@1 Bool p1 p2)
+      (Eq@1 (Rotor.DQPair G) (Rotor.DQPair.mk G l1 r1 p1) (Rotor.DQPair.mk G l2 r2 p2))))))))))))
+  (fun G Type (fun l1 G (fun l2 G (fun r1 G (fun r2 G (fun p1 Bool (fun p2 Bool
+    (fun hl (Eq@1 G l1 l2) (fun hr (Eq@1 G r1 r2) (fun hp (Eq@1 Bool p1 p2)
+      (Eq.trans@1 (Rotor.DQPair G) (Rotor.DQPair.mk G l1 r1 p1) (Rotor.DQPair.mk G l2 r1 p1) (Rotor.DQPair.mk G l2 r2 p2)
+        (Eq.congrArg@1,1 G (Rotor.DQPair G) (fun x G (Rotor.DQPair.mk G x r1 p1)) l1 l2 hl)
+        (Eq.trans@1 (Rotor.DQPair G) (Rotor.DQPair.mk G l2 r1 p1) (Rotor.DQPair.mk G l2 r2 p1) (Rotor.DQPair.mk G l2 r2 p2)
+          (Eq.congrArg@1,1 G (Rotor.DQPair G) (fun y G (Rotor.DQPair.mk G l2 y p1)) r1 r2 hr)
+          (Eq.congrArg@1,1 Bool (Rotor.DQPair G) (fun z Bool (Rotor.DQPair.mk G l2 r2 z)) p1 p2 hp)))))))))))))
+
+theorem Rotor.R3_dqCompose_assoc
+  (forall G Type (forall mul (forall a G (forall b G G))
+    (forall hassoc (forall a G (forall b G (forall c G (Eq@1 G (mul (mul a b) c) (mul a (mul b c))))))
+      (forall g3 (Rotor.DQPair G) (forall g2 (Rotor.DQPair G) (forall g1 (Rotor.DQPair G)
+        (Eq@1 (Rotor.DQPair G)
+          (Rotor.dqCompose G mul (Rotor.dqCompose G mul g3 g2) g1)
+          (Rotor.dqCompose G mul g3 (Rotor.dqCompose G mul g2 g1)))))))))
+  (fun G Type (fun mul (forall a G (forall b G G))
+    (fun hassoc (forall a G (forall b G (forall c G (Eq@1 G (mul (mul a b) c) (mul a (mul b c))))))
+      (fun g3 (Rotor.DQPair G) (fun g2 (Rotor.DQPair G) (fun g1 (Rotor.DQPair G)
+        (Rotor.DQPair.rec@0 G
+          (fun a (Rotor.DQPair G) (Eq@1 (Rotor.DQPair G) (Rotor.dqCompose G mul (Rotor.dqCompose G mul a g2) g1) (Rotor.dqCompose G mul a (Rotor.dqCompose G mul g2 g1))))
+          (fun l3 G (fun r3 G (fun p3 Bool
+            (Rotor.DQPair.rec@0 G
+              (fun b (Rotor.DQPair G) (Eq@1 (Rotor.DQPair G) (Rotor.dqCompose G mul (Rotor.dqCompose G mul (Rotor.DQPair.mk G l3 r3 p3) b) g1) (Rotor.dqCompose G mul (Rotor.DQPair.mk G l3 r3 p3) (Rotor.dqCompose G mul b g1))))
+              (fun l2 G (fun r2 G (fun p2 Bool
+                (Rotor.DQPair.rec@0 G
+                  (fun c (Rotor.DQPair G) (Eq@1 (Rotor.DQPair G) (Rotor.dqCompose G mul (Rotor.dqCompose G mul (Rotor.DQPair.mk G l3 r3 p3) (Rotor.DQPair.mk G l2 r2 p2)) c) (Rotor.dqCompose G mul (Rotor.DQPair.mk G l3 r3 p3) (Rotor.dqCompose G mul (Rotor.DQPair.mk G l2 r2 p2) c))))
+                  (fun l1 G (fun r1 G (fun p1 Bool
+                    (Bool.rec@0
+                      (fun x3 Bool (Eq@1 (Rotor.DQPair G)
+                        (Rotor.dqCompose G mul (Rotor.dqCompose G mul (Rotor.DQPair.mk G l3 r3 x3) (Rotor.DQPair.mk G l2 r2 p2)) (Rotor.DQPair.mk G l1 r1 p1))
+                        (Rotor.dqCompose G mul (Rotor.DQPair.mk G l3 r3 x3) (Rotor.dqCompose G mul (Rotor.DQPair.mk G l2 r2 p2) (Rotor.DQPair.mk G l1 r1 p1)))))
+                      (Bool.rec@0
+                        (fun x2 Bool (Eq@1 (Rotor.DQPair G)
+                          (Rotor.dqCompose G mul (Rotor.dqCompose G mul (Rotor.DQPair.mk G l3 r3 Bool.false) (Rotor.DQPair.mk G l2 r2 x2)) (Rotor.DQPair.mk G l1 r1 p1))
+                          (Rotor.dqCompose G mul (Rotor.DQPair.mk G l3 r3 Bool.false) (Rotor.dqCompose G mul (Rotor.DQPair.mk G l2 r2 x2) (Rotor.DQPair.mk G l1 r1 p1)))))
+                        (Rotor.DQPair.mk_congr G (mul (mul l3 l2) l1) (mul l3 (mul l2 l1)) (mul (mul r3 r2) r1) (mul r3 (mul r2 r1)) p1 p1
+                          (hassoc l3 l2 l1) (hassoc r3 r2 r1) (Eq.refl@1 Bool p1))
+                        (Rotor.DQPair.mk_congr G (mul (mul l3 l2) r1) (mul l3 (mul l2 r1)) (mul (mul r3 r2) l1) (mul r3 (mul r2 l1)) (Core.notB p1) (Core.notB p1)
+                          (hassoc l3 l2 r1) (hassoc r3 r2 l1) (Eq.refl@1 Bool (Core.notB p1)))
+                        p2)
+                      (Bool.rec@0
+                        (fun x2 Bool (Eq@1 (Rotor.DQPair G)
+                          (Rotor.dqCompose G mul (Rotor.dqCompose G mul (Rotor.DQPair.mk G l3 r3 Bool.true) (Rotor.DQPair.mk G l2 r2 x2)) (Rotor.DQPair.mk G l1 r1 p1))
+                          (Rotor.dqCompose G mul (Rotor.DQPair.mk G l3 r3 Bool.true) (Rotor.dqCompose G mul (Rotor.DQPair.mk G l2 r2 x2) (Rotor.DQPair.mk G l1 r1 p1)))))
+                        (Rotor.DQPair.mk_congr G (mul (mul l3 r2) r1) (mul l3 (mul r2 r1)) (mul (mul r3 l2) l1) (mul r3 (mul l2 l1)) (Core.notB p1) (Core.notB p1)
+                          (hassoc l3 r2 r1) (hassoc r3 l2 l1) (Eq.refl@1 Bool (Core.notB p1)))
+                        (Rotor.DQPair.mk_congr G (mul (mul l3 r2) l1) (mul l3 (mul r2 l1)) (mul (mul r3 l2) r1) (mul r3 (mul l2 r1)) p1 (Core.notB (Core.notB p1))
+                          (hassoc l3 r2 l1) (hassoc r3 l2 r1)
+                          (Bool.rec@0 (fun y Bool (Eq@1 Bool y (Core.notB (Core.notB y)))) (Eq.refl@1 Bool Bool.false) (Eq.refl@1 Bool Bool.true) p1))
+                        p2)
+                      p3))))
+                  g1))))
+              g2))))
+          g3)))))))
+
+; Exact O(4) Double-Quaternion Action Homomorphism Theorem:
+;   T(g2)(T(g1)(x)) = T(dqCompose g2 g1)(x)
+; Proves mathematically why swapping (q_L1, q_R1) on p2 = true is required and exact for O(4) closure.
+theorem Rotor.R3_dqAction_homomorphism
+  (forall G Type (forall mul (forall a G (forall b G G)) (forall conj (forall x G G)
+    (forall hassoc (forall a G (forall b G (forall c G (Eq@1 G (mul (mul a b) c) (mul a (mul b c))))))
+      (forall hinv (forall x G (Eq@1 G (conj (conj x)) x))
+        (forall hanti (forall a G (forall b G (Eq@1 G (conj (mul a b)) (mul (conj b) (conj a)))))
+          (forall g2 (Rotor.DQPair G) (forall g1 (Rotor.DQPair G) (forall x G
+            (Eq@1 G
+              (Rotor.dqAction G mul conj g2 (Rotor.dqAction G mul conj g1 x))
+              (Rotor.dqAction G mul conj (Rotor.dqCompose G mul g2 g1) x)))))))))))
+  (fun G Type (fun mul (forall a G (forall b G G)) (fun conj (forall x G G)
+    (fun hassoc (forall a G (forall b G (forall c G (Eq@1 G (mul (mul a b) c) (mul a (mul b c))))))
+      (fun hinv (forall x G (Eq@1 G (conj (conj x)) x))
+        (fun hanti (forall a G (forall b G (Eq@1 G (conj (mul a b)) (mul (conj b) (conj a)))))
+          (fun g2 (Rotor.DQPair G) (fun g1 (Rotor.DQPair G) (fun x G
+            (Rotor.DQPair.rec@0 G
+              (fun a (Rotor.DQPair G) (Eq@1 G (Rotor.dqAction G mul conj a (Rotor.dqAction G mul conj g1 x)) (Rotor.dqAction G mul conj (Rotor.dqCompose G mul a g1) x)))
+              (fun l2 G (fun r2 G (fun p2 Bool
+                (Rotor.DQPair.rec@0 G
+                  (fun b (Rotor.DQPair G) (Eq@1 G (Rotor.dqAction G mul conj (Rotor.DQPair.mk G l2 r2 p2) (Rotor.dqAction G mul conj b x)) (Rotor.dqAction G mul conj (Rotor.dqCompose G mul (Rotor.DQPair.mk G l2 r2 p2) b) x)))
+                  (fun l1 G (fun r1 G (fun p1 Bool
+                    (Bool.rec@0
+                      (fun z2 Bool (Eq@1 G
+                        (Rotor.dqAction G mul conj (Rotor.DQPair.mk G l2 r2 z2) (Rotor.dqAction G mul conj (Rotor.DQPair.mk G l1 r1 p1) x))
+                        (Rotor.dqAction G mul conj (Rotor.dqCompose G mul (Rotor.DQPair.mk G l2 r2 z2) (Rotor.DQPair.mk G l1 r1 p1)) x)))
+                      ; Case p2 = false:
+                      ; LHS = mul (mul l2 (mul (mul l1 y) (conj r1))) (conj r2)
+                      ; RHS = mul (mul (mul l2 l1) y) (conj (mul r2 r1))
+                      ((fun y G
+                        (Eq.trans@1 G
+                          (mul (mul l2 (mul (mul l1 y) (conj r1))) (conj r2))
+                          (mul (mul (mul l2 (mul l1 y)) (conj r1)) (conj r2))
+                          (mul (mul (mul l2 l1) y) (conj (mul r2 r1)))
+                          (Eq.congrArg@1,1 G G (fun t G (mul t (conj r2)))
+                            (mul l2 (mul (mul l1 y) (conj r1))) (mul (mul l2 (mul l1 y)) (conj r1))
+                            (Eq.symm@1 G (mul (mul l2 (mul l1 y)) (conj r1)) (mul l2 (mul (mul l1 y) (conj r1))) (hassoc l2 (mul l1 y) (conj r1))))
+                          (Eq.trans@1 G
+                            (mul (mul (mul l2 (mul l1 y)) (conj r1)) (conj r2))
+                            (mul (mul l2 (mul l1 y)) (mul (conj r1) (conj r2)))
+                            (mul (mul (mul l2 l1) y) (conj (mul r2 r1)))
+                            (hassoc (mul l2 (mul l1 y)) (conj r1) (conj r2))
+                            (Eq.trans@1 G
+                              (mul (mul l2 (mul l1 y)) (mul (conj r1) (conj r2)))
+                              (mul (mul (mul l2 l1) y) (mul (conj r1) (conj r2)))
+                              (mul (mul (mul l2 l1) y) (conj (mul r2 r1)))
+                              (Eq.congrArg@1,1 G G (fun t G (mul t (mul (conj r1) (conj r2))))
+                                (mul l2 (mul l1 y)) (mul (mul l2 l1) y)
+                                (Eq.symm@1 G (mul (mul l2 l1) y) (mul l2 (mul l1 y)) (hassoc l2 l1 y)))
+                              (Eq.congrArg@1,1 G G (fun t G (mul (mul (mul l2 l1) y) t))
+                                (mul (conj r1) (conj r2)) (conj (mul r2 r1))
+                                (Eq.symm@1 G (conj (mul r2 r1)) (mul (conj r1) (conj r2)) (hanti r2 r1)))))))
+                       (Core.ifB@1 G p1 (conj x) x))
+                      ; Case p2 = true:
+                      ; LHS = mul (mul l2 (conj (mul (mul l1 y) (conj r1)))) (conj r2)
+                      ; RHS = mul (mul (mul l2 r1) z) (conj (mul r2 l1))
+                      ; where y = if p1 then conj x else x, and conj y = if (not p1) then conj x else x
+                      ((fun hy (Eq@1 G (conj (Core.ifB@1 G p1 (conj x) x)) (Core.ifB@1 G (Core.notB p1) (conj x) x))
+                        (Eq.trans@1 G
+                          (mul (mul l2 (conj (mul (mul l1 (Core.ifB@1 G p1 (conj x) x)) (conj r1)))) (conj r2))
+                          (mul (mul l2 (mul r1 (mul (Core.ifB@1 G (Core.notB p1) (conj x) x) (conj l1)))) (conj r2))
+                          (mul (mul (mul l2 r1) (Core.ifB@1 G (Core.notB p1) (conj x) x)) (conj (mul r2 l1)))
+                          (Eq.congrArg@1,1 G G (fun t G (mul (mul l2 t) (conj r2)))
+                            (conj (mul (mul l1 (Core.ifB@1 G p1 (conj x) x)) (conj r1)))
+                            (mul r1 (mul (Core.ifB@1 G (Core.notB p1) (conj x) x) (conj l1)))
+                            (Eq.trans@1 G
+                              (conj (mul (mul l1 (Core.ifB@1 G p1 (conj x) x)) (conj r1)))
+                              (mul (conj (conj r1)) (conj (mul l1 (Core.ifB@1 G p1 (conj x) x))))
+                              (mul r1 (mul (Core.ifB@1 G (Core.notB p1) (conj x) x) (conj l1)))
+                              (hanti (mul l1 (Core.ifB@1 G p1 (conj x) x)) (conj r1))
+                              (Eq.trans@1 G
+                                (mul (conj (conj r1)) (conj (mul l1 (Core.ifB@1 G p1 (conj x) x))))
+                                (mul r1 (conj (mul l1 (Core.ifB@1 G p1 (conj x) x))))
+                                (mul r1 (mul (Core.ifB@1 G (Core.notB p1) (conj x) x) (conj l1)))
+                                (Eq.congrArg@1,1 G G (fun t G (mul t (conj (mul l1 (Core.ifB@1 G p1 (conj x) x)))))
+                                  (conj (conj r1)) r1 (hinv r1))
+                                (Eq.congrArg@1,1 G G (fun t G (mul r1 t))
+                                  (conj (mul l1 (Core.ifB@1 G p1 (conj x) x)))
+                                  (mul (Core.ifB@1 G (Core.notB p1) (conj x) x) (conj l1))
+                                  (Eq.trans@1 G
+                                    (conj (mul l1 (Core.ifB@1 G p1 (conj x) x)))
+                                    (mul (conj (Core.ifB@1 G p1 (conj x) x)) (conj l1))
+                                    (mul (Core.ifB@1 G (Core.notB p1) (conj x) x) (conj l1))
+                                    (hanti l1 (Core.ifB@1 G p1 (conj x) x))
+                                    (Eq.congrArg@1,1 G G (fun t G (mul t (conj l1)))
+                                      (conj (Core.ifB@1 G p1 (conj x) x)) (Core.ifB@1 G (Core.notB p1) (conj x) x) hy))))))
+                          (Eq.trans@1 G
+                            (mul (mul l2 (mul r1 (mul (Core.ifB@1 G (Core.notB p1) (conj x) x) (conj l1)))) (conj r2))
+                            (mul (mul (mul l2 r1) (mul (Core.ifB@1 G (Core.notB p1) (conj x) x) (conj l1))) (conj r2))
+                            (mul (mul (mul l2 r1) (Core.ifB@1 G (Core.notB p1) (conj x) x)) (conj (mul r2 l1)))
+                            (Eq.congrArg@1,1 G G (fun t G (mul t (conj r2)))
+                              (mul l2 (mul r1 (mul (Core.ifB@1 G (Core.notB p1) (conj x) x) (conj l1))))
+                              (mul (mul l2 r1) (mul (Core.ifB@1 G (Core.notB p1) (conj x) x) (conj l1)))
+                              (Eq.symm@1 G
+                                (mul (mul l2 r1) (mul (Core.ifB@1 G (Core.notB p1) (conj x) x) (conj l1)))
+                                (mul l2 (mul r1 (mul (Core.ifB@1 G (Core.notB p1) (conj x) x) (conj l1))))
+                                (hassoc l2 r1 (mul (Core.ifB@1 G (Core.notB p1) (conj x) x) (conj l1)))))
+                            (Eq.trans@1 G
+                              (mul (mul (mul l2 r1) (mul (Core.ifB@1 G (Core.notB p1) (conj x) x) (conj l1))) (conj r2))
+                              (mul (mul (mul (mul l2 r1) (Core.ifB@1 G (Core.notB p1) (conj x) x)) (conj l1)) (conj r2))
+                              (mul (mul (mul l2 r1) (Core.ifB@1 G (Core.notB p1) (conj x) x)) (conj (mul r2 l1)))
+                              (Eq.congrArg@1,1 G G (fun t G (mul t (conj r2)))
+                                (mul (mul l2 r1) (mul (Core.ifB@1 G (Core.notB p1) (conj x) x) (conj l1)))
+                                (mul (mul (mul l2 r1) (Core.ifB@1 G (Core.notB p1) (conj x) x)) (conj l1))
+                                (Eq.symm@1 G
+                                  (mul (mul (mul l2 r1) (Core.ifB@1 G (Core.notB p1) (conj x) x)) (conj l1))
+                                  (mul (mul l2 r1) (mul (Core.ifB@1 G (Core.notB p1) (conj x) x) (conj l1)))
+                                  (hassoc (mul l2 r1) (Core.ifB@1 G (Core.notB p1) (conj x) x) (conj l1))))
+                              (Eq.trans@1 G
+                                (mul (mul (mul (mul l2 r1) (Core.ifB@1 G (Core.notB p1) (conj x) x)) (conj l1)) (conj r2))
+                                (mul (mul (mul l2 r1) (Core.ifB@1 G (Core.notB p1) (conj x) x)) (mul (conj l1) (conj r2)))
+                                (mul (mul (mul l2 r1) (Core.ifB@1 G (Core.notB p1) (conj x) x)) (conj (mul r2 l1)))
+                                (hassoc (mul (mul l2 r1) (Core.ifB@1 G (Core.notB p1) (conj x) x)) (conj l1) (conj r2))
+                                (Eq.congrArg@1,1 G G (fun t G (mul (mul (mul l2 r1) (Core.ifB@1 G (Core.notB p1) (conj x) x)) t))
+                                  (mul (conj l1) (conj r2)) (conj (mul r2 l1))
+                                  (Eq.symm@1 G (conj (mul r2 l1)) (mul (conj l1) (conj r2)) (hanti r2 l1))))))))
+                       (Bool.rec@0
+                         (fun z1 Bool (Eq@1 G (conj (Core.ifB@1 G z1 (conj x) x)) (Core.ifB@1 G (Core.notB z1) (conj x) x)))
+                         (Eq.refl@1 G (conj x))
+                         (hinv x)
+                         p1))
+                      p2))))
+                  g1))))
+              g2))))))))))
+
+theorem Rotor.R3_CosetShiftAndParitySwapLaws
+  (And (forall s2 Bool (forall s1 Bool (Iff (Eq@1 Nat (Rotor.cosetShiftK s2 s1) 0) (And (Eq@1 Bool s2 Bool.true) (Eq@1 Bool s1 Bool.true)))))
+  (And (forall s2 Bool (forall s1 Bool (Eq@1 Nat (Core.mul (Rotor.cosetNormSq s2) (Rotor.cosetNormSq s1)) (Core.mul (Rotor.pow4 (Rotor.cosetShiftK s2 s1)) (Rotor.cosetNormSq (Rotor.cosetOut s2 s1))))))
+  (And (forall p3 Bool (forall p2 Bool (forall p1 Bool (Eq@1 Bool (Rotor.parityOut (Rotor.parityOut p3 p2) p1) (Rotor.parityOut p3 (Rotor.parityOut p2 p1))))))
+       (forall G Type (forall mul (forall a G (forall b G G)) (forall conj (forall x G G)
+         (forall hassoc (forall a G (forall b G (forall c G (Eq@1 G (mul (mul a b) c) (mul a (mul b c))))))
+           (forall hinv (forall x G (Eq@1 G (conj (conj x)) x))
+             (forall hanti (forall a G (forall b G (Eq@1 G (conj (mul a b)) (mul (conj b) (conj a)))))
+               (forall g2 (Rotor.DQPair G) (forall g1 (Rotor.DQPair G) (forall x G
+                 (Eq@1 G (Rotor.dqAction G mul conj g2 (Rotor.dqAction G mul conj g1 x))
+                         (Rotor.dqAction G mul conj (Rotor.dqCompose G mul g2 g1) x))))))))))))))
+  (And.intro
+    (forall s2 Bool (forall s1 Bool (Iff (Eq@1 Nat (Rotor.cosetShiftK s2 s1) 0) (And (Eq@1 Bool s2 Bool.true) (Eq@1 Bool s1 Bool.true)))))
+    (And (forall s2 Bool (forall s1 Bool (Eq@1 Nat (Core.mul (Rotor.cosetNormSq s2) (Rotor.cosetNormSq s1)) (Core.mul (Rotor.pow4 (Rotor.cosetShiftK s2 s1)) (Rotor.cosetNormSq (Rotor.cosetOut s2 s1))))))
+    (And (forall p3 Bool (forall p2 Bool (forall p1 Bool (Eq@1 Bool (Rotor.parityOut (Rotor.parityOut p3 p2) p1) (Rotor.parityOut p3 (Rotor.parityOut p2 p1))))))
+         (forall G Type (forall mul (forall a G (forall b G G)) (forall conj (forall x G G) (forall hassoc (forall a G (forall b G (forall c G (Eq@1 G (mul (mul a b) c) (mul a (mul b c)))))) (forall hinv (forall x G (Eq@1 G (conj (conj x)) x)) (forall hanti (forall a G (forall b G (Eq@1 G (conj (mul a b)) (mul (conj b) (conj a))))) (forall g2 (Rotor.DQPair G) (forall g1 (Rotor.DQPair G) (forall x G (Eq@1 G (Rotor.dqAction G mul conj g2 (Rotor.dqAction G mul conj g1 x)) (Rotor.dqAction G mul conj (Rotor.dqCompose G mul g2 g1) x)))))))))))))
+    Rotor.R3_cosetShiftK_zero_iff
+  (And.intro
+    (forall s2 Bool (forall s1 Bool (Eq@1 Nat (Core.mul (Rotor.cosetNormSq s2) (Rotor.cosetNormSq s1)) (Core.mul (Rotor.pow4 (Rotor.cosetShiftK s2 s1)) (Rotor.cosetNormSq (Rotor.cosetOut s2 s1))))))
+    (And (forall p3 Bool (forall p2 Bool (forall p1 Bool (Eq@1 Bool (Rotor.parityOut (Rotor.parityOut p3 p2) p1) (Rotor.parityOut p3 (Rotor.parityOut p2 p1))))))
+         (forall G Type (forall mul (forall a G (forall b G G)) (forall conj (forall x G G) (forall hassoc (forall a G (forall b G (forall c G (Eq@1 G (mul (mul a b) c) (mul a (mul b c)))))) (forall hinv (forall x G (Eq@1 G (conj (conj x)) x)) (forall hanti (forall a G (forall b G (Eq@1 G (conj (mul a b)) (mul (conj b) (conj a))))) (forall g2 (Rotor.DQPair G) (forall g1 (Rotor.DQPair G) (forall x G (Eq@1 G (Rotor.dqAction G mul conj g2 (Rotor.dqAction G mul conj g1 x)) (Rotor.dqAction G mul conj (Rotor.dqCompose G mul g2 g1) x))))))))))))
+    Rotor.R3_coset_norm_exact_all4
+  (And.intro
+    (forall p3 Bool (forall p2 Bool (forall p1 Bool (Eq@1 Bool (Rotor.parityOut (Rotor.parityOut p3 p2) p1) (Rotor.parityOut p3 (Rotor.parityOut p2 p1))))))
+    (forall G Type (forall mul (forall a G (forall b G G)) (forall conj (forall x G G) (forall hassoc (forall a G (forall b G (forall c G (Eq@1 G (mul (mul a b) c) (mul a (mul b c)))))) (forall hinv (forall x G (Eq@1 G (conj (conj x)) x)) (forall hanti (forall a G (forall b G (Eq@1 G (conj (mul a b)) (mul (conj b) (conj a))))) (forall g2 (Rotor.DQPair G) (forall g1 (Rotor.DQPair G) (forall x G (Eq@1 G (Rotor.dqAction G mul conj g2 (Rotor.dqAction G mul conj g1 x)) (Rotor.dqAction G mul conj (Rotor.dqCompose G mul g2 g1) x)))))))))))
+    Core.xorB_assoc
+    Rotor.R3_dqAction_homomorphism)))
+
+; ============================================================================
+; Section 4: R4 - NonCommutativeScanOrderLaw
+;   Left-acting prefix scan A (x) B = B * A is associative for any associative
+;   monoid, and non-commutative on S_4 swaps (swap01 * swap12 != swap12 * swap01),
+;   proving MUT-01 compose-order flip breaks exact trajectory state.
+; ============================================================================
+
+def Rotor.scanOp (forall G Type (forall mul (forall a G (forall b G G)) (forall a G (forall b G G))))
+  (fun G Type (fun mul (forall a G (forall b G G)) (fun a G (fun b G (mul b a)))))
+
+theorem Rotor.R4_leftScanOp_assoc
+  (forall G Type (forall mul (forall a G (forall b G G))
+    (forall hassoc (forall a G (forall b G (forall c G (Eq@1 G (mul (mul a b) c) (mul a (mul b c))))))
+      (forall a G (forall b G (forall c G
+        (Eq@1 G (Rotor.scanOp G mul (Rotor.scanOp G mul a b) c)
+                (Rotor.scanOp G mul a (Rotor.scanOp G mul b c)))))))))
+  (fun G Type (fun mul (forall a G (forall b G G))
+    (fun hassoc (forall a G (forall b G (forall c G (Eq@1 G (mul (mul a b) c) (mul a (mul b c))))))
+      (fun a G (fun b G (fun c G
+        (Eq.symm@1 G (mul (mul c b) a) (mul c (mul b a)) (hassoc c b a))))))))
+
+; Concrete S_4 subset B_4 subset W(F_4) permutation model on 4 basis coordinates
+inductive Rotor.Idx4 0 0 4 Type
+ctor Rotor.Idx4.I0 0 Rotor.Idx4
+ctor Rotor.Idx4.I1 0 Rotor.Idx4
+ctor Rotor.Idx4.I2 0 Rotor.Idx4
+ctor Rotor.Idx4.I3 0 Rotor.Idx4
+rec Rotor.Idx4.rec@u
+  (forall motive (forall i Rotor.Idx4 Sort@u)
+    (forall c0 (motive Rotor.Idx4.I0)
+      (forall c1 (motive Rotor.Idx4.I1)
+        (forall c2 (motive Rotor.Idx4.I2)
+          (forall c3 (motive Rotor.Idx4.I3)
+            (forall i Rotor.Idx4 (motive i)))))))
+
+def Rotor.Idx4.toNat (forall i Rotor.Idx4 Nat)
+  (fun i Rotor.Idx4 (Rotor.Idx4.rec@1 (fun _ Rotor.Idx4 Nat) 0 1 2 3 i))
+
+def Rotor.Idx4.isI1 (forall i Rotor.Idx4 Bool)
+  (fun i Rotor.Idx4 (Rotor.Idx4.rec@1 (fun _ Rotor.Idx4 Bool) Bool.false Bool.true Bool.false Bool.false i))
+
+def Rotor.Idx4.isI0 (forall i Rotor.Idx4 Bool)
+  (fun i Rotor.Idx4 (Rotor.Idx4.rec@1 (fun _ Rotor.Idx4 Bool) Bool.true Bool.false Bool.false Bool.false i))
+
+inductive Rotor.Perm4 0 0 1 Type
+ctor Rotor.Perm4.mk 4
+  (forall f0 Rotor.Idx4 (forall f1 Rotor.Idx4 (forall f2 Rotor.Idx4 (forall f3 Rotor.Idx4 Rotor.Perm4))))
+rec Rotor.Perm4.rec@u
+  (forall motive (forall p Rotor.Perm4 Sort@u)
+    (forall f (forall f0 Rotor.Idx4 (forall f1 Rotor.Idx4 (forall f2 Rotor.Idx4 (forall f3 Rotor.Idx4
+      (motive (Rotor.Perm4.mk f0 f1 f2 f3))))))
+      (forall p Rotor.Perm4 (motive p))))
+
+def Rotor.Perm4.apply (forall p Rotor.Perm4 (forall i Rotor.Idx4 Rotor.Idx4))
+  (fun p Rotor.Perm4 (fun i Rotor.Idx4
+    (Rotor.Perm4.rec@1 (fun _ Rotor.Perm4 Rotor.Idx4)
+      (fun f0 Rotor.Idx4 (fun f1 Rotor.Idx4 (fun f2 Rotor.Idx4 (fun f3 Rotor.Idx4
+        (Rotor.Idx4.rec@1 (fun _ Rotor.Idx4 Rotor.Idx4) f0 f1 f2 f3 i)))))
+      p)))
+
+def Rotor.Perm4.compose (forall p2 Rotor.Perm4 (forall p1 Rotor.Perm4 Rotor.Perm4))
+  (fun p2 Rotor.Perm4 (fun p1 Rotor.Perm4
+    (Rotor.Perm4.mk
+      (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I0))
+      (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I1))
+      (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I2))
+      (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I3)))))
+
+def Rotor.Perm4.id Rotor.Perm4
+  (Rotor.Perm4.mk Rotor.Idx4.I0 Rotor.Idx4.I1 Rotor.Idx4.I2 Rotor.Idx4.I3)
+
+def Rotor.Perm4.swap01 Rotor.Perm4
+  (Rotor.Perm4.mk Rotor.Idx4.I1 Rotor.Idx4.I0 Rotor.Idx4.I2 Rotor.Idx4.I3)
+
+def Rotor.Perm4.swap12 Rotor.Perm4
+  (Rotor.Perm4.mk Rotor.Idx4.I0 Rotor.Idx4.I2 Rotor.Idx4.I1 Rotor.Idx4.I3)
+
+def Rotor.Perm4.swap23 Rotor.Perm4
+  (Rotor.Perm4.mk Rotor.Idx4.I0 Rotor.Idx4.I1 Rotor.Idx4.I3 Rotor.Idx4.I2)
+
+def Rotor.scan2Correct (forall g1 Rotor.Perm4 (forall g2 Rotor.Perm4 Rotor.Perm4))
+  (fun g1 Rotor.Perm4 (fun g2 Rotor.Perm4 (Rotor.scanOp Rotor.Perm4 Rotor.Perm4.compose g1 g2)))
+
+def Rotor.scan2Mut01 (forall g1 Rotor.Perm4 (forall g2 Rotor.Perm4 Rotor.Perm4))
+  (fun g1 Rotor.Perm4 (fun g2 Rotor.Perm4 (Rotor.Perm4.compose g1 g2)))
+
+theorem Rotor.R4_perm4_compose_apply
+  (forall p2 Rotor.Perm4 (forall p1 Rotor.Perm4 (forall i Rotor.Idx4
+    (Eq@1 Rotor.Idx4 (Rotor.Perm4.apply (Rotor.Perm4.compose p2 p1) i)
+                     (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 i))))))
+  (fun p2 Rotor.Perm4 (fun p1 Rotor.Perm4 (fun i Rotor.Idx4
+    (Rotor.Idx4.rec@0
+      (fun j Rotor.Idx4 (Eq@1 Rotor.Idx4 (Rotor.Perm4.apply (Rotor.Perm4.compose p2 p1) j) (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 j))))
+      (Eq.refl@1 Rotor.Idx4 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I0)))
+      (Eq.refl@1 Rotor.Idx4 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I1)))
+      (Eq.refl@1 Rotor.Idx4 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I2)))
+      (Eq.refl@1 Rotor.Idx4 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I3)))
+      i))))
+
+theorem Rotor.R4_perm4_compose_assoc
+  (forall p3 Rotor.Perm4 (forall p2 Rotor.Perm4 (forall p1 Rotor.Perm4
+    (Eq@1 Rotor.Perm4
+      (Rotor.Perm4.compose (Rotor.Perm4.compose p3 p2) p1)
+      (Rotor.Perm4.compose p3 (Rotor.Perm4.compose p2 p1))))))
+  (fun p3 Rotor.Perm4 (fun p2 Rotor.Perm4 (fun p1 Rotor.Perm4
+    (Eq.trans@1 Rotor.Perm4
+      (Rotor.Perm4.mk
+        (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I0))
+        (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I1))
+        (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I2))
+        (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I3)))
+      (Rotor.Perm4.mk
+        (Rotor.Perm4.apply p3 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I0)))
+        (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I1))
+        (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I2))
+        (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I3)))
+      (Rotor.Perm4.compose p3 (Rotor.Perm4.compose p2 p1))
+      (Eq.congrArg@1,1 Rotor.Idx4 Rotor.Perm4
+        (fun x Rotor.Idx4 (Rotor.Perm4.mk x (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I1)) (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I2)) (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I3))))
+        (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I0))
+        (Rotor.Perm4.apply p3 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I0)))
+        (Rotor.R4_perm4_compose_apply p3 p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I0)))
+      (Eq.trans@1 Rotor.Perm4
+        (Rotor.Perm4.mk
+          (Rotor.Perm4.apply p3 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I0)))
+          (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I1))
+          (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I2))
+          (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I3)))
+        (Rotor.Perm4.mk
+          (Rotor.Perm4.apply p3 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I0)))
+          (Rotor.Perm4.apply p3 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I1)))
+          (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I2))
+          (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I3)))
+        (Rotor.Perm4.compose p3 (Rotor.Perm4.compose p2 p1))
+        (Eq.congrArg@1,1 Rotor.Idx4 Rotor.Perm4
+          (fun x Rotor.Idx4 (Rotor.Perm4.mk (Rotor.Perm4.apply p3 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I0))) x (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I2)) (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I3))))
+          (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I1))
+          (Rotor.Perm4.apply p3 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I1)))
+          (Rotor.R4_perm4_compose_apply p3 p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I1)))
+        (Eq.trans@1 Rotor.Perm4
+          (Rotor.Perm4.mk
+            (Rotor.Perm4.apply p3 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I0)))
+            (Rotor.Perm4.apply p3 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I1)))
+            (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I2))
+            (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I3)))
+          (Rotor.Perm4.mk
+            (Rotor.Perm4.apply p3 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I0)))
+            (Rotor.Perm4.apply p3 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I1)))
+            (Rotor.Perm4.apply p3 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I2)))
+            (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I3)))
+          (Rotor.Perm4.compose p3 (Rotor.Perm4.compose p2 p1))
+          (Eq.congrArg@1,1 Rotor.Idx4 Rotor.Perm4
+            (fun x Rotor.Idx4 (Rotor.Perm4.mk (Rotor.Perm4.apply p3 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I0))) (Rotor.Perm4.apply p3 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I1))) x (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I3))))
+            (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I2))
+            (Rotor.Perm4.apply p3 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I2)))
+            (Rotor.R4_perm4_compose_apply p3 p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I2)))
+          (Eq.congrArg@1,1 Rotor.Idx4 Rotor.Perm4
+            (fun x Rotor.Idx4 (Rotor.Perm4.mk (Rotor.Perm4.apply p3 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I0))) (Rotor.Perm4.apply p3 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I1))) (Rotor.Perm4.apply p3 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I2))) x))
+            (Rotor.Perm4.apply (Rotor.Perm4.compose p3 p2) (Rotor.Perm4.apply p1 Rotor.Idx4.I3))
+            (Rotor.Perm4.apply p3 (Rotor.Perm4.apply p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I3)))
+            (Rotor.R4_perm4_compose_apply p3 p2 (Rotor.Perm4.apply p1 Rotor.Idx4.I3)))))))))
+
+theorem Rotor.R4_perm4_scanOp_assoc
+  (forall a Rotor.Perm4 (forall b Rotor.Perm4 (forall c Rotor.Perm4
+    (Eq@1 Rotor.Perm4
+      (Rotor.scanOp Rotor.Perm4 Rotor.Perm4.compose (Rotor.scanOp Rotor.Perm4 Rotor.Perm4.compose a b) c)
+      (Rotor.scanOp Rotor.Perm4 Rotor.Perm4.compose a (Rotor.scanOp Rotor.Perm4 Rotor.Perm4.compose b c))))))
+  (Rotor.R4_leftScanOp_assoc Rotor.Perm4 Rotor.Perm4.compose Rotor.R4_perm4_compose_assoc)
+
+theorem Rotor.R4_S4_swaps_noncommutative
+  (Not (Eq@1 Rotor.Perm4
+    (Rotor.Perm4.compose Rotor.Perm4.swap01 Rotor.Perm4.swap12)
+    (Rotor.Perm4.compose Rotor.Perm4.swap12 Rotor.Perm4.swap01)))
+  (fun h (Eq@1 Rotor.Perm4 (Rotor.Perm4.compose Rotor.Perm4.swap01 Rotor.Perm4.swap12) (Rotor.Perm4.compose Rotor.Perm4.swap12 Rotor.Perm4.swap01))
+    (Bool.true_ne_false
+      (Eq.congrArg@1,1 Rotor.Perm4 Bool (fun p Rotor.Perm4 (Rotor.Idx4.isI1 (Rotor.Perm4.apply p Rotor.Idx4.I0)))
+        (Rotor.Perm4.compose Rotor.Perm4.swap01 Rotor.Perm4.swap12)
+        (Rotor.Perm4.compose Rotor.Perm4.swap12 Rotor.Perm4.swap01) h)))
+
+theorem Rotor.R4_S4_swaps_coxeter_relations
+  (And (Eq@1 Rotor.Perm4 (Rotor.Perm4.compose Rotor.Perm4.swap01 Rotor.Perm4.swap01) Rotor.Perm4.id)
+  (And (Eq@1 Rotor.Perm4 (Rotor.Perm4.compose Rotor.Perm4.swap12 Rotor.Perm4.swap12) Rotor.Perm4.id)
+       (Eq@1 Rotor.Perm4
+         (Rotor.Perm4.compose
+           (Rotor.Perm4.compose Rotor.Perm4.swap12 Rotor.Perm4.swap01)
+           (Rotor.Perm4.compose
+             (Rotor.Perm4.compose Rotor.Perm4.swap12 Rotor.Perm4.swap01)
+             (Rotor.Perm4.compose Rotor.Perm4.swap12 Rotor.Perm4.swap01)))
+         Rotor.Perm4.id)))
+  by split_rfl
+
+theorem Rotor.R4_mut01_order_flip_breaks_trajectory
+  (And (Eq@1 Rotor.Idx4 (Rotor.Perm4.apply (Rotor.scan2Correct Rotor.Perm4.swap01 Rotor.Perm4.swap12) Rotor.Idx4.I0) Rotor.Idx4.I2)
+  (And (Eq@1 Rotor.Idx4 (Rotor.Perm4.apply (Rotor.scan2Mut01 Rotor.Perm4.swap01 Rotor.Perm4.swap12) Rotor.Idx4.I0) Rotor.Idx4.I1)
+       (Not (Eq@1 Rotor.Perm4
+              (Rotor.scan2Correct Rotor.Perm4.swap01 Rotor.Perm4.swap12)
+              (Rotor.scan2Mut01 Rotor.Perm4.swap01 Rotor.Perm4.swap12)))))
+  (And.intro
+    (Eq@1 Rotor.Idx4 (Rotor.Perm4.apply (Rotor.scan2Correct Rotor.Perm4.swap01 Rotor.Perm4.swap12) Rotor.Idx4.I0) Rotor.Idx4.I2)
+    (And (Eq@1 Rotor.Idx4 (Rotor.Perm4.apply (Rotor.scan2Mut01 Rotor.Perm4.swap01 Rotor.Perm4.swap12) Rotor.Idx4.I0) Rotor.Idx4.I1)
+         (Not (Eq@1 Rotor.Perm4 (Rotor.scan2Correct Rotor.Perm4.swap01 Rotor.Perm4.swap12) (Rotor.scan2Mut01 Rotor.Perm4.swap01 Rotor.Perm4.swap12))))
+    (Eq.refl@1 Rotor.Idx4 Rotor.Idx4.I2)
+  (And.intro
+    (Eq@1 Rotor.Idx4 (Rotor.Perm4.apply (Rotor.scan2Mut01 Rotor.Perm4.swap01 Rotor.Perm4.swap12) Rotor.Idx4.I0) Rotor.Idx4.I1)
+    (Not (Eq@1 Rotor.Perm4 (Rotor.scan2Correct Rotor.Perm4.swap01 Rotor.Perm4.swap12) (Rotor.scan2Mut01 Rotor.Perm4.swap01 Rotor.Perm4.swap12)))
+    (Eq.refl@1 Rotor.Idx4 Rotor.Idx4.I1)
+    (fun h (Eq@1 Rotor.Perm4 (Rotor.scan2Correct Rotor.Perm4.swap01 Rotor.Perm4.swap12) (Rotor.scan2Mut01 Rotor.Perm4.swap01 Rotor.Perm4.swap12))
+      (Rotor.R4_S4_swaps_noncommutative
+        (Eq.symm@1 Rotor.Perm4 (Rotor.Perm4.compose Rotor.Perm4.swap12 Rotor.Perm4.swap01) (Rotor.Perm4.compose Rotor.Perm4.swap01 Rotor.Perm4.swap12) h)))))
+
+theorem Rotor.R4_NonCommutativeScanOrderLaw
+  (And (forall G Type (forall mul (forall a G (forall b G G))
+         (forall hassoc (forall a G (forall b G (forall c G (Eq@1 G (mul (mul a b) c) (mul a (mul b c))))))
+           (forall a G (forall b G (forall c G
+             (Eq@1 G (Rotor.scanOp G mul (Rotor.scanOp G mul a b) c)
+                     (Rotor.scanOp G mul a (Rotor.scanOp G mul b c)))))))))
+  (And (Not (Eq@1 Rotor.Perm4
+              (Rotor.Perm4.compose Rotor.Perm4.swap01 Rotor.Perm4.swap12)
+              (Rotor.Perm4.compose Rotor.Perm4.swap12 Rotor.Perm4.swap01)))
+       (Not (Eq@1 Rotor.Perm4
+              (Rotor.scan2Correct Rotor.Perm4.swap01 Rotor.Perm4.swap12)
+              (Rotor.scan2Mut01 Rotor.Perm4.swap01 Rotor.Perm4.swap12)))))
+  (And.intro
+    (forall G Type (forall mul (forall a G (forall b G G)) (forall hassoc (forall a G (forall b G (forall c G (Eq@1 G (mul (mul a b) c) (mul a (mul b c)))))) (forall a G (forall b G (forall c G (Eq@1 G (Rotor.scanOp G mul (Rotor.scanOp G mul a b) c) (Rotor.scanOp G mul a (Rotor.scanOp G mul b c)))))))))
+    (And (Not (Eq@1 Rotor.Perm4 (Rotor.Perm4.compose Rotor.Perm4.swap01 Rotor.Perm4.swap12) (Rotor.Perm4.compose Rotor.Perm4.swap12 Rotor.Perm4.swap01)))
+         (Not (Eq@1 Rotor.Perm4 (Rotor.scan2Correct Rotor.Perm4.swap01 Rotor.Perm4.swap12) (Rotor.scan2Mut01 Rotor.Perm4.swap01 Rotor.Perm4.swap12))))
+    Rotor.R4_leftScanOp_assoc
+  (And.intro
+    (Not (Eq@1 Rotor.Perm4 (Rotor.Perm4.compose Rotor.Perm4.swap01 Rotor.Perm4.swap12) (Rotor.Perm4.compose Rotor.Perm4.swap12 Rotor.Perm4.swap01)))
+    (Not (Eq@1 Rotor.Perm4 (Rotor.scan2Correct Rotor.Perm4.swap01 Rotor.Perm4.swap12) (Rotor.scan2Mut01 Rotor.Perm4.swap01 Rotor.Perm4.swap12)))
+    Rotor.R4_S4_swaps_noncommutative
+    (And.right
+      (Eq@1 Rotor.Idx4 (Rotor.Perm4.apply (Rotor.scan2Mut01 Rotor.Perm4.swap01 Rotor.Perm4.swap12) Rotor.Idx4.I0) Rotor.Idx4.I1)
+      (Not (Eq@1 Rotor.Perm4 (Rotor.scan2Correct Rotor.Perm4.swap01 Rotor.Perm4.swap12) (Rotor.scan2Mut01 Rotor.Perm4.swap01 Rotor.Perm4.swap12)))
+      (And.right
+        (Eq@1 Rotor.Idx4 (Rotor.Perm4.apply (Rotor.scan2Correct Rotor.Perm4.swap01 Rotor.Perm4.swap12) Rotor.Idx4.I0) Rotor.Idx4.I2)
+        (And (Eq@1 Rotor.Idx4 (Rotor.Perm4.apply (Rotor.scan2Mut01 Rotor.Perm4.swap01 Rotor.Perm4.swap12) Rotor.Idx4.I0) Rotor.Idx4.I1)
+             (Not (Eq@1 Rotor.Perm4 (Rotor.scan2Correct Rotor.Perm4.swap01 Rotor.Perm4.swap12) (Rotor.scan2Mut01 Rotor.Perm4.swap01 Rotor.Perm4.swap12))))
+        Rotor.R4_mut01_order_flip_breaks_trajectory))))
+
+; ============================================================================
+; Section 5: R5 - RotorLs1HonestyAndArtisanBraidCastLaw
+;   - ROTORLS1 fixed-offset layout (64B header + 160B record) separate from OMLS01
+;   - UNMEASURED honesty invariant: GB10_SM121_VFIO without hardware receipt MUST
+;     have measurement_state = UNMEASURED and zero fabricated timing
+;   - Artisan BRAID (0xf7/0x3f/0x07, COMM=0) + CAST (0xb7/0x2f/0x0f) floors
+; ============================================================================
+
+def Rotor.ROTORLS1_HEADER_BYTES Nat 64
+def Rotor.ROTORLS1_RECORD_BYTES Nat 160
+def Rotor.SCHEMA_OMLS01 Nat 1
+def Rotor.SCHEMA_ROTORLS1 Nat 2
+
+def Rotor.recordOffset (forall n Nat Nat)
+  (fun n Nat (Core.add Rotor.ROTORLS1_HEADER_BYTES (Core.mul n Rotor.ROTORLS1_RECORD_BYTES)))
+
+inductive Rotor.ExecTarget 0 0 3 Type
+ctor Rotor.ExecTarget.CPU_AARCH64 0 Rotor.ExecTarget
+ctor Rotor.ExecTarget.CPU_QEMU_X86_64 0 Rotor.ExecTarget
+ctor Rotor.ExecTarget.GB10_SM121_VFIO 0 Rotor.ExecTarget
+rec Rotor.ExecTarget.rec@u
+  (forall motive (forall t Rotor.ExecTarget Sort@u)
+    (forall c1 (motive Rotor.ExecTarget.CPU_AARCH64)
+      (forall c2 (motive Rotor.ExecTarget.CPU_QEMU_X86_64)
+        (forall c3 (motive Rotor.ExecTarget.GB10_SM121_VFIO)
+          (forall t Rotor.ExecTarget (motive t))))))
+
+def Rotor.ExecTarget.isGb10 (forall t Rotor.ExecTarget Bool)
+  (fun t Rotor.ExecTarget (Rotor.ExecTarget.rec@1 (fun _ Rotor.ExecTarget Bool) Bool.false Bool.false Bool.true t))
+
+inductive Rotor.MeasureState 0 0 2 Type
+ctor Rotor.MeasureState.UNMEASURED 0 Rotor.MeasureState
+ctor Rotor.MeasureState.MEASURED 0 Rotor.MeasureState
+rec Rotor.MeasureState.rec@u
+  (forall motive (forall m Rotor.MeasureState Sort@u)
+    (forall cu (motive Rotor.MeasureState.UNMEASURED)
+      (forall cm (motive Rotor.MeasureState.MEASURED)
+        (forall m Rotor.MeasureState (motive m)))))
+
+def Rotor.MeasureState.isUnmeasured (forall m Rotor.MeasureState Bool)
+  (fun m Rotor.MeasureState (Rotor.MeasureState.rec@1 (fun _ Rotor.MeasureState Bool) Bool.true Bool.false m))
+
+theorem Rotor.MeasureState.isUnmeasured_true_iff
+  (forall m Rotor.MeasureState
+    (Iff (Eq@1 Bool (Rotor.MeasureState.isUnmeasured m) Bool.true)
+         (Eq@1 Rotor.MeasureState m Rotor.MeasureState.UNMEASURED)))
+  (fun m Rotor.MeasureState
+    (Rotor.MeasureState.rec@0
+      (fun x Rotor.MeasureState (Iff (Eq@1 Bool (Rotor.MeasureState.isUnmeasured x) Bool.true) (Eq@1 Rotor.MeasureState x Rotor.MeasureState.UNMEASURED)))
+      (Iff.intro (Eq@1 Bool Bool.true Bool.true) (Eq@1 Rotor.MeasureState Rotor.MeasureState.UNMEASURED Rotor.MeasureState.UNMEASURED)
+        (fun _ (Eq@1 Bool Bool.true Bool.true) (Eq.refl@1 Rotor.MeasureState Rotor.MeasureState.UNMEASURED))
+        (fun _ (Eq@1 Rotor.MeasureState Rotor.MeasureState.UNMEASURED Rotor.MeasureState.UNMEASURED) (Eq.refl@1 Bool Bool.true)))
+      (Iff.intro (Eq@1 Bool Bool.false Bool.true) (Eq@1 Rotor.MeasureState Rotor.MeasureState.MEASURED Rotor.MeasureState.UNMEASURED)
+        (fun h (Eq@1 Bool Bool.false Bool.true) (False.rec@0 (fun _ False (Eq@1 Rotor.MeasureState Rotor.MeasureState.MEASURED Rotor.MeasureState.UNMEASURED)) (Bool.false_ne_true h)))
+        (fun h (Eq@1 Rotor.MeasureState Rotor.MeasureState.MEASURED Rotor.MeasureState.UNMEASURED)
+          (Eq.congrArg@1,1 Rotor.MeasureState Bool Rotor.MeasureState.isUnmeasured Rotor.MeasureState.MEASURED Rotor.MeasureState.UNMEASURED h)))
+      m))
+
+inductive Rotor.RotorLs1Record 0 0 1 Type
+ctor Rotor.RotorLs1Record.mk 8
+  (forall schemaKind Nat
+    (forall touchesOmls01NeuralCe Bool
+      (forall execTarget Rotor.ExecTarget
+        (forall measureState Rotor.MeasureState
+          (forall hasHwReceipt Bool
+            (forall p50Us Nat
+              (forall bytesMoved Nat
+                (forall checksumOk Bool Rotor.RotorLs1Record))))))))
+rec Rotor.RotorLs1Record.rec@u
+  (forall motive (forall r Rotor.RotorLs1Record Sort@u)
+    (forall f (forall sk Nat (forall tn Bool (forall et Rotor.ExecTarget (forall ms Rotor.MeasureState
+      (forall hr Bool (forall p50 Nat (forall bm Nat (forall ck Bool
+        (motive (Rotor.RotorLs1Record.mk sk tn et ms hr p50 bm ck))))))))))
+      (forall r Rotor.RotorLs1Record (motive r))))
+
+def Rotor.RotorLs1Record.schemaKind (forall r Rotor.RotorLs1Record Nat)
+  (fun r Rotor.RotorLs1Record (Rotor.RotorLs1Record.rec@1 (fun _ Rotor.RotorLs1Record Nat) (fun sk Nat (fun tn Bool (fun et Rotor.ExecTarget (fun ms Rotor.MeasureState (fun hr Bool (fun p50 Nat (fun bm Nat (fun ck Bool sk)))))))) r))
+def Rotor.RotorLs1Record.touchesOmls01NeuralCe (forall r Rotor.RotorLs1Record Bool)
+  (fun r Rotor.RotorLs1Record (Rotor.RotorLs1Record.rec@1 (fun _ Rotor.RotorLs1Record Bool) (fun sk Nat (fun tn Bool (fun et Rotor.ExecTarget (fun ms Rotor.MeasureState (fun hr Bool (fun p50 Nat (fun bm Nat (fun ck Bool tn)))))))) r))
+def Rotor.RotorLs1Record.execTarget (forall r Rotor.RotorLs1Record Rotor.ExecTarget)
+  (fun r Rotor.RotorLs1Record (Rotor.RotorLs1Record.rec@1 (fun _ Rotor.RotorLs1Record Rotor.ExecTarget) (fun sk Nat (fun tn Bool (fun et Rotor.ExecTarget (fun ms Rotor.MeasureState (fun hr Bool (fun p50 Nat (fun bm Nat (fun ck Bool et)))))))) r))
+def Rotor.RotorLs1Record.measureState (forall r Rotor.RotorLs1Record Rotor.MeasureState)
+  (fun r Rotor.RotorLs1Record (Rotor.RotorLs1Record.rec@1 (fun _ Rotor.RotorLs1Record Rotor.MeasureState) (fun sk Nat (fun tn Bool (fun et Rotor.ExecTarget (fun ms Rotor.MeasureState (fun hr Bool (fun p50 Nat (fun bm Nat (fun ck Bool ms)))))))) r))
+def Rotor.RotorLs1Record.hasHwReceipt (forall r Rotor.RotorLs1Record Bool)
+  (fun r Rotor.RotorLs1Record (Rotor.RotorLs1Record.rec@1 (fun _ Rotor.RotorLs1Record Bool) (fun sk Nat (fun tn Bool (fun et Rotor.ExecTarget (fun ms Rotor.MeasureState (fun hr Bool (fun p50 Nat (fun bm Nat (fun ck Bool hr)))))))) r))
+def Rotor.RotorLs1Record.p50Us (forall r Rotor.RotorLs1Record Nat)
+  (fun r Rotor.RotorLs1Record (Rotor.RotorLs1Record.rec@1 (fun _ Rotor.RotorLs1Record Nat) (fun sk Nat (fun tn Bool (fun et Rotor.ExecTarget (fun ms Rotor.MeasureState (fun hr Bool (fun p50 Nat (fun bm Nat (fun ck Bool p50)))))))) r))
+def Rotor.RotorLs1Record.bytesMoved (forall r Rotor.RotorLs1Record Nat)
+  (fun r Rotor.RotorLs1Record (Rotor.RotorLs1Record.rec@1 (fun _ Rotor.RotorLs1Record Nat) (fun sk Nat (fun tn Bool (fun et Rotor.ExecTarget (fun ms Rotor.MeasureState (fun hr Bool (fun p50 Nat (fun bm Nat (fun ck Bool bm)))))))) r))
+def Rotor.RotorLs1Record.checksumOk (forall r Rotor.RotorLs1Record Bool)
+  (fun r Rotor.RotorLs1Record (Rotor.RotorLs1Record.rec@1 (fun _ Rotor.RotorLs1Record Bool) (fun sk Nat (fun tn Bool (fun et Rotor.ExecTarget (fun ms Rotor.MeasureState (fun hr Bool (fun p50 Nat (fun bm Nat (fun ck Bool ck)))))))) r))
+
+def Rotor.unmeasuredTimingGuard (forall r Rotor.RotorLs1Record Bool)
+  (fun r Rotor.RotorLs1Record
+    (Core.ifB@1 Bool (Rotor.MeasureState.isUnmeasured (Rotor.RotorLs1Record.measureState r))
+      (Core.andB (Core.beq (Rotor.RotorLs1Record.p50Us r) 0) (Core.beq (Rotor.RotorLs1Record.bytesMoved r) 0))
+      Bool.true))
+
+def Rotor.gb10ReceiptGuard (forall r Rotor.RotorLs1Record Bool)
+  (fun r Rotor.RotorLs1Record
+    (Core.ifB@1 Bool (Core.andB (Rotor.ExecTarget.isGb10 (Rotor.RotorLs1Record.execTarget r)) (Core.notB (Rotor.RotorLs1Record.hasHwReceipt r)))
+      (Rotor.MeasureState.isUnmeasured (Rotor.RotorLs1Record.measureState r))
+      Bool.true))
+
+def Rotor.recordHonest (forall r Rotor.RotorLs1Record Bool)
+  (fun r Rotor.RotorLs1Record
+    (Core.andB (Core.beq (Rotor.RotorLs1Record.schemaKind r) Rotor.SCHEMA_ROTORLS1)
+    (Core.andB (Core.notB (Rotor.RotorLs1Record.touchesOmls01NeuralCe r))
+    (Core.andB (Rotor.RotorLs1Record.checksumOk r)
+    (Core.andB (Rotor.unmeasuredTimingGuard r)
+               (Rotor.gb10ReceiptGuard r))))))
+
+def Rotor.recordHonestObligations (forall r Rotor.RotorLs1Record Prop)
+  (fun r Rotor.RotorLs1Record
+    (And (Eq@1 Nat (Rotor.RotorLs1Record.schemaKind r) Rotor.SCHEMA_ROTORLS1)
+    (And (Eq@1 Bool (Rotor.RotorLs1Record.touchesOmls01NeuralCe r) Bool.false)
+    (And (Eq@1 Bool (Rotor.RotorLs1Record.checksumOk r) Bool.true)
+    (And (Eq@1 Bool (Rotor.unmeasuredTimingGuard r) Bool.true)
+         (Eq@1 Bool (Rotor.gb10ReceiptGuard r) Bool.true))))))
+
+theorem Rotor.R5_rotorls1_fixed_offset_layout
+  (And (Eq@1 Nat Rotor.ROTORLS1_HEADER_BYTES 64)
+  (And (Eq@1 Nat Rotor.ROTORLS1_RECORD_BYTES 160)
+  (And (Eq@1 Nat (Rotor.recordOffset 0) 64)
+  (And (forall n Nat (Eq@1 Nat (Rotor.recordOffset (Nat.succ n)) (Core.add (Rotor.recordOffset n) 160)))
+       (Not (Eq@1 Nat Rotor.SCHEMA_ROTORLS1 Rotor.SCHEMA_OMLS01))))))
+  (And.intro (Eq@1 Nat Rotor.ROTORLS1_HEADER_BYTES 64)
+    (And (Eq@1 Nat Rotor.ROTORLS1_RECORD_BYTES 160) (And (Eq@1 Nat (Rotor.recordOffset 0) 64) (And (forall n Nat (Eq@1 Nat (Rotor.recordOffset (Nat.succ n)) (Core.add (Rotor.recordOffset n) 160))) (Not (Eq@1 Nat Rotor.SCHEMA_ROTORLS1 Rotor.SCHEMA_OMLS01)))))
+    (Eq.refl@1 Nat 64)
+  (And.intro (Eq@1 Nat Rotor.ROTORLS1_RECORD_BYTES 160)
+    (And (Eq@1 Nat (Rotor.recordOffset 0) 64) (And (forall n Nat (Eq@1 Nat (Rotor.recordOffset (Nat.succ n)) (Core.add (Rotor.recordOffset n) 160))) (Not (Eq@1 Nat Rotor.SCHEMA_ROTORLS1 Rotor.SCHEMA_OMLS01))))
+    (Eq.refl@1 Nat 160)
+  (And.intro (Eq@1 Nat (Rotor.recordOffset 0) 64)
+    (And (forall n Nat (Eq@1 Nat (Rotor.recordOffset (Nat.succ n)) (Core.add (Rotor.recordOffset n) 160))) (Not (Eq@1 Nat Rotor.SCHEMA_ROTORLS1 Rotor.SCHEMA_OMLS01)))
+    (Eq.refl@1 Nat 64)
+  (And.intro (forall n Nat (Eq@1 Nat (Rotor.recordOffset (Nat.succ n)) (Core.add (Rotor.recordOffset n) 160)))
+    (Not (Eq@1 Nat Rotor.SCHEMA_ROTORLS1 Rotor.SCHEMA_OMLS01))
+    (fun n Nat
+      (Eq.trans@1 Nat
+        (Core.add 64 (Core.add 160 (Core.mul n 160)))
+        (Core.add 64 (Core.add (Core.mul n 160) 160))
+        (Core.add (Core.add 64 (Core.mul n 160)) 160)
+        (Eq.congrArg@1,1 Nat Nat (fun x Nat (Core.add 64 x))
+          (Core.add 160 (Core.mul n 160)) (Core.add (Core.mul n 160) 160)
+          (Core.add_comm 160 (Core.mul n 160)))
+        (Eq.symm@1 Nat
+          (Core.add (Core.add 64 (Core.mul n 160)) 160)
+          (Core.add 64 (Core.add (Core.mul n 160) 160))
+          (Core.add_assoc 64 (Core.mul n 160) 160))))
+    (fun h (Eq@1 Nat 2 1)
+      (Bool.false_ne_true (Eq.congrArg@1,1 Nat Bool (fun x Nat (Core.beq x 1)) 2 1 h)))))))
+
+theorem Rotor.R5_recordHonest_iff
+  (forall r Rotor.RotorLs1Record
+    (Iff (Eq@1 Bool (Rotor.recordHonest r) Bool.true) (Rotor.recordHonestObligations r)))
+  (fun r Rotor.RotorLs1Record
+    (Core.andB_iff_combine (Core.beq (Rotor.RotorLs1Record.schemaKind r) Rotor.SCHEMA_ROTORLS1)
+      (Core.andB (Core.notB (Rotor.RotorLs1Record.touchesOmls01NeuralCe r)) (Core.andB (Rotor.RotorLs1Record.checksumOk r) (Core.andB (Rotor.unmeasuredTimingGuard r) (Rotor.gb10ReceiptGuard r))))
+      (Eq@1 Nat (Rotor.RotorLs1Record.schemaKind r) Rotor.SCHEMA_ROTORLS1)
+      (And (Eq@1 Bool (Rotor.RotorLs1Record.touchesOmls01NeuralCe r) Bool.false) (And (Eq@1 Bool (Rotor.RotorLs1Record.checksumOk r) Bool.true) (And (Eq@1 Bool (Rotor.unmeasuredTimingGuard r) Bool.true) (Eq@1 Bool (Rotor.gb10ReceiptGuard r) Bool.true))))
+      (Core.beq_true_iff (Rotor.RotorLs1Record.schemaKind r) Rotor.SCHEMA_ROTORLS1)
+    (Core.andB_iff_combine (Core.notB (Rotor.RotorLs1Record.touchesOmls01NeuralCe r))
+      (Core.andB (Rotor.RotorLs1Record.checksumOk r) (Core.andB (Rotor.unmeasuredTimingGuard r) (Rotor.gb10ReceiptGuard r)))
+      (Eq@1 Bool (Rotor.RotorLs1Record.touchesOmls01NeuralCe r) Bool.false)
+      (And (Eq@1 Bool (Rotor.RotorLs1Record.checksumOk r) Bool.true) (And (Eq@1 Bool (Rotor.unmeasuredTimingGuard r) Bool.true) (Eq@1 Bool (Rotor.gb10ReceiptGuard r) Bool.true)))
+      (Core.notB_true_iff (Rotor.RotorLs1Record.touchesOmls01NeuralCe r))
+    (Core.andB_iff_combine (Rotor.RotorLs1Record.checksumOk r)
+      (Core.andB (Rotor.unmeasuredTimingGuard r) (Rotor.gb10ReceiptGuard r))
+      (Eq@1 Bool (Rotor.RotorLs1Record.checksumOk r) Bool.true)
+      (And (Eq@1 Bool (Rotor.unmeasuredTimingGuard r) Bool.true) (Eq@1 Bool (Rotor.gb10ReceiptGuard r) Bool.true))
+      (Iff.refl_prop (Eq@1 Bool (Rotor.RotorLs1Record.checksumOk r) Bool.true))
+    (Core.andB_iff_combine (Rotor.unmeasuredTimingGuard r)
+      (Rotor.gb10ReceiptGuard r)
+      (Eq@1 Bool (Rotor.unmeasuredTimingGuard r) Bool.true)
+      (Eq@1 Bool (Rotor.gb10ReceiptGuard r) Bool.true)
+      (Iff.refl_prop (Eq@1 Bool (Rotor.unmeasuredTimingGuard r) Bool.true))
+      (Iff.refl_prop (Eq@1 Bool (Rotor.gb10ReceiptGuard r) Bool.true)))))))
+
+theorem Rotor.R5_unmeasured_requires_zero_timing
+  (forall r Rotor.RotorLs1Record
+    (forall hh (Eq@1 Bool (Rotor.recordHonest r) Bool.true)
+      (forall hu (Eq@1 Rotor.MeasureState (Rotor.RotorLs1Record.measureState r) Rotor.MeasureState.UNMEASURED)
+        (And (Eq@1 Nat (Rotor.RotorLs1Record.p50Us r) 0)
+             (Eq@1 Nat (Rotor.RotorLs1Record.bytesMoved r) 0)))))
+  (fun r Rotor.RotorLs1Record (fun hh (Eq@1 Bool (Rotor.recordHonest r) Bool.true) (fun hu (Eq@1 Rotor.MeasureState (Rotor.RotorLs1Record.measureState r) Rotor.MeasureState.UNMEASURED)
+    ((fun htg (Eq@1 Bool (Rotor.unmeasuredTimingGuard r) Bool.true)
+      ((fun hboth (And (Eq@1 Bool (Core.beq (Rotor.RotorLs1Record.p50Us r) 0) Bool.true) (Eq@1 Bool (Core.beq (Rotor.RotorLs1Record.bytesMoved r) 0) Bool.true))
+        (And.intro (Eq@1 Nat (Rotor.RotorLs1Record.p50Us r) 0) (Eq@1 Nat (Rotor.RotorLs1Record.bytesMoved r) 0)
+          (Core.beq_eq (Rotor.RotorLs1Record.p50Us r) 0 (And.left (Eq@1 Bool (Core.beq (Rotor.RotorLs1Record.p50Us r) 0) Bool.true) (Eq@1 Bool (Core.beq (Rotor.RotorLs1Record.bytesMoved r) 0) Bool.true) hboth))
+          (Core.beq_eq (Rotor.RotorLs1Record.bytesMoved r) 0 (And.right (Eq@1 Bool (Core.beq (Rotor.RotorLs1Record.p50Us r) 0) Bool.true) (Eq@1 Bool (Core.beq (Rotor.RotorLs1Record.bytesMoved r) 0) Bool.true) hboth))))
+        (Iff.mp
+          (Eq@1 Bool (Core.andB (Core.beq (Rotor.RotorLs1Record.p50Us r) 0) (Core.beq (Rotor.RotorLs1Record.bytesMoved r) 0)) Bool.true)
+          (And (Eq@1 Bool (Core.beq (Rotor.RotorLs1Record.p50Us r) 0) Bool.true) (Eq@1 Bool (Core.beq (Rotor.RotorLs1Record.bytesMoved r) 0) Bool.true))
+          (Core.andB_true_iff (Core.beq (Rotor.RotorLs1Record.p50Us r) 0) (Core.beq (Rotor.RotorLs1Record.bytesMoved r) 0))
+          (Eq.subst@1 Rotor.MeasureState
+            (fun m Rotor.MeasureState (Eq@1 Bool (Core.ifB@1 Bool (Rotor.MeasureState.isUnmeasured m) (Core.andB (Core.beq (Rotor.RotorLs1Record.p50Us r) 0) (Core.beq (Rotor.RotorLs1Record.bytesMoved r) 0)) Bool.true) Bool.true))
+            (Rotor.RotorLs1Record.measureState r) Rotor.MeasureState.UNMEASURED hu htg))))
+      (And.left (Eq@1 Bool (Rotor.unmeasuredTimingGuard r) Bool.true) (Eq@1 Bool (Rotor.gb10ReceiptGuard r) Bool.true)
+        (And.right (Eq@1 Bool (Rotor.RotorLs1Record.checksumOk r) Bool.true) (And (Eq@1 Bool (Rotor.unmeasuredTimingGuard r) Bool.true) (Eq@1 Bool (Rotor.gb10ReceiptGuard r) Bool.true))
+          (And.right (Eq@1 Bool (Rotor.RotorLs1Record.touchesOmls01NeuralCe r) Bool.false) (And (Eq@1 Bool (Rotor.RotorLs1Record.checksumOk r) Bool.true) (And (Eq@1 Bool (Rotor.unmeasuredTimingGuard r) Bool.true) (Eq@1 Bool (Rotor.gb10ReceiptGuard r) Bool.true)))
+            (And.right (Eq@1 Nat (Rotor.RotorLs1Record.schemaKind r) Rotor.SCHEMA_ROTORLS1) (And (Eq@1 Bool (Rotor.RotorLs1Record.touchesOmls01NeuralCe r) Bool.false) (And (Eq@1 Bool (Rotor.RotorLs1Record.checksumOk r) Bool.true) (And (Eq@1 Bool (Rotor.unmeasuredTimingGuard r) Bool.true) (Eq@1 Bool (Rotor.gb10ReceiptGuard r) Bool.true))))
+              (Iff.mp (Eq@1 Bool (Rotor.recordHonest r) Bool.true) (Rotor.recordHonestObligations r) (Rotor.R5_recordHonest_iff r) hh)))))))))
+
+theorem Rotor.R5_gb10_without_receipt_must_be_unmeasured
+  (forall r Rotor.RotorLs1Record
+    (forall hh (Eq@1 Bool (Rotor.recordHonest r) Bool.true)
+      (forall ht (Eq@1 Rotor.ExecTarget (Rotor.RotorLs1Record.execTarget r) Rotor.ExecTarget.GB10_SM121_VFIO)
+        (forall hnr (Eq@1 Bool (Rotor.RotorLs1Record.hasHwReceipt r) Bool.false)
+          (And (Eq@1 Rotor.MeasureState (Rotor.RotorLs1Record.measureState r) Rotor.MeasureState.UNMEASURED)
+          (And (Eq@1 Nat (Rotor.RotorLs1Record.p50Us r) 0)
+               (Eq@1 Nat (Rotor.RotorLs1Record.bytesMoved r) 0)))))))
+  (fun r Rotor.RotorLs1Record (fun hh (Eq@1 Bool (Rotor.recordHonest r) Bool.true) (fun ht (Eq@1 Rotor.ExecTarget (Rotor.RotorLs1Record.execTarget r) Rotor.ExecTarget.GB10_SM121_VFIO) (fun hnr (Eq@1 Bool (Rotor.RotorLs1Record.hasHwReceipt r) Bool.false)
+    ((fun hu (Eq@1 Rotor.MeasureState (Rotor.RotorLs1Record.measureState r) Rotor.MeasureState.UNMEASURED)
+      (And.intro
+        (Eq@1 Rotor.MeasureState (Rotor.RotorLs1Record.measureState r) Rotor.MeasureState.UNMEASURED)
+        (And (Eq@1 Nat (Rotor.RotorLs1Record.p50Us r) 0) (Eq@1 Nat (Rotor.RotorLs1Record.bytesMoved r) 0))
+        hu
+        (Rotor.R5_unmeasured_requires_zero_timing r hh hu)))
+      (Iff.mp
+        (Eq@1 Bool (Rotor.MeasureState.isUnmeasured (Rotor.RotorLs1Record.measureState r)) Bool.true)
+        (Eq@1 Rotor.MeasureState (Rotor.RotorLs1Record.measureState r) Rotor.MeasureState.UNMEASURED)
+        (Rotor.MeasureState.isUnmeasured_true_iff (Rotor.RotorLs1Record.measureState r))
+        (Eq.subst@1 Bool
+          (fun hr Bool (Eq@1 Bool (Core.ifB@1 Bool (Core.andB Bool.true (Core.notB hr)) (Rotor.MeasureState.isUnmeasured (Rotor.RotorLs1Record.measureState r)) Bool.true) Bool.true))
+          (Rotor.RotorLs1Record.hasHwReceipt r) Bool.false hnr
+          (Eq.subst@1 Rotor.ExecTarget
+            (fun et Rotor.ExecTarget (Eq@1 Bool (Core.ifB@1 Bool (Core.andB (Rotor.ExecTarget.isGb10 et) (Core.notB (Rotor.RotorLs1Record.hasHwReceipt r))) (Rotor.MeasureState.isUnmeasured (Rotor.RotorLs1Record.measureState r)) Bool.true) Bool.true))
+            (Rotor.RotorLs1Record.execTarget r) Rotor.ExecTarget.GB10_SM121_VFIO ht
+            (And.right (Eq@1 Bool (Rotor.unmeasuredTimingGuard r) Bool.true) (Eq@1 Bool (Rotor.gb10ReceiptGuard r) Bool.true)
+              (And.right (Eq@1 Bool (Rotor.RotorLs1Record.checksumOk r) Bool.true) (And (Eq@1 Bool (Rotor.unmeasuredTimingGuard r) Bool.true) (Eq@1 Bool (Rotor.gb10ReceiptGuard r) Bool.true))
+                (And.right (Eq@1 Bool (Rotor.RotorLs1Record.touchesOmls01NeuralCe r) Bool.false) (And (Eq@1 Bool (Rotor.RotorLs1Record.checksumOk r) Bool.true) (And (Eq@1 Bool (Rotor.unmeasuredTimingGuard r) Bool.true) (Eq@1 Bool (Rotor.gb10ReceiptGuard r) Bool.true)))
+                  (And.right (Eq@1 Nat (Rotor.RotorLs1Record.schemaKind r) Rotor.SCHEMA_ROTORLS1) (And (Eq@1 Bool (Rotor.RotorLs1Record.touchesOmls01NeuralCe r) Bool.false) (And (Eq@1 Bool (Rotor.RotorLs1Record.checksumOk r) Bool.true) (And (Eq@1 Bool (Rotor.unmeasuredTimingGuard r) Bool.true) (Eq@1 Bool (Rotor.gb10ReceiptGuard r) Bool.true))))
+                    (Iff.mp (Eq@1 Bool (Rotor.recordHonest r) Bool.true) (Rotor.recordHonestObligations r) (Rotor.R5_recordHonest_iff r) hh)))))))))))))
+
+theorem Rotor.R5_gb10_measured_without_receipt_refused
+  (forall r Rotor.RotorLs1Record
+    (forall ht (Eq@1 Rotor.ExecTarget (Rotor.RotorLs1Record.execTarget r) Rotor.ExecTarget.GB10_SM121_VFIO)
+      (forall hnr (Eq@1 Bool (Rotor.RotorLs1Record.hasHwReceipt r) Bool.false)
+        (forall hm (Eq@1 Rotor.MeasureState (Rotor.RotorLs1Record.measureState r) Rotor.MeasureState.MEASURED)
+          (Eq@1 Bool (Rotor.recordHonest r) Bool.false)))))
+  (fun r Rotor.RotorLs1Record (fun ht (Eq@1 Rotor.ExecTarget (Rotor.RotorLs1Record.execTarget r) Rotor.ExecTarget.GB10_SM121_VFIO) (fun hnr (Eq@1 Bool (Rotor.RotorLs1Record.hasHwReceipt r) Bool.false) (fun hm (Eq@1 Rotor.MeasureState (Rotor.RotorLs1Record.measureState r) Rotor.MeasureState.MEASURED)
+    ((fun hgb (Eq@1 Bool (Rotor.gb10ReceiptGuard r) Bool.false)
+      (Core.andB_eq_false_of_right (Core.beq (Rotor.RotorLs1Record.schemaKind r) Rotor.SCHEMA_ROTORLS1)
+        (Core.andB (Core.notB (Rotor.RotorLs1Record.touchesOmls01NeuralCe r)) (Core.andB (Rotor.RotorLs1Record.checksumOk r) (Core.andB (Rotor.unmeasuredTimingGuard r) (Rotor.gb10ReceiptGuard r))))
+        (Core.andB_eq_false_of_right (Core.notB (Rotor.RotorLs1Record.touchesOmls01NeuralCe r))
+          (Core.andB (Rotor.RotorLs1Record.checksumOk r) (Core.andB (Rotor.unmeasuredTimingGuard r) (Rotor.gb10ReceiptGuard r)))
+          (Core.andB_eq_false_of_right (Rotor.RotorLs1Record.checksumOk r)
+            (Core.andB (Rotor.unmeasuredTimingGuard r) (Rotor.gb10ReceiptGuard r))
+            (Core.andB_eq_false_of_right (Rotor.unmeasuredTimingGuard r) (Rotor.gb10ReceiptGuard r) hgb)))))
+      (Eq.subst@1 Rotor.MeasureState
+        (fun m Rotor.MeasureState (Eq@1 Bool (Core.ifB@1 Bool (Core.andB (Rotor.ExecTarget.isGb10 (Rotor.RotorLs1Record.execTarget r)) (Core.notB (Rotor.RotorLs1Record.hasHwReceipt r))) (Rotor.MeasureState.isUnmeasured m) Bool.true) Bool.false))
+        Rotor.MeasureState.MEASURED (Rotor.RotorLs1Record.measureState r) (Eq.symm@1 Rotor.MeasureState (Rotor.RotorLs1Record.measureState r) Rotor.MeasureState.MEASURED hm)
+        (Eq.subst@1 Bool
+          (fun hr Bool (Eq@1 Bool (Core.ifB@1 Bool (Core.andB (Rotor.ExecTarget.isGb10 (Rotor.RotorLs1Record.execTarget r)) (Core.notB hr)) Bool.false Bool.true) Bool.false))
+          Bool.false (Rotor.RotorLs1Record.hasHwReceipt r) (Eq.symm@1 Bool (Rotor.RotorLs1Record.hasHwReceipt r) Bool.false hnr)
+          (Eq.subst@1 Rotor.ExecTarget
+            (fun et Rotor.ExecTarget (Eq@1 Bool (Core.ifB@1 Bool (Core.andB (Rotor.ExecTarget.isGb10 et) Bool.true) Bool.false Bool.true) Bool.false))
+            Rotor.ExecTarget.GB10_SM121_VFIO (Rotor.RotorLs1Record.execTarget r) (Eq.symm@1 Rotor.ExecTarget (Rotor.RotorLs1Record.execTarget r) Rotor.ExecTarget.GB10_SM121_VFIO ht)
+            (Eq.refl@1 Bool Bool.false)))))))))
+
+theorem Rotor.R5_tampered_or_omls01_schema_refused
+  (forall r Rotor.RotorLs1Record
+    (forall hbad (Or (Eq@1 Bool (Rotor.RotorLs1Record.checksumOk r) Bool.false)
+                 (Or (Eq@1 Nat (Rotor.RotorLs1Record.schemaKind r) Rotor.SCHEMA_OMLS01)
+                     (Eq@1 Bool (Rotor.RotorLs1Record.touchesOmls01NeuralCe r) Bool.true)))
+      (Eq@1 Bool (Rotor.recordHonest r) Bool.false)))
+  (fun r Rotor.RotorLs1Record
+    (fun hbad (Or (Eq@1 Bool (Rotor.RotorLs1Record.checksumOk r) Bool.false) (Or (Eq@1 Nat (Rotor.RotorLs1Record.schemaKind r) Rotor.SCHEMA_OMLS01) (Eq@1 Bool (Rotor.RotorLs1Record.touchesOmls01NeuralCe r) Bool.true)))
+      (Or.elim (Eq@1 Bool (Rotor.RotorLs1Record.checksumOk r) Bool.false)
+        (Or (Eq@1 Nat (Rotor.RotorLs1Record.schemaKind r) Rotor.SCHEMA_OMLS01) (Eq@1 Bool (Rotor.RotorLs1Record.touchesOmls01NeuralCe r) Bool.true))
+        (Eq@1 Bool (Rotor.recordHonest r) Bool.false)
+        (fun hck (Eq@1 Bool (Rotor.RotorLs1Record.checksumOk r) Bool.false)
+          (Core.andB_eq_false_of_right (Core.beq (Rotor.RotorLs1Record.schemaKind r) Rotor.SCHEMA_ROTORLS1)
+            (Core.andB (Core.notB (Rotor.RotorLs1Record.touchesOmls01NeuralCe r)) (Core.andB (Rotor.RotorLs1Record.checksumOk r) (Core.andB (Rotor.unmeasuredTimingGuard r) (Rotor.gb10ReceiptGuard r))))
+            (Core.andB_eq_false_of_right (Core.notB (Rotor.RotorLs1Record.touchesOmls01NeuralCe r))
+              (Core.andB (Rotor.RotorLs1Record.checksumOk r) (Core.andB (Rotor.unmeasuredTimingGuard r) (Rotor.gb10ReceiptGuard r)))
+              (Core.andB_eq_false_of_left (Rotor.RotorLs1Record.checksumOk r) (Core.andB (Rotor.unmeasuredTimingGuard r) (Rotor.gb10ReceiptGuard r)) hck))))
+        (fun h2 (Or (Eq@1 Nat (Rotor.RotorLs1Record.schemaKind r) Rotor.SCHEMA_OMLS01) (Eq@1 Bool (Rotor.RotorLs1Record.touchesOmls01NeuralCe r) Bool.true))
+          (Or.elim (Eq@1 Nat (Rotor.RotorLs1Record.schemaKind r) Rotor.SCHEMA_OMLS01)
+            (Eq@1 Bool (Rotor.RotorLs1Record.touchesOmls01NeuralCe r) Bool.true)
+            (Eq@1 Bool (Rotor.recordHonest r) Bool.false)
+            (fun hsk (Eq@1 Nat (Rotor.RotorLs1Record.schemaKind r) Rotor.SCHEMA_OMLS01)
+              (Core.andB_eq_false_of_left (Core.beq (Rotor.RotorLs1Record.schemaKind r) Rotor.SCHEMA_ROTORLS1)
+                (Core.andB (Core.notB (Rotor.RotorLs1Record.touchesOmls01NeuralCe r)) (Core.andB (Rotor.RotorLs1Record.checksumOk r) (Core.andB (Rotor.unmeasuredTimingGuard r) (Rotor.gb10ReceiptGuard r))))
+                (Eq.congrArg@1,1 Nat Bool (fun x Nat (Core.beq x Rotor.SCHEMA_ROTORLS1)) (Rotor.RotorLs1Record.schemaKind r) Rotor.SCHEMA_OMLS01 hsk)))
+            (fun htn (Eq@1 Bool (Rotor.RotorLs1Record.touchesOmls01NeuralCe r) Bool.true)
+              (Core.andB_eq_false_of_right (Core.beq (Rotor.RotorLs1Record.schemaKind r) Rotor.SCHEMA_ROTORLS1)
+                (Core.andB (Core.notB (Rotor.RotorLs1Record.touchesOmls01NeuralCe r)) (Core.andB (Rotor.RotorLs1Record.checksumOk r) (Core.andB (Rotor.unmeasuredTimingGuard r) (Rotor.gb10ReceiptGuard r))))
+                (Core.andB_eq_false_of_left (Core.notB (Rotor.RotorLs1Record.touchesOmls01NeuralCe r))
+                  (Core.andB (Rotor.RotorLs1Record.checksumOk r) (Core.andB (Rotor.unmeasuredTimingGuard r) (Rotor.gb10ReceiptGuard r)))
+                  (Eq.congrArg@1,1 Bool Bool Core.notB (Rotor.RotorLs1Record.touchesOmls01NeuralCe r) Bool.true htn))))
+            h2))
+        hbad)))
+
+; Artisan BRAID (0xf7/0x3f/0x07, COMM=0) + CAST (0xb7/0x2f/0x0f) Preservation Floors
+inductive Rotor.ArtisanRotorOp 0 0 2 Type
+ctor Rotor.ArtisanRotorOp.BRAID 0 Rotor.ArtisanRotorOp
+ctor Rotor.ArtisanRotorOp.CAST 0 Rotor.ArtisanRotorOp
+rec Rotor.ArtisanRotorOp.rec@u
+  (forall motive (forall op Rotor.ArtisanRotorOp Sort@u)
+    (forall cb (motive Rotor.ArtisanRotorOp.BRAID)
+      (forall cc (motive Rotor.ArtisanRotorOp.CAST)
+        (forall op Rotor.ArtisanRotorOp (motive op)))))
+
+inductive Rotor.OpFloorSpec 0 0 1 Type
+ctor Rotor.OpFloorSpec.mk 9
+  (forall opcode Nat (forall minArity Nat (forall maxArity Nat
+    (forall orderSensitive Bool (forall stateful Bool
+      (forall obsMaskReq Nat (forall witnessReq Nat (forall retentionMode Nat
+        (forall failureCode Nat Rotor.OpFloorSpec)))))))))
+rec Rotor.OpFloorSpec.rec@u
+  (forall motive (forall s Rotor.OpFloorSpec Sort@u)
+    (forall f (forall op Nat (forall mn Nat (forall mx Nat (forall ord Bool (forall st Bool (forall obs Nat (forall wit Nat (forall ret Nat (forall fc Nat
+      (motive (Rotor.OpFloorSpec.mk op mn mx ord st obs wit ret fc)))))))))))
+      (forall s Rotor.OpFloorSpec (motive s))))
+
+def Rotor.OpFloorSpec.opcode (forall s Rotor.OpFloorSpec Nat)
+  (fun s Rotor.OpFloorSpec (Rotor.OpFloorSpec.rec@1 (fun _ Rotor.OpFloorSpec Nat) (fun op Nat (fun mn Nat (fun mx Nat (fun ord Bool (fun st Bool (fun obs Nat (fun wit Nat (fun ret Nat (fun fc Nat op))))))))) s))
+def Rotor.OpFloorSpec.orderSensitive (forall s Rotor.OpFloorSpec Bool)
+  (fun s Rotor.OpFloorSpec (Rotor.OpFloorSpec.rec@1 (fun _ Rotor.OpFloorSpec Bool) (fun op Nat (fun mn Nat (fun mx Nat (fun ord Bool (fun st Bool (fun obs Nat (fun wit Nat (fun ret Nat (fun fc Nat ord))))))))) s))
+def Rotor.OpFloorSpec.obsMaskReq (forall s Rotor.OpFloorSpec Nat)
+  (fun s Rotor.OpFloorSpec (Rotor.OpFloorSpec.rec@1 (fun _ Rotor.OpFloorSpec Nat) (fun op Nat (fun mn Nat (fun mx Nat (fun ord Bool (fun st Bool (fun obs Nat (fun wit Nat (fun ret Nat (fun fc Nat obs))))))))) s))
+def Rotor.OpFloorSpec.witnessReq (forall s Rotor.OpFloorSpec Nat)
+  (fun s Rotor.OpFloorSpec (Rotor.OpFloorSpec.rec@1 (fun _ Rotor.OpFloorSpec Nat) (fun op Nat (fun mn Nat (fun mx Nat (fun ord Bool (fun st Bool (fun obs Nat (fun wit Nat (fun ret Nat (fun fc Nat wit))))))))) s))
+def Rotor.OpFloorSpec.retentionMode (forall s Rotor.OpFloorSpec Nat)
+  (fun s Rotor.OpFloorSpec (Rotor.OpFloorSpec.rec@1 (fun _ Rotor.OpFloorSpec Nat) (fun op Nat (fun mn Nat (fun mx Nat (fun ord Bool (fun st Bool (fun obs Nat (fun wit Nat (fun ret Nat (fun fc Nat ret))))))))) s))
+def Rotor.OpFloorSpec.failureCode (forall s Rotor.OpFloorSpec Nat)
+  (fun s Rotor.OpFloorSpec (Rotor.OpFloorSpec.rec@1 (fun _ Rotor.OpFloorSpec Nat) (fun op Nat (fun mn Nat (fun mx Nat (fun ord Bool (fun st Bool (fun obs Nat (fun wit Nat (fun ret Nat (fun fc Nat fc))))))))) s))
+
+; Exact masks from omega-mv/spec/artisan-ops.tsv:
+;   BRAID: op=2, arity=2..8, order_sensitive=1 (COMM=0), stateful=0, obs=0xf7 (247), witness=0x3f (63), ret=0x07 (7), fail=82
+;   CAST:  op=8, arity=1..2, order_sensitive=0 (COMM=1), stateful=0, obs=0xb7 (183), witness=0x2f (47), ret=0x0f (15), fail=88
+def Rotor.artisanSpecOf (forall op Rotor.ArtisanRotorOp Rotor.OpFloorSpec)
+  (fun op Rotor.ArtisanRotorOp
+    (Rotor.ArtisanRotorOp.rec@1 (fun _ Rotor.ArtisanRotorOp Rotor.OpFloorSpec)
+      (Rotor.OpFloorSpec.mk 2 2 8 Bool.true  Bool.false 247 63  7 82)
+      (Rotor.OpFloorSpec.mk 8 1 2 Bool.false Bool.false 183 47 15 88)
+      op))
+
+theorem Rotor.R5_artisan_braid_cast_exact_specs
+  (And (Eq@1 Rotor.OpFloorSpec (Rotor.artisanSpecOf Rotor.ArtisanRotorOp.BRAID) (Rotor.OpFloorSpec.mk 2 2 8 Bool.true  Bool.false 247 63  7 82))
+       (Eq@1 Rotor.OpFloorSpec (Rotor.artisanSpecOf Rotor.ArtisanRotorOp.CAST)  (Rotor.OpFloorSpec.mk 8 1 2 Bool.false Bool.false 183 47 15 88)))
+  by split_rfl
+
+theorem Rotor.R5_artisan_braid_cast_global_floors
+  (forall op Rotor.ArtisanRotorOp
+    (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.obsMaskReq (Rotor.artisanSpecOf op)) 177) 177)
+    (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.witnessReq (Rotor.artisanSpecOf op)) 47) 47)
+    (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.retentionMode (Rotor.artisanSpecOf op)) 2) 2)
+         (Eq@1 Nat (Rotor.OpFloorSpec.failureCode (Rotor.artisanSpecOf op)) (Core.add 80 (Rotor.OpFloorSpec.opcode (Rotor.artisanSpecOf op))))))))
+  (fun op Rotor.ArtisanRotorOp
+    (Rotor.ArtisanRotorOp.rec@0
+      (fun k Rotor.ArtisanRotorOp
+        (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.obsMaskReq (Rotor.artisanSpecOf k)) 177) 177)
+        (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.witnessReq (Rotor.artisanSpecOf k)) 47) 47)
+        (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.retentionMode (Rotor.artisanSpecOf k)) 2) 2)
+             (Eq@1 Nat (Rotor.OpFloorSpec.failureCode (Rotor.artisanSpecOf k)) (Core.add 80 (Rotor.OpFloorSpec.opcode (Rotor.artisanSpecOf k))))))))
+      (And.intro (Eq@1 Nat 177 177) (And (Eq@1 Nat 47 47) (And (Eq@1 Nat 2 2) (Eq@1 Nat 82 82)))
+        (Eq.refl@1 Nat 177)
+      (And.intro (Eq@1 Nat 47 47) (And (Eq@1 Nat 2 2) (Eq@1 Nat 82 82))
+        (Eq.refl@1 Nat 47)
+      (And.intro (Eq@1 Nat 2 2) (Eq@1 Nat 82 82)
+        (Eq.refl@1 Nat 2) (Eq.refl@1 Nat 82))))
+      (And.intro (Eq@1 Nat 177 177) (And (Eq@1 Nat 47 47) (And (Eq@1 Nat 2 2) (Eq@1 Nat 88 88)))
+        (Eq.refl@1 Nat 177)
+      (And.intro (Eq@1 Nat 47 47) (And (Eq@1 Nat 2 2) (Eq@1 Nat 88 88))
+        (Eq.refl@1 Nat 47)
+      (And.intro (Eq@1 Nat 2 2) (Eq@1 Nat 88 88)
+        (Eq.refl@1 Nat 2) (Eq.refl@1 Nat 88))))
+      op))
+
+theorem Rotor.R5_RotorLs1HonestyAndArtisanBraidCastLaw
+  (And (Eq@1 Nat Rotor.ROTORLS1_HEADER_BYTES 64)
+  (And (Eq@1 Nat Rotor.ROTORLS1_RECORD_BYTES 160)
+  (And (Not (Eq@1 Nat Rotor.SCHEMA_ROTORLS1 Rotor.SCHEMA_OMLS01))
+  (And (forall r Rotor.RotorLs1Record
+         (forall hh (Eq@1 Bool (Rotor.recordHonest r) Bool.true)
+           (forall ht (Eq@1 Rotor.ExecTarget (Rotor.RotorLs1Record.execTarget r) Rotor.ExecTarget.GB10_SM121_VFIO)
+             (forall hnr (Eq@1 Bool (Rotor.RotorLs1Record.hasHwReceipt r) Bool.false)
+               (And (Eq@1 Rotor.MeasureState (Rotor.RotorLs1Record.measureState r) Rotor.MeasureState.UNMEASURED)
+               (And (Eq@1 Nat (Rotor.RotorLs1Record.p50Us r) 0)
+                    (Eq@1 Nat (Rotor.RotorLs1Record.bytesMoved r) 0)))))))
+  (And (Eq@1 Bool (Rotor.OpFloorSpec.orderSensitive (Rotor.artisanSpecOf Rotor.ArtisanRotorOp.BRAID)) Bool.true)
+       (forall op Rotor.ArtisanRotorOp
+         (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.obsMaskReq (Rotor.artisanSpecOf op)) 177) 177)
+         (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.witnessReq (Rotor.artisanSpecOf op)) 47) 47)
+         (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.retentionMode (Rotor.artisanSpecOf op)) 2) 2)
+              (Eq@1 Nat (Rotor.OpFloorSpec.failureCode (Rotor.artisanSpecOf op)) (Core.add 80 (Rotor.OpFloorSpec.opcode (Rotor.artisanSpecOf op)))))))))))))
+  (And.intro (Eq@1 Nat Rotor.ROTORLS1_HEADER_BYTES 64)
+    (And (Eq@1 Nat Rotor.ROTORLS1_RECORD_BYTES 160) (And (Not (Eq@1 Nat Rotor.SCHEMA_ROTORLS1 Rotor.SCHEMA_OMLS01)) (And (forall r Rotor.RotorLs1Record (forall hh (Eq@1 Bool (Rotor.recordHonest r) Bool.true) (forall ht (Eq@1 Rotor.ExecTarget (Rotor.RotorLs1Record.execTarget r) Rotor.ExecTarget.GB10_SM121_VFIO) (forall hnr (Eq@1 Bool (Rotor.RotorLs1Record.hasHwReceipt r) Bool.false) (And (Eq@1 Rotor.MeasureState (Rotor.RotorLs1Record.measureState r) Rotor.MeasureState.UNMEASURED) (And (Eq@1 Nat (Rotor.RotorLs1Record.p50Us r) 0) (Eq@1 Nat (Rotor.RotorLs1Record.bytesMoved r) 0))))))) (And (Eq@1 Bool (Rotor.OpFloorSpec.orderSensitive (Rotor.artisanSpecOf Rotor.ArtisanRotorOp.BRAID)) Bool.true) (forall op Rotor.ArtisanRotorOp (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.obsMaskReq (Rotor.artisanSpecOf op)) 177) 177) (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.witnessReq (Rotor.artisanSpecOf op)) 47) 47) (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.retentionMode (Rotor.artisanSpecOf op)) 2) 2) (Eq@1 Nat (Rotor.OpFloorSpec.failureCode (Rotor.artisanSpecOf op)) (Core.add 80 (Rotor.OpFloorSpec.opcode (Rotor.artisanSpecOf op))))))))))))
+    (Eq.refl@1 Nat 64)
+  (And.intro (Eq@1 Nat Rotor.ROTORLS1_RECORD_BYTES 160)
+    (And (Not (Eq@1 Nat Rotor.SCHEMA_ROTORLS1 Rotor.SCHEMA_OMLS01)) (And (forall r Rotor.RotorLs1Record (forall hh (Eq@1 Bool (Rotor.recordHonest r) Bool.true) (forall ht (Eq@1 Rotor.ExecTarget (Rotor.RotorLs1Record.execTarget r) Rotor.ExecTarget.GB10_SM121_VFIO) (forall hnr (Eq@1 Bool (Rotor.RotorLs1Record.hasHwReceipt r) Bool.false) (And (Eq@1 Rotor.MeasureState (Rotor.RotorLs1Record.measureState r) Rotor.MeasureState.UNMEASURED) (And (Eq@1 Nat (Rotor.RotorLs1Record.p50Us r) 0) (Eq@1 Nat (Rotor.RotorLs1Record.bytesMoved r) 0))))))) (And (Eq@1 Bool (Rotor.OpFloorSpec.orderSensitive (Rotor.artisanSpecOf Rotor.ArtisanRotorOp.BRAID)) Bool.true) (forall op Rotor.ArtisanRotorOp (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.obsMaskReq (Rotor.artisanSpecOf op)) 177) 177) (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.witnessReq (Rotor.artisanSpecOf op)) 47) 47) (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.retentionMode (Rotor.artisanSpecOf op)) 2) 2) (Eq@1 Nat (Rotor.OpFloorSpec.failureCode (Rotor.artisanSpecOf op)) (Core.add 80 (Rotor.OpFloorSpec.opcode (Rotor.artisanSpecOf op)))))))))))
+    (Eq.refl@1 Nat 160)
+  (And.intro (Not (Eq@1 Nat Rotor.SCHEMA_ROTORLS1 Rotor.SCHEMA_OMLS01))
+    (And (forall r Rotor.RotorLs1Record (forall hh (Eq@1 Bool (Rotor.recordHonest r) Bool.true) (forall ht (Eq@1 Rotor.ExecTarget (Rotor.RotorLs1Record.execTarget r) Rotor.ExecTarget.GB10_SM121_VFIO) (forall hnr (Eq@1 Bool (Rotor.RotorLs1Record.hasHwReceipt r) Bool.false) (And (Eq@1 Rotor.MeasureState (Rotor.RotorLs1Record.measureState r) Rotor.MeasureState.UNMEASURED) (And (Eq@1 Nat (Rotor.RotorLs1Record.p50Us r) 0) (Eq@1 Nat (Rotor.RotorLs1Record.bytesMoved r) 0))))))) (And (Eq@1 Bool (Rotor.OpFloorSpec.orderSensitive (Rotor.artisanSpecOf Rotor.ArtisanRotorOp.BRAID)) Bool.true) (forall op Rotor.ArtisanRotorOp (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.obsMaskReq (Rotor.artisanSpecOf op)) 177) 177) (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.witnessReq (Rotor.artisanSpecOf op)) 47) 47) (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.retentionMode (Rotor.artisanSpecOf op)) 2) 2) (Eq@1 Nat (Rotor.OpFloorSpec.failureCode (Rotor.artisanSpecOf op)) (Core.add 80 (Rotor.OpFloorSpec.opcode (Rotor.artisanSpecOf op))))))))))
+    (fun h (Eq@1 Nat 2 1) (Bool.false_ne_true (Eq.congrArg@1,1 Nat Bool (fun x Nat (Core.beq x 1)) 2 1 h)))
+  (And.intro
+    (forall r Rotor.RotorLs1Record (forall hh (Eq@1 Bool (Rotor.recordHonest r) Bool.true) (forall ht (Eq@1 Rotor.ExecTarget (Rotor.RotorLs1Record.execTarget r) Rotor.ExecTarget.GB10_SM121_VFIO) (forall hnr (Eq@1 Bool (Rotor.RotorLs1Record.hasHwReceipt r) Bool.false) (And (Eq@1 Rotor.MeasureState (Rotor.RotorLs1Record.measureState r) Rotor.MeasureState.UNMEASURED) (And (Eq@1 Nat (Rotor.RotorLs1Record.p50Us r) 0) (Eq@1 Nat (Rotor.RotorLs1Record.bytesMoved r) 0)))))))
+    (And (Eq@1 Bool (Rotor.OpFloorSpec.orderSensitive (Rotor.artisanSpecOf Rotor.ArtisanRotorOp.BRAID)) Bool.true) (forall op Rotor.ArtisanRotorOp (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.obsMaskReq (Rotor.artisanSpecOf op)) 177) 177) (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.witnessReq (Rotor.artisanSpecOf op)) 47) 47) (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.retentionMode (Rotor.artisanSpecOf op)) 2) 2) (Eq@1 Nat (Rotor.OpFloorSpec.failureCode (Rotor.artisanSpecOf op)) (Core.add 80 (Rotor.OpFloorSpec.opcode (Rotor.artisanSpecOf op)))))))))
+    Rotor.R5_gb10_without_receipt_must_be_unmeasured
+  (And.intro
+    (Eq@1 Bool (Rotor.OpFloorSpec.orderSensitive (Rotor.artisanSpecOf Rotor.ArtisanRotorOp.BRAID)) Bool.true)
+    (forall op Rotor.ArtisanRotorOp (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.obsMaskReq (Rotor.artisanSpecOf op)) 177) 177) (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.witnessReq (Rotor.artisanSpecOf op)) 47) 47) (And (Eq@1 Nat (Core.bitAnd (Rotor.OpFloorSpec.retentionMode (Rotor.artisanSpecOf op)) 2) 2) (Eq@1 Nat (Rotor.OpFloorSpec.failureCode (Rotor.artisanSpecOf op)) (Core.add 80 (Rotor.OpFloorSpec.opcode (Rotor.artisanSpecOf op))))))))
+    (Eq.refl@1 Bool Bool.true)
+    Rotor.R5_artisan_braid_cast_global_floors)))))
+
+; ============================================================================
+; Section 6: 4 Broken-Model Negative Controls (neg_ctrl_r01..neg_ctrl_r04)
+; ============================================================================
+
+; (1) Naive Hurwitz 2T claiming to cover odd S_4 swap (det = -1, p = true)
+def Rotor.brokenHurwitz2TClaimOddSwap (forall s Bool (forall p Bool Bool))
+  (fun s Bool (fun p Bool Bool.true))
+
+theorem Rotor.neg_ctrl_r01_broken_hurwitz2T_odd_s4_swap
+  (And (Eq@1 Bool (Rotor.brokenHurwitz2TClaimOddSwap Bool.false Bool.true) Bool.true)
+  (And (Eq@1 Bool (Rotor.hurwitz2TCovers Bool.false Bool.true) Bool.false)
+  (And (Eq@1 Bool (Rotor.armBCovers Bool.false Bool.true) Bool.true)
+       (Core.lt Rotor.cardHurwitz2TPairs Rotor.cardWF4))))
+  (And.intro (Eq@1 Bool (Rotor.brokenHurwitz2TClaimOddSwap Bool.false Bool.true) Bool.true)
+    (And (Eq@1 Bool (Rotor.hurwitz2TCovers Bool.false Bool.true) Bool.false) (And (Eq@1 Bool (Rotor.armBCovers Bool.false Bool.true) Bool.true) (Core.lt Rotor.cardHurwitz2TPairs Rotor.cardWF4)))
+    (Eq.refl@1 Bool Bool.true)
+  (And.intro (Eq@1 Bool (Rotor.hurwitz2TCovers Bool.false Bool.true) Bool.false)
+    (And (Eq@1 Bool (Rotor.armBCovers Bool.false Bool.true) Bool.true) (Core.lt Rotor.cardHurwitz2TPairs Rotor.cardWF4))
+    (Eq.refl@1 Bool Bool.false)
+  (And.intro (Eq@1 Bool (Rotor.armBCovers Bool.false Bool.true) Bool.true)
+    (Core.lt Rotor.cardHurwitz2TPairs Rotor.cardWF4)
+    (Eq.refl@1 Bool Bool.true)
+    (Eq.refl@1 Bool Bool.true))))
+
+; (2) Unconditional k = 1 shift (MUT-03) corrupting (s2 = true, s1 = true) norm exactness
+def Rotor.brokenMut03ShiftK (forall s2 Bool (forall s1 Bool Nat))
+  (fun s2 Bool (fun s1 Bool 1))
+
+theorem Rotor.neg_ctrl_r02_broken_mut03_unconditional_shift_k1
+  (And (Eq@1 Nat (Core.mul (Rotor.cosetNormSq Bool.true) (Rotor.cosetNormSq Bool.true)) 4)
+  (And (Eq@1 Nat (Core.mul (Rotor.pow4 (Rotor.brokenMut03ShiftK Bool.true Bool.true)) (Rotor.cosetNormSq (Rotor.cosetOut Bool.true Bool.true))) 16)
+  (And (Eq@1 Bool (Core.beq
+                    (Core.mul (Rotor.cosetNormSq Bool.true) (Rotor.cosetNormSq Bool.true))
+                    (Core.mul (Rotor.pow4 (Rotor.brokenMut03ShiftK Bool.true Bool.true)) (Rotor.cosetNormSq (Rotor.cosetOut Bool.true Bool.true))))
+                  Bool.false)
+       (Eq@1 Bool (Core.beq
+                    (Core.mul (Rotor.cosetNormSq Bool.true) (Rotor.cosetNormSq Bool.true))
+                    (Core.mul (Rotor.pow4 (Rotor.cosetShiftK Bool.true Bool.true)) (Rotor.cosetNormSq (Rotor.cosetOut Bool.true Bool.true))))
+                  Bool.true))))
+  by split_rfl
+
+; (3) Disabled parity swap (MUT-02) breaking odd-parity composition
+def Rotor.brokenMut02DqCompose
+  (forall G Type (forall mul (forall a G (forall b G G))
+    (forall g2 (Rotor.DQPair G) (forall g1 (Rotor.DQPair G) (Rotor.DQPair G)))))
+  (fun G Type (fun mul (forall a G (forall b G G))
+    (fun g2 (Rotor.DQPair G) (fun g1 (Rotor.DQPair G)
+      (Rotor.DQPair.rec@1 G (fun _ (Rotor.DQPair G) (Rotor.DQPair G))
+        (fun l2 G (fun r2 G (fun p2 Bool
+          (Rotor.DQPair.rec@1 G (fun _ (Rotor.DQPair G) (Rotor.DQPair G))
+            (fun l1 G (fun r1 G (fun p1 Bool
+              (Rotor.DQPair.mk G (mul l2 l1) (mul r2 r1) (Rotor.parityOut p2 p1)))))
+            g1))))
+        g2)))))
+
+theorem Rotor.neg_ctrl_r03_broken_mut02_disabled_parity_swap
+  (And (Eq@1 Rotor.Idx4
+         (Rotor.Perm4.apply
+           (Rotor.DQPair.qL Rotor.Perm4
+             (Rotor.dqCompose Rotor.Perm4 Rotor.Perm4.compose
+               (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.id Rotor.Perm4.id Bool.true)
+               (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.swap01 Rotor.Perm4.swap12 Bool.false)))
+           Rotor.Idx4.I0)
+         Rotor.Idx4.I0)
+  (And (Eq@1 Rotor.Idx4
+         (Rotor.Perm4.apply
+           (Rotor.DQPair.qL Rotor.Perm4
+             (Rotor.brokenMut02DqCompose Rotor.Perm4 Rotor.Perm4.compose
+               (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.id Rotor.Perm4.id Bool.true)
+               (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.swap01 Rotor.Perm4.swap12 Bool.false)))
+           Rotor.Idx4.I0)
+         Rotor.Idx4.I1)
+       (Not (Eq@1 (Rotor.DQPair Rotor.Perm4)
+              (Rotor.dqCompose Rotor.Perm4 Rotor.Perm4.compose
+                (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.id Rotor.Perm4.id Bool.true)
+                (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.swap01 Rotor.Perm4.swap12 Bool.false))
+              (Rotor.brokenMut02DqCompose Rotor.Perm4 Rotor.Perm4.compose
+                (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.id Rotor.Perm4.id Bool.true)
+                (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.swap01 Rotor.Perm4.swap12 Bool.false))))))
+  (And.intro
+    (Eq@1 Rotor.Idx4 (Rotor.Perm4.apply (Rotor.DQPair.qL Rotor.Perm4 (Rotor.dqCompose Rotor.Perm4 Rotor.Perm4.compose (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.id Rotor.Perm4.id Bool.true) (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.swap01 Rotor.Perm4.swap12 Bool.false))) Rotor.Idx4.I0) Rotor.Idx4.I0)
+    (And (Eq@1 Rotor.Idx4 (Rotor.Perm4.apply (Rotor.DQPair.qL Rotor.Perm4 (Rotor.brokenMut02DqCompose Rotor.Perm4 Rotor.Perm4.compose (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.id Rotor.Perm4.id Bool.true) (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.swap01 Rotor.Perm4.swap12 Bool.false))) Rotor.Idx4.I0) Rotor.Idx4.I1)
+         (Not (Eq@1 (Rotor.DQPair Rotor.Perm4) (Rotor.dqCompose Rotor.Perm4 Rotor.Perm4.compose (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.id Rotor.Perm4.id Bool.true) (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.swap01 Rotor.Perm4.swap12 Bool.false)) (Rotor.brokenMut02DqCompose Rotor.Perm4 Rotor.Perm4.compose (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.id Rotor.Perm4.id Bool.true) (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.swap01 Rotor.Perm4.swap12 Bool.false)))))
+    (Eq.refl@1 Rotor.Idx4 Rotor.Idx4.I0)
+  (And.intro
+    (Eq@1 Rotor.Idx4 (Rotor.Perm4.apply (Rotor.DQPair.qL Rotor.Perm4 (Rotor.brokenMut02DqCompose Rotor.Perm4 Rotor.Perm4.compose (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.id Rotor.Perm4.id Bool.true) (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.swap01 Rotor.Perm4.swap12 Bool.false))) Rotor.Idx4.I0) Rotor.Idx4.I1)
+    (Not (Eq@1 (Rotor.DQPair Rotor.Perm4) (Rotor.dqCompose Rotor.Perm4 Rotor.Perm4.compose (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.id Rotor.Perm4.id Bool.true) (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.swap01 Rotor.Perm4.swap12 Bool.false)) (Rotor.brokenMut02DqCompose Rotor.Perm4 Rotor.Perm4.compose (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.id Rotor.Perm4.id Bool.true) (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.swap01 Rotor.Perm4.swap12 Bool.false))))
+    (Eq.refl@1 Rotor.Idx4 Rotor.Idx4.I1)
+    (fun h (Eq@1 (Rotor.DQPair Rotor.Perm4) (Rotor.dqCompose Rotor.Perm4 Rotor.Perm4.compose (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.id Rotor.Perm4.id Bool.true) (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.swap01 Rotor.Perm4.swap12 Bool.false)) (Rotor.brokenMut02DqCompose Rotor.Perm4 Rotor.Perm4.compose (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.id Rotor.Perm4.id Bool.true) (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.swap01 Rotor.Perm4.swap12 Bool.false)))
+      (Bool.true_ne_false
+        (Eq.congrArg@1,1 (Rotor.DQPair Rotor.Perm4) Bool
+          (fun g (Rotor.DQPair Rotor.Perm4) (Rotor.Idx4.isI0 (Rotor.Perm4.apply (Rotor.DQPair.qL Rotor.Perm4 g) Rotor.Idx4.I0)))
+          (Rotor.dqCompose Rotor.Perm4 Rotor.Perm4.compose (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.id Rotor.Perm4.id Bool.true) (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.swap01 Rotor.Perm4.swap12 Bool.false))
+          (Rotor.brokenMut02DqCompose Rotor.Perm4 Rotor.Perm4.compose (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.id Rotor.Perm4.id Bool.true) (Rotor.DQPair.mk Rotor.Perm4 Rotor.Perm4.swap01 Rotor.Perm4.swap12 Bool.false))
+          h)))))
+
+; (4) ROTORLS1 stamping MEASURED on an unmeasured GB10_SM121_VFIO record
+def Rotor.brokenRotorLs1SkipHonesty (forall r Rotor.RotorLs1Record Bool)
+  (fun r Rotor.RotorLs1Record (Rotor.RotorLs1Record.checksumOk r))
+
+theorem Rotor.neg_ctrl_r04_broken_rotorls1_measured_on_unmeasured_gb10
+  (And (Eq@1 Bool
+         (Rotor.brokenRotorLs1SkipHonesty
+           (Rotor.RotorLs1Record.mk Rotor.SCHEMA_ROTORLS1 Bool.false Rotor.ExecTarget.GB10_SM121_VFIO Rotor.MeasureState.MEASURED Bool.false 42 64 Bool.true))
+         Bool.true)
+  (And (Eq@1 Bool
+         (Rotor.recordHonest
+           (Rotor.RotorLs1Record.mk Rotor.SCHEMA_ROTORLS1 Bool.false Rotor.ExecTarget.GB10_SM121_VFIO Rotor.MeasureState.MEASURED Bool.false 42 64 Bool.true))
+         Bool.false)
+  (And (Eq@1 Bool
+         (Rotor.recordHonest
+           (Rotor.RotorLs1Record.mk Rotor.SCHEMA_ROTORLS1 Bool.false Rotor.ExecTarget.GB10_SM121_VFIO Rotor.MeasureState.UNMEASURED Bool.false 42 0 Bool.true))
+         Bool.false)
+       (Eq@1 Bool
+         (Rotor.recordHonest
+           (Rotor.RotorLs1Record.mk Rotor.SCHEMA_ROTORLS1 Bool.false Rotor.ExecTarget.GB10_SM121_VFIO Rotor.MeasureState.UNMEASURED Bool.false 0 0 Bool.true))
+         Bool.true))))
+  by split_rfl
