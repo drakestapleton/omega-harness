@@ -1,0 +1,4 @@
+; Adversarial negative control 2: forbidden axiom/postulate injection.
+; BOTH evidentia_store author AND evidentia_kernel_v2 --no-axioms (and zinga merge) MUST reject fail-closed.
+axiom HuskdAdversarial.ForbiddenPostulate (forall P Prop P)
+theorem HuskdAdversarial.ExploitViaAxiom (forall P Prop P) HuskdAdversarial.ForbiddenPostulate

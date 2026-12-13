@@ -1,0 +1,474 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note huskd_history.om: Permanent Discovery History Records (HUSKDH1, 512B), OMRC01 receipt emission,
+note Bazinga bin/zinga durable OMZG01 promotion/refusal persistence, and strict read-back verification.
+
+fn hk_hist_p32 off ulong v ulong to void
+  for i ulong 4
+    put hk_hist add off i uchar and shr v mul i 8 255
+  end
+end
+
+fn hk_hist_p64 off ulong v ulong to void
+  for i ulong 8
+    put hk_hist add off i uchar and shr v mul i 8 255
+  end
+end
+
+fn hk_hist_u32 buf view uchar 512 off ulong to ulong
+  b0 = ulong get buf off
+  b1 = shl ulong get buf add off 1 8
+  b2 = shl ulong get buf add off 2 16
+  b3 = shl ulong get buf add off 3 24
+  ret or or b0 b1 or b2 b3
+end
+
+fn hk_omrc_p32 off ulong v ulong to void
+  for i ulong 4
+    put hk_omrc add off i uchar and shr v mul i 8 255
+  end
+end
+
+fn hk_omrc_p64 off ulong v ulong to void
+  for i ulong 8
+    put hk_omrc add off i uchar and shr v mul i 8 255
+  end
+end
+
+fn hk_clear_hist_digests to void
+  for i ulong 32
+    put hk_d_art i 0
+    put hk_d_om4c i 0
+    put hk_d_omar i 0
+    put hk_d_root i 0
+    put hk_d_bind i 0
+    put hk_d_nr i 0
+    put hk_d_idea i 0
+    put hk_d_obs i 0
+  end
+  put hk_last_ad 0 0
+  put hk_last_op 0 0
+  put hk_last_pbits 0 0
+  put hk_last_cbits 0 0
+  put hk_last_epoch 0 0
+  put hk_last_rep 0 1
+end
+
+fn hk_hist_compute_seal buf view uchar 512 dst edit uchar 32 to void
+  dl = len hk_t_dh_seal
+  for i ulong dl bound 32
+    put sh_dat i get hk_t_dh_seal i
+  end
+  put sh_dat dl 0
+  base = add dl 1
+  for j ulong 448
+    put sh_dat add base j get buf j
+  end
+  sh_all add base 448
+  hk_sha_copy_dig dst
+end
+
+fn hk_hist_fill_digests to void
+  for i ulong 32
+    put hk_hist add 32 i get hk_d_idea i
+    put hk_hist add 64 i get hk_d_om4c i
+    put hk_hist add 96 i get hk_d_obs i
+    put hk_hist add 128 i get hk_d_art i
+    put hk_hist add 160 i get hk_d_omar i
+    put hk_hist add 192 i get hk_d_root i
+    put hk_hist add 264 i get hk_d_nr i
+    put hk_hist add 296 i get hk_pub i
+  end
+end
+
+fn hk_hist_sign_and_seal to void
+  msg = new uchar 384 0
+  sig = new uchar 64 0
+  buf = new uchar 512 0
+  sld = new uchar 32 0
+  for m ulong 384
+    put msg m get hk_hist m
+  end
+  hk_sign_dom hk_t_dh_dom msg sig
+  for s ulong 64
+    put hk_hist add 384 s get sig s
+  end
+  for b ulong HK_HIST_SZ
+    put buf b get hk_hist b
+  end
+  hk_hist_compute_seal buf sld
+  for k ulong 32
+    put hk_hist add 448 k get sld k
+  end
+  for z ulong HK_HIST_SZ
+    put sh_dat z get hk_hist z
+  end
+  sh_all HK_HIST_SZ
+  for d ulong 32
+    put hk_d_hist d get sh_dig d
+  end
+end
+
+note Populate and Ed25519-sign hk_hist[0..512), storing SHA256(hk_hist) in hk_d_hist.
+fn hk_build_hist_record status ulong fail_code ulong to void
+  for z ulong HK_HIST_SZ
+    put hk_hist z 0
+  end
+  for i ulong 7
+    put hk_hist i get hk_t_dh_magic i
+  end
+  hk_hist_p32 8 1
+  hk_hist_p32 12 get hk_last_ad 0
+  hk_hist_p32 16 get hk_last_rep 0
+  hk_hist_p32 20 status
+  hk_hist_p32 24 fail_code
+  hk_hist_p32 28 get hk_last_op 0
+  hk_hist_fill_digests
+  pb = get hk_last_pbits 0
+  cb = get hk_last_cbits 0
+  hk_hist_p64 224 pb
+  hk_hist_p64 232 cb
+  hk_hist_p64 240 xor pb cb
+  hk_hist_p64 248 get hk_last_epoch 0
+  hk_hist_p64 256 hp_monons
+  hk_hist_sign_and_seal
+end
+
+fn hk_verify_hist_buf buf view uchar 512 to bool
+  sld = new uchar 32 0
+  got_seal = new uchar 32 0
+  pk = new uchar 32 0
+  rpk = new uchar 32 0
+  msg = new uchar 384 0
+  sig = new uchar 64 0
+  for i ulong 7
+    if ne get buf i get hk_t_dh_magic i
+      ret false
+    end
+  end
+  if ne get buf 7 0
+    ret false
+  end
+  if ne hk_hist_u32 buf 8 1
+    ret false
+  end
+  st = hk_hist_u32 buf 20
+  if and ne st 1 ne st 2
+    ret false
+  end
+  hk_hist_compute_seal buf sld
+  for i ulong 32
+    put got_seal i get buf add 448 i
+    put pk i get buf add 296 i
+    put rpk i get hk_rootpk i
+  end
+  if not hk_eq32 sld got_seal
+    ret false
+  end
+  if not hk_eq32 pk rpk
+    ret false
+  end
+  for m ulong 384
+    put msg m get buf m
+  end
+  for s ulong 64
+    put sig s get buf add 384 s
+  end
+  ret hk_verify_dom pk hk_t_dh_dom msg sig
+end
+
+note Build a valid 512-byte OMRC01 capsule signed by hk_seed/hk_pub for bin/zinga admit.
+fn hk_build_omrc_capsule to void
+  seal_b = new uchar 32 0
+  sig = new uchar 64 0
+  for z ulong HK_OMRC_SZ
+    put hk_omrc z 0
+  end
+  for i ulong 6
+    put hk_omrc i get hk_t_omrc_magic i
+  end
+  hk_omrc_p32 8 1
+  hk_omrc_p32 12 15
+  hk_omrc_p64 240 0
+  hk_omrc_p64 248 0
+  hk_omrc_p64 256 1
+  hk_omrc_p64 264 1
+  for k ulong 32
+    put hk_omrc add 384 k get hk_pub k
+  end
+  dl = len hk_t_omrc_seal
+  for i ulong dl bound 32
+    put sh_dat i get hk_t_omrc_seal i
+  end
+  put sh_dat dl 0
+  base = add dl 1
+  for j ulong 416
+    put sh_dat add base j get hk_omrc j
+  end
+  sh_all add base 416
+  for k2 ulong 32
+    put hk_omrc add 416 k2 get sh_dig k2
+    put seal_b k2 get sh_dig k2
+  end
+  hk_sign_dom hk_t_omrc_sig seal_b sig
+  for s ulong 64
+    put hk_omrc add 448 s get sig s
+  end
+end
+
+fn hk_read_zinga_frontier dst edit uchar 32 to bool
+  if not hk_p1_join_p2 hk_t_zg_front
+    ret false
+  end
+  n = hk_load_p2_fbuf
+  if lt n 64
+    ret false
+  end
+  buf = new uchar 64 0
+  for i ulong 64
+    put buf i get hk_fbuf i
+  end
+  ret hk_parse_hex32_buf buf 0 64 dst
+end
+
+fn hk_pkt_push_zinga to void
+  zp = new uchar 512 0
+  zl = get hk_zpathl 0
+  if eq zl 0
+    hk_pkt_push hk_t_def_zinga
+    ret
+  end
+  for i ulong zl bound 512
+    put zp i get hk_zpath i
+  end
+  hk_pkt_push part zp 0 zl
+end
+
+fn hk_run_zinga_init sk_idx ulong pk_idx ulong to bool
+  if not hk_p1_join_p2 hk_t_zg_dir
+    ret false
+  end
+  if not hk_arg_p3 sk_idx
+    ret false
+  end
+  n4 = hp_argread_p4 pk_idx 4095
+  if or le n4 0 ge n4 4095
+    ret false
+  end
+  put hk_p4l 0 ulong n4
+  hk_pkt_reset
+  hk_pkt_push_zinga
+  hk_pkt_push hk_t_zg_init
+  hk_pkt_push_p2
+  hk_pkt_push_p3
+  hk_pkt_push_p4
+  hk_env_reset
+  hk_env_push hk_t_epath
+  rc = hp_run_pkt_rc
+  ret eq rc 0
+end
+
+fn hk_run_zinga_verify to bool
+  if not hk_p1_join_p2 hk_t_zg_dir
+    ret false
+  end
+  hk_pkt_reset
+  hk_pkt_push_zinga
+  hk_pkt_push hk_t_zg_verify
+  hk_pkt_push_p2
+  hk_env_reset
+  hk_env_push hk_t_epath
+  rc = hp_run_pkt_rc
+  ret eq rc 0
+end
+
+note Write hk_hist to history/<sha256>.omdh atomically (fsync + rename) and verify read-back SHA-256 + Ed25519 sig.
+fn hk_write_verify_hist_file to bool
+  hd = new uchar 32 0
+  rb = new uchar 512 0
+  rd = new uchar 32 0
+  buf = new uchar 512 0
+  for i ulong 32
+    put hd i get hk_d_hist i
+  end
+  for b ulong HK_HIST_SZ
+    put buf b get hk_hist b
+  end
+  if not hk_p1_join_p2 hk_t_hist_s
+    ret false
+  end
+  if not hk_p2_app_hex32 hd
+    ret false
+  end
+  if not hk_p2_app hk_t_omdh_ext
+    ret false
+  end
+  if not hk_p2_app hk_t_tmp_ext
+    ret false
+  end
+  if not hk_write_p2_raw buf HK_HIST_SZ 420
+    ret false
+  end
+  if not hk_p1_join_p3 hk_t_hist_s
+    ret false
+  end
+  if not hk_p3_app_hex32 hd
+    ret false
+  end
+  if not hk_p3_app hk_t_omdh_ext
+    ret false
+  end
+  if not hp_rename_p2_p3
+    u1 = hp_unlink_p2
+    ret false
+  end
+  for k ulong get hk_p3l 0 bound 4096
+    put hk_p2 k get hk_p3 k
+  end
+  put hk_p2l 0 get hk_p3l 0
+  n = hk_load_p2_fbuf
+  if ne n long HK_HIST_SZ
+    ret false
+  end
+  for j ulong HK_HIST_SZ
+    put rb j get hk_fbuf j
+    put sh_dat j get hk_fbuf j
+  end
+  sh_all HK_HIST_SZ
+  hk_sha_copy_dig rd
+  if not hk_eq32 hd rd
+    ret false
+  end
+  ret hk_verify_hist_buf rb
+end
+
+note Invoke bin/zinga admit on history/<sha256>.omdh, verify frontier advanced AND zinga verify exits 0.
+fn hk_persist_to_zinga status ulong sk_idx ulong to bool
+  fr0 = new uchar 32 0
+  fr1 = new uchar 32 0
+  hd = new uchar 32 0
+  omrc_b = new uchar 512 0
+  if not hk_read_zinga_frontier fr0
+    ret false
+  end
+  hk_build_omrc_capsule
+  for i ulong HK_OMRC_SZ
+    put omrc_b i get hk_omrc i
+  end
+  if not hk_p1_join_p2 hk_t_zg_omrc
+    ret false
+  end
+  if not hk_write_p2_raw omrc_b HK_OMRC_SZ 420
+    ret false
+  end
+  for i ulong 32
+    put hd i get hk_d_hist i
+  end
+  if not hk_p1_join_p2 hk_t_zg_dir
+    ret false
+  end
+  if not hk_p1_join_p3 hk_t_hist_s
+    ret false
+  end
+  if not hk_p3_app_hex32 hd
+    ret false
+  end
+  if not hk_p3_app hk_t_omdh_ext
+    ret false
+  end
+  n4 = hp_argread_p4 sk_idx 4095
+  if or le n4 0 ge n4 4095
+    ret false
+  end
+  put hk_p4l 0 ulong n4
+  hk_pkt_reset
+  hk_pkt_push_zinga
+  hk_pkt_push hk_t_zg_admit
+  hk_pkt_push_p2
+  hk_pkt_push_p3
+  if not hk_p1_join_p2 hk_t_zg_omrc
+    ret false
+  end
+  hk_pkt_push_p2
+  hk_pkt_push hk_t_num100
+  hk_pkt_push hk_t_num50
+  if eq status 1
+    hk_pkt_push hk_t_num1
+  else
+    hk_pkt_push hk_t_num0
+  end
+  hk_pkt_push_p4
+  hk_env_reset
+  hk_env_push hk_t_epath
+  rc = hp_run_pkt_rc
+  u1 = hp_unlink_p2
+  if eq status 1
+    if ne rc 0
+      ret false
+    end
+  else
+    if ne rc 42
+      ret false
+    end
+  end
+  if not hk_read_zinga_frontier fr1
+    ret false
+  end
+  if hk_eq32 fr0 fr1
+    ret false
+  end
+  for j ulong 32
+    put hk_d_fr1 j get fr1 j
+  end
+  ret hk_run_zinga_verify
+end
+
+note Full durable archive gate: write+fsync+read-back .omdh AND zinga OMZG01 admit+frontier+verify.
+note Returns true ONLY if every durability and read-back check passes!
+fn hk_archive_history status ulong fail_code ulong sk_idx ulong to bool
+  hk_build_hist_record status fail_code
+  if not hk_write_verify_hist_file
+    ret false
+  end
+  ret hk_persist_to_zinga status sk_idx
+end
+
+fn hk_emit_archive_suffix ok bool to void
+  hd = new uchar 32 0
+  fr = new uchar 32 0
+  if ok
+    for i ulong 32
+      put hd i get hk_d_hist i
+      put fr i get hk_d_fr1 i
+    end
+    hk_ot hk_m_arch_ok1
+    hk_ohex32 hd
+    hk_ot hk_m_arch_ok2
+    hk_ohex32 fr
+  else
+    hk_ot hk_m_arch_bad
+  end
+end
+
+fn hk_verify_one_hist_p2 exp_hex_ok bool exp_d view uchar 32 to long
+  rb = new uchar 512 0
+  rd = new uchar 32 0
+  n = hk_load_p2_fbuf
+  if ne n long HK_HIST_SZ
+    ret -1
+  end
+  for i ulong HK_HIST_SZ
+    put rb i get hk_fbuf i
+    put sh_dat i get hk_fbuf i
+  end
+  sh_all HK_HIST_SZ
+  hk_sha_copy_dig rd
+  if exp_hex_ok
+    if not hk_eq32 rd exp_d
+      ret -1
+    end
+  end
+  if not hk_verify_hist_buf rb
+    ret -1
+  end
+  ret long hk_hist_u32 rb 20
+end

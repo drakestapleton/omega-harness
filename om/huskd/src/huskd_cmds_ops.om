@@ -1,0 +1,980 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note huskd_cmds_ops.om: Operational supervisor commands: register, warm, promote, run-pass, drain,
+note evict, quarantine, status, and verify-history.
+
+fn hk_check_root_sk sk_idx ulong to bool
+  pk1 = new uchar 32 0
+  pk2 = new uchar 32 0
+  if not hk_load_seed_arg sk_idx
+    ret false
+  end
+  for i ulong 32
+    put pk1 i get hk_pub i
+    put pk2 i get hk_rootpk i
+  end
+  ret hk_eq32 pk1 pk2
+end
+
+fn hk_refuse_and_archive rc ulong sk_idx ulong to int
+  ok = hk_archive_history 2 rc sk_idx
+  if ok
+    hk_st_put64 104 add hk_st_get64 104 1
+    sv = hk_state_save
+  end
+  put hk_on 0 0
+  hk_ot hk_m_ref1
+  hk_odec rc
+  hk_emit_archive_suffix ok
+  hk_ob 10
+  hk_oflush 2
+  if not ok
+    ret int HK_ERR_ARCHIVE
+  end
+  ret int rc
+end
+
+note --- register <state_dir> <slot_id> <slot_name> <binding> <artifact> <om4c> <omar> <slab> <root_sk> [bridge|none] [omev01|none] [kernel_bin] ---
+fn hk_reg_load_binding to ulong
+  if not hk_arg_p2 5
+    ret HK_ERR_BINDING
+  end
+  n = hk_load_p2_fbuf
+  if ne n long HK_BIND_SZ
+    ret HK_ERR_BINDING
+  end
+  for i ulong HK_BIND_SZ
+    put hk_bind i get hk_fbuf i
+    put sh_dat i get hk_fbuf i
+  end
+  sh_all HK_BIND_SZ
+  for j ulong 32
+    put hk_d_bind j get sh_dig j
+    put hk_d_root j get hk_bind add 176 j
+  end
+  ret hk_verify_binding HK_BIND_SZ
+end
+
+fn hk_reg_check_artifact to ulong
+  want = new uchar 32 0
+  got = new uchar 32 0
+  if not hk_arg_p2 6
+    ret HK_ERR_BINDING
+  end
+  fsz = hk_sha256_file_p2
+  if lt fsz 0
+    ret HK_ERR_BINDING
+  end
+  hk_sha_copy_dig got
+  for i ulong 32
+    put hk_d_art i get got i
+    put want i get hk_bind add 80 i
+  end
+  if not hk_eq32 want got
+    ret HK_ERR_BINDING
+  end
+  ret HK_OK
+end
+
+fn hk_reg_check_om4c to ulong
+  want = new uchar 32 0
+  got = new uchar 32 0
+  if not hk_arg_p2 7
+    ret HK_ERR_BINDING
+  end
+  n = hk_load_p2_fbuf
+  if or lt n 128 gt n 256
+    ret HK_ERR_DOMAIN
+  end
+  un = ulong n
+  for i ulong un bound 256
+    put hk_om4c i get hk_fbuf i
+    put sh_dat i get hk_fbuf i
+  end
+  sh_all un
+  hk_sha_copy_dig got
+  for j ulong 32
+    put hk_d_om4c j get got j
+    put want j get hk_bind add 112 j
+  end
+  if not hk_eq32 want got
+    ret HK_ERR_BINDING
+  end
+  ret hk_verify_om4c un
+end
+
+fn hk_reg_check_omar to ulong
+  want = new uchar 32 0
+  got = new uchar 32 0
+  if not hk_arg_p2 8
+    ret HK_ERR_BINDING
+  end
+  n = hk_load_p2_fbuf
+  if ne n long HK_OMAR_SZ
+    ret HK_ERR_DOMAIN
+  end
+  for i ulong HK_OMAR_SZ
+    put hk_omar i get hk_fbuf i
+    put sh_dat i get hk_fbuf i
+  end
+  sh_all HK_OMAR_SZ
+  hk_sha_copy_dig got
+  for j ulong 32
+    put hk_d_omar j get got j
+    put want j get hk_bind add 144 j
+  end
+  if not hk_eq32 want got
+    ret HK_ERR_BINDING
+  end
+  ret hk_verify_omar HK_OMAR_SZ
+end
+
+fn hk_reg_check_proof to ulong
+  kb = new uchar 512 0
+  ac = hp_argc
+  put hk_kpathl 0 0
+  if ge ac 14
+    kn = hp_argread 13 kb 511
+    if gt kn 0
+      ukn = ulong kn
+      for ki ulong ukn bound 512
+        put hk_kpath ki get kb ki
+      end
+      put hk_kpathl 0 ukn
+    end
+  end
+  pm = hk_bind_u32 16
+  if eq pm 1
+    if lt ac 13
+      ret HK_ERR_PROOF
+    end
+    if or hk_arg_is_word 11 hk_t_none hk_arg_is_word 12 hk_t_none
+      ret HK_ERR_PROOF
+    end
+    if not hk_arg_p2 11
+      ret HK_ERR_PROOF
+    end
+    bn = hk_load_p2_fbuf
+    if ne bn long HK_BRG_SZ
+      ret HK_ERR_PROOF
+    end
+    for i ulong HK_BRG_SZ
+      put hk_brg i get hk_fbuf i
+    end
+    brc = hk_verify_bridge_mem HK_BRG_SZ
+    if ne brc HK_OK
+      ret brc
+    end
+    if not hk_arg_p2 12
+      ret HK_ERR_PROOF
+    end
+    if not hk_check_omev01_file_p2
+      ret HK_ERR_PROOF
+    end
+  end
+  if not hk_arg_p2 9
+    ret HK_ERR_PROOF
+  end
+  ret hk_run_evidentia_p2
+end
+
+fn hk_reg_store_slot s ulong to bool
+  nm = new uchar 32 0
+  ap = new uchar 160 0
+  base = hk_slot_off s
+  for z ulong HK_ST_SLOT_SZ
+    put hk_stbuf add base z 0
+  end
+  hk_st_put32 base HK_S_COLD
+  hk_st_put32 add base 4 hk_bind_u32 12
+  hk_st_put32 add base 8 hk_bind_u32 16
+  hk_st_put32 add base 12 hk_bind_u32 20
+  hk_st_put32 add base 16 1
+  hk_st_put32 add base 20 ulong get hk_omar 9
+  hk_st_put64 add base 48 hk_bind_u64 32
+  hk_st_put64 add base 56 hk_bind_u64 40
+  hk_st_put64 add base 64 hk_bind_u64 48
+  hk_st_put64 add base 72 hk_bind_u64 56
+  hk_st_put64 add base 80 hk_bind_u64 64
+  hk_st_put64 add base 88 hk_bind_u64 24
+  hk_st_put64 add base 96 hk_om4c_u64 88
+  hk_st_put64 add base 104 hk_om4c_u64 96
+  for i ulong 32
+    put hk_stbuf add add base 112 i get hk_d_art i
+    put hk_stbuf add add base 144 i get hk_d_om4c i
+    put hk_stbuf add add base 176 i get hk_d_omar i
+    put hk_stbuf add add base 208 i get hk_d_root i
+    put hk_stbuf add add base 240 i get hk_d_bind i
+  end
+  nl = hp_argread 4 nm 32
+  if le nl 0
+    ret false
+  end
+  for j ulong ulong nl bound 32
+    put hk_stbuf add add base 272 j get nm j
+  end
+  hk_st_put32 add base 304 ulong nl
+  hk_st_put32 add base 308 ulong get hk_om4c 7
+  hk_st_put32 add base 312 hk_om4c_u32 28
+  al = hp_argread 6 ap 160
+  if or le al 0 gt al 160
+    ret false
+  end
+  hk_st_put32 add base 28 ulong al
+  for k ulong ulong al bound 160
+    put hk_stbuf add add base 320 k get ap k
+  end
+  ret true
+end
+
+fn hk_cmd_register to int
+  ac = hp_argc
+  if or lt ac 11 gt ac 14
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  if not hk_arg_p1 2
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  if not hk_state_load
+    hk_err hk_e_state
+    ret int HK_ERR_STATE
+  end
+  if not hk_check_root_sk 10
+    hk_err hk_e_key
+    ret int HK_ERR_KEY
+  end
+  sid = hk_parse_u64_arg 3
+  if or eq get hk_u64_ok 0 0 ge sid HK_MAX_HUSKS
+    hk_err hk_e_state
+    ret int HK_ERR_STATE
+  end
+  if ne hk_slot_state sid HK_S_EMPTY
+    hk_err hk_e_state
+    ret int HK_ERR_STATE
+  end
+  hk_clear_hist_digests
+  rc1 = hk_reg_load_binding
+  if ne rc1 HK_OK
+    ret hk_refuse_and_archive rc1 10
+  end
+  rc2 = hk_reg_check_artifact
+  if ne rc2 HK_OK
+    ret hk_refuse_and_archive rc2 10
+  end
+  rc3 = hk_reg_check_om4c
+  if ne rc3 HK_OK
+    ret hk_refuse_and_archive rc3 10
+  end
+  rc4 = hk_reg_check_omar
+  if ne rc4 HK_OK
+    ret hk_refuse_and_archive rc4 10
+  end
+  rc5 = hk_reg_check_proof
+  if ne rc5 HK_OK
+    ret hk_refuse_and_archive rc5 10
+  end
+  if not hk_archive_history 1 0 10
+    hk_err hk_e_arch_fail
+    ret int HK_ERR_ARCHIVE
+  end
+  if not hk_reg_store_slot sid
+    hk_err hk_e_state
+    ret int HK_ERR_STATE
+  end
+  hk_st_put64 96 add hk_st_get64 96 1
+  if not hk_state_save
+    hk_err hk_e_io
+    ret int HK_ERR_IO
+  end
+  put hk_on 0 0
+  hk_ot hk_m_reg1
+  hk_odec sid
+  hk_ot hk_m_reg2
+  hk_odec get hk_last_ad 0
+  hk_ot hk_m_reg3
+  hk_odec get hk_last_op 0
+  hk_emit_archive_suffix true
+  hk_ob 10
+  hk_oflush 1
+  ret 0
+end
+
+fn hk_load_slot_digests s ulong to void
+  base = hk_slot_off s
+  hk_clear_hist_digests
+  put hk_last_ad 0 hk_st_get32 add base 4
+  put hk_last_op 0 hk_st_get32 add base 20
+  put hk_last_pbits 0 hk_st_get64 add base 96
+  put hk_last_cbits 0 hk_st_get64 add base 104
+  put hk_last_epoch 0 hk_st_get64 add base 32
+  for i ulong 32
+    put hk_d_art i get hk_stbuf add add base 112 i
+    put hk_d_om4c i get hk_stbuf add add base 144 i
+    put hk_d_omar i get hk_stbuf add add base 176 i
+    put hk_d_root i get hk_stbuf add add base 208 i
+    put hk_d_bind i get hk_stbuf add add base 240 i
+  end
+end
+
+note --- warm <state_dir> <slot_id> <root_sk> ---
+fn hk_cmd_warm to int
+  if ne hp_argc 5
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  if not hk_arg_p1 2
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  if not hk_state_load
+    hk_err hk_e_state
+    ret int HK_ERR_STATE
+  end
+  if not hk_check_root_sk 4
+    hk_err hk_e_key
+    ret int HK_ERR_KEY
+  end
+  sid = hk_parse_u64_arg 3
+  if or eq get hk_u64_ok 0 0 ge sid HK_MAX_HUSKS
+    hk_err hk_e_state
+    ret int HK_ERR_STATE
+  end
+  if ne hk_slot_state sid HK_S_COLD
+    hk_err hk_e_state
+    ret int HK_ERR_STATE
+  end
+  hk_load_slot_digests sid
+  arc = hk_verify_slot_artifact sid true
+  if ne arc HK_OK
+    ret hk_refuse_and_archive arc 4
+  end
+  base = hk_slot_off sid
+  delta = hk_st_get64 add base 48
+  rrc = hk_check_ram_fit delta
+  if ne rrc HK_OK
+    ret hk_refuse_and_archive rrc 4
+  end
+  clk = add hk_st_get64 48 1
+  hk_st_put64 48 clk
+  hk_st_put64 add base 40 clk
+  hk_st_put32 base HK_S_WARM
+  if not hk_state_save
+    hk_err hk_e_io
+    ret int HK_ERR_IO
+  end
+  put hk_on 0 0
+  hk_ot hk_m_warm1
+  hk_odec sid
+  hk_ot hk_m_warm2
+  hk_odec hk_st_get64 56
+  hk_ot hk_m_warm3
+  hk_odec hk_effective_mem_avail
+  hk_ob 10
+  hk_oflush 1
+  ret 0
+end
+
+note --- promote <state_dir> <slot_id> <root_sk> ---
+fn hk_cmd_promote to int
+  if ne hp_argc 5
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  if not hk_arg_p1 2
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  if not hk_state_load
+    hk_err hk_e_state
+    ret int HK_ERR_STATE
+  end
+  if not hk_check_root_sk 4
+    hk_err hk_e_key
+    ret int HK_ERR_KEY
+  end
+  sid = hk_parse_u64_arg 3
+  if or eq get hk_u64_ok 0 0 ge sid HK_MAX_HUSKS
+    hk_err hk_e_state
+    ret int HK_ERR_STATE
+  end
+  st = hk_slot_state sid
+  if and ne st HK_S_COLD ne st HK_S_WARM
+    hk_err hk_e_state
+    ret int HK_ERR_STATE
+  end
+  hk_load_slot_digests sid
+  arc = hk_verify_slot_artifact sid true
+  if ne arc HK_OK
+    ret hk_refuse_and_archive arc 4
+  end
+  crc = hk_check_promote_concur sid
+  if ne crc HK_OK
+    ret hk_refuse_and_archive crc 4
+  end
+  hot_b = hk_slot_hot_bytes sid
+  if ne get hk_add_ovf 0 0
+    ret hk_refuse_and_archive HK_ERR_RAM 4
+  end
+  cur_b = hk_slot_ram sid
+  delta = sub hot_b cur_b
+  rrc = hk_check_ram_fit delta
+  if ne rrc HK_OK
+    ret hk_refuse_and_archive rrc 4
+  end
+  base = hk_slot_off sid
+  pb = hk_st_get64 add base 96
+  cb = hk_st_get64 add base 104
+  if ne and pb not cb 0
+    ret hk_refuse_and_archive HK_ERR_RETENTION 4
+  end
+  ep = add hk_st_get64 40 1
+  clk = add hk_st_get64 48 1
+  hk_st_put64 40 ep
+  hk_st_put64 48 clk
+  hk_st_put64 add base 32 ep
+  hk_st_put64 add base 40 clk
+  hk_st_put32 add base 24 0
+  hk_st_put32 base HK_S_HOT
+  if not hk_state_save
+    hk_err hk_e_io
+    ret int HK_ERR_IO
+  end
+  put hk_on 0 0
+  hk_ot hk_m_prom1
+  hk_odec sid
+  hk_ot hk_m_prom2
+  hk_odec ep
+  hk_ot hk_m_prom3
+  hk_odec hk_st_get64 56
+  hk_ot hk_m_prom4
+  hk_ohex64 hk_st_get64 64
+  hk_ob 10
+  hk_oflush 1
+  ret 0
+end
+
+note --- run-pass <state_dir> <slot_id> <epoch> <pbits> <cbits> <idea_hex> <obs_hex> <nr_in|none> <nr_out> <root_sk> ---
+fn hk_pass_parse_args sid ulong to ulong
+  id = new uchar 32 0
+  ob = new uchar 32 0
+  pb = hk_parse_u64_arg 5
+  if eq get hk_u64_ok 0 0
+    ret HK_ERR_USAGE
+  end
+  cb = hk_parse_u64_arg 6
+  if eq get hk_u64_ok 0 0
+    ret HK_ERR_USAGE
+  end
+  if not hk_parse_hex32_arg 7 id
+    ret HK_ERR_USAGE
+  end
+  if not hk_parse_hex32_arg 8 ob
+    ret HK_ERR_USAGE
+  end
+  hk_load_slot_digests sid
+  put hk_last_pbits 0 pb
+  put hk_last_cbits 0 cb
+  for i ulong 32
+    put hk_d_idea i get id i
+    put hk_d_obs i get ob i
+  end
+  ret HK_OK
+end
+
+fn hk_cmd_run_pass to int
+  nrd = new uchar 32 0
+  if ne hp_argc 12
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  if not hk_arg_p1 2
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  if not hk_state_load
+    hk_err hk_e_state
+    ret int HK_ERR_STATE
+  end
+  if not hk_check_root_sk 11
+    hk_err hk_e_key
+    ret int HK_ERR_KEY
+  end
+  sid = hk_parse_u64_arg 3
+  if or eq get hk_u64_ok 0 0 ge sid HK_MAX_HUSKS
+    hk_err hk_e_state
+    ret int HK_ERR_STATE
+  end
+  if ne hk_slot_state sid HK_S_HOT
+    hk_err hk_e_state
+    ret int HK_ERR_STATE
+  end
+  ep = hk_parse_u64_arg 4
+  if eq get hk_u64_ok 0 0
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  prc = hk_pass_parse_args sid
+  if ne prc HK_OK
+    hk_err hk_e_usage
+    ret int prc
+  end
+  base = hk_slot_off sid
+  if ne ep hk_st_get64 add base 32
+    ret hk_refuse_and_archive HK_ERR_EPOCH 11
+  end
+  arc = hk_verify_slot_artifact sid true
+  if ne arc HK_OK
+    ret hk_refuse_and_archive arc 11
+  end
+  exc = hk_execute_adapter_pass sid 9 10
+  if ne exc HK_OK
+    ret hk_refuse_and_archive exc 11
+  end
+  pb = get hk_last_pbits 0
+  cb = get hk_last_cbits 0
+  if ne and pb not cb 0
+    ret hk_refuse_and_archive HK_ERR_RETENTION 11
+  end
+  if not hk_archive_history 1 0 11
+    hk_err hk_e_arch_fail
+    ret int HK_ERR_ARCHIVE
+  end
+  clk = add hk_st_get64 48 1
+  hk_st_put64 48 clk
+  hk_st_put64 add base 40 clk
+  hk_st_put64 add base 96 cb
+  hk_st_put64 add base 104 cb
+  hk_st_put64 96 add hk_st_get64 96 1
+  if not hk_state_save
+    hk_err hk_e_io
+    ret int HK_ERR_IO
+  end
+  for i ulong 32
+    put nrd i get hk_d_nr i
+  end
+  put hk_on 0 0
+  hk_ot hk_m_pass1
+  hk_odec sid
+  hk_ot hk_m_pass2
+  hk_odec hk_st_get32 add base 4
+  hk_ot hk_m_pass3
+  hk_odec ep
+  hk_ot hk_m_pass4
+  hk_ohex32 nrd
+  hk_emit_archive_suffix true
+  hk_ob 10
+  hk_oflush 1
+  ret 0
+end
+
+note --- drain <state_dir> <slot_id> <epoch> <warm|cold> <root_sk> [--test-bad-order] ---
+fn hk_cmd_drain to int
+  ac = hp_argc
+  if or lt ac 7 gt ac 8
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  if not hk_arg_p1 2
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  if not hk_state_load
+    hk_err hk_e_state
+    ret int HK_ERR_STATE
+  end
+  if not hk_check_root_sk 6
+    hk_err hk_e_key
+    ret int HK_ERR_KEY
+  end
+  sid = hk_parse_u64_arg 3
+  if or eq get hk_u64_ok 0 0 ge sid HK_MAX_HUSKS
+    hk_err hk_e_state
+    ret int HK_ERR_STATE
+  end
+  ep = hk_parse_u64_arg 4
+  if eq get hk_u64_ok 0 0
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  tgt = ulong 0
+  if hk_arg_is_word 5 hk_t_warm
+    tgt = HK_S_WARM
+  end
+  if hk_arg_is_word 5 hk_t_cold
+    tgt = HK_S_COLD
+  end
+  if eq tgt 0
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  bad_ord = false
+  if eq ac 8
+    if hk_arg_is_word 7 hk_t_bad_order
+      bad_ord = true
+    else
+      hk_err hk_e_usage
+      ret int HK_ERR_USAGE
+    end
+  end
+  hk_load_slot_digests sid
+  drc = hk_teardown_slot sid ep tgt bad_ord
+  if ne drc HK_OK
+    ret hk_refuse_and_archive drc 6
+  end
+  put hk_on 0 0
+  hk_ot hk_m_drn1
+  hk_odec sid
+  hk_ot hk_m_drn2
+  if eq tgt HK_S_WARM
+    hk_ot hk_m_s_warm
+  else
+    hk_ot hk_m_s_cold
+  end
+  hk_ot hk_m_drn3
+  hk_odec hk_st_get64 40
+  hk_ot hk_m_drn4
+  hk_odec hk_st_get64 56
+  hk_ob 10
+  hk_oflush 1
+  ret 0
+end
+
+note --- evict <state_dir> <need_bytes> <root_sk> ---
+fn hk_cmd_evict to int
+  if ne hp_argc 5
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  if not hk_arg_p1 2
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  if not hk_state_load
+    hk_err hk_e_state
+    ret int HK_ERR_STATE
+  end
+  if not hk_check_root_sk 4
+    hk_err hk_e_key
+    ret int HK_ERR_KEY
+  end
+  need = hk_parse_u64_arg 3
+  if eq get hk_u64_ok 0 0
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  res = hk_evict_bounded need
+  steps = shr res 16
+  ev = and res 65535
+  cap = hk_st_get64 16
+  comm = hk_st_get64 56
+  fr = ulong 0
+  if ge cap comm
+    fr = sub cap comm
+  end
+  put hk_on 0 0
+  hk_ot hk_m_ev1
+  hk_odec steps
+  hk_ot hk_m_ev2
+  hk_odec ev
+  hk_ot hk_m_ev3
+  hk_odec comm
+  hk_ot hk_m_ev4
+  hk_odec fr
+  hk_ob 10
+  hk_oflush 1
+  ret 0
+end
+
+note --- quarantine <state_dir> <slot_id> <root_sk> ---
+fn hk_cmd_quarantine to int
+  if ne hp_argc 5
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  if not hk_arg_p1 2
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  if not hk_state_load
+    hk_err hk_e_state
+    ret int HK_ERR_STATE
+  end
+  if not hk_check_root_sk 4
+    hk_err hk_e_key
+    ret int HK_ERR_KEY
+  end
+  sid = hk_parse_u64_arg 3
+  if or eq get hk_u64_ok 0 0 ge sid HK_MAX_HUSKS
+    hk_err hk_e_state
+    ret int HK_ERR_STATE
+  end
+  st = hk_slot_state sid
+  if eq st HK_S_EMPTY
+    hk_err hk_e_state
+    ret int HK_ERR_STATE
+  end
+  hk_load_slot_digests sid
+  base = hk_slot_off sid
+  if or eq st HK_S_HOT eq st HK_S_DRAIN
+    ep = hk_st_get64 add base 32
+    trc = hk_teardown_slot sid ep HK_S_QUAR false
+    if ne trc HK_OK
+      hk_err hk_e_state
+      ret int trc
+    end
+  else
+    hk_st_put32 base HK_S_QUAR
+    if not hk_state_save
+      hk_err hk_e_io
+      ret int HK_ERR_IO
+    end
+  end
+  if not hk_archive_history 2 HK_ERR_STATE 4
+    hk_err hk_e_arch_fail
+    ret int HK_ERR_ARCHIVE
+  end
+  put hk_on 0 0
+  hk_ot hk_m_qr1
+  hk_odec sid
+  hk_ot hk_m_qr2
+  hk_emit_archive_suffix true
+  hk_ob 10
+  hk_oflush 1
+  ret 0
+end
+
+note --- status <state_dir> ---
+fn hk_emit_state_name st ulong to void
+  if eq st HK_S_EMPTY
+    hk_ot hk_m_s_empty
+    ret
+  end
+  if eq st HK_S_COLD
+    hk_ot hk_m_s_cold
+    ret
+  end
+  if eq st HK_S_WARM
+    hk_ot hk_m_s_warm
+    ret
+  end
+  if eq st HK_S_HOT
+    hk_ot hk_m_s_hot
+    ret
+  end
+  if eq st HK_S_DRAIN
+    hk_ot hk_m_s_drain
+    ret
+  end
+  hk_ot hk_m_s_quar
+end
+
+fn hk_status_emit_slots to void
+  for s ulong HK_MAX_HUSKS
+    st = hk_slot_state s
+    if ne st HK_S_EMPTY
+      base = hk_slot_off s
+      hk_ot hk_m_sl1
+      hk_odec s
+      hk_ot hk_m_sl2
+      hk_emit_state_name st
+      hk_ot hk_m_sl3
+      hk_odec hk_st_get32 add base 4
+      hk_ot hk_m_sl4
+      hk_odec hk_st_get32 add base 12
+      hk_ot hk_m_sl5
+      hk_odec hk_st_get64 add base 32
+      hk_ot hk_m_sl6
+      hk_odec hk_slot_ram s
+      hk_ot hk_m_sl7
+      hk_ohex64 hk_st_get64 add base 88
+      hk_ot hk_m_sl8
+      nl = hk_st_get32 add base 304
+      for j ulong nl bound 32
+        hk_ob get hk_stbuf add add base 272 j
+      end
+      hk_ob 10
+    end
+  end
+end
+
+fn hk_cmd_status to int
+  if ne hp_argc 3
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  if not hk_arg_p1 2
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  if not hk_state_load
+    hk_err hk_e_state
+    ret int HK_ERR_STATE
+  end
+  c_c = ulong 0
+  c_w = ulong 0
+  c_h = ulong 0
+  c_d = ulong 0
+  c_q = ulong 0
+  for s ulong HK_MAX_HUSKS
+    st = hk_slot_state s
+    if eq st HK_S_COLD
+      c_c = add c_c 1
+    end
+    if eq st HK_S_WARM
+      c_w = add c_w 1
+    end
+    if eq st HK_S_HOT
+      c_h = add c_h 1
+    end
+    if eq st HK_S_DRAIN
+      c_d = add c_d 1
+    end
+    if eq st HK_S_QUAR
+      c_q = add c_q 1
+    end
+  end
+  put hk_on 0 0
+  hk_ot hk_m_st1
+  hk_odec hk_st_get64 16
+  hk_ot hk_m_st2
+  hk_odec hk_st_get64 24
+  hk_ot hk_m_st3
+  hk_odec hk_effective_mem_avail
+  hk_ot hk_m_st4
+  hk_odec hk_st_get64 56
+  hk_ot hk_m_st5
+  hk_odec hk_st_get64 40
+  hk_ot hk_m_st6
+  hk_ohex64 hk_st_get64 64
+  hk_ot hk_m_st7
+  hk_odec c_c
+  hk_ot hk_m_st8
+  hk_odec c_w
+  hk_ot hk_m_st9
+  hk_odec c_h
+  hk_ot hk_m_st10
+  hk_odec c_d
+  hk_ot hk_m_st11
+  hk_odec c_q
+  hk_ob 10
+  hk_status_emit_slots
+  hk_oflush 1
+  ret 0
+end
+
+note --- verify-history <state_dir> [file] ---
+fn hk_vh_join_item off ulong to bool
+  if not hk_p1_join_p2 hk_t_hist_s
+    ret false
+  end
+  cur = get hk_p2l 0
+  if gt add cur 69 4095
+    ret false
+  end
+  for i ulong 69
+    put hk_p2 add cur i get hk_hnames add off i
+  end
+  put hk_p2l 0 add cur 69
+  ret true
+end
+
+fn hk_cmd_verify_history to int
+  exp_d = new uchar 32 0
+  hex_b = new uchar 64 0
+  ac = hp_argc
+  if or lt ac 3 gt ac 4
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  if not hk_arg_p1 2
+    hk_err hk_e_usage
+    ret int HK_ERR_USAGE
+  end
+  if not hk_state_load
+    hk_err hk_e_state
+    ret int HK_ERR_STATE
+  end
+  if eq ac 4
+    if not hk_arg_p2 3
+      hk_err hk_e_usage
+      ret int HK_ERR_USAGE
+    end
+    st1 = hk_verify_one_hist_p2 false exp_d
+    if lt st1 0
+      hk_err hk_e_arch_fail
+      ret int HK_ERR_ARCHIVE
+    end
+    if not hk_run_zinga_verify
+      hk_err hk_e_arch_fail
+      ret int HK_ERR_ARCHIVE
+    end
+    put hk_on 0 0
+    hk_ot hk_m_vh1
+    hk_odec 1
+    hk_ot hk_m_vh2
+    if eq st1 1
+      hk_odec 1
+      hk_ot hk_m_vh3
+      hk_odec 0
+    else
+      hk_odec 0
+      hk_ot hk_m_vh3
+      hk_odec 1
+    end
+    hk_ot hk_m_vh4
+    hk_ob 10
+    hk_oflush 1
+    ret 0
+  end
+  if not hk_p1_join_p2 hk_t_hist_dir
+    hk_err hk_e_io
+    ret int HK_ERR_IO
+  end
+  if not hp_scan_omdh_p2
+    hk_err hk_e_io
+    ret int HK_ERR_IO
+  end
+  cnt = get hk_hcnt 0
+  adm = ulong 0
+  ref = ulong 0
+  for i ulong cnt bound 1024
+    off = get hk_hoffs i
+    for k ulong 64
+      put hex_b k get hk_hnames add off k
+    end
+    if not hk_parse_hex32_buf hex_b 0 64 exp_d
+      hk_err hk_e_arch_fail
+      ret int HK_ERR_ARCHIVE
+    end
+    if not hk_vh_join_item off
+      hk_err hk_e_io
+      ret int HK_ERR_IO
+    end
+    stv = hk_verify_one_hist_p2 true exp_d
+    if lt stv 0
+      hk_err hk_e_arch_fail
+      ret int HK_ERR_ARCHIVE
+    end
+    if eq stv 1
+      adm = add adm 1
+    else
+      ref = add ref 1
+    end
+  end
+  if not hk_run_zinga_verify
+    hk_err hk_e_arch_fail
+    ret int HK_ERR_ARCHIVE
+  end
+  put hk_on 0 0
+  hk_ot hk_m_vh1
+  hk_odec cnt
+  hk_ot hk_m_vh2
+  hk_odec adm
+  hk_ot hk_m_vh3
+  hk_odec ref
+  hk_ot hk_m_vh4
+  hk_ob 10
+  hk_oflush 1
+  ret 0
+end

@@ -1,0 +1,14 @@
+crypto/sha256.om
+crypto/sha512.om
+crypto/ed25519.om
+crypto/ed_sign.om
+huskd_defs.om
+huskd_plat_linux.om
+huskd_io.om
+huskd_artisan.om
+huskd_state.om
+huskd_history.om
+huskd_adapters.om
+huskd_cmds_make.om
+huskd_cmds_ops.om
+huskd_main.om

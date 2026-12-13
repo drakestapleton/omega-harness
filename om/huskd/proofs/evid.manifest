@@ -1,0 +1,12 @@
+format = "OMEV02-MANIFEST-V1"
+repo = "om-huskd"
+evidentia_kernel_commit = "61ed15d6327b"
+evidentia_max_axioms = 0
+module_count = 1
+
+[[evp_module]]
+name = "HuskdProtocolLaw"
+file = "HuskdProtocolLaw.evp"
+sha256 = "73920281237c1e4eff4eded9344712cbfc0979775657bc13d289f38af05501d1"
+
+body_sha256 = "62d25f42c58d95c818ad33a8c42ee724bcd894b126ea6c64ebfded8d0d56f54c"
