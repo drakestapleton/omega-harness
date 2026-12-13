@@ -4,3 +4,4 @@ a0a95d2838af3bc46ed85d5c9eba1850ae22a3697e6bfcc440fd839874cfb54e  docs/evidence/
 af9d1ed46aa6b4fbb7670feb94391f371cdc0eb0d418b8fbc1c798385317ba3f  docs/evidence/native-math-2026-12-13.md
 754e6a7fe0cb2a65e499f4d7d8903e90d25a4f870006334fbddeaa04a39a3619  docs/evidence/rcca-live-pulse-2026-12-13.md
 57cc03bf0d86f2eb3b5f5e112d2c7f8b1bc4cbebdbd7ba85152de2bddc4500d0  docs/evidence/rcca-core-beliefs-2026-12-13.md
+2d46f52dcc8730b46b0549ffa931bb2181dd540749280334f30a05d1d2064de2  docs/evidence/mind4d-doc-fix-aien-repositories-2026-12-13.md
