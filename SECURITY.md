@@ -47,8 +47,7 @@ Out of scope:
   (`https://interplane.io/projects/omega-mv/repo.git`, https://interplane.io/drakestapleton/omega-mv).
 - Conversion between Omega and other languages; report that privately to the omega-bridge maintainer
   (https://interplane.io/drakestapleton/omega-bridge).
-- The agent harnesses that load these skills (omp, Claude Code, Codex and others), the Wolfram
-  hosted endpoint, and the host operating system.
+- The agent harnesses that load these skills (omp, Claude Code, Codex and others) and the host operating system.
 
 ## Supported versions
 

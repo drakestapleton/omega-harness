@@ -38,9 +38,9 @@ Cannot check here:
 1. `skills/omega-harness/SKILL.md` section 4 "Effects and authority" and section 6 "Keep the
    guides current". These are the rules that tell an agent when it may act. Check that no
    wording authorises an effect from model confidence, a proposal, or a stale skill.
-2. `skills/wolfram-math/SKILL.md` "Setup". It tells an agent to add an MCP server entry pointing
-   at `https://agenttools.wolfram.com/mcp` and states that any credential is injected from a vault
-   at launch and never written to a file. Check that no step leads an agent to store a token.
+2. Check `skills/omega-native-math/SKILL.md` for input provenance, precision, bounds, refusal
+   controls and the scope of native and independent proof checks. Check that missing capabilities
+   leave the claim open and that no step sends the calculation to a hosted service.
 3. The `crumb-protocol` skill, at the revision described above. Crumbs are public files; section 9
    item 5 forbids secrets in them. Check the rest of the skill does not contradict that. The skill
    was retired on 2026-11-07 (DRA-97) and removed from the repository on 2026-11-11; read the
@@ -69,7 +69,7 @@ There is no `.github/workflows/` directory in this repository.
 - The example programs read untrusted bytes from stdin.
 - Trusted: the committed compiler `seed/out/omc` in `aien-dev/omega-mv` at the pin recorded in
   `skills/omega-encoding/SKILL.md` section 0, identified by sha256.
-- External: the hosted Wolfram MCP endpoint named in `skills/wolfram-math/SKILL.md`.
+- Native calculations use identified Omega programs. Check the binary, its inputs and the compiler pin.
 - External: the Lean toolchain, Mathlib and `lean-lsp-mcp` (PyPI) at the pins in
   `skills/lean-verify/SKILL.md`, fetched once at install time; the server runs without network.
 
@@ -139,7 +139,7 @@ controls. The clone above checks out the harness pin `f4df8239`; compare the pri
 - No lockfile, no vendored code, no package dependencies.
 - The examples depend on omega-mv (cloned at run time from `https://interplane.io/projects/omega-mv/repo.git`;
   the `aien-dev` GitHub organization is frozen since 2026-11-07) and a Linux AArch64 host.
-- `skills/wolfram-math/SKILL.md` relies on the hosted Wolfram MCP endpoint for agents' arithmetic.
+- `skills/omega-native-math/SKILL.md` uses native programs and the Evidentia kernel for supported proofs.
 - `skills/lean-verify/SKILL.md` relies on Lean `v4.35.0`, Mathlib `v4.35.0` and `lean-lsp-mcp`
   0.33.0 as a verification oracle; none of them ships in this repository.
 - No GitHub Actions.
