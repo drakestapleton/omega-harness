@@ -1,0 +1,432 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note huskd_plat_linux.om: Linux AArch64 and x86_64 platform syscalls for om-huskd (CPU-only, zero GPU/VFIO syscalls).
+
+fn hp_argc to ulong
+  n = argcnt
+  ret ulong n
+end
+
+fn hp_argread idx ulong dst edit uchar * cap ulong to long
+  r = argread idx dst 0 cap
+  ret r
+end
+
+fn hp_argread_p1 idx ulong cap ulong to long
+  r = argread idx hk_p1 0 cap
+  ret r
+end
+
+fn hp_argread_p2 idx ulong cap ulong to long
+  r = argread idx hk_p2 0 cap
+  ret r
+end
+
+fn hp_argread_p3 idx ulong cap ulong to long
+  r = argread idx hk_p3 0 cap
+  ret r
+end
+
+fn hp_argread_p4 idx ulong cap ulong to long
+  r = argread idx hk_p4 0 cap
+  ret r
+end
+
+fn hp_random32 dst edit uchar 32 to bool
+  r = random dst 0 32 0
+  ret eq r 32
+end
+
+fn hp_monons to ulong
+  t = monons
+  if lt t 0
+    ret 0
+  end
+  ret ulong t
+end
+
+fn hp_open_rd_p2 to long
+  fd = fopen hk_p2 0 get hk_p2l 0 0 0
+  ret fd
+end
+
+fn hp_open_wtrunc_p2 mode int to long
+  fd = fopen hk_p2 0 get hk_p2l 0 577 mode
+  ret fd
+end
+
+fn hp_close fd int to long
+  rc = fclose fd
+  ret rc
+end
+
+fn hp_fsync fd int to long
+  rc = fsync fd
+  ret rc
+end
+
+fn hp_unlink_p2 to bool
+  rc = unlink hk_p2 0 get hk_p2l 0
+  ret or eq rc 0 eq rc -2
+end
+
+fn hp_mkdir_p1 to bool
+  rc = makedir hk_p1 0 get hk_p1l 0 493
+  ret or eq rc 0 eq rc -17
+end
+
+fn hp_mkdir_p2 to bool
+  rc = makedir hk_p2 0 get hk_p2l 0 493
+  ret or eq rc 0 eq rc -17
+end
+
+fn hp_exists_p2 to bool
+  fd = fopen hk_p2 0 get hk_p2l 0 0 0
+  if lt fd 0
+    ret false
+  end
+  xc = fclose int fd
+  ret true
+end
+
+fn hp_read_wchunk fd int want ulong to long
+  w = want
+  if gt w 65536
+    w = 65536
+  end
+  r = long 0
+  for st ulong 32
+    r = read fd hk_wchunk 0 w
+    if ne r -4
+      break
+    end
+  end
+  ret r
+end
+
+fn hp_write_wchunk fd int off ulong n ulong to long
+  if gt add off n 65536
+    ret -1
+  end
+  r = long 0
+  for st ulong 32
+    r = write fd hk_wchunk off n
+    if ne r -4
+      break
+    end
+  end
+  ret r
+end
+
+fn hp_rename_p2_p3 to bool
+  pr = new uchar 8200 0
+  la = get hk_p2l 0
+  lb = get hk_p3l 0
+  if or eq la 0 eq lb 0
+    ret false
+  end
+  if gt add add la lb 6 8200
+    ret false
+  end
+  put pr 0 2
+  put pr 1 0
+  put pr 2 uchar and la 255
+  put pr 3 uchar and shr la 8 255
+  for i ulong la bound 4096
+    put pr add 4 i get hk_p2 i
+  end
+  e1 = add 4 la
+  put pr e1 uchar and lb 255
+  put pr add e1 1 uchar and shr lb 8 255
+  for i ulong lb bound 4096
+    put pr add add e1 2 i get hk_p3 i
+  end
+  e2 = add add e1 2 lb
+  rs = renames pr 0 e2 0
+  ret eq rs 0
+end
+
+note Raw fork + execenv returning child exit code (0..255), or -1 on fork/wait/signal failure.
+fn hp_run_pkt_rc to long
+  pid = fork
+  if lt pid 0
+    ret -1
+  end
+  if eq pid 0
+    fdn = fopen hk_t_devnull 0 len hk_t_devnull 2 0
+    if ge fdn 0
+      d0 = dupfd int fdn 0 0
+      d1 = dupfd int fdn 1 0
+      d2 = dupfd int fdn 2 0
+    end
+    xe = execenv hk_pkt 0 get hk_pkl 0 hk_env 0 get hk_envl 0
+    exit 127
+  end
+  rw = long 0
+  while true bound 1000000
+    rw = waitpid int pid hk_wst 0 4 0
+    if eq rw -4
+      continue
+    end
+    break
+  end
+  if ne rw pid
+    ret -1
+  end
+  lo = ulong get hk_wst 0
+  hi = ulong get hk_wst 1
+  if ne and lo 127 0
+    ret -2
+  end
+  ret long hi
+end
+
+note Verify file readability via real read-only mmap (mapnew/mapread/mapdrop) on hk_p2.
+fn hp_mmap_probe_p2 fsz ulong to bool
+  if eq fsz 0
+    ret true
+  end
+  fd = hp_open_rd_p2
+  if lt fd 0
+    ret false
+  end
+  mp_len = fsz
+  if gt mp_len 4096
+    mp_len = 4096
+  end
+  h = mapnew int fd 0 mp_len 1 2
+  if lt h 0
+    xc1 = fclose int fd
+    ret false
+  end
+  probe = new uchar 64 0
+  rd_n = mp_len
+  if gt rd_n 64
+    rd_n = 64
+  end
+  rr = mapread h 0 probe 0 rd_n
+  dr = mapdrop h
+  xc2 = fclose int fd
+  if lt rr 0
+    ret false
+  end
+  if lt dr 0
+    ret false
+  end
+  ret true
+end
+
+note Strict canary-verified anonymous mmap zeroize + cpufence + munmap (CPU-only, 4096B).
+note Enforces step order: req_fenced MUST be true before zeroize; zeroize MUST verify all 4096B==0 before mapdrop.
+fn hp_teardown_write_zero h long to bool
+  pg = new uchar 4096 0
+  for i ulong 4096
+    put pg i uchar 165
+  end
+  w1 = mapwrite h 0 pg 0 4096
+  if ne w1 4096
+    ret false
+  end
+  for i ulong 4096
+    put pg i uchar 0
+  end
+  w2 = mapwrite h 0 pg 0 4096
+  cpufence
+  ret eq w2 4096
+end
+
+fn hp_teardown_verify_zero h long to bool
+  pg = new uchar 4096 0
+  for i ulong 4096
+    put pg i uchar 255
+  end
+  r1 = mapread h 0 pg 0 4096
+  if ne r1 4096
+    ret false
+  end
+  for i ulong 4096
+    if ne get pg i 0
+      ret false
+    end
+  end
+  ret true
+end
+
+fn hp_teardown_canary_munmap req_fenced bool bad_order bool to ulong
+  if bad_order
+    ret HK_ERR_TEARDOWN
+  end
+  if not req_fenced
+    ret HK_ERR_TEARDOWN
+  end
+  h = mapnew -1 0 4096 3 34
+  if lt h 0
+    ret HK_ERR_TEARDOWN
+  end
+  if not hp_teardown_write_zero h
+    d1 = mapdrop h
+    ret HK_ERR_TEARDOWN
+  end
+  if not hp_teardown_verify_zero h
+    d2 = mapdrop h
+    ret HK_ERR_TEARDOWN
+  end
+  put hk_canary_ok 0 1
+  d3 = mapdrop h
+  if lt d3 0
+    ret HK_ERR_TEARDOWN
+  end
+  ret HK_OK
+end
+
+note Parse live MemAvailable (in bytes) from /proc/meminfo. Returns 0 on read/parse failure.
+fn hp_meminfo_match off ulong n ulong to bool
+  ml = len hk_t_memavail
+  if gt add off ml n
+    ret false
+  end
+  for i ulong ml bound 32
+    if ne get hk_mem_str add off i get hk_t_memavail i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn hp_parse_mem_kb start ulong tot ulong to ulong
+  p = start
+  while lt p tot bound 128
+    c = get hk_mem_str p
+    if and ge c 48 le c 57
+      break
+    end
+    p = add p 1
+  end
+  kb = ulong 0
+  has = ulong 0
+  while lt p tot bound 32
+    c = get hk_mem_str p
+    if or lt c 48 gt c 57
+      break
+    end
+    kb = add mul kb 10 ulong sub c 48
+    has = 1
+    p = add p 1
+  end
+  if eq has 1
+    ret mul kb 1024
+  end
+  ret 0
+end
+
+fn hp_read_mem_available to ulong
+  fd = fopen hk_t_meminfo 0 len hk_t_meminfo 0 0
+  if lt fd 0
+    ret 0
+  end
+  tot = ulong 0
+  while lt tot 65536 bound 128
+    nr = read int fd hk_mem_str tot sub 65536 tot
+    if le nr 0
+      break
+    end
+    tot = add tot ulong nr
+  end
+  xc = fclose int fd
+  if eq tot 0
+    ret 0
+  end
+  pos = ulong 0
+  while lt pos tot bound 65536
+    if hp_meminfo_match pos tot
+      ret hp_parse_mem_kb add pos len hk_t_memavail tot
+    end
+    while lt pos tot bound 65536
+      ch = get hk_mem_str pos
+      pos = add pos 1
+      if eq ch 10
+        break
+      end
+    end
+  end
+  ret 0
+end
+
+note Scan directory in hk_p2 for *.omdh filenames into hk_hnames/hk_hoffs/hk_hcnt.
+fn hp_has_omdh bf view uchar * s ulong n ulong to bool
+  if ne n 69
+    ret false
+  end
+  base = add s 64
+  for i ulong 5
+    if ne get bf add base i get hk_t_omdh_ext i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn hp_hname_push bf view uchar * ns ulong nl ulong to void
+  cnt = get hk_hcnt 0
+  cur = get hk_hnl 0
+  if ge cnt 1024
+    ret
+  end
+  if gt add add cur nl 1 65536
+    ret
+  end
+  put hk_hoffs cnt cur
+  for i ulong nl bound 128
+    put hk_hnames add cur i get bf add ns i
+  end
+  put hk_hnames add cur nl 0
+  put hk_hnl 0 add add cur nl 1
+  put hk_hcnt 0 add cnt 1
+end
+
+fn hp_scan_omdh_chunk bf view uchar * n ulong to void
+  off = ulong 0
+  while lt off n bound 4096
+    if gt add off 20 n
+      break
+    end
+    recl = or ulong get bf add off 16 shl ulong get bf add off 17 8
+    if lt recl 20
+      break
+    end
+    if gt add off recl n
+      break
+    end
+    ns = add off 19
+    nl = ulong 0
+    while lt add ns nl add off recl bound 256
+      if eq get bf add ns nl 0
+        break
+      end
+      nl = add nl 1
+    end
+    if hp_has_omdh bf ns nl
+      hp_hname_push bf ns nl
+    end
+    off = add off recl
+  end
+end
+
+fn hp_scan_omdh_p2 to bool
+  bf = new uchar 32768 0
+  fd = fopen hk_p2 0 get hk_p2l 0 0 0
+  if lt fd 0
+    ret false
+  end
+  put hk_hnl 0 0
+  put hk_hcnt 0 0
+  kr = long 0
+  while true bound 1024
+    kr = getdnts int fd bf 0 32768
+    if le kr 0
+      break
+    end
+    hp_scan_omdh_chunk part bf 0 ulong kr ulong kr
+  end
+  xc = fclose int fd
+  ret ge kr 0
+end

@@ -1,0 +1,611 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note huskd_artisan.om: Canonical 13-opcode Artisan OMAR01 gate, OM4C01 gate, Authenticated Binding Capsule (HUSKBD1),
+note OMEV01->OMEV02 Correspondence Attestation (HUSKBR1), and standalone TCB-isolated evidentia_kernel_v2 verifier.
+
+note --- Canonical 13-opcode table matching omega-mv/spec/artisan-ops.tsv ---
+fn hk_op_set op ulong mn ulong mx ulong ord ulong st ulong to void
+  put hk_op_min op mn
+  put hk_op_max op mx
+  put hk_op_ord op ord
+  put hk_op_st op st
+end
+
+fn hk_op_set_m op ulong obs ulong wit ulong rm ulong fc ulong to void
+  put hk_op_obs op obs
+  put hk_op_wit op wit
+  put hk_op_ret op rm
+  put hk_op_fail op fc
+end
+
+fn hk_init_artisan_ops to void
+  if ne get hk_ops_init 0 0
+    ret
+  end
+  hk_op_set 1 2 8 0 0
+  hk_op_set_m 1 183 63 7 81
+  hk_op_set 2 2 8 1 0
+  hk_op_set_m 2 247 63 7 82
+  hk_op_set 3 2 4 1 1
+  hk_op_set_m 3 255 63 7 83
+  hk_op_set 4 1 2 1 1
+  hk_op_set_m 4 247 63 7 84
+  hk_op_set 5 1 2 0 0
+  hk_op_set_m 5 245 47 15 85
+  hk_op_set 6 1 2 1 1
+  hk_op_set_m 6 255 47 15 86
+  hk_op_set 7 2 6 0 0
+  hk_op_set_m 7 255 63 15 87
+  hk_op_set 8 1 2 0 0
+  hk_op_set_m 8 183 47 15 88
+  hk_op_set 9 1 2 0 0
+  hk_op_set_m 9 191 63 7 89
+  hk_op_set 10 2 3 1 0
+  hk_op_set_m 10 247 47 7 90
+  hk_op_set 11 2 3 1 1
+  hk_op_set_m 11 255 63 15 91
+  hk_op_set 12 1 4 1 0
+  hk_op_set_m 12 247 63 15 92
+  hk_op_set 13 1 8 1 1
+  hk_op_set_m 13 255 63 15 93
+  put hk_ops_init 0 1
+end
+
+note --- little-endian helpers for hk_om4c, hk_omar, hk_bind, hk_brg ---
+fn hk_om4c_u32 off ulong to ulong
+  b0 = ulong get hk_om4c off
+  b1 = shl ulong get hk_om4c add off 1 8
+  b2 = shl ulong get hk_om4c add off 2 16
+  b3 = shl ulong get hk_om4c add off 3 24
+  ret or or b0 b1 or b2 b3
+end
+
+fn hk_om4c_u64 off ulong to ulong
+  r = ulong 0
+  for i ulong 8
+    r = or r shl ulong get hk_om4c add off i mul i 8
+  end
+  ret r
+end
+
+fn hk_om4c_p32 off ulong v ulong to void
+  for i ulong 4
+    put hk_om4c add off i uchar and shr v mul i 8 255
+  end
+end
+
+fn hk_om4c_p64 off ulong v ulong to void
+  for i ulong 8
+    put hk_om4c add off i uchar and shr v mul i 8 255
+  end
+end
+
+fn hk_omar_u32 off ulong to ulong
+  b0 = ulong get hk_omar off
+  b1 = shl ulong get hk_omar add off 1 8
+  b2 = shl ulong get hk_omar add off 2 16
+  b3 = shl ulong get hk_omar add off 3 24
+  ret or or b0 b1 or b2 b3
+end
+
+fn hk_omar_u64 off ulong to ulong
+  r = ulong 0
+  for i ulong 8
+    r = or r shl ulong get hk_omar add off i mul i 8
+  end
+  ret r
+end
+
+fn hk_omar_p32 off ulong v ulong to void
+  for i ulong 4
+    put hk_omar add off i uchar and shr v mul i 8 255
+  end
+end
+
+fn hk_omar_p64 off ulong v ulong to void
+  for i ulong 8
+    put hk_omar add off i uchar and shr v mul i 8 255
+  end
+end
+
+fn hk_bind_u32 off ulong to ulong
+  b0 = ulong get hk_bind off
+  b1 = shl ulong get hk_bind add off 1 8
+  b2 = shl ulong get hk_bind add off 2 16
+  b3 = shl ulong get hk_bind add off 3 24
+  ret or or b0 b1 or b2 b3
+end
+
+fn hk_bind_u64 off ulong to ulong
+  r = ulong 0
+  for i ulong 8
+    r = or r shl ulong get hk_bind add off i mul i 8
+  end
+  ret r
+end
+
+fn hk_bind_p32 off ulong v ulong to void
+  for i ulong 4
+    put hk_bind add off i uchar and shr v mul i 8 255
+  end
+end
+
+fn hk_bind_p64 off ulong v ulong to void
+  for i ulong 8
+    put hk_bind add off i uchar and shr v mul i 8 255
+  end
+end
+
+fn hk_brg_u32 off ulong to ulong
+  b0 = ulong get hk_brg off
+  b1 = shl ulong get hk_brg add off 1 8
+  b2 = shl ulong get hk_brg add off 2 16
+  b3 = shl ulong get hk_brg add off 3 24
+  ret or or b0 b1 or b2 b3
+end
+
+fn hk_brg_p32 off ulong v ulong to void
+  for i ulong 4
+    put hk_brg add off i uchar and shr v mul i 8 255
+  end
+end
+
+note --- OM4C01 verification ---
+fn hk_fnv64_om4c n ulong to ulong
+  h = HK_FNV_BASIS
+  for i ulong n bound 256
+    h = mul xor h ulong get hk_om4c i HK_FNV_PRIME
+  end
+  ret h
+end
+
+fn hk_fnv64_omar n ulong to ulong
+  h = HK_FNV_BASIS
+  for i ulong n bound 160
+    h = mul xor h ulong get hk_omar i HK_FNV_PRIME
+  end
+  ret h
+end
+
+fn hk_verify_om4c_hdr flen ulong to ulong
+  if or lt flen 128 gt flen 256
+    ret HK_ERR_DOMAIN
+  end
+  for i ulong 6
+    if ne get hk_om4c i get hk_t_om4c_magic i
+      ret HK_ERR_DOMAIN
+    end
+  end
+  if ne get hk_om4c 6 1
+    ret HK_ERR_DOMAIN
+  end
+  plen = hk_om4c_u32 112
+  if ne add 128 plen flen
+    ret HK_ERR_DOMAIN
+  end
+  if ne hk_om4c_u32 116 0
+    ret HK_ERR_DOMAIN
+  end
+  if ne plen 0
+    ret HK_ERR_DOMAIN
+  end
+  if ne hk_fnv64_om4c 120 hk_om4c_u64 120
+    ret HK_ERR_DOMAIN
+  end
+  ret HK_OK
+end
+
+fn hk_verify_om4c_proof_nz to bool
+  for i ulong 32
+    if ne get hk_om4c add 40 i 0
+      ret true
+    end
+  end
+  ret false
+end
+
+fn hk_verify_om4c flen ulong to ulong
+  rc = hk_verify_om4c_hdr flen
+  if ne rc HK_OK
+    ret rc
+  end
+  rv = ulong get hk_om4c 11
+  if ne and rv 128 0
+    ret HK_ERR_SELFCERT
+  end
+  if ne hk_om4c_u32 12 HK_FULL_OBJ_MASK
+    ret HK_ERR_OMAR_MASK
+  end
+  if ne hk_om4c_u32 16 HK_FULL_FLD_MASK
+    ret HK_ERR_OMAR_MASK
+  end
+  et = ulong get hk_om4c 8
+  ct = ulong get hk_om4c 9
+  if or lt et 1 gt et 2
+    ret HK_ERR_RETENTION
+  end
+  if or lt ct 1 gt ct 2
+    ret HK_ERR_RETENTION
+  end
+  if gt ct et
+    ret HK_ERR_RETENTION
+  end
+  if gt hk_om4c_u32 24 hk_om4c_u32 20
+    ret HK_ERR_DOMAIN
+  end
+  rfl = ulong get hk_om4c 10
+  if eq and rfl 2 0
+    ret HK_ERR_OMAR_MASK
+  end
+  pb = hk_om4c_u64 88
+  cb = hk_om4c_u64 96
+  put hk_last_pbits 0 pb
+  put hk_last_cbits 0 cb
+  if ne and pb not cb 0
+    ret HK_ERR_RETENTION
+  end
+  if not hk_verify_om4c_proof_nz
+    ret HK_ERR_DOMAIN
+  end
+  if eq hk_om4c_u64 104 0
+    ret HK_ERR_DOMAIN
+  end
+  ret HK_OK
+end
+
+note --- OMAR01 canonical 13-opcode verification ---
+fn hk_verify_omar_hdr flen ulong to ulong
+  if ne flen HK_OMAR_SZ
+    ret HK_ERR_DOMAIN
+  end
+  for i ulong 6
+    if ne get hk_omar i get hk_t_omar_magic i
+      ret HK_ERR_DOMAIN
+    end
+  end
+  if or ne get hk_omar 6 0 ne get hk_omar 7 0
+    ret HK_ERR_DOMAIN
+  end
+  if ne get hk_omar 8 1
+    ret HK_ERR_DOMAIN
+  end
+  if or ne hk_omar_u32 112 0 ne hk_omar_u32 116 0
+    ret HK_ERR_DOMAIN
+  end
+  if ne hk_fnv64_omar 120 hk_omar_u64 120
+    ret HK_ERR_DOMAIN
+  end
+  ret HK_OK
+end
+
+fn hk_verify_omar_canon op ulong to ulong
+  mn = ulong get hk_omar 10
+  mx = ulong get hk_omar 11
+  if or ne mn get hk_op_min op ne mx get hk_op_max op
+    ret HK_ERR_DOMAIN
+  end
+  fl = ulong get hk_omar 12
+  exp_fl = or get hk_op_ord op shl get hk_op_st op 1
+  if ne fl exp_fl
+    ret HK_ERR_DOMAIN
+  end
+  obs = ulong get hk_omar 13
+  req_obs = get hk_op_obs op
+  if ne and obs req_obs req_obs
+    ret HK_ERR_OMAR_MASK
+  end
+  if ne and obs HK_OBS_FLOOR HK_OBS_FLOOR
+    ret HK_ERR_OMAR_MASK
+  end
+  wit = ulong get hk_omar 14
+  req_wit = get hk_op_wit op
+  if or gt wit 63 ne and wit req_wit req_wit
+    ret HK_ERR_OMAR_MASK
+  end
+  rm = ulong get hk_omar 15
+  req_rm = get hk_op_ret op
+  if or gt rm 15 eq and rm 2 0
+    ret HK_ERR_OMAR_MASK
+  end
+  if ne and rm req_rm req_rm
+    ret HK_ERR_OMAR_MASK
+  end
+  if ne hk_omar_u32 16 get hk_op_fail op
+    ret HK_ERR_DOMAIN
+  end
+  ret HK_OK
+end
+
+fn hk_verify_omar_bind to ulong
+  obs = ulong get hk_omar 13
+  wit = ulong get hk_omar 14
+  rm = ulong get hk_omar 15
+  cfld = hk_omar_u32 20
+  if ne cfld HK_FULL_FLD_MASK
+    ret HK_ERR_OMAR_MASK
+  end
+  pm = or or obs shl wit 8 or shl rm 16 shl cfld 24
+  if ne hk_omar_u64 80 pm
+    ret HK_ERR_DOMAIN
+  end
+  if or eq hk_omar_u64 88 0 eq hk_omar_u64 96 0
+    ret HK_ERR_DOMAIN
+  end
+  nz = ulong 0
+  for i ulong 32
+    b = get hk_omar add 48 i
+    if ne b 0
+      nz = 1
+    end
+    if ne b get hk_d_om4c i
+      ret HK_ERR_BINDING
+    end
+  end
+  if eq nz 0
+    ret HK_ERR_OMAR_MASK
+  end
+  om4c_obs = ulong get hk_om4c 7
+  if ne and om4c_obs obs obs
+    ret HK_ERR_OMAR_MASK
+  end
+  ret HK_OK
+end
+
+fn hk_verify_omar flen ulong to ulong
+  hk_init_artisan_ops
+  rc = hk_verify_omar_hdr flen
+  if ne rc HK_OK
+    ret rc
+  end
+  op = ulong get hk_omar 9
+  if or eq op 0 gt op 13
+    ret HK_ERR_OPCODE
+  end
+  put hk_last_op 0 op
+  rc2 = hk_verify_omar_canon op
+  if ne rc2 HK_OK
+    ret rc2
+  end
+  ret hk_verify_omar_bind
+end
+
+note --- Authenticated Binding Capsule (HUSKBD1, 320 bytes) ---
+fn hk_sign_binding to void
+  msg = new uchar 256 0
+  sig = new uchar 64 0
+  for i ulong 256
+    put msg i get hk_bind i
+  end
+  hk_sign_dom hk_t_bd_dom msg sig
+  for j ulong 64
+    put hk_bind add 256 j get sig j
+  end
+end
+
+fn hk_verify_binding_hdr flen ulong to ulong
+  if ne flen HK_BIND_SZ
+    ret HK_ERR_BINDING
+  end
+  for i ulong 7
+    if ne get hk_bind i get hk_t_bd_magic i
+      ret HK_ERR_BINDING
+    end
+  end
+  if ne get hk_bind 7 0
+    ret HK_ERR_BINDING
+  end
+  if ne hk_bind_u32 8 1
+    ret HK_ERR_BINDING
+  end
+  ad = hk_bind_u32 12
+  if or lt ad 1 gt ad 5
+    ret HK_ERR_BINDING
+  end
+  put hk_last_ad 0 ad
+  pm = hk_bind_u32 16
+  if gt pm 1
+    ret HK_ERR_BINDING
+  end
+  ex = hk_bind_u32 20
+  if gt ex 1
+    ret HK_ERR_BINDING
+  end
+  if eq hk_bind_u64 64 0
+    ret HK_ERR_BINDING
+  end
+  if ne hk_bind_u64 72 0
+    ret HK_ERR_BINDING
+  end
+  for r ulong 16
+    if ne get hk_bind add 240 r 0
+      ret HK_ERR_BINDING
+    end
+  end
+  ret HK_OK
+end
+
+fn hk_verify_binding_ram to ulong
+  s1 = hk_add_chk hk_bind_u64 32 hk_bind_u64 40
+  if ne get hk_add_ovf 0 0
+    ret HK_ERR_RAM
+  end
+  s2 = hk_add_chk s1 hk_bind_u64 48
+  if ne get hk_add_ovf 0 0
+    ret HK_ERR_RAM
+  end
+  s3 = hk_add_chk s2 hk_bind_u64 56
+  if ne get hk_add_ovf 0 0
+    ret HK_ERR_RAM
+  end
+  ret HK_OK
+end
+
+fn hk_verify_binding flen ulong to ulong
+  pk = new uchar 32 0
+  rpk = new uchar 32 0
+  msg = new uchar 256 0
+  sig = new uchar 64 0
+  rc = hk_verify_binding_hdr flen
+  if ne rc HK_OK
+    ret rc
+  end
+  rc2 = hk_verify_binding_ram
+  if ne rc2 HK_OK
+    ret rc2
+  end
+  for i ulong 32
+    put pk i get hk_bind add 208 i
+    put rpk i get hk_rootpk i
+  end
+  if not hk_eq32 pk rpk
+    ret HK_ERR_BINDING
+  end
+  for i ulong 256
+    put msg i get hk_bind i
+  end
+  for j ulong 64
+    put sig j get hk_bind add 256 j
+  end
+  if not hk_verify_dom pk hk_t_bd_dom msg sig
+    ret HK_ERR_BINDING
+  end
+  ret HK_OK
+end
+
+note --- Correspondence Attestation (HUSKBR1, 192 bytes) ---
+fn hk_sign_bridge to void
+  msg = new uchar 128 0
+  sig = new uchar 64 0
+  for i ulong 128
+    put msg i get hk_brg i
+  end
+  hk_sign_dom hk_t_br_dom msg sig
+  for j ulong 64
+    put hk_brg add 128 j get sig j
+  end
+end
+
+fn hk_verify_bridge_mem flen ulong to ulong
+  pk = new uchar 32 0
+  rpk = new uchar 32 0
+  brt = new uchar 32 0
+  ert = new uchar 32 0
+  msg = new uchar 128 0
+  sig = new uchar 64 0
+  if ne flen HK_BRG_SZ
+    ret HK_ERR_PROOF
+  end
+  for i ulong 7
+    if ne get hk_brg i get hk_t_br_magic i
+      ret HK_ERR_PROOF
+    end
+  end
+  if ne get hk_brg 7 0
+    ret HK_ERR_PROOF
+  end
+  if or ne hk_brg_u32 8 1 ne hk_brg_u32 12 0
+    ret HK_ERR_PROOF
+  end
+  for r ulong 16
+    if ne get hk_brg add 112 r 0
+      ret HK_ERR_PROOF
+    end
+  end
+  for i ulong 32
+    put pk i get hk_brg add 80 i
+    put rpk i get hk_rootpk i
+    put brt i get hk_brg add 48 i
+    put ert i get hk_d_root i
+  end
+  if not hk_eq32 pk rpk
+    ret HK_ERR_PROOF
+  end
+  if not hk_eq32 brt ert
+    ret HK_ERR_PROOF
+  end
+  for i ulong 128
+    put msg i get hk_brg i
+  end
+  for j ulong 64
+    put sig j get hk_brg add 128 j
+  end
+  if not hk_verify_dom pk hk_t_br_dom msg sig
+    ret HK_ERR_PROOF
+  end
+  ret HK_OK
+end
+
+fn hk_check_omev02_p2 to bool
+  fd = hp_open_rd_p2
+  if lt fd 0
+    ret false
+  end
+  nr = hp_read_wchunk int fd 128
+  xc = hp_close int fd
+  if lt nr 128
+    ret false
+  end
+  for i ulong 6
+    if ne get hk_wchunk i get hk_t_omev02 i
+      ret false
+    end
+  end
+  if or ne get hk_wchunk 6 0 ne get hk_wchunk 7 0
+    ret false
+  end
+  ret true
+end
+
+fn hk_check_omev01_file_p2 to bool
+  fn_sz = hk_sha256_file_p2
+  if lt fn_sz 16
+    ret false
+  end
+  for i ulong 6
+    if ne get sh_dat i get hk_t_omev01 i
+      ret false
+    end
+  end
+  for j ulong 32
+    if ne get sh_dig j get hk_brg add 16 j
+      ret false
+    end
+  end
+  ret true
+end
+
+note Invoke standalone TCB-isolated evidentia_kernel_v2 --verify-v2 <slab_p2> --no-axioms --require-root <hk_d_root>
+fn hk_run_evidentia_p2 to ulong
+  rt = new uchar 32 0
+  kp = new uchar 512 0
+  if not hk_check_omev02_p2
+    ret HK_ERR_PROOF
+  end
+  for i ulong 32
+    put rt i get hk_d_root i
+  end
+  if hk_is_zero32 rt
+    ret HK_ERR_PROOF
+  end
+  hk_pkt_reset
+  kl = get hk_kpathl 0
+  if eq kl 0
+    hk_pkt_push hk_t_def_kernel
+  else
+    for k ulong kl bound 512
+      put kp k get hk_kpath k
+    end
+    hk_pkt_push part kp 0 kl
+  end
+  hk_pkt_push hk_t_vp_ver
+  hk_pkt_push_p2
+  hk_pkt_push hk_t_vp_noax
+  hk_pkt_push hk_t_vp_root
+  hk_pkt_push_hex32 rt
+  hk_env_reset
+  hk_env_push hk_t_epath
+  rc = hp_run_pkt_rc
+  if ne rc 0
+    ret HK_ERR_PROOF
+  end
+  ret HK_OK
+end

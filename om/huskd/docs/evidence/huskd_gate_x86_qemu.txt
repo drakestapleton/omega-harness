@@ -1,0 +1,196 @@
+=== OM-HUSKD GATE START mode=qemu-x86_64 bin=/home/drakestapleton/workspace/omega-harness/om/huskd/bin/om-huskd-x86_64 ===
+PASS binary_present:qemu-x86_64
+PASS cpu_only_source_boundary
+PASS inspector_strict:huskd_adapters.om
+PASS inspector_strict:huskd_artisan.om
+PASS inspector_strict:huskd_cmds_make.om
+PASS inspector_strict:huskd_cmds_ops.om
+PASS inspector_strict:huskd_defs.om
+PASS inspector_strict:huskd_history.om
+PASS inspector_strict:huskd_io.om
+PASS inspector_strict:huskd_main.om
+PASS inspector_strict:huskd_plat_linux.om
+PASS inspector_strict:huskd_state.om
+PASS inspector_strict:ed25519.om
+PASS inspector_strict:ed_sign.om
+PASS inspector_strict:sha256.om
+PASS inspector_strict:sha512.om
+PASS inspector_strict_total_count=14
+PASS self_test_rc (rc=0)
+PASS self_test_12_of_12
+PASS proof_kernel_v2_rc (rc=0)
+PASS proof_kernel_v2_pass
+PASS proof_kernel_v2_zero_axioms
+PASS zinga_verify_proofs_rc (rc=0)
+PASS zinga_verify_proofs_pass
+PASS evid_manifest_check_rc (rc=0)
+PASS evid_manifest_check_ok
+PASS evidentia_store_goals_rc (rc=0)
+PASS correspondence_manifest_59_of_59_verified
+PASS adversarial_spoof_nat_rejected_by_kernel (rc=75)
+PASS adversarial_inject_axiom_rejected_at_store (rc=85)
+PASS adversarial_wrong_prop_rejected_by_kernel (rc=76)
+PASS clean_room_path_zero_external_solvers
+PASS clean_room_huskd_selftest_rc (rc=0)
+PASS clean_room_zinga_verify_proofs_rc (rc=0)
+PASS pos_keygen_rc (rc=0)
+PASS pos_keygen_ok
+PASS pos_init_rc (rc=0)
+PASS pos_init_ok
+PASS pos_native_om_worker_compiled_and_runs
+PASS pos_make_bridge_rc (rc=0)
+PASS bundle_built_s0
+PASS bundle_built_s1
+PASS bundle_built_s2
+PASS bundle_built_s3
+PASS bundle_built_s4
+PASS pos_reg_slot0_artisan_comp (rc=0)
+PASS pos_reg_slot0_archived
+PASS pos_reg_slot1_neural_bridged_omev01 (rc=0)
+PASS pos_reg_slot1_archived
+PASS pos_reg_slot2_bounded_infer (rc=0)
+PASS pos_reg_slot2_archived
+PASS pos_reg_slot3_native_om (rc=0)
+PASS pos_reg_slot3_archived
+PASS pos_reg_slot4_neuralese (rc=0)
+PASS pos_reg_slot4_archived
+PASS pos_warm_slot0 (rc=0)
+PASS pos_promote_slot0 (rc=0)
+PASS pos_warm_slot1 (rc=0)
+PASS pos_promote_slot1 (rc=0)
+PASS pos_warm_slot2 (rc=0)
+PASS pos_promote_slot2 (rc=0)
+PASS pos_warm_slot3 (rc=0)
+PASS pos_promote_slot3 (rc=0)
+PASS pos_warm_slot4 (rc=0)
+PASS pos_promote_slot4 (rc=0)
+PASS pos_status_all5_hot (rc=0)
+PASS pos_status_weave_mask_1f
+PASS pos_status_hot_5
+PASS pos_runpass_ad1_artisan (rc=0)
+PASS pos_runpass_ad1_archived
+PASS pos_runpass_ad2_neural_chained (rc=0)
+PASS pos_runpass_ad2_archived
+PASS pos_runpass_ad3_bounded_infer (rc=0)
+PASS pos_runpass_ad3_archived
+PASS pos_runpass_ad4_native_om_exec (rc=0)
+PASS pos_runpass_ad4_archived
+PASS pos_runpass_ad5_neuralese_handoff (rc=0)
+PASS pos_runpass_ad5_archived
+PASS neg_neuralese_missing_input (rc=84)
+PASS neg_neuralese_missing_archived
+PASS neg_neuralese_tampered_input (rc=84)
+PASS neg_neuralese_tampered_archived
+PASS pos_drain_slot0_to_warm (rc=0)
+PASS pos_drain_slot0_target_warm
+PASS pos_drain_slot0_canary_4096
+PASS pos_repromote_slot0 (rc=0)
+PASS pos_drain_slot0_to_cold (rc=0)
+PASS pos_drain_slot0_target_cold
+PASS pos_drain_slot0_cold_canary_4096
+PASS pos_drain_slot1_to_cold (rc=0)
+PASS pos_drain_slot2_to_cold (rc=0)
+PASS pos_drain_slot3_to_cold (rc=0)
+PASS pos_drain_slot4_to_cold (rc=0)
+PASS pos_committed_zero_after_drain
+PASS pos_lru_set_config (rc=0)
+PASS pos_lru_evict_warm_first (rc=0)
+PASS pos_lru_evict_steps_2_evicted_2
+PASS pos_lru_slot0_cold
+PASS pos_lru_slot1_cold
+PASS pos_lru_slot2_still_hot
+PASS pos_lru_evict_hot_next (rc=0)
+PASS pos_lru_evict_hot_steps_2_evicted_1
+PASS pos_restore_cap (rc=0)
+PASS pos_quarantine_from_hot (rc=0)
+PASS pos_quarantine_archived
+PASS pos_slot4_quarantine
+PASS mut_init_rc (rc=0)
+PASS bundle_built_m0
+PASS mut_reg_healthy0 (rc=0)
+PASS bundle_built_h01a
+PASS MUT-H01a_register_1byte_artifact_swap (rc=75)
+PASS MUT-H01a_early_refusal_archived
+PASS MUT-H01a_history_persisted_count_plus_1
+PASS bundle_built_h01b
+PASS MUT-H01b_register_clean (rc=0)
+PASS MUT-H01b_warm_refused_before_mmap (rc=75)
+PASS MUT-H01b_warm_refusal_archived
+PASS MUT-H01c_tampered_binding_sig (rc=75)
+PASS MUT-H01c_archived
+PASS bundle_built_h02_darn
+PASS MUT-H02a_DARN_obs_0xb1_refused (rc=72)
+PASS MUT-H02a_archived
+PASS bundle_built_h02_weave
+PASS MUT-H02b_WEAVE_obs_0xb1_refused (rc=72)
+PASS MUT-H02b_archived
+PASS bundle_built_h02_braid
+PASS MUT-H02c_BRAID_obs_0xb7_refused (rc=72)
+PASS bundle_built_h02_agg
+PASS MUT-H02d_aggregate_only_retention_0x01 (rc=72)
+PASS MUT-H02d_archived
+PASS MUT-H02e_self_cert_1_refused (rc=76)
+PASS MUT-H02e_archived
+PASS bundle_built_h02_op14
+PASS MUT-H02f_out_of_range_opcode_14 (rc=71)
+PASS MUT-H02g_out_of_domain_claim_refused (rc=74)
+PASS MUT-H02h_epistemic_tier_promotion_refused (rc=73)
+PASS MUT-H03_warm_healthy0 (rc=0)
+PASS bundle_built_h03_plus1
+PASS MUT-H03_reg_plus1_cold_ok (rc=0)
+PASS MUT-H03a_plus1_byte_cap_overflow_refused (rc=78)
+PASS MUT-H03a_archived
+PASS MUT-H03a_healthy0_untouched_warm
+PASS MUT-H03a_slot2_still_cold
+PASS MUT-H03b_set_memavail_override (rc=0)
+PASS MUT-H03b_memavail_floor_breach_refused (rc=78)
+PASS MUT-H03b_archived
+PASS MUT-H03b_healthy0_untouched_warm
+PASS bundle_built_h03_ovf
+PASS MUT-H03c_u64_ram_overflow_refused (rc=78)
+PASS MUT-H03_restore_config (rc=0)
+PASS MUT-H04_promote_slot0 (rc=0)
+PASS bundle_built_h04_wov
+PASS MUT-H04a_weave_overlap_refused (rc=81)
+PASS MUT-H04a_archived
+PASS bundle_built_h04_excl
+PASS MUT-H04b_excl_blocked_by_hot_shared (rc=82)
+PASS MUT-H04b_archived
+PASS MUT-H04c_teardown_bad_order_refused (rc=86)
+PASS MUT-H04c_archived
+PASS MUT-H04c_slot0_still_hot
+PASS MUT-H04_drain_slot0_clean (rc=0)
+PASS MUT-H04_promote_excl_slot4 (rc=0)
+PASS MUT-H04d_shared_blocked_by_hot_excl (rc=82)
+PASS MUT-H04_drain_excl_slot4 (rc=0)
+PASS MUT-H04_repromote_slot0 (rc=0)
+PASS MUT-H04e_stale_epoch_runpass_refused (rc=83)
+PASS MUT-H04e_archived
+PASS MUT-H04f_stale_epoch_drain_refused (rc=83)
+PASS MUT-H05a_unbridged_omev01_mode0_refused (rc=77)
+PASS MUT-H05a_archived
+PASS MUT-H05b_unbridged_omev01_mode1_nobridge_refused (rc=77)
+PASS MUT-H05c_wrong_omev02_root_refused (rc=77)
+PASS MUT-H05c_archived
+PASS MUT-H05d_1byte_tampered_omev2_refused (rc=77)
+PASS MUT-H05d_archived
+PASS MUT-H05e_bridged_tampered_omev01_refused (rc=77)
+PASS MUT-H07a_register_indiv_retention_tie_refused (rc=73)
+PASS MUT-H07a_signed_refusal_archived
+PASS MUT-H07b_runpass_indiv_retention_tie_refused (rc=73)
+PASS MUT-H07b_signed_refusal_archived
+PASS MUT-H07b_refusal_tuple_and_frontier_advanced
+PASS MUT-H06a_verify_history_main_state (rc=0)
+PASS MUT-H06a_main_zinga_ok
+PASS MUT-H06a_verify_history_mut_state (rc=0)
+PASS MUT-H06a_mut_zinga_ok
+PASS MUT-H06a_standalone_zinga_verify (rc=0)
+PASS MUT-H06b_ro_history_dir_refuses_archived_ok (rc=79)
+PASS MUT-H06b_emits_archive_failed
+PASS MUT-H06b_never_emits_archived_ok
+PASS MUT-H06c_ro_zinga_dir_refuses_archived_ok (rc=79)
+PASS MUT-H06c_emits_archive_failed
+PASS MUT-H06c_never_emits_archived_ok
+PASS MUT-H06d_tampered_omdh_detected_by_verify_history (rc=79)
+PASS MUT-H06e_verify_history_clean_after_restore (rc=0)
+HUSKD_GATE mode=qemu-x86_64 pass=194 fail=0

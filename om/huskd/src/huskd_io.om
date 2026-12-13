@@ -1,0 +1,705 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note huskd_io.om: Output formatting, checked 64-bit arithmetic, codecs, SHA-256, Ed25519, atomic I/O, and execve packet helpers.
+
+note --- checked 64-bit unsigned addition (sets hk_add_ovf=1 on overflow) ---
+fn hk_add_chk a ulong b ulong to ulong
+  if gt a sub HK_U64_MAX b
+    put hk_add_ovf 0 1
+    ret 0
+  end
+  put hk_add_ovf 0 0
+  ret add a b
+end
+
+note --- output buffer ---
+fn hk_ob c uchar to void
+  n = get hk_on 0
+  if lt n 65536
+    put hk_obuf n c
+    put hk_on 0 add n 1
+  end
+end
+
+fn hk_ot t view uchar * to void
+  tl = len t
+  for i ulong tl bound 4096
+    hk_ob get t i
+  end
+end
+
+fn hk_odec n ulong to void
+  dg = new uchar 24 0
+  k = ulong 0
+  v = n
+  if eq v 0
+    hk_ob 48
+    ret
+  end
+  while gt v 0 bound 24
+    put dg k uchar add 48 rem v 10
+    v = div v 10
+    k = add k 1
+  end
+  while gt k 0 bound 24
+    k = sub k 1
+    hk_ob get dg k
+  end
+end
+
+fn hk_ohex64 v ulong to void
+  for i ulong 16
+    sh = mul sub 15 i 4
+    nib = uint and shr v sh 15
+    hk_ob sh_hexd nib
+  end
+end
+
+fn hk_ohex32 a view uchar 32 to void
+  for i ulong 32
+    b = uint get a i
+    hk_ob sh_hexd and shr b 4 15
+    hk_ob sh_hexd and b 15
+  end
+end
+
+fn hk_write_wchunk_all fd int n ulong to bool
+  k = ulong 0
+  while lt k n bound 65537
+    nw = hp_write_wchunk fd k sub n k
+    if le nw 0
+      ret false
+    end
+    k = add k ulong nw
+  end
+  ret true
+end
+
+fn hk_oflush fd int to void
+  tot = get hk_on 0
+  if gt tot 0
+    for j ulong tot bound 65536
+      put hk_wchunk j get hk_obuf j
+    end
+    ok = hk_write_wchunk_all fd tot
+    put hk_on 0 0
+  end
+end
+
+fn hk_err t view uchar * to void
+  put hk_on 0 0
+  hk_ot t
+  hk_ob 10
+  hk_oflush 2
+end
+
+note --- little-endian codecs on arbitrary buffers ---
+fn hk_put32 buf edit uchar * off ulong v ulong to void
+  put buf off uchar and v 255
+  put buf add off 1 uchar and shr v 8 255
+  put buf add off 2 uchar and shr v 16 255
+  put buf add off 3 uchar and shr v 24 255
+end
+
+fn hk_get32 buf view uchar * off ulong to ulong
+  b0 = ulong get buf off
+  b1 = shl ulong get buf add off 1 8
+  b2 = shl ulong get buf add off 2 16
+  b3 = shl ulong get buf add off 3 24
+  ret or or b0 b1 or b2 b3
+end
+
+fn hk_put64 buf edit uchar * off ulong v ulong to void
+  for i ulong 8
+    put buf add off i uchar and shr v mul i 8 255
+  end
+end
+
+fn hk_get64 buf view uchar * off ulong to ulong
+  r = ulong 0
+  for i ulong 8
+    b = shl ulong get buf add off i mul i 8
+    r = or r b
+  end
+  ret r
+end
+
+fn hk_st_put32 off ulong v ulong to void
+  put hk_stbuf off uchar and v 255
+  put hk_stbuf add off 1 uchar and shr v 8 255
+  put hk_stbuf add off 2 uchar and shr v 16 255
+  put hk_stbuf add off 3 uchar and shr v 24 255
+end
+
+fn hk_st_get32 off ulong to ulong
+  b0 = ulong get hk_stbuf off
+  b1 = shl ulong get hk_stbuf add off 1 8
+  b2 = shl ulong get hk_stbuf add off 2 16
+  b3 = shl ulong get hk_stbuf add off 3 24
+  ret or or b0 b1 or b2 b3
+end
+
+fn hk_st_put64 off ulong v ulong to void
+  for i ulong 8
+    put hk_stbuf add off i uchar and shr v mul i 8 255
+  end
+end
+
+fn hk_st_get64 off ulong to ulong
+  r = ulong 0
+  for i ulong 8
+    b = shl ulong get hk_stbuf add off i mul i 8
+    r = or r b
+  end
+  ret r
+end
+
+note --- string / hex / decimal parsers ---
+fn hk_streq a view uchar * b view uchar * to bool
+  if ne len a len b
+    ret false
+  end
+  for i ulong len a bound 256
+    if ne get a i get b i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn hk_eq32 a view uchar 32 b view uchar 32 to bool
+  for i ulong 32
+    if ne get a i get b i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn hk_is_zero32 a view uchar 32 to bool
+  for i ulong 32
+    if ne get a i 0
+      ret false
+    end
+  end
+  ret true
+end
+
+fn hk_hex_nib c uchar to long
+  if and ge c 48 le c 57
+    ret long sub c 48
+  end
+  if and ge c 97 le c 102
+    ret long add sub c 97 10
+  end
+  if and ge c 65 le c 70
+    ret long add sub c 65 10
+  end
+  ret -1
+end
+
+fn hk_parse_hex32_buf s view uchar * off ulong n ulong dst edit uchar 32 to bool
+  if ne n 64
+    ret false
+  end
+  for i ulong 32
+    hi = hk_hex_nib get s add off mul i 2
+    lo = hk_hex_nib get s add off add mul i 2 1
+    if or lt hi 0 lt lo 0
+      ret false
+    end
+    put dst i uchar or shl ulong hi 4 ulong lo
+  end
+  ret true
+end
+
+fn hk_parse_hex32_arg idx ulong dst edit uchar 32 to bool
+  buf = new uchar 128 0
+  n = hp_argread idx buf 128
+  if ne n 64
+    ret false
+  end
+  ret hk_parse_hex32_buf part buf 0 64 0 64 dst
+end
+
+fn hk_parse_u64_arg idx ulong to ulong
+  tmp = new uchar 64 0
+  put hk_u64_ok 0 0
+  n = hp_argread idx tmp 64
+  if or le n 0 gt n 20
+    ret 0
+  end
+  un = ulong n
+  v = ulong 0
+  if and ge un 3 and eq get tmp 0 48 eq get tmp 1 120
+    if gt un 18
+      ret 0
+    end
+    for i ulong sub un 2 bound 16
+      nib = hk_hex_nib get tmp add 2 i
+      if lt nib 0
+        ret 0
+      end
+      v = or shl v 4 ulong nib
+    end
+    put hk_u64_ok 0 1
+    ret v
+  end
+  for i ulong un bound 20
+    c = get tmp i
+    if or lt c 48 gt c 57
+      ret 0
+    end
+    d = ulong sub c 48
+    if gt v 1844674407370955161
+      ret 0
+    end
+    t = mul v 10
+    if gt t sub HK_U64_MAX d
+      ret 0
+    end
+    v = add t d
+  end
+  put hk_u64_ok 0 1
+  ret v
+end
+
+fn hk_arg_is_word idx ulong w view uchar * to bool
+  tmp = new uchar 64 0
+  n = hp_argread idx tmp 64
+  if le n 0
+    ret false
+  end
+  ret hk_streq part tmp 0 ulong n w
+end
+
+note --- path builders ---
+fn hk_arg_p1 idx ulong to bool
+  n = hp_argread_p1 idx 4095
+  if or le n 0 ge n 4095
+    ret false
+  end
+  put hk_p1l 0 ulong n
+  ret true
+end
+
+fn hk_arg_p2 idx ulong to bool
+  n = hp_argread_p2 idx 4095
+  if or le n 0 ge n 4095
+    ret false
+  end
+  put hk_p2l 0 ulong n
+  ret true
+end
+
+fn hk_arg_p3 idx ulong to bool
+  n = hp_argread_p3 idx 4095
+  if or le n 0 ge n 4095
+    ret false
+  end
+  put hk_p3l 0 ulong n
+  ret true
+end
+
+fn hk_p1_join_p2 suf view uchar * to bool
+  n = get hk_p1l 0
+  sl = len suf
+  if gt add n sl 4095
+    ret false
+  end
+  for i ulong n bound 4096
+    put hk_p2 i get hk_p1 i
+  end
+  for i ulong sl bound 4096
+    put hk_p2 add n i get suf i
+  end
+  put hk_p2l 0 add n sl
+  ret true
+end
+
+fn hk_p1_join_p3 suf view uchar * to bool
+  n = get hk_p1l 0
+  sl = len suf
+  if gt add n sl 4095
+    ret false
+  end
+  for i ulong n bound 4096
+    put hk_p3 i get hk_p1 i
+  end
+  for i ulong sl bound 4096
+    put hk_p3 add n i get suf i
+  end
+  put hk_p3l 0 add n sl
+  ret true
+end
+
+fn hk_p2_app suf view uchar * to bool
+  n = get hk_p2l 0
+  sl = len suf
+  if gt add n sl 4095
+    ret false
+  end
+  for i ulong sl bound 4096
+    put hk_p2 add n i get suf i
+  end
+  put hk_p2l 0 add n sl
+  ret true
+end
+
+fn hk_p3_app suf view uchar * to bool
+  n = get hk_p3l 0
+  sl = len suf
+  if gt add n sl 4095
+    ret false
+  end
+  for i ulong sl bound 4096
+    put hk_p3 add n i get suf i
+  end
+  put hk_p3l 0 add n sl
+  ret true
+end
+
+fn hk_p2_app_hex32 a view uchar 32 to bool
+  n = get hk_p2l 0
+  if gt add n 64 4095
+    ret false
+  end
+  for i ulong 32
+    b = uint get a i
+    put hk_p2 add n mul i 2 sh_hexd and shr b 4 15
+    put hk_p2 add n add mul i 2 1 sh_hexd and b 15
+  end
+  put hk_p2l 0 add n 64
+  ret true
+end
+
+fn hk_p3_app_hex32 a view uchar 32 to bool
+  n = get hk_p3l 0
+  if gt add n 64 4095
+    ret false
+  end
+  for i ulong 32
+    b = uint get a i
+    put hk_p3 add n mul i 2 sh_hexd and shr b 4 15
+    put hk_p3 add n add mul i 2 1 sh_hexd and b 15
+  end
+  put hk_p3l 0 add n 64
+  ret true
+end
+
+note --- file loaders and atomic writers ---
+fn hk_load_p2_fbuf to long
+  fd = hp_open_rd_p2
+  if lt fd 0
+    ret -1
+  end
+  n = ulong 0
+  while true bound 512
+    nr = hp_read_wchunk int fd 65536
+    if lt nr 0
+      xc = hp_close int fd
+      ret -1
+    end
+    if eq nr 0
+      break
+    end
+    unr = ulong nr
+    if gt add n unr 262144
+      xc2 = hp_close int fd
+      ret -1
+    end
+    for j ulong unr bound 65536
+      put hk_fbuf add n j get hk_wchunk j
+    end
+    n = add n unr
+  end
+  xc3 = hp_close int fd
+  put hk_fn 0 n
+  ret long n
+end
+
+note Load any file up to 16 MiB into sh_dat and compute SHA-256 into sh_dig; returns byte size or -1.
+fn hk_sha256_file_p2 to long
+  fd = hp_open_rd_p2
+  if lt fd 0
+    ret -1
+  end
+  n = ulong 0
+  while true bound 1024
+    nr = hp_read_wchunk int fd 65536
+    if lt nr 0
+      xc = hp_close int fd
+      ret -1
+    end
+    if eq nr 0
+      break
+    end
+    unr = ulong nr
+    if gt add n unr 16777216
+      xc2 = hp_close int fd
+      ret -1
+    end
+    for j ulong unr bound 65536
+      put sh_dat add n j get hk_wchunk j
+    end
+    n = add n unr
+  end
+  xc3 = hp_close int fd
+  sh_all n
+  ret long n
+end
+
+fn hk_write_p2_raw buf view uchar * n ulong mode int to bool
+  fd = hp_open_wtrunc_p2 mode
+  if lt fd 0
+    ret false
+  end
+  i = ulong 0
+  while lt i n bound 1024
+    c = sub n i
+    if gt c 65536
+      c = 65536
+    end
+    for j ulong c bound 65536
+      put hk_wchunk j get buf add i j
+    end
+    if not hk_write_wchunk_all int fd c
+      xc = hp_close int fd
+      ret false
+    end
+    i = add i c
+  end
+  rs = hp_fsync int fd
+  xc2 = hp_close int fd
+  ret and eq rs 0 eq xc2 0
+end
+
+note --- crypto helpers ---
+fn hk_sha_copy_dig dst edit uchar 32 to void
+  for i ulong 32
+    put dst i get sh_dig i
+  end
+end
+
+fn hk_sha_buf buf view uchar * n ulong dst edit uchar 32 to void
+  if gt n 16777216
+    exit 63
+  end
+  for i ulong n bound 262144
+    put sh_dat i get buf i
+  end
+  sh_all n
+  hk_sha_copy_dig dst
+end
+
+fn hk_fnv64 buf view uchar * n ulong to ulong
+  h = HK_FNV_BASIS
+  for i ulong n bound 4096
+    b = ulong get buf i
+    h = mul xor h b HK_FNV_PRIME
+  end
+  ret h
+end
+
+fn hk_derive_pub to void
+  sd = new uchar 32 0
+  pk = new uchar 32 0
+  for i ulong 32
+    put sd i get hk_seed i
+  end
+  ues_pubkey sd pk
+  for i ulong 32
+    put hk_pub i get pk i
+  end
+end
+
+fn hk_load_seed_arg idx ulong to bool
+  if not hk_arg_p2 idx
+    ret false
+  end
+  n = hk_load_p2_fbuf
+  if ne n 32
+    ret false
+  end
+  for i ulong 32
+    put hk_seed i get hk_fbuf i
+  end
+  hk_derive_pub
+  ret true
+end
+
+fn hk_load_pk_arg idx ulong dst edit uchar 32 to bool
+  if not hk_arg_p2 idx
+    ret false
+  end
+  n = hk_load_p2_fbuf
+  if ne n 32
+    ret false
+  end
+  for i ulong 32
+    put dst i get hk_fbuf i
+  end
+  ret true
+end
+
+fn hk_sign_dom dom view uchar * msg view uchar * sig edit uchar 64 to void
+  sd = new uchar 32 0
+  mm = new uchar 65536 0
+  sg = new uchar 64 0
+  for i ulong 32
+    put sd i get hk_seed i
+  end
+  dl = len dom
+  for i ulong dl bound 64
+    put mm i get dom i
+  end
+  put mm dl 0
+  base = add dl 1
+  ml = len msg
+  for i ulong ml bound 4096
+    put mm add base i get msg i
+  end
+  ues_sign sd mm add base ml sg
+  for j ulong 64
+    put sig j get sg j
+  end
+end
+
+fn hk_verify_dom pk view uchar 32 dom view uchar * msg view uchar * sig view uchar 64 to bool
+  mm = new uchar 65536 0
+  dl = len dom
+  for i ulong dl bound 64
+    put mm i get dom i
+  end
+  put mm dl 0
+  base = add dl 1
+  ml = len msg
+  for i ulong ml bound 4096
+    put mm add base i get msg i
+  end
+  ret eq edverify pk mm add base ml sig ulong 0 ulong 1
+end
+
+note --- raw execenv packet builders ---
+fn hk_pkt_reset to void
+  put hk_pkt 0 0
+  put hk_pkt 1 0
+  put hk_pkl 0 2
+end
+
+fn hk_pkt_push a view uchar * to void
+  p = get hk_pkl 0
+  la = len a
+  if gt add add p 2 la 8192
+    exit 63
+  end
+  put hk_pkt p uchar and la 255
+  put hk_pkt add p 1 uchar and shr la 8 255
+  for i ulong la bound 4096
+    put hk_pkt add add p 2 i get a i
+  end
+  put hk_pkl 0 add add p 2 la
+  c = add or ulong get hk_pkt 0 shl ulong get hk_pkt 1 8 1
+  put hk_pkt 0 uchar and c 255
+  put hk_pkt 1 uchar and shr c 8 255
+end
+
+fn hk_pkt_push_p1 to void
+  p = get hk_pkl 0
+  la = get hk_p1l 0
+  if gt add add p 2 la 8192
+    exit 63
+  end
+  put hk_pkt p uchar and la 255
+  put hk_pkt add p 1 uchar and shr la 8 255
+  for i ulong la bound 4096
+    put hk_pkt add add p 2 i get hk_p1 i
+  end
+  put hk_pkl 0 add add p 2 la
+  c = add or ulong get hk_pkt 0 shl ulong get hk_pkt 1 8 1
+  put hk_pkt 0 uchar and c 255
+  put hk_pkt 1 uchar and shr c 8 255
+end
+
+fn hk_pkt_push_p2 to void
+  p = get hk_pkl 0
+  la = get hk_p2l 0
+  if gt add add p 2 la 8192
+    exit 63
+  end
+  put hk_pkt p uchar and la 255
+  put hk_pkt add p 1 uchar and shr la 8 255
+  for i ulong la bound 4096
+    put hk_pkt add add p 2 i get hk_p2 i
+  end
+  put hk_pkl 0 add add p 2 la
+  c = add or ulong get hk_pkt 0 shl ulong get hk_pkt 1 8 1
+  put hk_pkt 0 uchar and c 255
+  put hk_pkt 1 uchar and shr c 8 255
+end
+
+fn hk_pkt_push_p3 to void
+  p = get hk_pkl 0
+  la = get hk_p3l 0
+  if gt add add p 2 la 8192
+    exit 63
+  end
+  put hk_pkt p uchar and la 255
+  put hk_pkt add p 1 uchar and shr la 8 255
+  for i ulong la bound 4096
+    put hk_pkt add add p 2 i get hk_p3 i
+  end
+  put hk_pkl 0 add add p 2 la
+  c = add or ulong get hk_pkt 0 shl ulong get hk_pkt 1 8 1
+  put hk_pkt 0 uchar and c 255
+  put hk_pkt 1 uchar and shr c 8 255
+end
+
+fn hk_pkt_push_p4 to void
+  p = get hk_pkl 0
+  la = get hk_p4l 0
+  if gt add add p 2 la 8192
+    exit 63
+  end
+  put hk_pkt p uchar and la 255
+  put hk_pkt add p 1 uchar and shr la 8 255
+  for i ulong la bound 4096
+    put hk_pkt add add p 2 i get hk_p4 i
+  end
+  put hk_pkl 0 add add p 2 la
+  c = add or ulong get hk_pkt 0 shl ulong get hk_pkt 1 8 1
+  put hk_pkt 0 uchar and c 255
+  put hk_pkt 1 uchar and shr c 8 255
+end
+
+fn hk_env_reset to void
+  put hk_env 0 0
+  put hk_env 1 0
+  put hk_envl 0 2
+end
+
+fn hk_env_push a view uchar * to void
+  p = get hk_envl 0
+  la = len a
+  if gt add add p 2 la 512
+    exit 63
+  end
+  put hk_env p uchar and la 255
+  put hk_env add p 1 uchar and shr la 8 255
+  for i ulong la bound 512
+    put hk_env add add p 2 i get a i
+  end
+  put hk_envl 0 add add p 2 la
+  c = add or ulong get hk_env 0 shl ulong get hk_env 1 8 1
+  put hk_env 0 uchar and c 255
+  put hk_env 1 uchar and shr c 8 255
+end
+
+fn hk_pkt_push_hex32 a view uchar 32 to void
+  hb = new uchar 64 0
+  for i ulong 32
+    b = uint get a i
+    put hb mul i 2 sh_hexd and shr b 4 15
+    put hb add mul i 2 1 sh_hexd and b 15
+  end
+  hk_pkt_push hb
+end
