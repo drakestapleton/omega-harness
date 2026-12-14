@@ -286,7 +286,7 @@ fn ra_mat_kind m ulong to uchar
   ret uchar 0
 end
 
-note True iff Q_hat is in S_4 subset B_4 (entries strictly in {0, +2}, exactly 4 entries equal +2)
+note True iff Q_hat is in S_4 subset B_4 (entries strictly in {0, +2}, exactly four equal +2)
 fn ra_mat_is_s4 m ulong to bool
   cnt2 = ulong 0
   for r ulong 4
