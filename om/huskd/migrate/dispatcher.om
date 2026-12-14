@@ -1,0 +1,44 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note Existing lifecycle commands retain the original dispatcher.
+text mhelp "migration-help"
+text musage "om-huskd capture < public.tsv > scan\nom-huskd index < scan > references.tsv\nom-huskd plan OLD NEW SPEC_OLD SPEC_NEW < references.tsv\nom-huskd stage OLD NEW SPEC_OLD SPEC_NEW public.tsv < references.tsv\nom-huskd audit OLD NEW SPEC_OLD SPEC_NEW public.tsv KERNEL SHA256 < references.tsv\nom-huskd cycle OLD NEW SPEC_OLD SPEC_NEW public.tsv KERNEL SHA256 GRAPH SHA256 NEW_DIR\n"
+fn main to int
+if ge argcnt 2
+if isarg 1 mhelp
+os musage
+flushbuf
+ret 0
+end
+if isarg 1 capcmd
+ret migrate_capture
+end
+if isarg 1 ixcmd
+ret migrate_index
+end
+if isarg 1 plancmd
+if ne argcnt 6
+ret 64
+end
+ret makeplan
+end
+if isarg 1 cyclecmd
+if ne argcnt 12
+ret 64
+end
+ret makecycle
+end
+if isarg 1 auditcmd
+if ne argcnt 9
+ret 64
+end
+ret makeaudit
+end
+if isarg 1 stagecmd
+if ne argcnt 7
+ret 64
+end
+ret makestage
+end
+end
+ret lifecycle_main
+end

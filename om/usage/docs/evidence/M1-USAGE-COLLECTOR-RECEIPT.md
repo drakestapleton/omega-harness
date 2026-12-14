@@ -9,7 +9,7 @@ You now have a single, zero-dependency Pure Seeded OM-2 binary that scans local 
 - Scope Label: `CPU_ONLY_PASS`
 - GPU Workload: `NOT_RUN` (collector is pure CPU filesystem & ledger I/O)
 - `XID_DELTA=0`
-- Compiler PIN (`omega-harness/PIN`): `omc-sha256 6ac2b1e7bd9b37f8800a0199960f9cb8170707d9fc58f51f3f00125a2d070173`
+- The compiler digest is the `omc-sha256` value in [PIN](../../../../PIN), Git blob `abc0215812bcdf360488276b8dc5955b2586e355` at measurement time.
 - Base Commit (`omega-harness` `main`): `84f14edfb`
 
 ## Build & Static Analysis Parity

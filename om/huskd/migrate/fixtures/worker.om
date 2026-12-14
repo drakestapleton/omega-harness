@@ -1,0 +1,27 @@
+om2
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note This fixture carries OMAA01 and its reverse trailer.
+text kind "OMAA01"
+text samekind "OMAA01"
+text tail "10AAMO"
+text domain "OMAA01-EXAMPLE"
+text proof "OMEV02"
+text nl "\n"
+fn main to int
+if ne argcnt 1
+ret 64
+end
+if ne write 1 kind 0 len kind 6
+ret 74
+end
+if ne write 1 samekind 0 len samekind 6
+ret 74
+end
+if ne write 1 tail 0 len tail 6
+ret 74
+end
+if ne write 1 nl 0 1 1
+ret 74
+end
+ret 0
+end

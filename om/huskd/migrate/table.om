@@ -1,0 +1,184 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note Strict, newline-terminated TSV. Every record stays inside the input arena.
+global records uchar 16777216
+global tabs ulong 16
+global tbstate ulong 4
+global filepath uchar 4096
+
+fn readtable arg ulong to void
+fd = int 0
+if ne arg 0
+k = argread arg filepath 0 len filepath
+if or le k 0 ge k long len filepath
+exit 64
+end
+fd = int fopen filepath 0 ulong k 0 0
+if lt fd 0
+exit 66
+end
+end
+p = get tbstate 1
+put tbstate 0 p
+while lt p len records bound 16777217
+r = read fd records p sub len records p
+if lt r 0
+exit 74
+end
+if eq r 0
+break
+end
+p = add p ulong r
+end
+if ne fd 0
+z = fclose fd
+end
+if or eq p len records eq p get tbstate 0
+exit 65
+end
+if ne get records sub p 1 10
+exit 65
+end
+put tbstate 1 p
+end
+
+fn row cols ulong to bool
+p = get tbstate 0
+if eq p get tbstate 1
+ret false
+end
+put tabs 0 p
+c = ulong 0
+while lt p get tbstate 1 bound 65536
+b = get records p
+if or eq b 9 eq b 10
+if or ge c cols eq p get tabs c
+exit 65
+end
+c = add c 1
+put tabs c add p 1
+if eq b 10
+if ne c cols
+exit 65
+end
+put tbstate 0 add p 1
+ret true
+end
+else
+if or lt b 32 eq b 127
+exit 65
+end
+end
+p = add p 1
+end
+exit 65
+end
+
+fn fieldlen i ulong to ulong
+ret sub sub get tabs add i 1 get tabs i 1
+end
+
+fn eqspan p ulong n ulong s view uchar * to bool
+if ne n len s
+ret false
+end
+for j ulong n bound 65536
+if ne get records add p j get s j
+ret false
+end
+end
+ret true
+end
+
+fn matchfield i ulong s view uchar * to bool
+ret eqspan get tabs i fieldlen i s
+end
+
+fn musthead cols ulong expected view uchar * to void
+if not row cols
+exit 65
+end
+if not eqspan get tabs 0 sub sub get tabs cols get tabs 0 1 expected
+exit 65
+end
+end
+
+fn samespan a ulong an ulong b ulong bn ulong to bool
+if ne an bn
+ret false
+end
+for i ulong an bound 16777216
+if ne get records add a i get records add b i
+ret false
+end
+end
+ret true
+end
+
+fn equalfield i ulong p ulong n ulong to bool
+ret samespan get tabs i fieldlen i p n
+end
+
+fn outspan p ulong n ulong to void
+for j ulong n bound 65536
+emitbyte get records add p j
+end
+end
+
+fn outfield i ulong to void
+outspan get tabs i fieldlen i
+end
+
+fn numeric i ulong to bool
+if gt fieldlen i 10
+ret false
+end
+if eq get records get tabs i 48
+ret eq fieldlen i 1
+end
+for k ulong fieldlen i bound 10
+if not digit ulong get records add get tabs i k
+ret false
+end
+end
+ret true
+end
+
+fn readdecimal i ulong to ulong
+if not numeric i
+exit 65
+end
+n = ulong 0
+for j ulong fieldlen i bound 10
+n = add mul n 10 sub ulong get records add get tabs i j 48
+end
+ret n
+end
+
+fn validhead i ulong to bool
+if ne fieldlen i 40
+ret false
+end
+for j ulong 40
+b = get records add get tabs i j
+if not or digit ulong b and ge b 97 le b 102
+ret false
+end
+end
+ret true
+end
+
+fn validname i ulong to bool
+if gt fieldlen i 118
+ret false
+end
+for j ulong fieldlen i bound 118
+c = ulong get records add get tabs i j
+if not atom c
+ret false
+end
+if and eq j 0 or eq c 46 eq c 45
+ret false
+end
+end
+ret true
+end

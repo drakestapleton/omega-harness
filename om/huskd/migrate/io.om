@@ -1,0 +1,102 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note Bounded byte-oriented I/O shared by the inventory and migration planner.
+global outbuf uchar 16384
+global outstate ulong 2
+global destination int 1
+global inbuf uchar 65536
+global instate ulong 2
+
+fn flushbuf to void
+fd = get destination 0
+if eq fd 0
+fd = int 1
+end
+p = ulong 0
+while lt p get outstate 0 bound 16385
+n = write fd outbuf p sub get outstate 0 p
+if le n 0
+exit 74
+end
+p = add p ulong n
+end
+put outstate 0 0
+end
+
+fn emitbyte c uchar to void
+if ne get outstate 1 0
+ret
+end
+if eq get outstate 0 len outbuf
+flushbuf
+end
+put outbuf get outstate 0 c
+put outstate 0 add get outstate 0 1
+end
+
+fn os s view uchar * to void
+for i ulong len s bound 4096
+emitbyte get s i
+end
+end
+
+fn ou v ulong to void
+a = new uchar 20 0
+p = ulong 0
+x = v
+while true bound 21
+put a p uchar add 48 rem x 10
+p = add p 1
+x = div x 10
+if eq x 0
+break
+end
+end
+for i ulong p bound 20
+emitbyte get a sub sub p 1 i
+end
+end
+
+fn inbyte fd int to ulong
+if eq get instate 0 get instate 1
+k = read fd inbuf 0 len inbuf
+if lt k 0
+exit 74
+end
+if eq k 0
+ret 256
+end
+put instate 0 0
+put instate 1 ulong k
+end
+c = get inbuf get instate 0
+put instate 0 add get instate 0 1
+ret ulong c
+end
+
+fn digit c ulong to bool
+ret and ge c 48 le c 57
+end
+
+fn alphabetic c ulong to bool
+ret or and ge c 65 le c 90 and ge c 97 le c 122
+end
+
+fn atom c ulong to bool
+if or digit c alphabetic c
+ret true
+end
+ret or eq c 95 or eq c 45 eq c 46
+end
+
+fn isarg i ulong s view uchar * to bool
+b = new uchar 128 0
+if ne argread i b 0 len b long len s
+ret false
+end
+for k ulong len s bound 128
+if ne get b k get s k
+ret false
+end
+end
+ret true
+end

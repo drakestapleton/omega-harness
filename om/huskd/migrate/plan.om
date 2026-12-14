@@ -1,0 +1,393 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note Format policy. Changes stage only fixed-width rebadges with unique unchanged domains.
+note Proof readers, owners, layouts, private pilots and ambiguous transitions fail closed.
+text registryhd "magic\tdomain_tag\tbytes\towning_repo\tspec_path\tstatus\tpurpose"
+text refhd "repo\thead\tpath\tline\tmagic\tclass"
+text planhd "repo\thead\tpath\tline\tmagic\tclass\towner\tchange\taction\ttarget\n"
+text headtail "-\tNONE\tINDEX\t-\n"
+text specprefix "# OMEV02 "
+text evtag "OMEV02"
+text activeword "ACTIVE"
+text pilotword "PRIVATE_PILOT"
+text varword "variable"
+text noneword "-"
+text zeroword "0"
+text literalword "literal"
+text useword "source"
+text commentword "comment"
+text refword "reference"
+text archword "archive"
+text headword "head"
+text endword "end"
+text planend "-\t-\t-\t"
+text planstop "\tend\t-\tNONE\tEND\t-\n"
+text keepword "SAME\tTRACK\t-\n"
+text addword "ADDED\tTEST\t-\n"
+text dropword "REMOVED\tQUARANTINE\t-\n"
+text holdword "CONTRACT\tQUARANTINE\t-\n"
+text proofword "PROOF\tQUARANTINE\t-\n"
+text moveword "RENAME\tSTAGE\t"
+text reviewword "RENAME\tQUARANTINE\t-\n"
+text unknownword "-\tUNLISTED\tREPORT\t-\n"
+text privateword "PILOT\tREPORT\t-\n"
+text plancmd "plan"
+global rfields ulong 4096
+global rcount ulong 2
+global istate ulong 7
+global hstart ulong 4096
+global hlen ulong 4096
+global edits ulong 57344
+global queued ulong 1
+global proofuse ulong 4096
+
+fn cellpos f ulong i ulong to ulong
+ret get rfields add mul f 8 i
+end
+
+fn cellwidth f ulong i ulong to ulong
+ret sub sub cellpos f add i 1 cellpos f i 1
+end
+
+fn samecell f ulong g ulong i ulong to bool
+ret samespan cellpos f i cellwidth f i cellpos g i cellwidth g i
+end
+
+fn reqcell f ulong i ulong s view uchar * to bool
+ret eqspan cellpos f i cellwidth f i s
+end
+
+fn lookreg c ulong slotid ulong i ulong to ulong
+for j ulong get rcount slotid bound 256
+r = add mul slotid 256 j
+if equalfield c cellpos r i cellwidth r i
+ret r
+end
+end
+ret 512
+end
+
+fn keyvalid k ulong to bool
+if or lt fieldlen k 5 gt fieldlen k 16
+ret false
+end
+p = get tabs k
+if ne get records p 79
+ret false
+end
+b = get records add p 1
+if and ne b 77 ne b 72
+ret false
+end
+num = false
+for i ulong fieldlen k bound 16
+v = ulong get records add p i
+if digit v
+num = true
+else
+if or lt v 65 gt v 90
+ret false
+end
+end
+end
+ret num
+end
+
+fn readreg arg ulong block ulong to void
+readtable arg
+musthead 7 registryhd
+while row 7 bound 257
+n = get rcount block
+if ge n 256
+exit 75
+end
+if not keyvalid 0
+exit 65
+end
+if or ne lookreg 0 block 0 512 ne lookreg 1 block 1 512
+exit 65
+end
+if not or matchfield 5 activeword matchfield 5 pilotword
+exit 65
+end
+if not matchfield 2 varword
+if or not numeric 2 matchfield 2 zeroword
+exit 65
+end
+end
+if or gt fieldlen 1 128 or gt fieldlen 3 118 gt fieldlen 4 512
+exit 65
+end
+r = add mul block 256 n
+for i ulong 8
+put rfields add mul r 8 i get tabs i
+end
+put rcount block add n 1
+end
+if eq get rcount block 0
+exit 65
+end
+end
+
+fn proofinput arg ulong to ulong
+readtable arg
+p = get tbstate 0
+if lt sub get tbstate 1 p len specprefix
+exit 65
+end
+if not eqspan p len specprefix specprefix
+exit 65
+end
+ret p
+end
+
+fn inputs first ulong to void
+readreg first 0
+readreg add first 1 1
+a = proofinput add first 2
+b = proofinput add first 3
+if not samespan a sub b a b sub get tbstate 1 b
+put istate 0 1
+end
+end
+
+fn contract f ulong g ulong to bool
+for i ulong 5
+if not samecell f g add i 1
+ret false
+end
+end
+ret true
+end
+
+note A trailer equal to a registered name cannot be renamed unambiguously.
+fn reversepair p ulong a ulong n ulong to bool
+for i ulong n bound 16
+rev = sub sub n i 1
+if ne get records add p i get records add a rev
+ret false
+end
+end
+ret true
+end
+
+fn reversecollision r ulong to bool
+n = cellwidth r 0
+p = cellpos r 0
+for block ulong 2
+for j ulong get rcount block bound 256
+k = add mul block 256 j
+if ne cellwidth k 0 n
+continue
+end
+if reversepair p cellpos k 0 n
+ret true
+end
+end
+end
+ret false
+end
+
+fn rebadge f ulong to ulong
+if not reqcell f 5 activeword
+ret 512
+end
+if reqcell f 2 varword
+ret 512
+end
+for i ulong get rcount 1 bound 256
+g = add i 256
+if not samecell f g 1
+continue
+end
+if or not samecell f g 6 or not contract f g ne cellwidth f 0 cellwidth g 0
+ret 512
+end
+if or reversecollision f reversecollision g
+ret 512
+end
+for j ulong get rcount 0 bound 256
+if samecell g j 0
+ret 512
+end
+end
+ret g
+end
+ret 512
+end
+
+fn proofname r ulong to bool
+p = cellpos r 0
+ret and eq get records add p 2 69 eq get records add p 3 86
+end
+
+fn enqueue old ulong targetrow ulong to void
+n = get queued 0
+if ge n 8192
+exit 75
+end
+b = mul n 7
+for i ulong 3
+put edits add b i get tabs i
+end
+put edits add b 3 fieldlen 2
+put edits add b 4 readdecimal 3
+put edits add b 5 old
+put edits add b 6 targetrow
+put queued 0 add n 1
+end
+
+fn transition old ulong now ulong literal bool to void
+f = now
+if eq now 512
+f = old
+end
+outspan cellpos f 3 cellwidth f 3
+emitbyte 9
+if and matchfield 4 evtag ne get istate 0 0
+os proofword
+ret
+end
+if eq old 512
+if reqcell f 5 activeword
+os addword
+else
+os privateword
+end
+ret
+end
+if eq now 512
+targetrow = rebadge old
+if or eq targetrow 512 proofname old
+os dropword
+ret
+end
+if or not literal proofname targetrow
+os reviewword
+ret
+end
+if ne get outstate 1 0
+enqueue old targetrow
+end
+os moveword
+outspan cellpos targetrow 0 cellwidth targetrow 0
+emitbyte 10
+ret
+end
+if not contract old now
+os holdword
+ret
+end
+if reqcell now 5 pilotword
+os privateword
+else
+os keepword
+end
+end
+
+fn checkproject to void
+n = get istate 1
+if or ge n 4096 not validname 0
+exit 65
+end
+if or not validhead 1 or not matchfield 2 noneword not matchfield 3 zeroword
+exit 65
+end
+if not matchfield 4 noneword
+exit 65
+end
+for i ulong n bound 4096
+if equalfield 0 get hstart i get hlen i
+exit 65
+end
+end
+put hstart n get tabs 0
+put hlen n fieldlen 0
+put istate 1 add n 1
+put istate 2 get tabs 1
+end
+
+fn checkref to void
+n = get istate 1
+if eq n 0
+exit 65
+end
+if not equalfield 0 get hstart sub n 1 get hlen sub n 1
+exit 65
+end
+if not equalfield 1 get istate 2 40
+exit 65
+end
+if or not numeric 3 or matchfield 3 zeroword not keyvalid 4
+exit 65
+end
+if gt fieldlen 2 4096
+exit 65
+end
+end
+
+fn outref to void
+put istate 4 add get istate 4 1
+outspan get tabs 0 sub sub get tabs 6 get tabs 0 1
+emitbyte 9
+end
+
+fn makeplan to int
+inputs 2
+readtable 0
+musthead 6 refhd
+os planhd
+while row 6 bound 262144
+if matchfield 5 endword
+if not and matchfield 0 noneword and matchfield 1 noneword matchfield 2 noneword
+ret 65
+end
+if or ne readdecimal 3 get istate 1 ne readdecimal 4 get istate 3
+ret 65
+end
+put istate 5 1
+break
+end
+if matchfield 5 headword
+checkproject
+outref
+os headtail
+continue
+end
+checkref
+put istate 3 add get istate 3 1
+if or or matchfield 5 commentword matchfield 5 archword matchfield 5 refword
+continue
+end
+if matchfield 4 evtag
+put proofuse sub get istate 1 1 1
+end
+istext = matchfield 5 literalword
+if not or istext matchfield 5 useword
+exit 65
+end
+old = lookreg 4 0 0
+now = lookreg 4 1 0
+if and eq old 512 eq now 512
+if matchfield 4 evtag
+ret 65
+end
+if istext
+outref
+os unknownword
+end
+continue
+end
+outref
+transition old now istext
+end
+if or eq get istate 5 0 or eq get istate 1 0 ne get tbstate 0 get tbstate 1
+ret 65
+end
+os planend
+ou get istate 1
+emitbyte 9
+ou sub get istate 4 get istate 1
+os planstop
+flushbuf
+ret 0
+end

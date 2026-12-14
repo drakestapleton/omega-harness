@@ -1,0 +1,56 @@
+; Native model of the record width and the three required return codes.
+; The caller still checks file framing, provenance and the actual executable.
+def Migration.Pass (forall r Nat (forall p Nat (forall t Nat Prop)))
+  (fun r Nat (fun p Nat (fun t Nat
+    (forall P Prop
+      (forall use (forall good (Eq@1 Nat r 0)
+        (forall byte (Eq@1 Nat p 74) (forall root (Eq@1 Nat t 74) P))) P)))))
+
+theorem Migration.exact (Migration.Pass 0 74 74)
+  by exact (fun P Prop (fun use (forall g (Eq@1 Nat 0 0)
+    (forall b (Eq@1 Nat 74 74) (forall h (Eq@1 Nat 74 74) P)))
+    (use (Count.same 0) (Count.same 74) (Count.same 74))))
+
+theorem Migration.requireGood
+  (forall r Nat (forall p Nat (forall t Nat
+    (forall pass (Migration.Pass r p t) (Eq@1 Nat r 0)))))
+  by intro r intro p intro t intro pass exact
+    (pass (Eq@1 Nat r 0) (fun g (Eq@1 Nat r 0)
+      (fun b (Eq@1 Nat p 74) (fun h (Eq@1 Nat t 74) g))))
+
+theorem Migration.requirePayload
+  (forall r Nat (forall p Nat (forall t Nat
+    (forall pass (Migration.Pass r p t) (Eq@1 Nat p 74)))))
+  by intro r intro p intro t intro pass exact
+    (pass (Eq@1 Nat p 74) (fun g (Eq@1 Nat r 0)
+      (fun b (Eq@1 Nat p 74) (fun h (Eq@1 Nat t 74) b))))
+
+theorem Migration.requireRoot
+  (forall r Nat (forall p Nat (forall t Nat
+    (forall pass (Migration.Pass r p t) (Eq@1 Nat t 74)))))
+  by intro r intro p intro t intro pass exact
+    (pass (Eq@1 Nat t 74) (fun g (Eq@1 Nat r 0)
+      (fun b (Eq@1 Nat p 74) (fun h (Eq@1 Nat t 74) h))))
+
+theorem Migration.sameWidth
+  (forall a Nat (forall b Nat (forall x Nat (forall y Nat (forall eq (Eq@1 Nat x y)
+    (Eq@1 Nat (Count.plus (Count.plus a x) b) (Count.plus (Count.plus a y) b)))))))
+  by intro a intro b intro x intro y intro eq exact
+    (Count.congr (fun z Nat (Count.plus (Count.plus a z) b)) x y eq)
+
+theorem Migration.paired
+  (forall a Nat (forall x Nat (forall y Nat (forall eq (Eq@1 Nat x y)
+    (Eq@1 Nat (Count.plus x (Count.plus a x)) (Count.plus y (Count.plus a y)))))))
+  by intro a intro x intro y intro eq exact
+    (Count.congr (fun z Nat (Count.plus z (Count.plus a z))) x y eq)
+
+theorem Migration.restore
+  (forall before Nat (forall after Nat (forall restored Nat
+    (forall e (Eq@1 Nat before after) (forall back (Eq@1 Nat after restored)
+      (Eq@1 Nat before restored))))))
+  by intro before intro after intro restored intro e intro back exact
+    (Count.trans before after restored e back)
+
+theorem Migration.twoMutants (Eq@1 Nat (Count.times 16 2) 32) by rfl
+theorem Migration.outcomes (Eq@1 Nat (Count.plus 16 12) 28) by rfl
+theorem Migration.width (Eq@1 Nat (Count.plus 64 (Count.plus 32 32)) 128) by rfl

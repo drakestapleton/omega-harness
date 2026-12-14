@@ -1,0 +1,3 @@
+magic	domain_tag	bytes	owning_repo	spec_path	status	purpose
+OMEV02	EV-SPEC	variable	evidence	spec/Proof.md	ACTIVE	Proof slab
+OMAA01	FRAME-DOMAIN	96	alpha	spec/Example.md	ACTIVE	Isolated frame

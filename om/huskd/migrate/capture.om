@@ -1,0 +1,307 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note Read name TAB branch records selected from the public catalog.
+note Run in the directory containing the bare repos. No shell or worktree. Only read-only Git builtins.
+note The private capture is framed with name TAB commit TAB byte-count LF, then git grep -z bytes. Trailer: !count LF.
+global argvbytes uchar 4096
+global argcells ulong 1
+global filterline uchar 256
+global retval uchar 4
+global scanbytes uchar 16777216
+global commits uchar 40
+global sels ulong 3
+text gittool "/usr/bin/git"
+text gitdir "--git-dir="
+text dotsuffix ".git"
+text revarg "rev-parse"
+text verifyarg "--verify"
+text headarg "refs/heads/"
+text greparg "grep"
+text noext "--no-textconv"
+text threads "--threads=1"
+text glines "-n"
+text gnul "-z"
+text gittext "-I"
+text exparg "-E"
+text pattern "O[HM][0-9A-Z]{3,14}|evidentia_kernel_v2|--verify-v2"
+text makeext "Makefile"
+text submake "*/Makefile"
+text makefrag "*.mk"
+text hostshell "*.sh"
+text proofext "*.evp"
+text leanext "*.lean"
+text separator "--"
+text omegaext "*.om"
+text unitsfiles "*.units"
+text specext "*.spec"
+text tsve "*.tsv"
+text capcmd "capture"
+text bad1 "pearl"
+text bad2 "crypto"
+text bad3 "private"
+text na "-"
+
+fn blocked n ulong s view uchar * to bool
+if lt n len s
+ret false
+end
+for i ulong add sub n len s 1 bound 256
+ok = true
+for j ulong len s bound 32
+if ne or get filterline add i j 32 get s j
+ok = false
+break
+end
+end
+if ok
+ret true
+end
+end
+ret false
+end
+
+fn readentry to ulong
+n = ulong 0
+tidx = ulong 0
+while true bound 257
+c = inbyte 0
+if eq c 256
+if eq n 0
+ret 0
+end
+exit 65
+end
+if eq c 10
+break
+end
+if ge n 255
+exit 65
+end
+if eq c 9
+if or eq n 0 ne tidx 0
+exit 65
+end
+tidx = n
+else
+if not atom c
+exit 65
+end
+if or eq n 0 eq n add tidx 1
+if and ne tidx 0 or eq c 45 eq c 46
+exit 65
+end
+end
+end
+put filterline n uchar c
+n = add n 1
+end
+if or eq tidx 0 or gt tidx 118 le n add tidx 1
+exit 65
+end
+if or eq get filterline 0 46 eq get filterline 0 45
+exit 65
+end
+if or blocked n bad1 or blocked n bad2 blocked n bad3
+ret 2
+end
+put sels 0 tidx
+put sels 1 add tidx 1
+put sels 2 sub n add tidx 1
+ret 1
+end
+
+fn argslot n ulong to ulong
+p = get argcells 0
+if gt add add p 2 n len argvbytes
+exit 70
+end
+put argvbytes p uchar and n 255
+put argvbytes add p 1 uchar shr n 8
+put argvbytes 0 add get argvbytes 0 1
+put argcells 0 add add p 2 n
+ret add p 2
+end
+
+fn append s view uchar * to void
+p = argslot len s
+for i ulong len s bound 1024
+put argvbytes add p i get s i
+end
+end
+
+fn fieldarg pre view uchar * post view uchar * off ulong n ulong to void
+p = argslot add add len pre n len post
+for j ulong len pre bound 128
+put argvbytes add p j get pre j
+end
+p = add p len pre
+for j ulong n bound 256
+put argvbytes add p j get filterline add off j
+end
+p = add p n
+for j ulong len post bound 128
+put argvbytes add p j get post j
+end
+end
+
+fn newpacket to void
+put argvbytes 0 0
+put argvbytes 1 0
+put argcells 0 2
+end
+
+fn gitprefix to void
+newpacket
+append gittool
+fieldarg gitdir dotsuffix 0 get sels 0
+end
+
+fn gitpacket rev bool to void
+gitprefix
+if rev
+append revarg
+append verifyarg
+fieldarg headarg part na 0 0 get sels 1 get sels 2
+ret
+end
+append greparg
+append noext
+append threads
+append glines
+append gnul
+append gittext
+append exparg
+append pattern
+p = argslot 40
+for i ulong 40
+put argvbytes add p i get commits i
+end
+append separator
+append omegaext
+append unitsfiles
+append specext
+append tsve
+append makeext
+append submake
+append makefrag
+append hostshell
+append proofext
+append leanext
+end
+
+fn getfd a view uchar * k ulong to int
+n = ulong 0
+for i ulong 4
+n = or n shl ulong get a add k i mul i 8
+end
+ret int n
+end
+
+fn pipeinput fd int to ulong
+n = ulong 0
+while lt n len scanbytes bound 16777217
+w = read fd scanbytes n sub len scanbytes n
+if lt w 0
+exit 74
+end
+if eq w 0
+ret n
+end
+n = add n ulong w
+end
+exit 75
+end
+
+fn runpacket rev bool to ulong
+gitpacket rev
+ret execute rev
+end
+
+fn execute rev bool to ulong
+fds = new uchar 8 0
+if ne pipefds fds 0 8 524288 0
+exit 74
+end
+rd = getfd fds 0
+wr = getfd fds 4
+pid = fork
+if lt pid 0
+exit 74
+end
+if eq pid 0
+if lt dupfd wr 1 0 0
+exit 126
+end
+z = execprog argvbytes 0 get argcells 0
+exit 127
+end
+c = fclose wr
+n = pipeinput rd
+c = fclose rd
+if ne waitpid int pid retval 0 4 0 pid
+exit 74
+end
+if ne get retval 0 0
+exit 74
+end
+rc = get retval 1
+if eq rc 0
+ret n
+end
+if and not rev and eq rc 1 eq n 0
+ret 0
+end
+exit 69
+end
+
+fn snapshot to void
+if ne runpacket true 41
+exit 65
+end
+for i ulong 40
+c = get scanbytes i
+if not or digit ulong c and ge c 97 le c 102
+exit 65
+end
+put commits i c
+end
+n = runpacket false
+for i ulong get sels 0 bound 128
+emitbyte get filterline i
+end
+emitbyte 9
+for i ulong 40
+emitbyte get commits i
+end
+emitbyte 9
+ou n
+emitbyte 10
+for i ulong n bound 16777216
+emitbyte get scanbytes i
+end
+flushbuf
+end
+
+fn main to int
+if or ne argcnt 2 not isarg 1 capcmd
+ret 64
+end
+used = ulong 0
+for i ulong 4097 bound 4097
+r = readentry
+if eq r 0
+if eq used 0
+ret 65
+end
+emitbyte 33
+ou used
+emitbyte 10
+flushbuf
+ret 0
+end
+if eq r 1
+snapshot
+used = add used 1
+end
+end
+ret 75
+end

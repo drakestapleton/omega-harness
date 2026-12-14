@@ -1,0 +1,13 @@
+'Migration.requireBoth' does not depend on any axioms
+'Migration.requireGood' does not depend on any axioms
+'Migration.noSurvivor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Migration.width' depends on axioms: [propext]
+'Migration.reversePair' depends on axioms: [propext]
+'Migration.exactForward' depends on axioms: [propext]
+'Migration.exactFooter' depends on axioms: [propext]
+'Migration.otherText' depends on axioms: [propext]
+'Migration.truncated' depends on axioms: [propext, Quot.sound]
+'Migration.fullRows' depends on axioms: [propext, Quot.sound]
+'Migration.segments' depends on axioms: [propext, Quot.sound]
+'Migration.wrongRoot' does not depend on any axioms
+'Migration.wrongWidth' does not depend on any axioms

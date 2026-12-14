@@ -7,10 +7,10 @@ aaccb1a00557171b31d00a99a6a2666856e417964732490685cdcba9f02de491  om/usage/.giti
 d06f963c1ae5a5796bcea270124978342a9b3a0e3b9c0d4b376b7ad5fddb01a5  om/usage/deploy/omega-usage-sync.sh
 48abafbd4ff6e73d7094e53ca9c577fd7e84df382795abc7a35d3f65d78ca649  om/usage/deploy/spark/omega-usage-collect.svc
 5acad2e194006f9d2b3c164174c0f676656a829f8aafdb2f385c32be94b4157f  om/usage/deploy/spark/omega-usage-httpd.svc
-4b2c04c0e03678042cc74a15af02dc8f9baeee757401f0379ba34429095b3d3b  om/usage/docs/evidence/M1-USAGE-COLLECTOR-RECEIPT.md
-596d7497cad115b71f45e58baf8d8b4c82fc4972db04e377021b821c108de118  om/usage/docs/evidence/M2-USAGE-HTTPD-RECEIPT.md
-b299c1c9300f09f947021386392d79ad64d5b83b2bc1d787db4d64131d34a81e  om/usage/docs/evidence/M3-BACKGROUND-SYNC-RECEIPT.md
-98d78eb4c36235d93112aa7c4e6f9c8c441fbe9ec5de96403f32fb585303c25a  om/usage/docs/evidence/M4-RECONCILIATION-RECEIPT.md
+cecb648d8ec0eca0829bc98bd4bcd70540564533a2d4fbe5e1d86bf3003aa057  om/usage/docs/evidence/M1-USAGE-COLLECTOR-RECEIPT.md
+d99dba34de9efc61d037606440c3041f14d33fcf1eaf20851f409a4d56020a11  om/usage/docs/evidence/M2-USAGE-HTTPD-RECEIPT.md
+c50704f675df11dfefdc216682263d71dca56be61f0d0174935f82819014673d  om/usage/docs/evidence/M3-BACKGROUND-SYNC-RECEIPT.md
+78eed3116a6f4ba6820aed95c0da9968f6700f8167074ab84fa114ad17134f78  om/usage/docs/evidence/M4-RECONCILIATION-RECEIPT.md
 25774c15d114e70c59238673d3a46acc0d22d18bbe96e7b42ba732dc43872890  om/usage/specs/LEDGER_V1.md
 f085e666cd5879a01e3cae599279af86e396583d2339cc43ca8f533534f81b82  om/usage/specs/pricing.tsv
 8eea9ba8a3bc17eb3d417ece657d8ab1e204df9c01ad41f3ef8c7c2c9ee54ef0  om/usage/src/usage_collect_linux.units

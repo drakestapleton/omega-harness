@@ -1,0 +1,317 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note A single bounded, read-only pass over public repositories, no daemon or install.
+note Only DONE closes a run. A failed subprocess leaves an incomplete private directory.
+text cyclecmd "cycle"
+text selfpath "/proc/self/exe"
+text workmem "format-snapshot"
+text csum "SHA256SUMS"
+text cpart ".closing"
+text cdone "DONE"
+text cdash "  "
+text cfirst "previous.tsv"
+text csecond "current.tsv"
+text cspeca "previous.md"
+text cspecb "current.md"
+text cpublic "public.tsv"
+text cindex "references.tsv"
+text cplan "plan.tsv"
+text caudit "proofs.tsv"
+text cpatch "candidate.patch"
+text cnodes "nodes.tsv"
+text cedges "edges.tsv"
+text cqueue "queue.tsv"
+text csummary "summary.txt"
+text ctools "tools.tsv"
+text cgraph "graph\t"
+text ckernel "kernel\t"
+text cycle_cn "nodes"
+text cycle_ce "edges"
+text cycle_cq "queue"
+text cycle_cg "gate"
+text cdry "OM_HUSKD_CYCLE_COMPLETE dry_run=1 status="
+text cheld "QUARANTINE\n"
+text ctest "TEST_REQUIRED\n"
+text cstable "UNCHANGED\n"
+global cdir uchar 1024
+global cpath uchar 1280
+global clength ulong 1
+global cparam uchar 2048
+
+fn workpath label view uchar * to ulong
+a = get clength 0
+for j ulong a bound 1024
+put cpath j get cdir j
+end
+put cpath a 47
+for j ulong len label bound 128
+put cpath add add a 1 j get label j
+end
+ret add add a 1 len label
+end
+
+fn workfile label view uchar * mode int to int
+n = workpath label
+fd = int fopen cpath 0 n mode 384
+if lt fd 3
+exit 73
+end
+ret fd
+end
+
+fn closefile fd int to void
+if ne fclose fd 0
+exit 74
+end
+end
+
+fn sealfile fd int to void
+if ne fsync fd 0
+exit 74
+end
+closefile fd
+end
+
+fn recordfile label view uchar * to void
+fd = workfile label 0
+n = pipeinput fd
+closefile fd
+for i ulong n bound 16777216
+put sh_dat i get scanbytes i
+end
+sh_all n
+digesthex false
+os cdash
+os label
+emitbyte 10
+flushbuf
+end
+
+fn copyfile arg ulong label view uchar * to void
+r = argread arg cparam 0 len cparam
+if or le r 0 ge r long len cparam
+exit 64
+end
+fd = int fopen cparam 0 ulong r 0 0
+if lt fd 3
+exit 66
+end
+n = pipeinput fd
+closefile fd
+if eq n 0
+exit 65
+end
+d = workfile label 194
+p = ulong 0
+while lt p n bound 16777216
+w = write d scanbytes p sub n p
+if le w 0
+exit 74
+end
+p = add p ulong w
+end
+sealfile d
+recordfile label
+end
+
+fn pushfile label view uchar * to void
+n = workpath label
+p = argslot n
+for j ulong n bound 1280
+put argvbytes add p j get cpath j
+end
+end
+
+fn pushparam arg ulong to void
+r = argread arg cparam 0 len cparam
+if or le r 0 ge r long len cparam
+exit 64
+end
+p = argslot ulong r
+for j ulong ulong r bound 2048
+put argvbytes add p j get cparam j
+end
+end
+
+fn runworker src int dst int to int
+if ne fseek src 0 0 0
+exit 74
+end
+pid = fork
+if lt pid 0
+exit 74
+end
+if eq pid 0
+if lt dupfd src 0 0 0
+exit 126
+end
+if lt dupfd dst 1 0 0
+exit 126
+end
+z = execprog argvbytes 0 get argcells 0
+exit 127
+end
+if ne waitpid int pid retval 0 4 0 pid
+exit 74
+end
+if ne get retval 0 0
+exit 69
+end
+ret int get retval 1
+end
+
+fn runfile inputfd int label view uchar * to int
+fd = workfile label 194
+rc = runworker inputfd fd
+sealfile fd
+recordfile label
+ret rc
+end
+
+fn selfargs cmd view uchar * to void
+newpacket
+append selfpath
+append cmd
+end
+
+fn requireok rc int to void
+if ne rc 0
+exit rc
+end
+end
+
+fn collectindex to void
+fd = workfile cpublic 0
+mem = int memfd workmem 0 len workmem 1
+if lt mem 3
+exit 74
+end
+selfargs capcmd
+requireok runworker fd mem
+closefile fd
+selfargs ixcmd
+requireok runfile mem cindex
+closefile mem
+end
+
+fn policyargs cmd view uchar * to void
+selfargs cmd
+pushfile cfirst
+pushfile csecond
+pushfile cspeca
+pushfile cspecb
+end
+
+fn collectplan to int
+fd = workfile cindex 0
+policyargs plancmd
+requireok runfile fd cplan
+policyargs stagecmd
+pushfile cpublic
+requireok runfile fd cpatch
+policyargs auditcmd
+pushfile cpublic
+pushparam 7
+pushparam 8
+rc = runfile fd caudit
+closefile fd
+if and ne rc 0 ne rc 76
+exit rc
+end
+ret rc
+end
+
+fn graphstep fd int cmd view uchar * label view uchar * to int
+newpacket
+pushparam 9
+append cmd
+pushfile caudit
+ret runfile fd label
+end
+
+fn collectgraph held int to int
+pinbinary 9
+fd = workfile cplan 0
+rc = graphstep fd cycle_cg csummary
+if and ne rc 0 and ne rc 76 ne rc 78
+exit rc
+end
+if and eq held 76 ne rc 76
+exit 65
+end
+requireok graphstep fd cycle_cn cnodes
+requireok graphstep fd cycle_ce cedges
+requireok graphstep fd cycle_cq cqueue
+closefile fd
+ret rc
+end
+
+fn recordtool arg ulong name view uchar * to void
+pinbinary arg
+os name
+digesthex false
+emitbyte 10
+end
+
+fn cycleinit to int
+n = argread 11 cdir 0 len cdir
+if or le n 0 ge n long len cdir
+exit 64
+end
+put clength 0 ulong n
+if ne makedir cdir 0 ulong n 448 0
+exit 73
+end
+dfd = int fopen cdir 0 ulong n 0 0
+if lt dfd 3
+exit 73
+end
+fd = workfile ctools 194
+put destination 0 fd
+recordtool 7 ckernel
+recordtool 9 cgraph
+flushbuf
+sealfile fd
+put destination 0 workfile csum 194
+recordfile ctools
+copyfile 2 cfirst
+copyfile 3 csecond
+copyfile 4 cspeca
+copyfile 5 cspecb
+copyfile 6 cpublic
+ret dfd
+end
+
+fn cycleresult rc int to void
+os cdry
+if eq rc 76
+os cheld
+else
+if eq rc 78
+os ctest
+else
+os cstable
+end
+end
+flushbuf
+end
+
+fn makecycle to int
+dfd = cycleinit
+collectindex
+held = collectplan
+rc = collectgraph held
+sealfile get destination 0
+put destination 0 workfile cpart 194
+cycleresult rc
+sealfile get destination 0
+newpacket
+pushfile cpart
+pushfile cdone
+if ne renames argvbytes 0 get argcells 0 0 0
+ret 74
+end
+sealfile dfd
+put destination 0 1
+cycleresult rc
+ret rc
+end

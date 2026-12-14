@@ -1,0 +1,10 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+fn main to int
+if ne argcnt 6
+ret 64
+end
+if not isarg 1 plancmd
+ret 64
+end
+ret makeplan
+end

@@ -9,7 +9,7 @@ You can now inspect your deduplicated token usage, cache hit ratio, estimated AP
 - Scope Label: `CPU_ONLY_PASS`
 - GPU Workload: `NOT_RUN` (local loopback HTTP/1.1 server & static AienOS UI)
 - `XID_DELTA=0`
-- Compiler PIN (`omega-harness/PIN`): `omc-sha256 6ac2b1e7bd9b37f8800a0199960f9cb8170707d9fc58f51f3f00125a2d070173`
+- The compiler digest is the `omc-sha256` value in [PIN](../../../../PIN), Git blob `abc0215812bcdf360488276b8dc5955b2586e355` at measurement time.
 
 ## Build, Brand, & Static Analysis Parity
 

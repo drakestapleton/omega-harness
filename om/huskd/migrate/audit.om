@@ -1,0 +1,323 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note Evaluate inert Git blobs using the operator's pinned native verifier.
+note No repository programs run. Slabs and single-bit mutants live only in anonymous files.
+text auditcmd "audit"
+text treecmd "ls-tree"
+text treepaths "--name-only"
+text recursive "-r"
+text evext ".omev2"
+text evmode "--verify-v2"
+text evpath "/proc/self/fd/0"
+text evroot "--require-root"
+text evaxioms "--no-axioms"
+text evmem "huskd-proof"
+text evnull "/dev/null"
+text evhead "repo\thead\tpath\tslab_sha256\tdeclared_root\tkernel_rc\tpayload_mutant_rc\troot_mutant_rc\tresult\n"
+text evpass "REPLAYED\n"
+text evhold "QUARANTINE\n"
+text evno "-\t-\t-\t-\t-\t-\tMISSING\n"
+text evend "-\t-\t-\t-\t-\t"
+text evstop "\tEND\n"
+text evskip "\t-\t-\t"
+global kernelpath uchar 2048
+global kernelsum uchar 65
+global evnames uchar 4194304
+global evstate ulong 6
+note evstate: kernel path length, selected projects, blobs, held results, total bytes, path bytes.
+
+fn pinbinary arg ulong to void
+r = argread arg kernelpath 0 len kernelpath
+if or le r 1 ge r 2048
+exit 64
+end
+if or ne get kernelpath 0 47 ne argread add arg 1 kernelsum 0 65 64
+exit 64
+end
+put evstate 0 ulong r
+fd = int fopen kernelpath 0 ulong r 0 0
+if lt fd 0
+exit 66
+end
+n = pipeinput fd
+c = fclose fd
+if or eq n 0 gt n 4194304
+exit 75
+end
+for j ulong n bound 4194304
+put sh_dat j get scanbytes j
+end
+sh_all n
+for i ulong 32
+v = uint get sh_dig i
+if ne sh_hexd shr v 4 get kernelsum mul i 2
+exit 76
+end
+if ne sh_hexd and v 15 get kernelsum add mul i 2 1
+exit 76
+end
+end
+end
+
+fn evheadpos k ulong to ulong
+ret add add get hstart k get hlen k 1
+end
+
+fn evprefix k ulong to void
+outspan get hstart k get hlen k
+emitbyte 9
+outspan evheadpos k 40
+emitbyte 9
+end
+
+fn evlist k ulong to ulong
+loadproject k
+if ne runpacket true 41
+exit 69
+end
+p = evheadpos k
+for j ulong 40
+if ne get scanbytes j get records add p j
+exit 76
+end
+put commits j get scanbytes j
+end
+gitprefix
+append treecmd
+append recursive
+append treepaths
+append gnul
+q = argslot 40
+for j ulong 40
+put argvbytes add q j get commits j
+end
+n = execute true
+if gt n len evnames
+exit 75
+end
+for j ulong n bound 4194304
+put evnames j get scanbytes j
+end
+ret n
+end
+
+fn isproofpath a ulong n ulong to bool
+if le n len evext
+ret false
+end
+p = sub add a n len evext
+for j ulong len evext bound 16
+if ne get evnames add p j get evext j
+ret false
+end
+end
+if gt n 2048
+exit 75
+end
+for j ulong n bound 2048
+c = get evnames add a j
+if or lt c 32 eq c 127
+exit 65
+end
+end
+ret true
+end
+
+fn proofblob a ulong n ulong to ulong
+gitprefix
+append catarg
+append blobarg
+b = argslot add 41 n
+for j ulong 40
+put argvbytes add b j get commits j
+end
+put argvbytes add b 40 58
+for j ulong n bound 2048
+put argvbytes add add b 41 j get evnames add a j
+end
+l = execute true
+put evstate 4 add get evstate 4 l
+if or gt get evstate 4 536870912 ge get evstate 2 4096
+exit 75
+end
+for j ulong l bound 16777216
+put sh_dat j get scanbytes j
+end
+sh_all l
+ret l
+end
+
+fn evpacket wrong bool to void
+newpacket
+s = argslot get evstate 0
+for i ulong get evstate 0 bound 2048
+put argvbytes add s i get kernelpath i
+end
+append evmode
+append evpath
+append evaxioms
+append evroot
+b = argslot 64
+for j ulong 32
+v = uint get scanbytes add j 64
+if and wrong eq j 0
+v = xor v 1
+end
+put argvbytes add b mul j 2 sh_hexd shr v 4
+put argvbytes add add b mul j 2 1 sh_hexd and v 15
+end
+end
+
+fn runverifier fd int wrong bool to ulong
+if ne fseek fd 0 0 0
+exit 74
+end
+evpacket wrong
+pid = fork
+if lt pid 0
+exit 74
+end
+if eq pid 0
+if lt dupfd fd 0 0 0
+exit 126
+end
+sink = int fopen evnull 0 len evnull 2 0
+if lt sink 0
+exit 126
+end
+if lt dupfd sink 1 0 0
+exit 126
+end
+if lt dupfd sink 2 0 0
+exit 126
+end
+z = execprog argvbytes 0 get argcells 0
+exit 127
+end
+if ne waitpid int pid retval 0 4 0 pid
+exit 74
+end
+if or ne get retval 0 0 ge get retval 1 126
+exit 69
+end
+ret ulong get retval 1
+end
+
+fn proofcheck n ulong to bool
+if lt n 128
+emitbyte 45
+os evskip
+emitbyte 45
+emitbyte 9
+ret false
+end
+for j ulong 32
+v = uint get scanbytes add j 64
+emitbyte sh_hexd shr v 4
+emitbyte sh_hexd and v 15
+end
+emitbyte 9
+fd = int memfd evmem 0 len evmem 0
+if lt fd 3
+exit 74
+end
+p = ulong 0
+while lt p n bound 16777216
+w = write fd scanbytes p sub n p
+if le w 0
+exit 74
+end
+p = add p ulong w
+end
+rc = runverifier fd false
+ou rc
+if ne rc 0
+c = fclose fd
+os evskip
+ret false
+end
+rootrc = runverifier fd true
+last = sub n 1
+if ne fseek fd long last 0 long last
+exit 74
+end
+put scanbytes last uchar xor uint get scanbytes last 1
+if ne write fd scanbytes last 1 1
+exit 74
+end
+badrc = runverifier fd false
+c = fclose fd
+emitbyte 9
+ou badrc
+emitbyte 9
+ou rootrc
+emitbyte 9
+ret and eq badrc 74 eq rootrc 74
+end
+
+fn evproject k ulong to void
+n = evlist k
+before = get evstate 2
+a = ulong 0
+for j ulong n bound 4194304
+if ne get evnames j 0
+continue
+end
+l = sub j a
+if isproofpath a l
+bytes = proofblob a l
+evprefix k
+for i ulong l bound 2048
+emitbyte get evnames add a i
+end
+emitbyte 9
+digesthex false
+emitbyte 9
+if proofcheck bytes
+os evpass
+else
+os evhold
+put evstate 3 add get evstate 3 1
+end
+put evstate 2 add get evstate 2 1
+end
+a = add j 1
+end
+if ne a n
+exit 65
+end
+if eq before get evstate 2
+evprefix k
+os evno
+put evstate 3 add get evstate 3 1
+end
+put evstate 1 add get evstate 1 1
+end
+
+fn makeaudit to int
+rc = validateinputs
+if ne rc 0
+ret rc
+end
+pinbinary 7
+os evhead
+for k ulong get sstate 0 bound 4096
+if ne get proofuse k 0
+evproject k
+end
+end
+os evend
+ou get evstate 1
+emitbyte 9
+ou get evstate 2
+emitbyte 9
+ou get evstate 3
+os evstop
+flushbuf
+if eq get evstate 1 0
+ret 65
+end
+if ne get evstate 3 0
+ret 76
+end
+ret 0
+end

@@ -1,0 +1,430 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note Read only bare Git objects. Produce one inert full-context patch on stdout.
+note The caller supplies the same ordered public name and branch catalog as capture.
+text stagecmd "stage"
+text catarg "cat-file"
+text blobarg "blob"
+text pbegin "diff --git a/"
+text partb " b/"
+text psha "\n# huskd head "
+text pbefore " before "
+text pafter " after "
+text pold "\n--- a/"
+text pnew "\n+++ b/"
+text pnum "\n@@ -1,"
+text pplus " +1,"
+text pstop " @@\n"
+global catalogs ulong 16384
+global sstate ulong 5
+global beforehash uchar 32
+note sstate: project count, cached current project, total bytes fetched, files, edits made.
+
+fn loadproject k ulong to void
+b = mul k 4
+a = get catalogs b
+n = get catalogs add b 1
+p = get catalogs add b 2
+m = get catalogs add b 3
+for j ulong n bound 118
+put filterline j get records add a j
+end
+put filterline n 9
+for j ulong m bound 135
+put filterline add add n 1 j get records add p j
+end
+put sels 0 n
+put sels 1 add n 1
+put sels 2 m
+end
+
+fn readcatalog to void
+readtable 6
+for j ulong 4097 bound 4097
+if not row 2
+ret
+end
+if or eq j 4096 or not validname 0 not validname 1
+exit 65
+end
+n = get sstate 0
+b = mul n 4
+put catalogs b get tabs 0
+put catalogs add b 1 fieldlen 0
+put catalogs add b 2 get tabs 1
+put catalogs add b 3 fieldlen 1
+loadproject n
+m = add add fieldlen 0 fieldlen 1 1
+if or blocked m bad1 or blocked m bad2 blocked m bad3
+continue
+end
+put sstate 0 add n 1
+end
+exit 75
+end
+
+fn validatecatalog to void
+n = get sstate 0
+if ne n get istate 1
+exit 65
+end
+for j ulong n bound 4096
+b = mul j 4
+a = get catalogs b
+m = get catalogs add b 1
+if not samespan a m get hstart j get hlen j
+exit 65
+end
+end
+end
+
+fn editfield r ulong i ulong to ulong
+ret get edits add mul r 7 i
+end
+
+fn locaterepo r ulong to ulong
+for j ulong get sstate 0 bound 4096
+if samespan get hstart j get hlen j editfield r 0 sub sub editfield r 1 editfield r 0 1
+ret j
+end
+end
+exit 65
+end
+
+fn freshhead r ulong to void
+j = locaterepo r
+if eq get sstate 1 add j 1
+ret
+end
+loadproject j
+if ne runpacket true 41
+exit 69
+end
+for i ulong 40
+if ne get scanbytes i get records add editfield r 1 i
+exit 76
+end
+end
+put sstate 1 add j 1
+end
+
+fn filecheck r ulong to void
+n = editfield r 3
+if or lt n 4 gt n 2048
+exit 65
+end
+p = editfield r 2
+first = true
+for i ulong n bound 2048
+c = ulong get records add p i
+if and first or eq c 46 eq c 45
+exit 65
+end
+if eq c 47
+if first
+exit 65
+end
+first = true
+else
+if not atom c
+exit 65
+end
+first = false
+end
+put idxpath i uchar c
+end
+put idxstate 2 n
+put idxstate 4 0
+if or not pathat sub n 3 suffixom ne classof 4
+exit 65
+end
+end
+
+fn fileblob r ulong to ulong
+filecheck r
+freshhead r
+gitprefix
+append catarg
+append blobarg
+b = argslot add 41 editfield r 3
+for j ulong 40
+put argvbytes add b j get records add editfield r 1 j
+end
+put argvbytes add b 40 58
+for j ulong editfield r 3 bound 2048
+put argvbytes add add b 41 j get idxpath j
+end
+n = execute true
+if or eq n 0 gt n 4194304
+exit 75
+end
+if ne get scanbytes sub n 1 10
+exit 65
+end
+put sstate 2 add get sstate 2 n
+if gt get sstate 2 67108864
+exit 75
+end
+for j ulong n bound 4194304
+c = get scanbytes j
+if or eq c 0 eq c 13
+exit 65
+end
+put sh_dat j c
+end
+sh_all n
+for j ulong 32
+put beforehash j get sh_dig j
+end
+ret n
+end
+
+fn sametree r ulong s ulong to bool
+p = editfield r 0
+q = editfield s 0
+ret samespan p sub add editfield r 2 editfield r 3 p q sub add editfield s 2 editfield s 3 q
+end
+
+fn hspace p ulong to bool
+c = get scanbytes p
+ret or eq c 32 eq c 9
+end
+
+note Recognize only an isolated text declaration with a single unescaped string.
+fn valuepos lo ulong hi ulong to ulong
+p = lo
+while and lt p hi hspace p bound 1048576
+p = add p 1
+end
+if ge add p 5 hi
+ret hi
+end
+for j ulong 5
+if ne get scanbytes add p j get texttok j
+ret hi
+end
+end
+p = add p 5
+while and lt p hi hspace p bound 1048576
+p = add p 1
+end
+a = p
+while lt p hi bound 1048576
+c = ulong get scanbytes p
+if not or eq c 95 or alphabetic c and gt p a digit c
+break
+end
+p = add p 1
+end
+if or eq p a not hspace p
+ret hi
+end
+while and lt p hi hspace p bound 1048576
+p = add p 1
+end
+if or ge p hi ne get scanbytes p 34
+ret hi
+end
+ret add p 1
+end
+
+fn exactword p ulong hi ulong old ulong backwards bool to bool
+n = cellwidth old 0
+q = add p n
+base = cellpos old 0
+if ge q hi
+ret false
+end
+if ne get scanbytes q 34
+ret false
+end
+for j ulong n bound 16
+k = j
+if backwards
+k = sub sub n 1 j
+end
+b = get scanbytes add p j
+if ne b get records add base k
+ret false
+end
+end
+q = add q 1
+while lt q hi bound 1048576
+if not hspace q
+ret false
+end
+q = add q 1
+end
+ret true
+end
+
+fn swapword p ulong targetrow ulong backwards bool to void
+n = cellwidth targetrow 0
+base = cellpos targetrow 0
+for j ulong n bound 16
+k = j
+if backwards
+k = sub sub n 1 j
+end
+put sh_dat add p j get records add base k
+end
+put sstate 4 add get sstate 4 1
+end
+
+fn transform first ulong stop ulong n ulong to ulong
+i = first
+lo = ulong 0
+line = ulong 0
+if gt sub stop first 128
+exit 75
+end
+for j ulong n bound 4194304
+if ne get scanbytes j 10
+continue
+end
+if ge sub j lo 1048576
+exit 75
+end
+line = add line 1
+p = valuepos lo j
+forward = false
+if lt i stop
+forward = eq line editfield i 4
+end
+if forward
+if not exactword p j editfield i 5 false
+exit 76
+end
+swapword p editfield i 6 false
+i = add i 1
+else
+if lt p j
+for t ulong sub stop first bound 128
+k = add first t
+old = editfield k 5
+if exactword p j old false
+exit 76
+end
+if exactword p j old true
+swapword p editfield k 6 true
+break
+end
+end
+end
+end
+lo = add j 1
+end
+if ne i stop
+exit 76
+end
+ret line
+end
+
+fn pathlabel r ulong to void
+outspan editfield r 0 sub sub editfield r 1 editfield r 0 1
+emitbyte 47
+outspan editfield r 2 editfield r 3
+end
+
+fn digesthex before bool to void
+for i ulong 32
+v = uint get sh_dig i
+if before
+v = uint get beforehash i
+end
+emitbyte sh_hexd shr v 4
+emitbyte sh_hexd and v 15
+end
+end
+
+fn patchhead r ulong lines ulong to void
+os pbegin
+pathlabel r
+os partb
+pathlabel r
+os psha
+outspan editfield r 1 40
+os pbefore
+digesthex true
+os pafter
+digesthex false
+os pold
+pathlabel r
+os pnew
+pathlabel r
+os pnum
+ou lines
+os pplus
+ou lines
+os pstop
+end
+
+fn patchbody n ulong to void
+lo = ulong 0
+change = false
+for j ulong n bound 4194304
+if ne get scanbytes j get sh_dat j
+change = true
+end
+if ne get scanbytes j 10
+continue
+end
+l = sub add j 1 lo
+if change
+emitbyte 45
+for i ulong l bound 1048576
+emitbyte get scanbytes add lo i
+end
+emitbyte 43
+else
+emitbyte 32
+end
+for i ulong l bound 1048576
+emitbyte get sh_dat add lo i
+end
+lo = add j 1
+change = false
+end
+end
+
+fn validateinputs to int
+readcatalog
+put outstate 1 1
+rc = makeplan
+if ne rc 0
+ret rc
+end
+validatecatalog
+put outstate 1 0
+ret 0
+end
+
+fn makestage to int
+rc = validateinputs
+if ne rc 0
+ret rc
+end
+first = ulong 0
+while lt first get queued 0 bound 8192
+stop = add first 1
+while lt stop get queued 0 bound 8192
+if not sametree first stop
+break
+end
+stop = add stop 1
+end
+for k ulong first bound 8192
+if sametree k first
+ret 65
+end
+end
+n = fileblob first
+lines = transform first stop n
+sh_all n
+patchhead first lines
+patchbody n
+first = stop
+put sstate 3 add get sstate 3 1
+end
+flushbuf
+ret 0
+end
