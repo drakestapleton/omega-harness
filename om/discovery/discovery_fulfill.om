@@ -1,6 +1,50 @@
 note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 note om/discovery/discovery_fulfill.om -- Entrypoint for OMSC01 Collider Fulfillment, 9-Gate Verifier & Zenodo Publisher.
-note Usage: discovery-fulfill <prep_dir>
+note Usage: discovery-fulfill <prep_dir> | --check-layout <article.tex>
+
+note The layout check only reads the given TeX file. It never enters the queue,
+note initializes a publication or starts another process.
+text df_arg_layout "--check-layout"
+text df_layout_ok  "PRINCIPIA_LAYOUT_PASS\n"
+
+fn df_layout_requested n ulong to bool
+  if ne n len df_arg_layout
+    ret false
+  end
+  for i ulong len df_arg_layout bound 64
+    if ne get g_arg_buf i get df_arg_layout i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn df_layout_command to int
+  if ne os_argc ulong 3
+    ign = write 2 df_usage ulong 0 len df_usage
+    ret DF_USAGE
+  end
+  al = os_argv ulong 2
+  if or le al long 0 ge al long OS_PATH_CAP
+    ign = write 2 df_usage ulong 0 len df_usage
+    ret DF_USAGE
+  end
+  for i ulong ulong al bound 4096
+    put g_path_buf i get g_arg_buf i
+  end
+  put g_path_buf ulong al uchar 0
+  put g_path_len 0 ulong al
+  if lt os_read_file_g long 0
+    ign = write 2 df_layout_io ulong 0 len df_layout_io
+    ret DF_IO
+  end
+  if not df_article_layout
+    ign = write 2 df_art_error ulong 0 len df_art_error
+    ret DF_LAYOUT
+  end
+  ign = write 1 df_layout_ok ulong 0 len df_layout_ok
+  ret DF_OK
+end
 
 fn main to int
   if not os_init
@@ -14,6 +58,9 @@ fn main to int
   if le al long 0
     ign = write 2 df_usage ulong 0 len df_usage
     ret DF_USAGE
+  end
+  if df_layout_requested ulong al
+    ret df_layout_command
   end
   pn = ulong al
   if gt pn ulong 2000

@@ -1,5 +1,5 @@
 note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-note om/tests/discovery_safety_test.om -- Pure-OM-2 safety test suite (12 in-process unit checks + 7 real-process E2E checks).
+note om/tests/discovery_safety_test.om -- Pure-OM-2 safety test suite (12 in-process unit checks + 8 real-process E2E checks).
 note Links against fulfill_defs.om, fulfill_gen.om, and fulfill_core.om. Never publishes anything.
 
 const DST_O_CREATE int 524865
@@ -7,7 +7,7 @@ const DST_O_CREATE int 524865
 text dst_msg_u_ok   "PASS unit_"
 text dst_msg_e_ok   "PASS e2e_"
 text dst_msg_fail   "FAIL "
-text dst_msg_done   "DISCOVERY_SAFETY_PASS (19/19: 12 in-process unit + 7 process E2E)\n"
+text dst_msg_done   "DISCOVERY_SAFETY_PASS (20/20: 12 in-process unit + 8 process E2E)\n"
 text dst_nl         "\n"
 text dst_sp         " "
 
@@ -34,6 +34,23 @@ text dst_sh_u12a    "'P.pub_main' does not depend on any axioms\n'P.neg_ctrl_1' 
 text dst_lean_u12b  "private theorem bad_priv : False := sorry\ntheorem pub_ok : True := trivial\ntheorem neg_ctrl_1 : True := trivial\ntheorem neg_ctrl_2 : True := trivial\ntheorem neg_ctrl_3 : True := trivial\n"
 text dst_lean_u12c  "private theorem only_priv : True := trivial\n"
 text dst_lean_u12d  "def notprivate : Nat := 1\ntheorem after_ident : True := trivial\n"
+
+text dst_e8_name    "principia_article_and_layout_refusals"
+text dst_article    "/prep/DISC-20261212-901/paper/prov_only_stem.tex"
+text dst_class      "\\documentclass[10pt,twocolumn]{article}\n"
+text dst_margin     "\\usepackage[margin=0.52in]{geometry}\n"
+text dst_byline     "\\author{M. Drake Stapleton\\\\AIEN (Omega Principia) \\texttt{<drake@aienos.com>} \\quad ORCID: 0009-0002-6890-7111}\n"
+text dst_version    "\\date{12 December 2026 \\quad (Version 1.0.0)}\n"
+text dst_abstract   "\\begin{document}\n\\maketitle\n\n\\begin{abstract}\n"
+text dst_intro      "\\title{\\textbf{"
+text dst_hashes     "\\texttt{0x"
+text dst_close      "\\end{abstract}"
+text dst_end        "\\end{document}"
+text dst_single     "\\onecolumn"
+text dst_layout_opt "--check-layout"
+text dst_layout_ok  "PRINCIPIA_LAYOUT_PASS"
+text dst_old_tex    "/single-column.tex"
+text dst_old_head   "\\documentclass[10pt]{article}\n\\usepackage[margin=0.85in]{geometry}\n"
 
 text dst_e1_name    "provenance_only_hold"
 text dst_e2_name    "lean_missing_axiom_blocked"
@@ -1028,7 +1045,7 @@ fn dst_build_base_env to ulong
   ret el
 end
 
-fn dst_run_proc env_len ulong to long
+fn dst_run_args env_len ulong layout_check bool to long
   a1l = get dst_arg_l ulong 0
   loc_a1 = new uchar 1024 0
   for i1 ulong a1l bound 1024
@@ -1041,8 +1058,15 @@ fn dst_run_proc env_len ulong to long
   end
   p = ulong 2
   p = os_pkt_push_slice p loc_a1 a1l
+  if layout_check
+    p = os_pkt_push_slice p dst_layout_opt len dst_layout_opt
+  end
   p = os_pkt_push_slice p loc_a2 a2l
-  os_pkt_finish ulong 2
+  if layout_check
+    os_pkt_finish ulong 3
+  else
+    os_pkt_finish ulong 2
+  end
   pid = os_fork
   if lt pid long 0
     ret long -1
@@ -1066,6 +1090,10 @@ fn dst_run_proc env_len ulong to long
     ret long -1
   end
   ret get ex ulong 0
+end
+
+fn dst_run_proc env_len ulong to long
+  ret dst_run_args env_len false
 end
 
 fn dst_run_fulfill prep_sub view uchar * bad_ax bool to long
@@ -1373,6 +1401,81 @@ fn dst_e2e_7 to bool
   ret true
 end
 
+note Change a required command in the actual TEX1 output, then restore it before
+note the next test. The expectations above are independent of the template constants.
+fn dst_reject_article_change marker view uchar * to bool
+  for i ulong get g_file_len 0 bound 1048576
+    if df_article_at i marker
+      old = get g_file_buf i
+      put g_file_buf i uchar 37
+      refused = not df_article_layout
+      put g_file_buf i old
+      ret and refused df_article_layout
+    end
+  end
+  ret false
+end
+
+fn dst_e2e_8 to bool
+  note The first end-to-end case used the real S9 program and held publication.
+  dst_set_arg_bin dst_bin_fulf
+  dst_set_arg2_root dst_article
+  el = dst_build_base_env
+  if ne dst_run_args el true long 0
+    ret false
+  end
+  if not dst_file_contains dst_f_out dst_layout_ok
+    ret false
+  end
+  if not dst_write_lit_root dst_old_tex dst_old_head LINUX_MODE_0644
+    ret false
+  end
+  dst_set_arg2_root dst_old_tex
+  if ne dst_run_args el true long 79
+    ret false
+  end
+  if not dst_file_contains dst_article dst_hashes
+    ret false
+  end
+  if not df_article_layout
+    ret false
+  end
+  if not dst_reject_article_change dst_class
+    ret false
+  end
+  if not dst_reject_article_change dst_margin
+    ret false
+  end
+  if not dst_reject_article_change dst_intro
+    ret false
+  end
+  if not dst_reject_article_change dst_byline
+    ret false
+  end
+  if not dst_reject_article_change dst_version
+    ret false
+  end
+  if not dst_reject_article_change dst_abstract
+    ret false
+  end
+  if not dst_reject_article_change dst_close
+    ret false
+  end
+  if not dst_reject_article_change dst_end
+    ret false
+  end
+  note A correct preamble must not hide a late change to one column.
+  for i ulong get g_file_len 0 bound 1048576
+    if df_article_at i dst_hashes
+      for j ulong len dst_single bound 64
+        put g_file_buf add i j get dst_single j
+      end
+      ret not df_article_layout
+    end
+  end
+  ret false
+end
+
 fn main to int
   if not os_init
     ret 4
@@ -1481,6 +1584,11 @@ fn main to int
     ret dst_fail dst_e7_name
   end
   dst_ok dst_msg_e_ok dst_e7_name
+  if not dst_e2e_8
+    dst_cleanup_tmp
+    ret dst_fail dst_e8_name
+  end
+  dst_ok dst_msg_e_ok dst_e8_name
 
   dst_cleanup_tmp
   ign = write 1 dst_msg_done ulong 0 len dst_msg_done
