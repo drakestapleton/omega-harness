@@ -1,26 +1,24 @@
-# omega-usage
-
-Pure Seeded OM-2 token usage collector, verifier, and multi-host ledger merger under `omega-harness/om/usage/`.
+# `omega-usage` (Pure Seeded OM-2 Token Usage Tracker & Dashboard)
 
 ## What This Unlocks
 
-Continuously tracks your AI coding harness and local Spark serving token usage in the background with zero Python, zero C, and zero external dependencies, deduplicating streaming chunks and forked-thread counters so your numbers stay exact across MacBook and DGX Spark.
+You get a private, background-collected view of every AI coding harness across both your MacBook and DGX Spark at `http://127.0.0.1:18195/`, with strict streaming/fork deduplication, estimated API cost equivalents, cache hit ratios, and a separate local Spark `q36-35b` serving counter. Every ledger is sealed with 64-bit FNV-1a checksums and refused fail-closed on tamper.
 
-## Build & Verify
+## Quick Start
 
-```sh
-sh build.sh                # Linux AArch64 (Spark)
-sh build.sh --target macos # macOS ARM64 Mach-O (MacBook)
-sh tests/test_collect.sh   # Positive + NC-1..NC-4 negative controls
-```
+- Open the live dashboard: `http://127.0.0.1:18195/` (runs on both MacBook via `LaunchAgent` and DGX Spark via `aien-supervise`)
+- Build on Linux AArch64: `sh build.sh`
+- Build on macOS ARM64 Mach-O: `sh build.sh --target macos`
+- Run verification suites:
+  - `sh tests/test_collect.sh` (`11` checks, including `NC-1`..`NC-4`, `NC-10`, `NC-11`)
+  - `sh tests/test_httpd.sh` (`6` checks, including `NC-5`..`NC-7`)
+  - `sh tests/test_sync.sh` (`4` checks, including `NC-8`, `NC-9`)
+- Install binaries, UI, and background services: `sh deploy/install.sh`
 
-## CLI
+## Evidence Receipts
 
-```sh
-./bin/omega-usage-collect check
-./bin/omega-usage-collect scan --host spark --root "$HOME" --out ~/.local/state/omega-usage/spark
-./bin/omega-usage-collect verify ~/.local/state/omega-usage/spark
-./bin/omega-usage-collect merge dir_mac dir_spark dir_merged
-```
-
-On macOS Mach-O (which uses `getenv` config when invoked headless), set `OMEGA_USAGE_CMD`, `OMEGA_USAGE_HOST`, `OMEGA_USAGE_ROOT`, `OMEGA_USAGE_OUT`, and `OMEGA_USAGE_IN2` (or pass CLI flags via `argv`).
+- [M1-USAGE-COLLECTOR-RECEIPT.md](docs/evidence/M1-USAGE-COLLECTOR-RECEIPT.md)
+- [M2-USAGE-HTTPD-RECEIPT.md](docs/evidence/M2-USAGE-HTTPD-RECEIPT.md)
+- [M3-BACKGROUND-SYNC-RECEIPT.md](docs/evidence/M3-BACKGROUND-SYNC-RECEIPT.md)
+- [M4-RECONCILIATION-RECEIPT.md](docs/evidence/M4-RECONCILIATION-RECEIPT.md)
+- [SHA256SUMS.txt](docs/evidence/SHA256SUMS.txt)
