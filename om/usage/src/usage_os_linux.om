@@ -1,0 +1,268 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note usage_os_linux.om -- Pure Linux AArch64 OM-2 OS abstraction (zero libc).
+
+
+
+
+fn uo_u16_le b view uchar * o ulong to ulong
+  lo = ulong get b o
+  hi = ulong get b add o ulong 1
+  ret or lo shl hi ulong 8
+end
+
+fn uo_u32_le b view uchar * o ulong to ulong
+  b0 = ulong get b o
+  b1 = ulong get b add o ulong 1
+  b2 = ulong get b add o ulong 2
+  b3 = ulong get b add o ulong 3
+  ret or or b0 shl b1 ulong 8 or shl b2 ulong 16 shl b3 ulong 24
+end
+
+fn uo_open_ro_g to long
+  plen = get g_plen ulong 0
+  if or eq plen ulong 0 ge plen ulong 1023
+    ret long -1
+  end
+  fl = or UO_O_RDONLY or UO_O_NOFOLLOW_LNX UO_O_CLOEXEC_LNX
+  ret fopen g_path ulong 0 plen fl int 0
+end
+
+fn uo_open_wr_g to long
+  plen = get g_plen ulong 0
+  if or eq plen ulong 0 ge plen ulong 1023
+    ret long -1
+  end
+  fl = or UO_O_WRONLY or UO_O_CREAT or UO_O_TRUNC UO_O_CLOEXEC_LNX
+  ret fopen g_path ulong 0 plen fl UO_MODE_FILE
+end
+
+fn uo_read_rbuf fd long cap ulong to long
+  ret read int fd g_rbuf ulong 0 cap
+end
+
+fn uo_read_line fd long cap ulong to long
+  ret read int fd g_line ulong 0 cap
+end
+
+fn uo_write_out fd long off ulong n ulong to long
+  ret write int fd g_out off n
+end
+
+fn uo_write fd long buf view uchar * off ulong n ulong to long
+  ret write int fd buf off n
+end
+
+fn uo_close fd long to void
+  if ge fd long 0
+    r = fclose int fd
+  end
+end
+
+fn uo_lstat_kind_g to ulong
+  plen = get g_plen ulong 0
+  if or eq plen ulong 0 ge plen ulong 1023
+    ret UO_KIND_MISS
+  end
+  r = lstat g_path ulong 0 plen g_uo_st ulong 0 ulong 128
+  if lt r long 0
+    ret UO_KIND_MISS
+  end
+  m = uo_u32_le g_uo_st ulong 16
+  k = and m ulong 61440
+  if eq k ulong 32768
+    ret UO_KIND_REG
+  end
+  if eq k ulong 16384
+    ret UO_KIND_DIR
+  end
+  ret UO_KIND_OTHER
+end
+
+fn uo_mkdir_g to long
+  plen = get g_plen ulong 0
+  if or eq plen ulong 0 ge plen ulong 1023
+    ret long -1
+  end
+  ret makedir g_path ulong 0 plen UO_MODE_DIR
+end
+
+fn uo_rename_tmp_to_path to long
+  tlen = get g_tlen ulong 0
+  plen = get g_plen ulong 0
+  if or eq tlen ulong 0 eq plen ulong 0
+    ret long -1
+  end
+  if or ge tlen ulong 1020 ge plen ulong 1020
+    ret long -1
+  end
+  pkt = new uchar 2060 0
+  put pkt ulong 0 uchar 2
+  put pkt ulong 1 uchar 0
+  put pkt ulong 2 uchar and tlen ulong 255
+  put pkt ulong 3 uchar and shr tlen ulong 8 ulong 255
+  pos = ulong 4
+  for i ulong tlen bound 1024
+    put pkt pos get g_tmp i
+    pos = add pos ulong 1
+  end
+  put pkt pos uchar and plen ulong 255
+  put pkt add pos ulong 1 uchar and shr plen ulong 8 ulong 255
+  pos = add pos ulong 2
+  for j ulong plen bound 1024
+    put pkt pos get g_path j
+    pos = add pos ulong 1
+  end
+  ret renames pkt ulong 0 pos int 0
+end
+
+fn uo_dir_open_g to long
+  plen = get g_plen ulong 0
+  if or eq plen ulong 0 ge plen ulong 1023
+    ret long -1
+  end
+  fl = or UO_O_RDONLY or UO_O_NOFOLLOW_LNX or UO_O_CLOEXEC_LNX int 16384
+  fd = fopen g_path ulong 0 plen fl int 0
+  put g_uo_dpos ulong 0 ulong 0
+  put g_uo_dlen ulong 0 ulong 0
+  ret fd
+end
+
+fn uo_dir_next fd long to long
+  if lt fd long 0
+    ret long -1
+  end
+  for step ulong 10000 bound 10000
+    pos = get g_uo_dpos ulong 0
+    dlen = get g_uo_dlen ulong 0
+    if ge pos dlen
+      nr = getdnts int fd g_uo_dbuf ulong 0 ulong 8192
+      if le nr long 0
+        ret nr
+      end
+      put g_uo_dpos ulong 0 ulong 0
+      put g_uo_dlen ulong 0 bitcast ulong nr
+      pos = ulong 0
+      dlen = bitcast ulong nr
+    end
+    if gt add pos ulong 19 dlen
+      put g_uo_dpos ulong 0 dlen
+      ret long -1
+    end
+    reclen = uo_u16_le g_uo_dbuf add pos ulong 16
+    if or lt reclen ulong 19 gt add pos reclen dlen
+      put g_uo_dpos ulong 0 dlen
+      ret long -1
+    end
+    dt = ulong get g_uo_dbuf add pos ulong 18
+    nstart = add pos ulong 19
+    nmax = sub add pos reclen nstart
+    nlen = ulong 0
+    while lt nlen nmax bound 512
+      ch = get g_uo_dbuf add nstart nlen
+      if eq ch uchar 0
+        break
+      end
+      if lt nlen ulong 255
+        put g_dent_name nlen ch
+      end
+      nlen = add nlen ulong 1
+    end
+    if gt nlen ulong 255
+      nlen = ulong 255
+    end
+    put g_dent_len ulong 0 nlen
+    kind = UO_KIND_MISS
+    if eq dt ulong 8
+      kind = UO_KIND_REG
+    else
+      if eq dt ulong 4
+        kind = UO_KIND_DIR
+      else
+        if ne dt ulong 0
+          kind = UO_KIND_OTHER
+        end
+      end
+    end
+    put g_dent_kind ulong 0 kind
+    put g_uo_dpos ulong 0 add pos reclen
+    ret long 1
+  end
+  ret long 0
+end
+
+fn uo_dir_close fd long to void
+  uo_close fd
+end
+
+fn uo_argc to ulong
+  c = argcnt
+  if lt c long 0
+    ret ulong 0
+  end
+  ret bitcast ulong c
+end
+
+fn uo_argv idx ulong to long
+  r = argread idx g_arg_buf ulong 0 ulong 1023
+  if lt r long 0
+    put g_arg_len ulong 0 ulong 0
+    ret long -1
+  end
+  sl = bitcast ulong r
+  if gt sl ulong 1023
+    sl = ulong 1023
+  end
+  put g_arg_len ulong 0 sl
+  ret long sl
+end
+
+fn uo_env_match key view uchar * elen ulong to bool
+  kn = len key
+  if le elen kn
+    ret false
+  end
+  if ne get g_env_buf kn uchar 61
+    ret false
+  end
+  for i ulong kn bound 256
+    if ne get g_env_buf i get key i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn uo_getenv key view uchar * to long
+  ec = envcnt
+  if le ec long 0
+    ret long -1
+  end
+  uec = bitcast ulong ec
+  for i ulong uec bound 4096
+    r = envread i g_env_buf ulong 0 ulong 1023
+    if gt r long 0
+      el = bitcast ulong r
+      if uo_env_match key el
+        kn = add len key ulong 1
+        vl = sub el kn
+        if gt vl ulong 1023
+          vl = ulong 1023
+        end
+        for j ulong vl bound 1024
+          put g_env_val j get g_env_buf add kn j
+        end
+        put g_env_len ulong 0 vl
+        ret long vl
+      end
+    end
+  end
+  ret long -1
+end
+
+fn uo_now_sec to ulong
+  ns = realns
+  if le ns long 0
+    ret ulong 0
+  end
+  ret div bitcast ulong ns ulong 1000000000
+end

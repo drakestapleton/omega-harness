@@ -1,0 +1,559 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note usage_parsers.om -- Streaming line reader & multi-harness JSONL/serving parsers.
+
+fn json_skip_ws_colon pos ulong stop ulong to ulong
+  p = pos
+  while lt p stop bound LINE_CAP
+    c = get g_line p
+    if and ne c uchar 32 and ne c uchar 9 ne c uchar 58
+      break
+    end
+    p = add p ulong 1
+  end
+  ret p
+end
+
+fn json_find_str start ulong stop ulong pat view uchar * to ulong
+  put g_jlen ulong 0 ulong 0
+  idx = line_find_sub start stop pat
+  if lt idx long 0
+    ret ulong 0
+  end
+  p = json_skip_ws_colon add bitcast ulong idx len pat stop
+  if or ge p stop ne get g_line p uchar 34
+    ret ulong 0
+  end
+  p = add p ulong 1
+  k = ulong 0
+  while and lt p stop lt k ulong 511 bound 1024
+    c = get g_line p
+    if eq c uchar 92
+      p = add p ulong 2
+      continue
+    end
+    if eq c uchar 34
+      break
+    end
+    put g_jstr k c
+    k = add k ulong 1
+    p = add p ulong 1
+  end
+  put g_jlen ulong 0 k
+  ret k
+end
+
+fn json_find_u64 start ulong stop ulong pat view uchar * to ulong
+  idx = line_find_sub start stop pat
+  if lt idx long 0
+    ret ulong 0
+  end
+  p = json_skip_ws_colon add bitcast ulong idx len pat stop
+  if ge p stop
+    ret ulong 0
+  end
+  ret parse_u64_line p sub stop p
+end
+
+fn json_obj_end start ulong stop ulong to ulong
+  p = start
+  while lt p stop bound LINE_CAP
+    if eq get g_line p uchar 125
+      ret add p ulong 1
+    end
+    p = add p ulong 1
+  end
+  ret stop
+end
+
+fn set_default_meta to void
+  n = len t_unknown
+  for i ulong n bound 16
+    put g_cur_date i get t_unknown i
+    put g_cur_model i get t_unknown i
+  end
+  put g_cur_dlen ulong 0 n
+  put g_cur_mlen ulong 0 n
+  put g_cur_proj ulong 0 uchar 45
+  put g_cur_prjlen ulong 0 ulong 1
+end
+
+fn copy_jstr_to_model to void
+  ml = get g_jlen ulong 0
+  if eq ml ulong 0
+    ret
+  end
+  if gt ml ulong 95
+    ml = ulong 95
+  end
+  for i ulong ml bound 96
+    put g_cur_model i get g_jstr i
+  end
+  put g_cur_mlen ulong 0 ml
+end
+
+fn copy_jstr_to_sess to void
+  sl = get g_jlen ulong 0
+  if eq sl ulong 0
+    ret
+  end
+  if gt sl ulong 95
+    sl = ulong 95
+  end
+  for i ulong sl bound 96
+    put g_cur_sess i get g_jstr i
+  end
+  put g_cur_slen ulong 0 sl
+end
+
+fn copy_basename_char which ulong idx ulong to uchar
+  if eq which ulong 0
+    ret get g_jstr idx
+  end
+  ret get g_path idx
+end
+
+fn copy_basename_from_g which ulong blen ulong to void
+  if eq blen ulong 0
+    put g_cur_proj ulong 0 uchar 45
+    put g_cur_prjlen ulong 0 ulong 1
+    ret
+  end
+  end_i = blen
+  if and gt end_i ulong 1 eq copy_basename_char which sub end_i ulong 1 uchar 47
+    end_i = sub end_i ulong 1
+  end
+  last_s = ulong 0
+  for i ulong end_i bound 1024
+    if eq copy_basename_char which i uchar 47
+      last_s = add i ulong 1
+    end
+  end
+  plen = sub end_i last_s
+  if eq plen ulong 0
+    put g_cur_proj ulong 0 uchar 47
+    put g_cur_prjlen ulong 0 ulong 1
+    ret
+  end
+  if gt plen ulong 63
+    plen = ulong 63
+  end
+  for j ulong plen bound 64
+    put g_cur_proj j copy_basename_char which add last_s j
+  end
+  put g_cur_prjlen ulong 0 plen
+end
+
+fn extract_ts_date start ulong stop ulong pat view uchar * to bool
+  n = json_find_str start stop pat
+  if lt n ulong 10
+    ret false
+  end
+  if or ne get g_jstr ulong 4 uchar 45 ne get g_jstr ulong 7 uchar 45
+    ret false
+  end
+  for i ulong 10
+    put g_cur_date i get g_jstr i
+  end
+  put g_cur_dlen ulong 0 ulong 10
+  ret true
+end
+
+fn extract_cwd_proj start ulong stop ulong to void
+  n = json_find_str start stop t_j_cwd
+  if gt n ulong 0
+    copy_basename_from_g ulong 0 n
+  end
+end
+
+fn set_sess_from_path to void
+  plen = get g_plen ulong 0
+  copy_basename_from_g ulong 1 plen
+  sl = get g_cur_prjlen ulong 0
+  for i ulong sl bound 64
+    put g_cur_sess i get g_cur_proj i
+  end
+  put g_cur_slen ulong 0 sl
+  put g_cur_proj ulong 0 uchar 45
+  put g_cur_prjlen ulong 0 ulong 1
+end
+
+fn reset_turn_counters to void
+  put g_t_in ulong 0 ulong 0
+  put g_t_cr ulong 0 ulong 0
+  put g_t_cw ulong 0 ulong 0
+  put g_t_out ulong 0 ulong 0
+  put g_t_reas ulong 0 ulong 0
+  put g_t_tot ulong 0 ulong 0
+  put g_t_turns ulong 0 ulong 0
+  put g_t_sess ulong 0 ulong 0
+end
+
+fn claude_dedup_key_hash n ulong to ulong
+  hv = FNV_OFFSET
+  idl = json_find_str ulong 0 n t_j_id
+  for a ulong idl bound 96
+    hv = fnv64_step hv get g_jstr a
+  end
+  hv = fnv64_step hv uchar 124
+  rdl = json_find_str ulong 0 n t_j_rid
+  for b ulong rdl bound 96
+    hv = fnv64_step hv get g_jstr b
+  end
+  ret hv
+end
+
+fn parse_line_claude n ulong to void
+  ui = line_find_sub ulong 0 n t_j_usage
+  if lt ui long 0
+    ret
+  end
+  ml = json_find_str ulong 0 n t_j_mod
+  if eq ml ulong 0
+    ret
+  end
+  if and eq ml len t_j_synth eq get g_jstr ulong 0 uchar 60
+    ret
+  end
+  copy_jstr_to_model
+  ok_d = extract_ts_date ulong 0 n t_j_ts
+  extract_cwd_proj ulong 0 n
+  if gt json_find_str ulong 0 n t_j_sid ulong 0
+    copy_jstr_to_sess
+  end
+  ustart = bitcast ulong ui
+  uend = json_obj_end ustart n
+  ti = json_find_u64 ustart uend t_j_in
+  tcr = json_find_u64 ustart uend t_j_cr
+  tcw = json_find_u64 ustart uend t_j_cw
+  tout = json_find_u64 ustart uend t_j_out
+  ttot = add add ti tcr add tcw tout
+  if eq ttot ulong 0
+    ret
+  end
+  put g_t_in ulong 0 ti
+  put g_t_cr ulong 0 tcr
+  put g_t_cw ulong 0 tcw
+  put g_t_out ulong 0 tout
+  put g_t_reas ulong 0 ulong 0
+  put g_t_tot ulong 0 ttot
+  hv = claude_dedup_key_hash n
+  dedup_put hv
+end
+
+fn codex_read_last_tc n ulong to void
+  put g_codex_lin ulong 0 ulong 0
+  put g_codex_lcr ulong 0 ulong 0
+  put g_codex_lout ulong 0 ulong 0
+  put g_codex_lreas ulong 0 ulong 0
+  put g_codex_ltot ulong 0 ulong 0
+  li = line_find_sub ulong 0 n t_j_last_tok
+  if lt li long 0
+    ret
+  end
+  lstart = bitcast ulong li
+  lend = json_obj_end lstart n
+  put g_codex_lin ulong 0 json_find_u64 lstart lend t_j_in
+  put g_codex_lcr ulong 0 json_find_u64 lstart lend t_j_cr3
+  put g_codex_lout ulong 0 json_find_u64 lstart lend t_j_out
+  put g_codex_lreas ulong 0 json_find_u64 lstart lend t_j_reas
+  put g_codex_ltot ulong 0 json_find_u64 lstart lend t_j_tot
+end
+
+fn codex_commit_delta din ulong dcr ulong dout ulong dreas ulong dtot ulong first bool to void
+  unc = ulong 0
+  if gt din dcr
+    unc = sub din dcr
+  end
+  put g_t_turns ulong 0 ulong 1
+  put g_t_sess ulong 0 ulong 0
+  if first
+    put g_t_sess ulong 0 ulong 1
+  end
+  put g_t_in ulong 0 unc
+  put g_t_cr ulong 0 dcr
+  put g_t_cw ulong 0 ulong 0
+  put g_t_out ulong 0 dout
+  put g_t_reas ulong 0 dreas
+  put g_t_tot ulong 0 dtot
+  day_upsert
+  ses_upsert
+end
+
+fn codex_delta_from_prev tin ulong tcr ulong tout ulong tre ulong ttot ulong to void
+  if le ttot get g_codex_prev_tot ulong 0
+    ret
+  end
+  din = ulong 0
+  if gt tin get g_codex_prev_in ulong 0
+    din = sub tin get g_codex_prev_in ulong 0
+  end
+  dcr = ulong 0
+  if gt tcr get g_codex_prev_cr ulong 0
+    dcr = sub tcr get g_codex_prev_cr ulong 0
+  end
+  dout = ulong 0
+  if gt tout get g_codex_prev_out ulong 0
+    dout = sub tout get g_codex_prev_out ulong 0
+  end
+  dreas = ulong 0
+  if gt tre get g_codex_prev_reas ulong 0
+    dreas = sub tre get g_codex_prev_reas ulong 0
+  end
+  dtot = sub ttot get g_codex_prev_tot ulong 0
+  codex_commit_delta din dcr dout dreas dtot false
+end
+
+fn parse_line_codex_tc n ulong to void
+  ti = line_find_sub ulong 0 n t_j_tot_tok
+  if lt ti long 0
+    ret
+  end
+  tstart = bitcast ulong ti
+  tend = json_obj_end tstart n
+  tin = json_find_u64 tstart tend t_j_in
+  tcr = json_find_u64 tstart tend t_j_cr3
+  tout = json_find_u64 tstart tend t_j_out
+  tre = json_find_u64 tstart tend t_j_reas
+  ttot = json_find_u64 tstart tend t_j_tot
+  if eq ttot ulong 0
+    ret
+  end
+  codex_read_last_tc n
+  if eq get g_codex_first ulong 0 ulong 1
+    put g_codex_first ulong 0 ulong 0
+    ltot = get g_codex_ltot ulong 0
+    if and gt ltot ulong 0 gt ttot ltot
+      codex_commit_delta get g_codex_lin ulong 0 get g_codex_lcr ulong 0 get g_codex_lout ulong 0 get g_codex_lreas ulong 0 ltot true
+    else
+      codex_commit_delta tin tcr tout tre ttot true
+    end
+  else
+    codex_delta_from_prev tin tcr tout tre ttot
+  end
+  put g_codex_prev_in ulong 0 tin
+  put g_codex_prev_cr ulong 0 tcr
+  put g_codex_prev_out ulong 0 tout
+  put g_codex_prev_reas ulong 0 tre
+  put g_codex_prev_tot ulong 0 ttot
+end
+
+fn parse_line_codex n ulong to void
+  ok_d = extract_ts_date ulong 0 n t_j_ts
+  if ge line_find_sub ulong 0 n t_j_smeta long 0
+    if gt json_find_str ulong 0 n t_j_id ulong 0
+      copy_jstr_to_sess
+    end
+    extract_cwd_proj ulong 0 n
+    ret
+  end
+  if ge line_find_sub ulong 0 n t_j_tctx long 0
+    if gt json_find_str ulong 0 n t_j_mod ulong 0
+      copy_jstr_to_model
+    end
+    ret
+  end
+  if ge line_find_sub ulong 0 n t_j_tcnt long 0
+    parse_line_codex_tc n
+  end
+end
+
+fn omp_extract_usage ustart ulong uend ulong to ulong
+  ti = json_find_u64 ustart uend t_j_in2
+  tcr = json_find_u64 ustart uend t_j_cr4
+  tcw = json_find_u64 ustart uend t_j_cw2
+  tout = json_find_u64 ustart uend t_j_out2
+  ttot = json_find_u64 ustart uend t_j_tot2
+  if eq ttot ulong 0
+    ti = json_find_u64 ustart uend t_j_in
+    tcr = json_find_u64 ustart uend t_j_cr
+    tcw = json_find_u64 ustart uend t_j_cw
+    tout = json_find_u64 ustart uend t_j_out
+    ttot = add add ti tcr add tcw tout
+  end
+  put g_t_in ulong 0 ti
+  put g_t_cr ulong 0 tcr
+  put g_t_cw ulong 0 tcw
+  put g_t_out ulong 0 tout
+  put g_t_reas ulong 0 ulong 0
+  put g_t_tot ulong 0 ttot
+  ret ttot
+end
+
+fn parse_line_omp_pi n ulong to void
+  ui = line_find_sub ulong 0 n t_j_usage
+  if lt ui long 0
+    ret
+  end
+  if gt json_find_str ulong 0 n t_j_mod ulong 0
+    copy_jstr_to_model
+  end
+  ok_d = extract_ts_date ulong 0 n t_j_ts
+  extract_cwd_proj ulong 0 n
+  ustart = bitcast ulong ui
+  uend = json_obj_end ustart n
+  ttot = omp_extract_usage ustart uend
+  if eq ttot ulong 0
+    ret
+  end
+  idl = json_find_str ulong 0 n t_j_id
+  hv = FNV_OFFSET
+  if gt idl ulong 0
+    for a ulong idl bound 96
+      hv = fnv64_step hv get g_jstr a
+    end
+  else
+    hv = fnv64_line_range ulong 0 n
+  end
+  dedup_put hv
+end
+
+fn parse_line_agy n ulong to void
+  si = line_find_sub ulong 0 n t_j_step
+  if lt si long 0
+    ret
+  end
+  step = json_find_u64 ulong 0 n t_j_step
+  ok_d = extract_ts_date ulong 0 n t_j_cat
+  if gt json_find_str ulong 0 n t_j_mod ulong 0
+    copy_jstr_to_model
+  end
+  ti = json_find_u64 ulong 0 n t_j_in
+  tcr = json_find_u64 ulong 0 n t_j_cr2
+  tout = json_find_u64 ulong 0 n t_j_out
+  ttot = add add ti tcr tout
+  if eq ttot ulong 0
+    ret
+  end
+  put g_t_in ulong 0 ti
+  put g_t_cr ulong 0 tcr
+  put g_t_cw ulong 0 ulong 0
+  put g_t_out ulong 0 tout
+  put g_t_reas ulong 0 ulong 0
+  put g_t_tot ulong 0 ttot
+  dedup_put xor FNV_OFFSET step
+end
+
+fn parse_line_serve_q36 n ulong to void
+  ci = line_find_sub ulong 0 n t_j_chatcmpl
+  if lt ci long 0
+    ret
+  end
+  pi = line_find_sub ulong 0 n t_j_prm_tok
+  ri = line_find_sub ulong 0 n t_j_rep_tok
+  if or lt pi long 0 lt ri long 0
+    ret
+  end
+  hv = FNV_OFFSET
+  p = bitcast ulong ci
+  while lt p n bound 128
+    ch = get g_line p
+    if or eq ch uchar 32 or eq ch uchar 9 or eq ch uchar 44 eq ch uchar 58
+      break
+    end
+    hv = fnv64_step hv ch
+    p = add p ulong 1
+  end
+  if sreq_seen_or_add hv
+    ret
+  end
+  prm = parse_u64_line add bitcast ulong pi len t_j_prm_tok sub n bitcast ulong pi
+  rep = parse_u64_line add bitcast ulong ri len t_j_rep_tok sub n bitcast ulong ri
+  tot = add prm rep
+  if eq tot ulong 0
+    ret
+  end
+  set_default_meta
+  if and ge n ulong 10 and eq get g_line ulong 4 uchar 45 eq get g_line ulong 7 uchar 45
+    for i ulong 10
+      put g_cur_date i get g_line i
+    end
+    put g_cur_dlen ulong 0 ulong 10
+  end
+  mn = len t_s_q36
+  for m ulong mn bound 32
+    put g_cur_model m get t_s_q36 m
+  end
+  put g_cur_mlen ulong 0 mn
+  srv_upsert ulong 1 prm rep tot
+end
+
+fn dispatch_parsed_line har ulong n ulong to void
+  if eq har H_CLAUDE
+    parse_line_claude n
+    ret
+  end
+  if eq har H_CODEX
+    parse_line_codex n
+    ret
+  end
+  if or eq har H_OMP eq har H_PI
+    parse_line_omp_pi n
+    ret
+  end
+  if or eq har H_AGY_IDE eq har H_AGY_CLI
+    parse_line_agy n
+    ret
+  end
+  if eq har H_SERVE_Q36
+    parse_line_serve_q36 n
+    ret
+  end
+  if or eq har H_GROK eq har H_MUSE
+    parse_line_omp_pi n
+  end
+end
+
+fn process_file_g har ulong to void
+  fd = uo_open_ro_g
+  if lt fd long 0
+    ret
+  end
+  put g_files_scanned ulong 0 add get g_files_scanned ulong 0 ulong 1
+  put g_cur_har_id ulong 0 har
+  harness_name_to_cur har
+  set_default_meta
+  set_sess_from_path
+  reset_turn_counters
+  dedup_clear
+  put g_codex_first ulong 0 ulong 1
+  put g_codex_prev_in ulong 0 ulong 0
+  put g_codex_prev_cr ulong 0 ulong 0
+  put g_codex_prev_out ulong 0 ulong 0
+  put g_codex_prev_reas ulong 0 ulong 0
+  put g_codex_prev_tot ulong 0 ulong 0
+  llen = ulong 0
+  skip_long = false
+  for chunk ulong 100000 bound 100000
+    nr = uo_read_rbuf fd RBUF_CAP
+    if le nr long 0
+      break
+    end
+    unr = bitcast ulong nr
+    for i ulong unr bound RBUF_CAP
+      ch = get g_rbuf i
+      if eq ch uchar 10
+        if and not skip_long gt llen ulong 0
+          dispatch_parsed_line har llen
+        end
+        llen = ulong 0
+        skip_long = false
+      else
+        if not skip_long
+          if lt llen LINE_CAP
+            put g_line llen ch
+            llen = add llen ulong 1
+          else
+            skip_long = true
+          end
+        end
+      end
+    end
+  end
+  if and not skip_long gt llen ulong 0
+    dispatch_parsed_line har llen
+  end
+  uo_close fd
+  if or eq har H_CLAUDE or eq har H_OMP or eq har H_PI or eq har H_AGY_IDE or eq har H_AGY_CLI or eq har H_GROK eq har H_MUSE
+    dedup_flush_to_buckets
+  end
+end

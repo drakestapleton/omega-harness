@@ -1,0 +1,1093 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note usage_defs.om -- Constants, globals, FNV-64, JSON extractors, and hash-table buckets.
+
+const FNV_OFFSET ulong 14695981039346656037
+const FNV_PRIME ulong 1099511628211
+
+const LINE_CAP ulong 131072
+const RBUF_CAP ulong 65536
+const OUT_CAP ulong 1048576
+
+const CAP_DEDUP ulong 16384
+const CAP_DAILY ulong 8192
+const CAP_SESS ulong 16384
+const CAP_SRV ulong 2048
+const CAP_SREQ ulong 32768
+const STRIDE_KEY ulong 160
+
+const H_NONE ulong 0
+const H_CLAUDE ulong 1
+const H_CODEX ulong 2
+const H_OMP ulong 3
+const H_AGY_IDE ulong 4
+const H_AGY_CLI ulong 5
+const H_PI ulong 6
+const H_GROK ulong 7
+const H_MUSE ulong 8
+const H_SERVE_Q36 ulong 9
+const H_SERVE_LLAMA ulong 10
+
+text t_nl "\n"
+text t_tab "\t"
+text t_slash "/"
+text t_unknown "unknown"
+text t_none "-"
+text t_ver1 "1"
+
+text t_h_claude "claude"
+text t_h_codex "codex"
+text t_h_omp "omp"
+text t_h_agy_ide "antigravity-ide"
+text t_h_agy_cli "antigravity-cli"
+text t_h_pi "pi"
+text t_h_grok "grok"
+text t_h_muse "muse"
+text t_s_q36 "q36-35b"
+text t_s_llama "llama-server"
+
+text t_hdr_daily "date_utc\thost\tharness\tmodel\tproject\tsessions\tturns\tinput\tcache_read\tcache_write\toutput\treasoning\ttotal\n"
+text t_hdr_sess "session_id\thost\tharness\tfirst_date\tlast_date\tmodel\tproject\tturns\tinput\tcache_read\tcache_write\toutput\treasoning\ttotal\n"
+text t_hdr_srv "date_utc\thost\tserver\tmodel\trequests\tprompt_tokens\treply_tokens\ttotal_tokens\n"
+text t_hdr_man "version\thost\tupdated_unix\tfiles_scanned\tdaily_rows\tsession_rows\tserving_rows\tdaily_fnv64\tsessions_fnv64\tserving_fnv64\n"
+
+text t_fn_daily "daily.tsv"
+text t_fn_sess "sessions.tsv"
+text t_fn_srv "serving_daily.tsv"
+text t_fn_man "manifest.tsv"
+text t_tmp_sfx ".tmp"
+
+text t_cmd_check "check"
+text t_cmd_scan "scan"
+text t_cmd_verify "verify"
+text t_cmd_merge "merge"
+text t_flg_host "--host"
+text t_flg_root "--root"
+text t_flg_out "--out"
+
+text t_env_cmd "OMEGA_USAGE_CMD"
+text t_env_host "OMEGA_USAGE_HOST"
+text t_env_root "OMEGA_USAGE_ROOT"
+text t_env_out "OMEGA_USAGE_OUT"
+text t_env_in2 "OMEGA_USAGE_IN2"
+
+text t_msg_chk "OMEGA_USAGE_CHECK PASS\n"
+text t_msg_vfy "OMEGA_USAGE_VERIFY PASS\n"
+text t_msg_tamper "omega-usage: FAIL checksum mismatch\n"
+text t_msg_usage "omega-usage: usage: check | scan --host H --root R --out O | verify DIR | merge D1 D2 OUT\n"
+text t_msg_io "omega-usage: error: I/O failure\n"
+
+global g_path uchar 1024
+global g_plen ulong 1
+global g_tmp uchar 1024
+global g_tlen ulong 1
+
+global g_dent_name uchar 256
+global g_dent_len ulong 1
+global g_dent_kind ulong 1
+
+global g_arg_buf uchar 1024
+global g_arg_len ulong 1
+global g_env_buf uchar 1024
+global g_env_val uchar 1024
+global g_env_len ulong 1
+
+global g_host uchar 64
+global g_host_len ulong 1
+global g_root uchar 512
+global g_root_len ulong 1
+global g_out_dir uchar 512
+global g_out_len ulong 1
+global g_in2_dir uchar 512
+global g_in2_len ulong 1
+
+global g_rbuf uchar 65536
+global g_line uchar 131072
+global g_llen ulong 1
+global g_out uchar 1048576
+global g_olen ulong 1
+
+note Current parsed-turn scratch fields
+global g_cur_date uchar 16
+global g_cur_dlen ulong 1
+global g_cur_model uchar 96
+global g_cur_mlen ulong 1
+global g_cur_proj uchar 96
+global g_cur_prjlen ulong 1
+global g_cur_sess uchar 96
+global g_cur_slen ulong 1
+global g_cur_key uchar 160
+global g_cur_klen ulong 1
+global g_cur_host uchar 64
+global g_cur_hlen ulong 1
+global g_cur_har uchar 32
+global g_cur_harlen ulong 1
+
+global g_t_in ulong 1
+global g_t_cr ulong 1
+global g_t_cw ulong 1
+global g_t_out ulong 1
+global g_t_reas ulong 1
+global g_t_tot ulong 1
+global g_t_turns ulong 1
+global g_t_sess ulong 1
+
+global g_files_scanned ulong 1
+global g_daily_cnt ulong 1
+global g_sess_cnt ulong 1
+global g_srv_cnt ulong 1
+global g_fnv_daily ulong 1
+global g_fnv_sess ulong 1
+global g_fnv_srv ulong 1
+
+note Per-file deduplication table for Claude / OMP / Antigravity
+global d_used uchar 16384
+global d_list ulong 16384
+global d_cnt ulong 1
+global d_hash ulong 16384
+global d_in ulong 16384
+global d_cr ulong 16384
+global d_cw ulong 16384
+global d_out ulong 16384
+global d_reas ulong 16384
+global d_tot ulong 16384
+global d_date uchar 196608
+global d_mod uchar 1048576
+global d_mlen ulong 16384
+
+note Daily aggregation table (CAP_DAILY=8192, key stride 160)
+global day_used uchar 8192
+global day_hash ulong 8192
+global day_key uchar 1310720
+global day_klen ulong 8192
+global day_sess ulong 8192
+global day_turns ulong 8192
+global day_in ulong 8192
+global day_cr ulong 8192
+global day_cw ulong 8192
+global day_out ulong 8192
+global day_reas ulong 8192
+global day_tot ulong 8192
+
+note Session summary table (CAP_SESS=16384, key stride 160)
+global ses_used uchar 16384
+global ses_hash ulong 16384
+global ses_key uchar 2621440
+global ses_klen ulong 16384
+global ses_first uchar 196608
+global ses_last uchar 196608
+global ses_mod uchar 1048576
+global ses_mlen ulong 16384
+global ses_proj uchar 1048576
+global ses_plen ulong 16384
+global ses_turns ulong 16384
+global ses_in ulong 16384
+global ses_cr ulong 16384
+global ses_cw ulong 16384
+global ses_out ulong 16384
+global ses_reas ulong 16384
+global ses_tot ulong 16384
+
+note Local serving daily table (CAP_SRV=2048, key stride 160)
+global srv_used uchar 2048
+global srv_hash ulong 2048
+global srv_key uchar 327680
+global srv_klen ulong 2048
+global srv_reqs ulong 2048
+global srv_prm ulong 2048
+global srv_rep ulong 2048
+global srv_tot ulong 2048
+
+note Serving request_id dedup table (CAP_SREQ=32768)
+global sr_used uchar 32768
+global sr_hash ulong 32768
+
+const UO_O_RDONLY int 0
+const UO_O_WRONLY int 1
+const UO_O_CREAT int 64
+const UO_O_TRUNC int 512
+const UO_O_NOFOLLOW_LNX int 131072
+const UO_O_CLOEXEC_LNX int 524288
+const UO_O_CREAT_MAC int 512
+const UO_O_TRUNC_MAC int 1024
+const UO_O_NOFOLLOW_MAC int 256
+const UO_O_CLOEXEC_MAC int 16777216
+const UO_MODE_DIR int 493
+const UO_MODE_FILE int 420
+const UO_KIND_MISS ulong 0
+const UO_KIND_REG ulong 1
+const UO_KIND_DIR ulong 2
+const UO_KIND_OTHER ulong 3
+text t_uo_libsys "/usr/lib/libSystem.B.dylib"
+text t_uo_open "open"
+text t_uo_read "read"
+text t_uo_write "write"
+text t_uo_close "close"
+text t_uo_lstat "lstat"
+text t_uo_mkdir "mkdir"
+text t_uo_rename "rename"
+text t_uo_opendir "opendir"
+text t_uo_readdir "readdir"
+text t_uo_closedir "closedir"
+text t_uo_getenv "getenv"
+text t_uo_time "time"
+text t_uo_nsargc "_NSGetArgc"
+text t_uo_nsargv "_NSGetArgv"
+text t_uo_memcpy "memcpy"
+text t_uo_strlen "strlen"
+text t_uo_creat "creat"
+global g_uo_dbuf uchar 8192
+global g_uo_dpos ulong 1
+global g_uo_dlen ulong 1
+global g_uo_st uchar 144
+global g_uo_init ulong 1
+global g_uo_syms ulong 17
+global g_uo_rg uchar 128
+text t_j_ts "\"timestamp\":"
+text t_j_cat "\"created_at\":"
+text t_j_mod "\"model\":"
+text t_j_cwd "\"cwd\":"
+text t_j_sid "\"sessionId\":"
+text t_j_id "\"id\":"
+text t_j_rid "\"requestId\":"
+text t_j_usage "\"usage\":"
+text t_j_tot_tok "\"total_token_usage\":"
+text t_j_last_tok "\"last_token_usage\":"
+text t_j_tcnt "\"token_count\""
+text t_j_smeta "\"session_meta\""
+text t_j_tctx "\"turn_context\""
+text t_j_step "\"step_index\":"
+text t_j_in "\"input_tokens\":"
+text t_j_cr "\"cache_read_input_tokens\":"
+text t_j_cr2 "\"cache_read_tokens\":"
+text t_j_cr3 "\"cached_input_tokens\":"
+text t_j_cr4 "\"cacheRead\":"
+text t_j_cw "\"cache_creation_input_tokens\":"
+text t_j_cw2 "\"cacheWrite\":"
+text t_j_out "\"output_tokens\":"
+text t_j_out2 "\"output\":"
+text t_j_in2 "\"input\":"
+text t_j_reas "\"reasoning_output_tokens\":"
+text t_j_tot "\"total_tokens\":"
+text t_j_tot2 "\"totalTokens\":"
+text t_j_synth "<synthetic>"
+text t_j_chatcmpl "chatcmpl-"
+text t_j_prm_tok "prompt "
+text t_j_rep_tok "reply "
+text t_j_slot "slot "
+text t_j_ptok "prompt_tokens"
+global g_codex_first ulong 1
+global g_codex_prev_in ulong 1
+global g_codex_prev_cr ulong 1
+global g_codex_prev_out ulong 1
+global g_codex_prev_reas ulong 1
+global g_codex_prev_tot ulong 1
+global g_cur_har_id ulong 1
+
+const WSTACK_CAP ulong 512
+
+text t_sub_claude "/.claude/projects"
+text t_sub_codex1 "/.codex/sessions"
+text t_sub_codex2 "/.codex/archived_sessions"
+text t_sub_omp "/.omp/agent/sessions"
+text t_sub_agy_ide "/.gemini/antigravity/brain"
+text t_sub_agy_cli "/.gemini/antigravity-cli/brain"
+text t_sub_pi "/.pi/agent/sessions"
+text t_sub_grok "/.grok/sessions"
+text t_sub_arc_cl "/archive/agent-chats/raw/claude/spark"
+text t_sub_ret_cl "/archive/agent-chats/retired/claude"
+text t_sub_arc_cx "/archive/agent-chats/raw/codex/spark"
+text t_sub_ret_cx "/archive/agent-chats/retired/codex"
+text t_sub_arc_omp "/archive/agent-chats/raw/omp/spark"
+text t_sub_arc_muse "/archive/agent-chats/raw/muse/spark"
+text t_sub_q36 "/.local/state/aien-q36"
+
+text t_ext_jsonl ".jsonl"
+text t_ext_log ".log"
+text t_fn_tr "transcript.jsonl"
+text t_fn_gupd "updates.jsonl"
+text t_fn_guse "usage.json"
+text t_host_spark "spark"
+text t_skip_mac "macbook"
+text t_skip_cta "chat-transcripts-archive"
+
+global w_sp ulong 1
+global w_paths uchar 524288
+global w_lens ulong 512
+global w_hars ulong 512
+global g_v_daily ulong 1
+global g_v_sess ulong 1
+global g_v_srv ulong 1
+global g_v_hash ulong 1
+
+global g_jstr uchar 512
+global g_jlen ulong 1
+global g_codex_lin ulong 1
+global g_codex_lcr ulong 1
+global g_codex_lout ulong 1
+global g_codex_lreas ulong 1
+global g_codex_ltot ulong 1
+
+fn fnv64_step h ulong b uchar to ulong
+  x = xor h ulong b
+  ret mul x FNV_PRIME
+end
+
+fn fnv64_line_range off ulong n ulong to ulong
+  h = FNV_OFFSET
+  for i ulong n bound LINE_CAP
+    h = fnv64_step h get g_line add off i
+  end
+  ret h
+end
+
+fn fnv64_key n ulong to ulong
+  h = FNV_OFFSET
+  for i ulong n bound STRIDE_KEY
+    h = fnv64_step h get g_cur_key i
+  end
+  ret h
+end
+
+fn fnv64_out_buf to ulong
+  h = FNV_OFFSET
+  n = get g_olen ulong 0
+  for i ulong n bound OUT_CAP
+    h = fnv64_step h get g_out i
+  end
+  ret h
+end
+
+fn out_reset to void
+  put g_olen ulong 0 ulong 0
+end
+
+fn out_byte b uchar to void
+  o = get g_olen ulong 0
+  if lt o OUT_CAP
+    put g_out o b
+    put g_olen ulong 0 add o ulong 1
+  end
+end
+
+fn out_text s view uchar * to void
+  n = len s
+  for i ulong n bound 4096
+    out_byte get s i
+  end
+end
+
+fn out_line_slice off ulong n ulong to void
+  for i ulong n bound LINE_CAP
+    out_byte get g_line add off i
+  end
+end
+
+fn out_u64 v ulong to void
+  if eq v ulong 0
+    out_byte uchar 48
+    ret
+  end
+  dig = new uchar 24 0
+  k = ulong 0
+  x = v
+  while gt x ulong 0 bound 24
+    r = rem x ulong 10
+    put dig k uchar add ulong 48 r
+    k = add k ulong 1
+    x = div x ulong 10
+  end
+  while gt k ulong 0 bound 24
+    k = sub k ulong 1
+    out_byte get dig k
+  end
+end
+
+fn out_hex64 v ulong to void
+  for i ulong 16
+    sh = mul sub ulong 15 i ulong 4
+    nib = and shr v sh ulong 15
+    if lt nib ulong 10
+      out_byte uchar add ulong 48 nib
+    else
+      out_byte uchar add ulong 87 nib
+    end
+  end
+end
+
+fn parse_u64_line off ulong n ulong to ulong
+  acc = ulong 0
+  for i ulong n bound 32
+    c = get g_line add off i
+    if or lt c uchar 48 gt c uchar 57
+      break
+    end
+    acc = add mul acc ulong 10 ulong sub c uchar 48
+  end
+  ret acc
+end
+
+fn parse_hex64_line off ulong n ulong to ulong
+  acc = ulong 0
+  for i ulong n bound 32
+    c = get g_line add off i
+    v = ulong 0
+    if and ge c uchar 48 le c uchar 57
+      v = ulong sub c uchar 48
+    else
+      if and ge c uchar 97 le c uchar 102
+        v = add ulong 10 ulong sub c uchar 97
+      else
+        if and ge c uchar 65 le c uchar 70
+          v = add ulong 10 ulong sub c uchar 65
+        else
+          break
+        end
+      end
+    end
+    acc = or shl acc ulong 4 v
+  end
+  ret acc
+end
+
+fn path_reset to void
+  put g_plen ulong 0 ulong 0
+end
+
+fn path_byte b uchar to void
+  o = get g_plen ulong 0
+  if lt o ulong 1022
+    put g_path o b
+    put g_plen ulong 0 add o ulong 1
+  end
+end
+
+fn path_text s view uchar * to void
+  n = len s
+  for i ulong n bound 512
+    path_byte get s i
+  end
+end
+
+fn path_dent to void
+  n = get g_dent_len ulong 0
+  for i ulong n bound 256
+    path_byte get g_dent_name i
+  end
+end
+
+fn dir_g_len which ulong to ulong
+  if eq which ulong 0
+    ret get g_root_len ulong 0
+  end
+  if eq which ulong 1
+    ret get g_in2_len ulong 0
+  end
+  ret get g_out_len ulong 0
+end
+
+fn dir_g_char which ulong idx ulong to uchar
+  if eq which ulong 0
+    ret get g_root idx
+  end
+  if eq which ulong 1
+    ret get g_in2_dir idx
+  end
+  ret get g_out_dir idx
+end
+
+fn path_join_dir which ulong subp view uchar * to void
+  dlen = dir_g_len which
+  path_reset
+  for i ulong dlen bound 512
+    path_byte dir_g_char which i
+  end
+  if and gt dlen ulong 0 ne dir_g_char which sub dlen ulong 1 uchar 47
+    path_byte uchar 47
+  end
+  path_text subp
+end
+
+fn path_to_tmp_with_sfx to void
+  n = get g_plen ulong 0
+  for i ulong n bound 1020
+    put g_tmp i get g_path i
+  end
+  sn = len t_tmp_sfx
+  for j ulong sn bound 8
+    put g_tmp add n j get t_tmp_sfx j
+  end
+  put g_tlen ulong 0 add n sn
+end
+
+fn line_eq_text off ulong n ulong s view uchar * to bool
+  if ne n len s
+    ret false
+  end
+  for i ulong n bound 512
+    if ne get g_line add off i get s i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn line_starts_with off ulong n ulong s view uchar * to bool
+  sn = len s
+  if lt n sn
+    ret false
+  end
+  for i ulong sn bound 512
+    if ne get g_line add off i get s i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn line_find_sub start ulong stop ulong pat view uchar * to long
+  pn = len pat
+  if or eq pn ulong 0 lt stop add start pn
+    ret long -1
+  end
+  lim = add sub stop pn ulong 1
+  p = start
+  while lt p lim bound LINE_CAP
+    ok = true
+    for j ulong pn bound 128
+      if ne get g_line add p j get pat j
+        ok = false
+        break
+      end
+    end
+    if ok
+      ret bitcast long p
+    end
+    p = add p ulong 1
+  end
+  ret long -1
+end
+
+fn set_cur_har_text s view uchar * to void
+  n = len s
+  for i ulong n bound 32
+    put g_cur_har i get s i
+  end
+  put g_cur_harlen ulong 0 n
+end
+
+fn harness_name_to_cur h ulong to void
+  if eq h H_CLAUDE
+    set_cur_har_text t_h_claude
+    ret
+  end
+  if eq h H_CODEX
+    set_cur_har_text t_h_codex
+    ret
+  end
+  if eq h H_OMP
+    set_cur_har_text t_h_omp
+    ret
+  end
+  if eq h H_AGY_IDE
+    set_cur_har_text t_h_agy_ide
+    ret
+  end
+  if eq h H_AGY_CLI
+    set_cur_har_text t_h_agy_cli
+    ret
+  end
+  if eq h H_PI
+    set_cur_har_text t_h_pi
+    ret
+  end
+  if eq h H_GROK
+    set_cur_har_text t_h_grok
+    ret
+  end
+  if eq h H_MUSE
+    set_cur_har_text t_h_muse
+    ret
+  end
+  if eq h H_SERVE_Q36
+    set_cur_har_text t_s_q36
+    ret
+  end
+  if eq h H_SERVE_LLAMA
+    set_cur_har_text t_s_llama
+    ret
+  end
+  set_cur_har_text t_unknown
+end
+
+fn key_reset to void
+  put g_cur_klen ulong 0 ulong 0
+end
+
+fn key_byte b uchar to void
+  k = get g_cur_klen ulong 0
+  if lt k sub STRIDE_KEY ulong 1
+    put g_cur_key k b
+    put g_cur_klen ulong 0 add k ulong 1
+  end
+end
+
+fn key_append_cur_date to void
+  n = get g_cur_dlen ulong 0
+  for i ulong n bound 16
+    key_byte get g_cur_date i
+  end
+end
+
+fn key_append_cur_host to void
+  n = get g_cur_hlen ulong 0
+  for i ulong n bound 64
+    key_byte get g_cur_host i
+  end
+end
+
+fn key_append_cur_har to void
+  n = get g_cur_harlen ulong 0
+  for i ulong n bound 32
+    key_byte get g_cur_har i
+  end
+end
+
+fn key_append_cur_model to void
+  n = get g_cur_mlen ulong 0
+  for i ulong n bound 96
+    key_byte get g_cur_model i
+  end
+end
+
+fn key_append_cur_proj to void
+  n = get g_cur_prjlen ulong 0
+  for i ulong n bound 96
+    key_byte get g_cur_proj i
+  end
+end
+
+fn key_append_cur_sess to void
+  n = get g_cur_slen ulong 0
+  for i ulong n bound 96
+    key_byte get g_cur_sess i
+  end
+end
+
+fn build_daily_key to void
+  key_reset
+  key_append_cur_date
+  key_byte uchar 9
+  key_append_cur_host
+  key_byte uchar 9
+  key_append_cur_har
+  key_byte uchar 9
+  key_append_cur_model
+  key_byte uchar 9
+  key_append_cur_proj
+end
+
+fn build_sess_key to void
+  key_reset
+  key_append_cur_sess
+  key_byte uchar 9
+  key_append_cur_host
+  key_byte uchar 9
+  key_append_cur_har
+end
+
+fn build_srv_key to void
+  key_reset
+  key_append_cur_date
+  key_byte uchar 9
+  key_append_cur_host
+  key_byte uchar 9
+  key_append_cur_har
+  key_byte uchar 9
+  key_append_cur_model
+end
+
+fn day_key_eq slot ulong kl ulong to bool
+  if ne get day_klen slot kl
+    ret false
+  end
+  base = mul slot STRIDE_KEY
+  for i ulong kl bound STRIDE_KEY
+    if ne get day_key add base i get g_cur_key i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn day_upsert to void
+  build_daily_key
+  kl = get g_cur_klen ulong 0
+  hv = fnv64_key kl
+  idx = rem hv CAP_DAILY
+  for step ulong CAP_DAILY bound CAP_DAILY
+    if eq get day_used idx uchar 0
+      put day_used idx uchar 1
+      put day_hash idx hv
+      put day_klen idx kl
+      base = mul idx STRIDE_KEY
+      for i ulong kl bound STRIDE_KEY
+        put day_key add base i get g_cur_key i
+      end
+      put g_daily_cnt ulong 0 add get g_daily_cnt ulong 0 ulong 1
+      break
+    end
+    if and eq get day_hash idx hv day_key_eq idx kl
+      break
+    end
+    idx = rem add idx ulong 1 CAP_DAILY
+  end
+  if eq get day_used idx uchar 1
+    put day_sess idx add get day_sess idx get g_t_sess ulong 0
+    put day_turns idx add get day_turns idx get g_t_turns ulong 0
+    put day_in idx add get day_in idx get g_t_in ulong 0
+    put day_cr idx add get day_cr idx get g_t_cr ulong 0
+    put day_cw idx add get day_cw idx get g_t_cw ulong 0
+    put day_out idx add get day_out idx get g_t_out ulong 0
+    put day_reas idx add get day_reas idx get g_t_reas ulong 0
+    put day_tot idx add get day_tot idx get g_t_tot ulong 0
+  end
+end
+
+fn ses_key_eq slot ulong kl ulong to bool
+  if ne get ses_klen slot kl
+    ret false
+  end
+  base = mul slot STRIDE_KEY
+  for i ulong kl bound STRIDE_KEY
+    if ne get ses_key add base i get g_cur_key i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn ses_date_lt aoff ulong boff ulong to bool
+  for i ulong 10
+    ca = get ses_first add aoff i
+    cb = get g_cur_date i
+    if lt ca cb
+      ret true
+    end
+    if gt ca cb
+      ret false
+    end
+  end
+  ret false
+end
+
+fn ses_update_dates slot ulong to void
+  off = mul slot ulong 12
+  dn = get g_cur_dlen ulong 0
+  if ne dn ulong 10
+    ret
+  end
+  if eq get ses_first off uchar 0
+    for i ulong 10
+      c = get g_cur_date i
+      put ses_first add off i c
+      put ses_last add off i c
+    end
+    ret
+  end
+  lt_first = false
+  for i ulong 10
+    ca = get g_cur_date i
+    cb = get ses_first add off i
+    if lt ca cb
+      lt_first = true
+      break
+    end
+    if gt ca cb
+      break
+    end
+  end
+  if lt_first
+    for i ulong 10
+      put ses_first add off i get g_cur_date i
+    end
+  end
+  gt_last = false
+  for i ulong 10
+    ca = get g_cur_date i
+    cb = get ses_last add off i
+    if gt ca cb
+      gt_last = true
+      break
+    end
+    if lt ca cb
+      break
+    end
+  end
+  if gt_last
+    for i ulong 10
+      put ses_last add off i get g_cur_date i
+    end
+  end
+end
+
+fn ses_update_meta slot ulong to void
+  ml = get g_cur_mlen ulong 0
+  if gt ml ulong 63
+    ml = ulong 63
+  end
+  if gt ml ulong 0
+    moff = mul slot ulong 64
+    put ses_mlen slot ml
+    for i ulong ml bound 64
+      put ses_mod add moff i get g_cur_model i
+    end
+  end
+  pl = get g_cur_prjlen ulong 0
+  if gt pl ulong 63
+    pl = ulong 63
+  end
+  if gt pl ulong 0
+    poff = mul slot ulong 64
+    put ses_plen slot pl
+    for i ulong pl bound 64
+      put ses_proj add poff i get g_cur_proj i
+    end
+  end
+end
+
+fn ses_upsert to void
+  build_sess_key
+  kl = get g_cur_klen ulong 0
+  hv = fnv64_key kl
+  idx = rem hv CAP_SESS
+  for step ulong CAP_SESS bound CAP_SESS
+    if eq get ses_used idx uchar 0
+      put ses_used idx uchar 1
+      put ses_hash idx hv
+      put ses_klen idx kl
+      base = mul idx STRIDE_KEY
+      for i ulong kl bound STRIDE_KEY
+        put ses_key add base i get g_cur_key i
+      end
+      put g_sess_cnt ulong 0 add get g_sess_cnt ulong 0 ulong 1
+      break
+    end
+    if and eq get ses_hash idx hv ses_key_eq idx kl
+      break
+    end
+    idx = rem add idx ulong 1 CAP_SESS
+  end
+  if eq get ses_used idx uchar 1
+    ses_update_dates idx
+    ses_update_meta idx
+    put ses_turns idx add get ses_turns idx get g_t_turns ulong 0
+    put ses_in idx add get ses_in idx get g_t_in ulong 0
+    put ses_cr idx add get ses_cr idx get g_t_cr ulong 0
+    put ses_cw idx add get ses_cw idx get g_t_cw ulong 0
+    put ses_out idx add get ses_out idx get g_t_out ulong 0
+    put ses_reas idx add get ses_reas idx get g_t_reas ulong 0
+    put ses_tot idx add get ses_tot idx get g_t_tot ulong 0
+  end
+end
+
+fn srv_key_eq slot ulong kl ulong to bool
+  if ne get srv_klen slot kl
+    ret false
+  end
+  base = mul slot STRIDE_KEY
+  for i ulong kl bound STRIDE_KEY
+    if ne get srv_key add base i get g_cur_key i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn srv_upsert reqs ulong prm ulong rep ulong tot ulong to void
+  build_srv_key
+  kl = get g_cur_klen ulong 0
+  hv = fnv64_key kl
+  idx = rem hv CAP_SRV
+  for step ulong CAP_SRV bound CAP_SRV
+    if eq get srv_used idx uchar 0
+      put srv_used idx uchar 1
+      put srv_hash idx hv
+      put srv_klen idx kl
+      base = mul idx STRIDE_KEY
+      for i ulong kl bound STRIDE_KEY
+        put srv_key add base i get g_cur_key i
+      end
+      put g_srv_cnt ulong 0 add get g_srv_cnt ulong 0 ulong 1
+      break
+    end
+    if and eq get srv_hash idx hv srv_key_eq idx kl
+      break
+    end
+    idx = rem add idx ulong 1 CAP_SRV
+  end
+  if eq get srv_used idx uchar 1
+    put srv_reqs idx add get srv_reqs idx reqs
+    put srv_prm idx add get srv_prm idx prm
+    put srv_rep idx add get srv_rep idx rep
+    put srv_tot idx add get srv_tot idx tot
+  end
+end
+
+fn sreq_seen_or_add hv ulong to bool
+  idx = rem hv CAP_SREQ
+  for step ulong CAP_SREQ bound CAP_SREQ
+    if eq get sr_used idx uchar 0
+      put sr_used idx uchar 1
+      put sr_hash idx hv
+      ret false
+    end
+    if eq get sr_hash idx hv
+      ret true
+    end
+    idx = rem add idx ulong 1 CAP_SREQ
+  end
+  ret false
+end
+
+fn dedup_clear to void
+  cnt = get d_cnt ulong 0
+  for k ulong cnt bound CAP_DEDUP
+    idx = get d_list k
+    put d_used idx uchar 0
+  end
+  put d_cnt ulong 0 ulong 0
+end
+
+fn dedup_put hv ulong to void
+  idx = rem hv CAP_DEDUP
+  for step ulong CAP_DEDUP bound CAP_DEDUP
+    if eq get d_used idx uchar 0
+      put d_used idx uchar 1
+      cnt = get d_cnt ulong 0
+      if lt cnt CAP_DEDUP
+        put d_list cnt idx
+        put d_cnt ulong 0 add cnt ulong 1
+      end
+      put d_hash idx hv
+      put d_in idx get g_t_in ulong 0
+      put d_cr idx get g_t_cr ulong 0
+      put d_cw idx get g_t_cw ulong 0
+      put d_out idx get g_t_out ulong 0
+      put d_reas idx get g_t_reas ulong 0
+      put d_tot idx get g_t_tot ulong 0
+      doff = mul idx ulong 12
+      for k ulong 10
+        put d_date add doff k get g_cur_date k
+      end
+      ml = get g_cur_mlen ulong 0
+      if gt ml ulong 63
+        ml = ulong 63
+      end
+      put d_mlen idx ml
+      moff = mul idx ulong 64
+      for m ulong ml bound 64
+        put d_mod add moff m get g_cur_model m
+      end
+      ret
+    end
+    if eq get d_hash idx hv
+      if gt get g_t_tot ulong 0 get d_tot idx
+        put d_in idx get g_t_in ulong 0
+        put d_cr idx get g_t_cr ulong 0
+        put d_cw idx get g_t_cw ulong 0
+        put d_out idx get g_t_out ulong 0
+        put d_reas idx get g_t_reas ulong 0
+        put d_tot idx get g_t_tot ulong 0
+      end
+      ret
+    end
+    idx = rem add idx ulong 1 CAP_DEDUP
+  end
+end
+
+fn dedup_flush_to_buckets to void
+  first_sess = true
+  cnt = get d_cnt ulong 0
+  for k ulong cnt bound CAP_DEDUP
+    i = get d_list k
+    if eq get d_used i uchar 1
+      doff = mul i ulong 12
+      for dk ulong 10
+        put g_cur_date dk get d_date add doff dk
+      end
+      put g_cur_dlen ulong 0 ulong 10
+      ml = get d_mlen i
+      moff = mul i ulong 64
+      for m ulong ml bound 64
+        put g_cur_model m get d_mod add moff m
+      end
+      put g_cur_mlen ulong 0 ml
+      put g_t_turns ulong 0 ulong 1
+      put g_t_in ulong 0 get d_in i
+      put g_t_cr ulong 0 get d_cr i
+      put g_t_cw ulong 0 get d_cw i
+      put g_t_out ulong 0 get d_out i
+      put g_t_reas ulong 0 get d_reas i
+      put g_t_tot ulong 0 get d_tot i
+      if first_sess
+        put g_t_sess ulong 0 ulong 1
+        first_sess = false
+      else
+        put g_t_sess ulong 0 ulong 0
+      end
+      day_upsert
+      ses_upsert
+    end
+  end
+end
+
+fn reset_all_tables to void
+  put g_files_scanned ulong 0 ulong 0
+  put g_daily_cnt ulong 0 ulong 0
+  put g_sess_cnt ulong 0 ulong 0
+  put g_srv_cnt ulong 0 ulong 0
+  for i ulong CAP_DAILY bound CAP_DAILY
+    put day_used i uchar 0
+    put day_sess i ulong 0
+    put day_turns i ulong 0
+    put day_in i ulong 0
+    put day_cr i ulong 0
+    put day_cw i ulong 0
+    put day_out i ulong 0
+    put day_reas i ulong 0
+    put day_tot i ulong 0
+  end
+  for j ulong CAP_SESS bound CAP_SESS
+    put ses_used j uchar 0
+    put ses_mlen j ulong 0
+    put ses_plen j ulong 0
+    put ses_turns j ulong 0
+    put ses_in j ulong 0
+    put ses_cr j ulong 0
+    put ses_cw j ulong 0
+    put ses_out j ulong 0
+    put ses_reas j ulong 0
+    put ses_tot j ulong 0
+    off = mul j ulong 12
+    put ses_first off uchar 0
+    put ses_last off uchar 0
+  end
+  for s ulong CAP_SRV bound CAP_SRV
+    put srv_used s uchar 0
+    put srv_reqs s ulong 0
+    put srv_prm s ulong 0
+    put srv_rep s ulong 0
+    put srv_tot s ulong 0
+  end
+  for q ulong CAP_SREQ bound CAP_SREQ
+    put sr_used q uchar 0
+  end
+end
+
+note OS abstraction constants, texts, and globals (kept before first fn)
+
+
+
+
+note Parser JSON key patterns and state globals
+
