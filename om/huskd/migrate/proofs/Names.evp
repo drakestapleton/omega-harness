@@ -1,0 +1,34 @@
+; Natural-number model. The caller provides exact token identities,
+; the two inverse laws at used words and the observed equality witnesses.
+; No hash or compressed digest stands for a token equality here.
+theorem Names.noCapture
+  (forall f (forall a Nat Nat) (forall g (forall b Nat Nat)
+    (forall x Nat (forall y Nat
+      (forall hx (Eq@1 Nat (g (f x)) x)
+        (forall hy (Eq@1 Nat (g (f y)) y)
+        (forall same (Eq@1 Nat (f x) (f y)) (Eq@1 Nat x y))))))))
+  by intro f intro g intro x intro y intro hx intro hy intro same exact
+    (Count.trans x (g (f x)) y (Count.sym (g (f x)) x hx)
+      (Count.trans (g (f x)) (g (f y)) y
+        (Count.congr g (f x) (f y) same) hy))
+
+theorem Names.sameContext
+  (forall f (forall a Nat Nat) (forall g (forall b Nat Nat)
+    (forall c (forall n Nat Nat) (forall x Nat
+      (forall hx (Eq@1 Nat (g (f x)) x)
+        (Eq@1 Nat (c (g (f x))) (c x)))))))
+  by intro f intro g intro c intro x intro hx exact
+    (Count.congr c (g (f x)) x hx)
+
+theorem Names.noSubstitution
+  (forall cand Nat (forall expected Nat (forall pinned Nat
+    (forall ok (Eq@1 Nat cand expected) (forall trusted (Eq@1 Nat expected pinned)
+      (Eq@1 Nat cand pinned))))))
+  by intro cand intro expected intro pinned intro ok intro trusted exact
+    (Count.trans cand expected pinned ok trusted)
+
+theorem Names.aliasWidth (Eq@1 Nat (Count.plus 2 6) 8) by rfl
+theorem Names.freeSlots (Eq@1 Nat (Count.plus 4096 4096) 8192) by rfl
+theorem Names.fixtureAliases (Eq@1 Nat (Count.plus 3 6) 9) by rfl
+theorem Names.mapped (Eq@1 Nat (Count.plus 16 4) 20) by rfl
+theorem Names.all (Eq@1 Nat (Count.plus 20 1) 21) by rfl

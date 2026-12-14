@@ -1,0 +1,53 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note Scanner boundary inputs only. They are never compiled or executed.
+text nlsize "full"
+text nlover "one-more"
+text nlused "reserved"
+text nlhead "om2\n"
+text nlname "long_value_"
+text nlput " = ulong 0\n"
+text nlfree "note hn"
+text nllf "\n"
+
+fn main to int
+  if ne argcnt 2
+    ret 64
+  end
+  count = ulong 4096
+  reserve = isarg 1 nlused
+  if reserve
+    count = ulong 8192
+  else
+    if isarg 1 nlover
+      count = ulong 4097
+    else
+      if not isarg 1 nlsize
+        ret 64
+      end
+    end
+  end
+  os nlhead
+  for i ulong count bound 8192
+    if reserve
+      os nlfree
+    else
+      os nlname
+    end
+    place = ulong 100000
+    for j ulong 6
+      emitbyte uchar add 48 rem div i place 10
+      place = div place 10
+    end
+    if reserve
+      os nllf
+    else
+      os nlput
+    end
+  end
+  if reserve
+    os nlname
+    os nlput
+  end
+  flushbuf
+  ret 0
+end

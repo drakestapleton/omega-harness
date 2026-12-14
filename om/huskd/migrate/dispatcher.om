@@ -1,13 +1,25 @@
 note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 note Existing lifecycle commands retain the original dispatcher.
 text mhelp "migration-help"
-text musage "om-huskd capture < public.tsv > scan\nom-huskd index < scan > references.tsv\nom-huskd plan OLD NEW SPEC_OLD SPEC_NEW < references.tsv\nom-huskd stage OLD NEW SPEC_OLD SPEC_NEW public.tsv < references.tsv\nom-huskd audit OLD NEW SPEC_OLD SPEC_NEW public.tsv KERNEL SHA256 < references.tsv\nom-huskd cycle OLD NEW SPEC_OLD SPEC_NEW public.tsv KERNEL SHA256 GRAPH SHA256 NEW_DIR\n"
+text musage "om-huskd names8-apply < unit.om > short.om\nom-huskd names8-restore < unit.om 3< short.om > restored.om\nom-huskd names8 < unit.om > forward.map\nom-huskd names8-undo < unit.om > reverse.map\nom-huskd capture < public.tsv > scan\nom-huskd index < scan > references.tsv\nom-huskd plan OLD NEW SPEC_OLD SPEC_NEW < references.tsv\nom-huskd stage OLD NEW SPEC_OLD SPEC_NEW public.tsv < references.tsv\nom-huskd audit OLD NEW SPEC_OLD SPEC_NEW public.tsv KERNEL SHA256 < references.tsv\nom-huskd cycle OLD NEW SPEC_OLD SPEC_NEW public.tsv KERNEL SHA256 GRAPH SHA256 NEW_DIR\n"
 fn main to int
 if ge argcnt 2
 if isarg 1 mhelp
 os musage
 flushbuf
 ret 0
+end
+if isarg 1 hnapply
+  ret nameaction false
+end
+if isarg 1 hnroll
+  ret nameaction true
+end
+if isarg 1 hnmap
+ret nameplan false
+end
+if isarg 1 hnundo
+ret nameplan true
 end
 if isarg 1 capcmd
 ret migrate_capture

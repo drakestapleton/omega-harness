@@ -1,0 +1,30 @@
+om2
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note hn000000 reserved. inputIndex stays readable. later is not laterName.
+text outputLabel "keep inputIndex hn000001 outputLabel\n"
+global savedValue ulong 1
+const initialValue ulong 37
+
+fn fill inputIndex ulong to ulong
+  localValue = inputIndex
+  for stepNumber ulong 1
+    localValue = add localValue stepNumber
+  end
+  ret localValue
+end
+
+fn main to int
+  if ne argcnt 1
+    ret 64
+  end
+  hn000003 = fill initialValue
+  put savedValue 0 hn000003
+  if ne get savedValue 0 37
+    ret 76
+  end
+  n = write 1 outputLabel 0 len outputLabel
+  if ne ulong n len outputLabel
+    ret 74
+  end
+  ret 0
+end

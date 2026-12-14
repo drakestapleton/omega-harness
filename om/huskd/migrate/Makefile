@@ -21,9 +21,10 @@ B := $(D)/om-huskd
 M := $(CURDIR)
 F := $(M)/fixtures
 T := timeout -k 5 60
-SRC := io.om table.om capture.om references.om plan.om stage.om audit.om cycle.om dispatcher.om
+SRC := io.om table.om capture.om references.om plan.om stage.om audit.om cycle.om names.om dispatcher.om
 LEGACY := $(addprefix ../src/,$(shell cat ../src/huskd.units))
-.PHONY: all build pin inspect proof sandbox test verify macos paired
+NAMES_ROOT := 85ec8ab99879efa98f9d8762d4d5b5f0b53df7c3ac09fb24b1f9647c1234bc1d
+.PHONY: all build pin inspect proof names-proof names-test sandbox test verify macos paired
 
 all: build
 $(D):
@@ -35,13 +36,18 @@ pin:
 $(D)/migration.om: $(SRC) Makefile | $(D)
 	{ cat io.om table.om; sed 's/^fn main to int$$/fn migrate_capture to int/' capture.om; \
 	  sed 's/^fn main to int$$/fn migrate_index to int/' references.om; \
-	  cat plan.om stage.om audit.om cycle.om dispatcher.om; } > "$@"
+	  cat plan.om stage.om audit.om cycle.om names.om dispatcher.om; } > "$@"
 
 $(D)/full.om: $(D)/migration.om ../src/huskd.units $(LEGACY)
 	{ printf 'om2\n'; (cd ../src && xargs cat < huskd.units) | sed 's/^fn main to int$$/fn lifecycle_main to int/'; \
 	  cat "$<"; } > "$(D)/assembly"
 	{ printf 'om2\n'; grep -E '^(global|const|text) ' "$(D)/assembly"; \
 	  grep -vE '^(om2$$|(global|const|text) )' "$(D)/assembly"; } > "$@"
+
+$(D)/load.om: io.om names_load.om | $(D)
+	{ printf 'om2\n'; grep -hE '^(global|const|text) ' $^; grep -hvE '^(global|const|text) ' $^; } > "$@"
+$(D)/names.om: io.om names.om names_cli.om | $(D)
+	{ printf 'om2\n'; grep -hE '^(global|const|text) ' $^; grep -hvE '^(global|const|text) ' $^; } > "$@"
 
 $(D)/index.om: io.om references.om | $(D)
 	{ printf 'om2\n'; grep -hE '^(global|const|text) ' $^; grep -hvE '^(global|const|text) ' $^; } > "$@"
@@ -56,15 +62,15 @@ build: pin $(D)/full.om
 	mv "$(B).x86.new" "$(B).x86"
 	sha256sum "$(D)/full.om" "$(B)" "$(B).x86"
 
-inspect: $(D)/full.om $(D)/plan.om $(D)/index.om
+inspect: $(D)/full.om $(D)/plan.om $(D)/index.om $(D)/names.om $(D)/load.om
 	{ printf 'om2\n'; grep -hE '^(global|const|text) ' ../src/crypto/sha256.om "$(D)/migration.om"; \
 	  grep -hvE '^(global|const|text) ' ../src/crypto/sha256.om "$(D)/migration.om"; } > "$(D)/slice.om"
-	for f in $(LEGACY) $(SRC) plan_cli.om fixtures/worker.om "$(D)"/{full,slice,index,plan}.om; do \
+	for f in $(LEGACY) $(SRC) plan_cli.om names_cli.om names_load.om fixtures/worker.om fixtures/names.{src,short} "$(D)"/{full,slice,index,plan,names,load}.om; do \
 	  $(T) "$(SCAN)" scan --strict --json "$$f" > "$(D)/inspection"; grep -q '"verdict":"CLEAN"' "$(D)/inspection"; \
 	  printf '%s ' "$$f"; cat "$(D)/inspection"; done
 
-macos: $(D)/plan.om $(D)/index.om
-	for f in "$(D)/plan" "$(D)/index"; do \
+macos: $(D)/plan.om $(D)/index.om $(D)/names.om $(D)/load.om
+	for f in "$(D)/plan" "$(D)/index" "$(D)/names" "$(D)/load"; do \
 	  { printf 'target a64macos\n'; cat "$$f.om"; } | "$(MACOMC)" > "$$f.mac"; \
 	  chmod 755 "$$f.mac"; codesign -s - -f "$$f.mac"; shasum -a 256 "$$f.mac"; done
 
@@ -137,6 +143,86 @@ test: sandbox
 	  rc=0; "$(B)" audit "$(F)/old.tsv" "$(F)/new.tsv" "$(F)/spec.md" "$(F)/spec.md" public.tsv "$(KERNEL)" "$$(printf '%064d' 0)" <refs >junk || rc=$$?; test $$rc = 76; \
 	  echo MIGRATION_CONTROLS_PASS
 
+# Validate the token model independently of the original migration proof.
+# lean_version: 4.36.0
+# sorry_count: 0
+# native_decide_count: 0
+# axioms: [propext, Classical.choice, Quot.sound]
+# broken_model_controls: 2/2 refuted (REFUTED_AS_EXPECTED)
+names-proof: | $(D)
+	if grep -wE 'sorry|native_decide|admit' proofs/Names.lean; then exit 1; fi
+	d=$$(mktemp -d "$(D)/names-proof.XXXXXX"); \
+	  $(T) "$(STORE)" author "$(EV)/specs/native/induction.evp" "$$d/types"; \
+	  $(T) "$(STORE)" author "$(EV)/specs/native/arithmetic.evp" "$$d/base" "$$d/types"; \
+	  $(T) "$(STORE)" author proofs/Names.evp "$$d/slab" "$$d/base"; \
+	  cmp "$$d/slab" proofs/Names.omev2; \
+	  $(T) "$(KERNEL)" --verify-v2 "$$d/slab" --no-axioms --require-root $(NAMES_ROOT); \
+	  $(T) "$(ZINGA)" verify-proofs "$(KERNEL)" "$$d/slab" $(NAMES_ROOT); \
+	  sed 's/(Count.plus 2 6) 8/(Count.plus 2 6) 7/' proofs/Names.evp > "$$d/bad.evp"; \
+	  $(T) "$(STORE)" author "$$d/bad.evp" "$$d/bad" "$$d/base"; \
+	  rc=0; $(T) "$(KERNEL)" --verify-v2 "$$d/bad" --no-axioms || rc=$$?; test $$rc = 76; \
+	  $(T) "$(LEAN)" -DwarningAsError=true proofs/Names.lean > "$$d/axioms"; \
+	  test "$$(grep -c axioms "$$d/axioms")" = 12; cmp proofs/names.txt "$$d/axioms"; \
+	  sed -e 's/a < b :=/b < a :=/' -e 's/restore o e (e ++ \[b\]) = none/restore o e (e ++ [b]) = some o/' \
+	    proofs/Names.lean > "$$d/Bad.lean"; \
+	  rc=0; $(T) "$(LEAN)" "$$d/Bad.lean" > "$$d/refuted" 2>&1 || rc=$$?; test $$rc = 1; \
+	  test "$$(grep -c 'error:' "$$d/refuted")" = 2; cat "$$d/axioms"; echo NAMES_MODEL_PASS
+
+# The short-name output is an untrusted candidate until the compiler checks agree.
+names-test: build $(D)/load.om $(D)/names.om
+	$(T) "$(OMC)" < "$(D)/load.om" > "$(D)/load"
+	$(T) "$(OMC)" < "$(D)/names.om" > "$(D)/names"
+	chmod 755 "$(D)/load" "$(D)/names"
+	d=$$(mktemp -d "$(D)/names.XXXXXX"); cd "$$d"; \
+	  cp "$(F)/names.src" original; \
+	  $(T) "$(B)" names8 < original | cmp - "$(F)/names.map"; \
+	  $(T) "$(B)" names8-undo < original | cmp - "$(F)/names.undo"; \
+	  $(T) "$(B)" names8-apply < original > short; cmp short "$(F)/names.short"; \
+	  $(T) "$(D)/names" names8-apply < original | cmp - short; \
+	  $(T) qemu-x86_64 "$(B).x86" names8-apply < original | cmp - short; \
+	  $(T) qemu-x86_64 "$(B).x86" names8-restore < original 3< short | cmp - original; \
+	  $(T) "$(B)" names8-restore < original 3< short | cmp - original; \
+	  $(T) "$(B)" names8 < short > empty; test ! -s empty; \
+	  $(T) "$(B)" names8-apply < short | cmp - short; \
+	  for f in original short; do \
+	    $(T) "$(OMC)" < "$$f" > "$$f.bin"; chmod +x "$$f.bin"; \
+	    test "$$($(T) "./$$f.bin")" = 'keep inputIndex hn000001 outputLabel'; \
+	    rc=0; $(T) "./$$f.bin" extra || rc=$$?; test $$rc = 64; \
+	  done; cmp original.bin short.bin; \
+	  head -c -1 short > truncated; { cat short; printf '!'; } > extra; \
+	  sed 's/hn000002/hn000003/g' short > collision; sed 's/keep/lose/' short > text; \
+	  sed 's/readable/modified/' short > prose; sed 's/37/38/' original > stale; \
+	  for f in original truncated extra collision text prose; do \
+	    rc=0; $(T) "$(B)" names8-restore < original 3< "$$f" > refused || rc=$$?; \
+	    test $$rc = 76; test ! -s refused; \
+	  done; \
+	  rc=0; $(T) "$(B)" names8-restore < stale 3< short > refused || rc=$$?; test $$rc = 76; test ! -s refused; \
+	  rc=0; $(T) "$(B)" names8 extra <original || rc=$$?; test $$rc = 64; \
+	  printf 'om2\nnote \0\n' > nul; printf 'om2\r\n' > cr; printf 'target a64macos\nom2\n' > target; \
+	  printf 'om2\nx%063d = ulong 0\n' 0 > long; printf 'om2\nbad-name-9 = ulong 0\n' > invalid; \
+	  $(T) "$(D)/load" full > full; $(T) "$(B)" names8 < full > map; test "$$(wc -l < map)" = 4096; \
+	  tail -1 map | grep -Fx 'long_value_004095 hn004095'; $(T) "$(B)" names8-apply < full > compact; \
+	  $(T) "$(B)" names8-restore < full 3< compact | cmp - full; \
+	  $(T) "$(D)/load" reserved > reserved; $(T) "$(D)/load" one-more > one-more; \
+	  rc=0; $(T) "$(D)/load" other || rc=$$?; test $$rc = 64; \
+	  for f in empty nul cr target long invalid reserved one-more; do \
+	    rc=0; $(T) "$(B)" names8-apply < "$$f" > refused || rc=$$?; test $$rc = 65; test ! -s refused; \
+	  done; echo NAMES_ROUND_TRIP_PASS
+
+# Optional offline regression with the independent whole-word rewriter and
+# the historical Linux compiler. Neither replaces the compiler in PIN.
+.PHONY: names-legacy
+names-legacy: names-test
+	test "$$(sha256sum "$(RENAME_SRC)" | cut -d' ' -f1)" = b5b8c1afdee5ea90e8b3d812ce0045958ac70f2f098e40def2813b575311bf36
+	test "$$(sha256sum "$(LEGACY_OMC)" | cut -d' ' -f1)" = 3ad9f10f64309e7acf8a725082b28e23a2a4aeb07e98322fb4dc0fcd8fc93194
+	d=$$(mktemp -d "$(D)/legacy.XXXXXX"); \
+	  $(T) "$(OMC)" < "$(RENAME_SRC)" > "$$d/oracle"; chmod +x "$$d/oracle"; \
+	  $(T) "$$d/oracle" "$(F)/names.map" < "$(F)/names.src" | cmp - "$(F)/names.short"; \
+	  rc=0; $(T) "$(LEGACY_OMC)" < "$(F)/names.src" > "$$d/raw" || rc=$$?; test $$rc = 13; \
+	  $(T) "$(LEGACY_OMC)" < "$(F)/names.short" > "$$d/short"; chmod +x "$$d/short"; \
+	  test "$$($(T) "$$d/short")" = 'keep inputIndex hn000001 outputLabel'; \
+	  rc=0; $(T) "$$d/short" extra || rc=$$?; test $$rc = 64; echo NAMES_LEGACY_PASS
+
 # A separate goal keeps standalone tests independent of the companion checkout.
 paired: verify
 	test -x "$(GRAPH)" && test -n "$(GRAPH_PIN)"
@@ -154,5 +240,5 @@ paired: verify
 	    "$(KERNEL)" $(KERNEL_PIN) "$(GRAPH)" "$$(printf '%064d' 0)" bad-tool || rc=$$?; test $$rc = 76; \
 	  test ! -e bad-tool/DONE; echo MIGRATION_INTEGRATION_PASS
 
-verify: inspect proof test
+verify: inspect proof names-proof names-test test
 	@echo MIGRATION_PASS

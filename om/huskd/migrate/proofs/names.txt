@@ -1,0 +1,12 @@
+'LegacyNames.untouched' does not depend on any axioms
+'LegacyNames.undoWord' depends on axioms: [propext]
+'LegacyNames.undoList' depends on axioms: [propext]
+'LegacyNames.noCapture' does not depend on any axioms
+'LegacyNames.monotoneSlot' depends on axioms: [propext, Quot.sound]
+'LegacyNames.fitsIndex' depends on axioms: [propext, Quot.sound]
+'LegacyNames.unclaimed' does not depend on any axioms
+'LegacyNames.restoreWhole' depends on axioms: [propext]
+'LegacyNames.failClosed' depends on axioms: [propext]
+'LegacyNames.noTrailing' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LegacyNames.noTruncation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LegacyNames.mustMatch' does not depend on any axioms

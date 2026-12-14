@@ -1,0 +1,18 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+fn main to int
+  if eq argcnt 2
+    if isarg 1 hnapply
+      ret nameaction false
+    end
+    if isarg 1 hnroll
+      ret nameaction true
+    end
+    if isarg 1 hnmap
+      ret nameplan false
+    end
+    if isarg 1 hnundo
+      ret nameplan true
+    end
+  end
+  ret 64
+end

@@ -1,0 +1,380 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note Plan an eight-byte compatibility map for an already compiled, assembled OM-2 unit.
+note Compare the candidate with seed/ng/front/rename.om before legacy execution.
+note All refusals precede emission. Allocate names outside the input token set.
+text hnmap "names8"
+text hnundo "names8-undo"
+text hnapply "names8-apply"
+text hnroll "names8-restore"
+text hnfn "fn"
+text hnglob "global"
+text hnconst "const"
+text hnlit "text"
+text hnloop "for"
+text hneq "="
+text hnto "to"
+text hnmode "om2"
+text hnnote "note"
+global hnbytes uchar 8388608
+global hnoff ulong 4096
+global hnsiz ulong 4096
+global hnused uchar 8192
+global hnalias ulong 4096
+global hnslot ulong 16384
+global hnstate ulong 3
+
+fn hnread to ulong
+  p = ulong 0
+  while lt p len hnbytes bound 8388608
+    n = read 0 hnbytes p sub len hnbytes p
+    if lt n 0
+      exit 74
+    end
+    if eq n 0
+      ret p
+    end
+    p = add p ulong n
+  end
+  exit 65
+end
+
+fn hnis p ulong n ulong word view uchar * to bool
+  if ne len word n
+    ret false
+  end
+  for i ulong n bound 16
+    if ne get hnbytes add p i get word i
+      ret false
+    end
+  end
+  ret true
+end
+
+note Reserve every existing hnNNNNNN token, including words in prose.
+fn hntaken p ulong n ulong to void
+  if ne n 8
+    ret
+  end
+  if or ne get hnbytes p 104 ne get hnbytes add p 1 110
+    ret
+  end
+  x = ulong 0
+  for i ulong 6
+    c = ulong get hnbytes add add p 2 i
+    if or lt c 48 gt c 57
+      ret
+    end
+    x = add mul x 10 sub c 48
+  end
+  if lt x len hnused
+    put hnused x 1
+  end
+end
+
+fn hnletter c ulong to bool
+  if and ge c 97 le c 122
+    ret true
+  end
+  ret or eq c 95 and ge c 65 le c 90
+end
+
+fn hnkey p ulong n ulong to ulong
+  if gt n 63
+    exit 65
+  end
+  h = ulong 7
+  for i ulong n bound 63
+    c = ulong get hnbytes add p i
+    if not hnletter c
+      if or eq i 0 or lt c 48 gt c 57
+        exit 65
+      end
+    end
+    h = and add mul h 131 c 16383
+  end
+  ret h
+end
+
+fn hnsame k ulong p ulong n ulong to bool
+  if ne get hnsiz k n
+    ret false
+  end
+  q = get hnoff k
+  for i ulong n bound 63
+    if ne get hnbytes add q i get hnbytes add p i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn hnname p ulong n ulong to void
+  if le n 8
+    ret
+  end
+  h = hnkey p n
+  for i ulong 4097
+    index = and add h i 16383
+    entry = get hnslot index
+    if eq entry 0
+      k = get hnstate 0
+      if ge k len hnoff
+        exit 65
+      end
+      put hnoff k p
+      put hnsiz k n
+      put hnslot index add k 1
+      put hnstate 0 add k 1
+      ret
+    end
+    if hnsame sub entry 1 p n
+      ret
+    end
+  end
+  exit 65
+end
+
+note 1 captures a declared storage name or loop variable. 2 collects
+note formal arguments until the return delimiter. 3 recognizes lhs = rhs.
+fn hnkind p ulong n ulong to ulong
+  if hnis p n hnnote
+    ret 0
+  end
+  if eq get hnstate 1 0
+    if not hnis p n hnmode
+      exit 65
+    end
+    put hnstate 1 1
+    ret 0
+  end
+  if hnis p n hnfn
+    ret 2
+  end
+  if or hnis p n hnglob hnis p n hnconst
+    ret 1
+  end
+  if or hnis p n hnlit hnis p n hnloop
+    ret 1
+  end
+  ret 3
+end
+
+fn hnblank i ulong to bool
+  c = get hnbytes i
+  if or eq c 0 eq c 13
+    exit 65
+  end
+  ret or eq c 10 or eq c 9 eq c 32
+end
+
+fn hnscan n ulong to void
+  p = ulong 0
+  w = ulong 0
+  kind = ulong 0
+  first = ulong 0
+  size = ulong 0
+  while lt p n bound 8388608
+    if hnblank p
+      if eq get hnbytes p 10
+        w = ulong 0
+      end
+      p = add p 1
+      continue
+    end
+    j = p
+    while lt j n bound 8388608
+      if hnblank j
+        break
+      end
+      j = add j 1
+    end
+    l = sub j p
+    hntaken p l
+    if eq w 0
+      first = p
+      size = l
+      kind = hnkind p l
+    else
+      if and eq w 1 eq kind 1
+        hnname p l
+      end
+      if and eq w 1 eq kind 3
+        if hnis p l hneq
+          hnname first size
+        end
+      end
+      if and ge w 2 eq kind 2
+        if hnis p l hnto
+          kind = ulong 0
+        else
+          hnname p l
+        end
+      end
+    end
+    w = add w 1
+    p = j
+  end
+  if eq get hnstate 1 0
+    exit 65
+  end
+end
+
+fn hnassign to void
+  x = ulong 0
+  for k ulong get hnstate 0 bound 4096
+    while lt x len hnused bound 8193
+      if eq get hnused x 0
+        break
+      end
+      x = add x 1
+    end
+    if ge x len hnused
+      exit 65
+    end
+    put hnalias k x
+    x = add x 1
+  end
+end
+
+note During restore, consume exactly the expected mapped bytes on descriptor 3.
+note No output is written until the whole candidate including EOF agrees.
+fn hnchar c uchar to void
+  if ne get hnstate 2 0
+    if ne inbyte 3 ulong c
+      exit 76
+    end
+    ret
+  end
+  emitbyte c
+end
+
+fn hnshort k ulong to void
+  x = get hnalias k
+  hnchar 104
+  hnchar 110
+  place = ulong 100000
+  for j ulong 6
+    hnchar uchar add 48 rem div x place 10
+    place = div place 10
+  end
+end
+
+fn hnlong k ulong to void
+  p = get hnoff k
+  for i ulong get hnsiz k bound 63
+    emitbyte get hnbytes add p i
+  end
+end
+
+fn nameplan undo bool to int
+  if ne argcnt 2
+    ret 64
+  end
+  hnscan hnread
+  hnassign
+  for i ulong get hnstate 0 bound 4096
+    if undo
+      hnshort i
+      emitbyte 32
+      hnlong i
+    else
+      hnlong i
+      emitbyte 32
+      hnshort i
+    end
+    emitbyte 10
+  end
+  flushbuf
+  ret 0
+end
+
+fn hnfind p ulong n ulong to ulong
+  if or le n 8 gt n 63
+    ret 4096
+  end
+  h = ulong 7
+  for i ulong n bound 63
+    h = and add mul h 131 ulong get hnbytes add p i 16383
+  end
+  for i ulong 4097
+    key = get hnslot and add h i 16383
+    if eq key 0
+      ret 4096
+    end
+    if hnsame sub key 1 p n
+      ret sub key 1
+    end
+  end
+  exit 65
+end
+
+fn hntoken p ulong n ulong literal bool to void
+  if not literal
+    k = hnfind p n
+    if lt k 4096
+      hnshort k
+      ret
+    end
+  end
+  for i ulong n bound 8388608
+    hnchar get hnbytes add p i
+  end
+end
+
+note A note is opaque. On a text line only the declaration name can change.
+fn hnreplace n ulong to void
+  p = ulong 0
+  word = ulong 0
+  opaque = false
+  istext = false
+  while lt p n bound 8388608
+    if hnblank p
+      c = get hnbytes p
+      hnchar c
+      if eq c 10
+        word = ulong 0
+      end
+      p = add p 1
+      continue
+    end
+    q = p
+    while lt q n bound 8388608
+      if hnblank q
+        break
+      end
+      q = add q 1
+    end
+    l = sub q p
+    if eq word 0
+      opaque = hnis p l hnnote
+      istext = hnis p l hnlit
+    end
+    hntoken p l or opaque and istext ge word 2
+    word = add word 1
+    p = q
+  end
+end
+
+fn nameaction restore bool to int
+  if ne argcnt 2
+    ret 64
+  end
+  n = hnread
+  hnscan n
+  hnassign
+  if restore
+    put hnstate 2 1
+  end
+  hnreplace n
+  if restore
+    if ne inbyte 3 256
+      ret 76
+    end
+    put hnstate 2 0
+    for i ulong n bound 8388608
+      emitbyte get hnbytes i
+    end
+  end
+  flushbuf
+  ret 0
+end

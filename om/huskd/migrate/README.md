@@ -4,7 +4,7 @@ Run one bounded pass over an ordered catalog of public bare Git repositories. Th
 
 ## Build and run
 
-Run `make -C om/huskd/migrate` from the Harness root with the compiler named by `PIN`. The output is `build/huskd-migration/om-huskd`. The original lifecycle commands continue through their existing dispatcher. The additional commands are listed by `migration-help`. `make -C om/huskd/migrate macos` builds just the portable indexer and planner on Apple Silicon.
+Run `make -C om/huskd/migrate` from the Harness root with the compiler named by `PIN`. The output is `build/huskd-migration/om-huskd`. The original lifecycle commands continue through their existing dispatcher. The additional commands are listed by `migration-help`. `make -C om/huskd/migrate macos` builds the portable indexer, planner, compatibility tool and boundary fixture generator on Apple Silicon.
 
 Build `format_graph` in the companion omega-mind4d checkout with `make -C tests/format_graph`. Use the two absolute executable paths and the approved SHA-256 values from their build receipts. The source of the public catalog must be trusted. Supply just two tab-separated columns, the public repository name and branch name, one per line. No header. Use the same catalog order throughout the run. Never feed a private inventory. The scanner additionally excludes names and branches containing the reserved substrings pearl, crypto or private.
 
@@ -33,6 +33,38 @@ A status never authorizes a deployment. Exit 76 alone can also signal a stale he
 * `cycle` runs the stages with fixed argument packets and gives the plan and proof audit to the checked Mind4D executable. A hold outranks a stage, a test, a report and a tracked dependency. Open `queue.tsv` first, then use `plan.tsv` for paths and lines and `proofs.tsv` for kernel and mutant exits. `nodes.tsv` and `edges.tsv` are isolated graph inputs. The status describes a snapshot. There is no watcher, scheduled job, consumer-script execution, archive move or automatic commit.
 
 The buffers alarm at their declared bounds. In particular, a catalog can contain at most 4,096 projects, each registry at most 256 markers, the combined planner inputs must fit below 16 MiB, and each checksummed output must fit below 16 MiB. The Mind4D reader enforces its own limits for nodes, edges, paths and slug storage. Use smaller complete catalogs with separate manifests when an alarm fires.
+
+## Rehearsing a compiler downgrade
+
+Use `names8` when a pre-existing OM-2 program hits the older compiler's eight-byte variable limit. This is a separate compatibility test. It has no repository write path. Keep the trusted original in a read-only checkout. Work with the full assembled source *before* adding any target header. Compile and run the original with the current pin first.
+
+```sh
+"$HUSKD" names8 < unit.om > forward.map
+"$HUSKD" names8-undo < unit.om > reverse.map
+"$HUSKD" names8-apply < unit.om > short.om
+"$HUSKD" names8-restore < unit.om 3< short.om > restored.om
+cmp unit.om restored.om
+```
+
+The two maps are for inspection. The original remains essential for rollback. Two originals that differ only in a renamed variable can produce identical shortened bytes. Verify the original against the selected Git blob or assembly digest. The restore command recomputes the mapping and compares all candidate bytes, including the end of the file. An extra, missing or changed byte returns 76 with empty stdout. Only an exact match releases the original. Ignore output on any error.
+
+The scanner reads an LF source smaller than 8 MiB with `om2` as the first directive. It finds names on text, global, constant and loop declarations, formal parameters and assignment left sides. It shortens identifiers of 9 through 63 bytes in discovery order. Repeated words share an alias. It reserves existing `hnNNNNNN` tokens even in notes and literal text, then uses unused numbers from 000000 through 008191. Notes and the quoted portion of a text declaration stay byte-identical. It refuses malformed captured names, carriage returns, NULs, more than 4,096 distinct long names and alias exhaustion with exit 65. This is a token pass on valid units. It does not validate the language or fix unrelated backend limits.
+
+Require an identical executable from the original and candidate at the current pin and target. Compare the candidate with the independent `seed/ng/front/rename.om` output using the forward map when nonempty. Run both the intended workload and its negative controls with the legacy build. Hold any mismatch or compiler failure. The proof model assumes tokenization and a left inverse at each transformed name. It checks the resulting non-capture and rollback properties. Compiler equivalence remains an executable check.
+
+`make names-test names-proof EV="$EV"` checks a full map, both overflow paths, a collision, changed notes, changed literals, stale content, truncation and trailing data. It rebuilds the [native model](proofs/Names.evp), checks its root directly and via Bazinga, breaks the width equation and checks [12 Lean statements](proofs/Names.lean) and two false variants. With trusted local copies of the historical compiler and independent source, `make names-legacy LEGACY_OMC="$OLD_OMC" RENAME_SRC="$MV/seed/ng/front/rename.om"` also verifies their digests and exercises the legacy executable. The ordinary tests do not need the older compiler.
+
+In the 14 December 2026 rehearsal, 20 of 21 assembled units needed a map. All 20 matched the independent forward pass, reproduced the current executable and restored exactly. The historical compiler initially rejected all 20 with error 13. Sixteen then compiled successfully. The graph reader still returned 12, the supervisor and downloader returned 3, and chat returned 16. A separate full Forge assembly also encountered error 12. Those cases remain held. The historical build of the streaming verifier replayed seven real receipts, and its generator reproduced both ROMs and both RTL sources byte for byte.
+
+The compatibility proof has [per-theorem dependencies](proofs/names.txt) and native root `85ec8ab99879efa98f9d8762d4d5b5f0b53df7c3ac09fb24b1f9647c1234bc1d`. The two broken cases reverse the slot ordering and accept an appended byte.
+
+```text
+lean_version: 4.36.0
+sorry_count: 0
+native_decide_count: 0
+axioms: [propext, Classical.choice, Quot.sound]
+broken_model_controls: 2/2 refuted (REFUTED_AS_EXPECTED)
+```
 
 ## Verification
 
