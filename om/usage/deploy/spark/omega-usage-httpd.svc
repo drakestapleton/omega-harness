@@ -1,0 +1,8 @@
+# Pure Seeded OM-2 loopback token usage dashboard (127.0.0.1:18195)
+exec /home/drakestapleton/.local/bin/omega-usage-httpd --port 18195 --ledger /home/drakestapleton/.local/state/omega-usage/merged --ui /home/drakestapleton/.local/share/omega-usage/ui --pricing /home/drakestapleton/.local/share/omega-usage/pricing.tsv
+restart on-failure
+backoff 5 60
+nice 10
+umask 0077
+env HOME=/home/drakestapleton USER=drakestapleton LOGNAME=drakestapleton LANG=en_US.utf8
+env PATH=/home/drakestapleton/.local/bin:/usr/local/bin:/usr/bin:/bin
