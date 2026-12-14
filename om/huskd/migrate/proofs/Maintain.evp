@@ -1,0 +1,46 @@
+; The post-import branch takes observed counts and byte equality as
+; inputs. Native executable checks supply the observations.
+def Maintain.Fixed (forall nodes Nat (forall edges Nat (forall same Nat (forall heads Nat Prop))))
+  (fun nodes Nat (fun edges Nat (fun same Nat (fun heads Nat
+    (forall P Prop (forall use (forall noNodes (Eq@1 Nat nodes 0)
+      (forall noEdges (Eq@1 Nat edges 0) (forall identical (Eq@1 Nat same 1)
+        (forall current (Eq@1 Nat heads 1) P)))) P))))))
+
+theorem Maintain.idle (Maintain.Fixed 0 0 1 1)
+  by exact (fun P Prop (fun use (forall a (Eq@1 Nat 0 0)
+    (forall b (Eq@1 Nat 0 0) (forall c (Eq@1 Nat 1 1)
+      (forall d (Eq@1 Nat 1 1) P))))
+    (use (Count.same 0) (Count.same 0) (Count.same 1) (Count.same 1))))
+
+theorem Maintain.noNewNode
+  (forall n Nat (forall e Nat (forall s Nat (forall h Nat
+    (forall p (Maintain.Fixed n e s h) (Eq@1 Nat n 0))))))
+  by intro n intro e intro s intro h intro p exact
+    (p (Eq@1 Nat n 0) (fun a (Eq@1 Nat n 0) (fun b (Eq@1 Nat e 0)
+      (fun c (Eq@1 Nat s 1) (fun d (Eq@1 Nat h 1) a)))))
+
+theorem Maintain.noNewEdge
+  (forall n Nat (forall e Nat (forall s Nat (forall h Nat
+    (forall p (Maintain.Fixed n e s h) (Eq@1 Nat e 0))))))
+  by intro n intro e intro s intro h intro p exact
+    (p (Eq@1 Nat e 0) (fun a (Eq@1 Nat n 0) (fun b (Eq@1 Nat e 0)
+      (fun c (Eq@1 Nat s 1) (fun d (Eq@1 Nat h 1) b)))))
+
+theorem Maintain.sameBytes
+  (forall n Nat (forall e Nat (forall s Nat (forall h Nat
+    (forall p (Maintain.Fixed n e s h) (Eq@1 Nat s 1))))))
+  by intro n intro e intro s intro h intro p exact
+    (p (Eq@1 Nat s 1) (fun a (Eq@1 Nat n 0) (fun b (Eq@1 Nat e 0)
+      (fun c (Eq@1 Nat s 1) (fun d (Eq@1 Nat h 1) c)))))
+
+theorem Maintain.current
+  (forall n Nat (forall e Nat (forall s Nat (forall h Nat
+    (forall p (Maintain.Fixed n e s h) (Eq@1 Nat h 1))))))
+  by intro n intro e intro s intro h intro p exact
+    (p (Eq@1 Nat h 1) (fun a (Eq@1 Nat n 0) (fun b (Eq@1 Nat e 0)
+      (fun c (Eq@1 Nat s 1) (fun d (Eq@1 Nat h 1) d)))))
+
+; Mixed catalog with one held proof, one eligible pair and three vetoes.
+theorem Maintain.mixed (Eq@1 Nat (Count.plus 1 (Count.times 2 (Count.plus 1 3))) 9) by rfl
+theorem Maintain.nodes (Eq@1 Nat (Count.plus 0 6) 6) by rfl
+theorem Maintain.edges (Eq@1 Nat (Count.plus 0 8) 8) by rfl

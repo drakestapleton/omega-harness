@@ -1,0 +1,162 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note A child status alone is ambiguous. Parse the complete diagnostic before closing.
+text hx_header "file\trepo\thead\tpath\tsha256\tstore_rc\tstrict_rc\tmask\tdeclared_rc\tpayload_mutant_rc\troot_mutant_rc\tdiagnosis\taction\n"
+text hx_footer "END\tobjects="
+text hx_nheld "\theld_proofs="
+text hx_pairs "\tsource_pairs="
+text hx_nveto "\tvetoed_pairs="
+text hm_lf "\n"
+text hm_keep "\tQUARANTINE\n"
+text hm_added "INGEST OK nodes="
+text hm_putn " added_nodes="
+text hm_skipn " skipped_nodes="
+text hm_edges " edges="
+text hm_pute " added_edges="
+text hm_skipe " skipped_edges="
+global hm_span ulong 2
+note hm_span contains the exclusive end and the current cursor.
+
+fn hm_begin n ulong to void
+  if or eq n 0 ge n len scanbytes
+    exit 65
+  end
+  put hm_span 0 n
+  put hm_span 1 0
+end
+
+fn hm_at off ulong s view uchar * to bool
+  if gt add off len s get hm_span 0
+    ret false
+  end
+  for i ulong len s bound 256
+    if ne get scanbytes add off i get s i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn hm_eat s view uchar * to void
+  p = get hm_span 1
+  if not hm_at p s
+    exit 65
+  end
+  put hm_span 1 add p len s
+end
+
+fn hm_end to void
+  hm_eat hm_lf
+  if ne get hm_span 1 get hm_span 0
+    exit 65
+  end
+end
+
+fn hm_number label view uchar * to ulong
+  hm_eat label
+  p = get hm_span 1
+  q = p
+  v = ulong 0
+  while lt q get hm_span 0 bound 10
+    c = ulong get scanbytes q
+    if not digit c
+      break
+    end
+    if or ge sub q p 8 and ne p q eq v 0
+      exit 65
+    end
+    v = add mul v 10 sub c 48
+    q = add q 1
+  end
+  if eq q p
+    exit 65
+  end
+  put hm_span 1 q
+  ret v
+end
+
+fn hm_body n ulong to ulong
+  hm_begin n
+  hm_eat hx_header
+  rows = ulong 0
+  p = get hm_span 1
+  start = p
+  fields = ulong 0
+  while lt p n bound 16777216
+    c = get scanbytes p
+    if and eq p start eq c 69
+      break
+    end
+    if and eq p start ne c 98
+      exit 65
+    end
+    if eq c 9
+      fields = add fields 1
+    end
+    p = add p 1
+    if eq c 10
+      if or ne fields 12 lt sub p start len hm_keep
+        exit 65
+      end
+      if not hm_at sub p len hm_keep hm_keep
+        exit 65
+      end
+      rows = add rows 1
+      fields = 0
+      start = p
+    end
+  end
+  put hm_span 1 p
+  ret rows
+end
+
+fn hm_report n ulong to int
+  rows = hm_body n
+  objects = hm_number hx_footer
+  held = hm_number hx_nheld
+  pairs = hm_number hx_pairs
+  veto = hm_number hx_nveto
+  hm_end
+  if or ne held rows gt held 4096
+    exit 65
+  end
+  if or gt pairs 8192 gt veto pairs
+    exit 65
+  end
+  if ne objects add held mul 2 pairs
+    exit 65
+  end
+  if or ne held 0 ne veto 0
+    ret 76
+  end
+  if ne pairs 0
+    ret 78
+  end
+  ret 0
+end
+
+fn hm_import n ulong nodes ulong edges ulong repeatpass bool to void
+  hm_begin n
+  if ne hm_number hm_added nodes
+    exit 65
+  end
+  added = hm_number hm_putn
+  skipped = hm_number hm_skipn
+  if ne hm_number hm_edges edges
+    exit 65
+  end
+  more = hm_number hm_pute
+  prior = hm_number hm_skipe
+  hm_end
+  if or ne add added skipped nodes ne add more prior edges
+    exit 65
+  end
+  if repeatpass
+    if or ne added 0 ne more 0
+      exit 65
+    end
+  else
+    if or ne skipped 0 ne prior 0
+      exit 65
+    end
+  end
+end

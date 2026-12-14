@@ -2,11 +2,6 @@ note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 note Read a private catalog and its copies. No verdict here can clear a hold.
 text hx_cmd "explain"
 text hx_inspect "inspect"
-text hx_header "file\trepo\thead\tpath\tsha256\tstore_rc\tstrict_rc\tmask\tdeclared_rc\tpayload_mutant_rc\troot_mutant_rc\tdiagnosis\taction\n"
-text hx_footer "END\tobjects="
-text hx_nheld "\theld_proofs="
-text hx_pairs "\tsource_pairs="
-text hx_nveto "\tvetoed_pairs="
 global hx_count ulong 6
 note Per hold: storage, strict, low opt-in mask (when canonical), declared, last byte, root.
 note Counts: objects, held proofs, source pairs, vetoes, held bytes, original bytes.

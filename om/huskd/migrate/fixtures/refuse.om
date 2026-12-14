@@ -1,0 +1,16 @@
+om2
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note Fail exactly at ingest after an init acknowledgement. No files are created.
+text ok "INIT OK fixture\n"
+fn main to int
+  if eq argcnt 3
+    if ne write 1 ok 0 len ok long len ok
+      ret 74
+    end
+    ret 0
+  end
+  if eq argcnt 5
+    ret 71
+  end
+  ret 64
+end

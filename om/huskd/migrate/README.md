@@ -24,6 +24,41 @@ Only a directory with a complete `DONE` marker and matching `SHA256SUMS` is a re
 
 A status never authorizes a deployment. Exit 76 alone can also signal a stale head or a failed tool pin. Check the marker before interpreting it. Directory reuse fails with 73. Wrong arguments, malformed input, unreadable files, failed Git reads, I/O errors and capacity alarms fail closed. The run writes its five input snapshots, tool identities, seven TSV outputs, a patch and a summary. Do not publish those files. They can contain public source excerpts and local operational metadata. The Git grep capture stays in an anonymous file during a cycle.
 
+## Run the whole maintenance pass
+
+Use `maintain` when the result needs both an explanation of each held proof and a verified Mind4D graph. This one-shot Linux command includes the rehearsal. It writes only to a new private directory and launches no scheduler. It never modifies a branch, applies a patch, installs a supervisor or writes to an existing Mind4D image.
+
+Build the three companion binaries with `make -C tests/format_graph test` in omega-mind4d. Use `format_graph`, `om4d` and `check` from the same output directory. Supply trusted, immutable absolute paths and independently approved SHA-256 values for all five tools. The kernel and store must belong to the same Evidentia build.
+
+```sh
+timeout -k 10 640 "$HUSKD" maintain "$OLD_REG" "$NEW_REG" "$OLD_SPEC" "$NEW_SPEC" "$PUBLIC_TSV" "$KERNEL" "$KERNEL_SHA" "$GRAPH" "$GRAPH_SHA" "$RUN" "$STORE" "$STORE_SHA" "$OM4D" "$OM4D_SHA" "$CHECK" "$CHECK_SHA"
+```
+
+1. The ordinary rehearsal writes every proposed edit and a separate patch of eligible edits. The original graph verdict remains authoritative. A locally eligible pair can coexist with a hold elsewhere.
+2. The parent retains the digest of `objects/catalog.tsv` while collecting the rehearsal. Its own `explain` command reopens all object copies against that digest. A complete `diagnosis.tsv` must match its status, held row count, quarantine actions, pair counts and veto bounds. A digest refusal with exit 76 and an empty report stops the run.
+3. The independent reader checks `nodes.tsv` and `edges.tsv`. The new `format.om4d` must import every row exactly once. The counts in the image must match. A second import must skip every row, add nothing and preserve all bytes. Both verification calls must succeed. The image is subject to the existing file limit of less than 16 MiB.
+4. The final `check-heads` child reads `qualified.tsv` and checks the selected public branches again. The parent seals the checksums and atomically renames the marker only after all children finish. These reads describe a snapshot. Check heads again before any separate use of the patch.
+
+A successful run can still return 76 or 78. Check the completed status and both checksum files. Inspect `queue.tsv` and `diagnosis.tsv` together. A missing proof has no quarantined bytes to diagnose. The graph can therefore contain a hold even when the report has zero held objects. A verified graph records holds and grants no promotion authority.
+
+```sh
+(cd "$RUN" && cat DONE && sha256sum -c SHA256SUMS && cd objects && sha256sum -c SHA256SUMS)
+```
+
+The isolated test is `make maintenance EV="$EV" GRAPH="$GRAPH" GRAPH_PIN="$GRAPH_SHA" OM4D="$OM4D" CHECK="$CHECK"`. The Makefile supplies the tested pins for the kernel, store, Mind4D and its independent reader. It covers six catalogs, malformed reports, stale heads, reuse, mismatched pins, silent tools and an injected import failure. `make macos` also builds `protocol.mac` for standalone report checks. The portable reader checks framing, counts and disposition. Object verification belongs to `explain`.
+
+The [native model](proofs/Maintain.evp) checks the post-import conditions and mixed fixture counts. Its [slab](proofs/Maintain.omev2) is verified directly and through Bazinga. The [independent model](proofs/Maintain.lean) covers count conservation, hold precedence, the object bound, byte equality and head equality. Tool correctness and observation of Git branches remain executable tests.
+
+```text
+lean_version: 4.36.0
+sorry_count: 0
+native_decide_count: 0
+axioms: [propext, Classical.choice, Quot.sound]
+broken_model_controls: 5/5 refuted (REFUTED_AS_EXPECTED)
+```
+
+On 14 December 2026 a current-state pass using identical input versions selected 871 of 873 public entries after the reserved-name filter. The graph had 129 formats, 837 edges and 1,000 nodes. The strict gate replayed 40 proof files and rejected both mutants of each. Twelve files in four projects stayed quarantined. The second import added no rows and left the image byte-identical. Both patches were empty.
+
 ## What is checked
 
 * `capture` and `index` bind each repository to a commit. Only Git builtins run in those repositories. Paths and raw matches are framed separately. An explicit terminal count rejects a capture cut between projects. The index distinguishes literal declarations, ordinary source, comments, archives and reference tables. Source coverage includes Omega, unit lists, specs, tabular references, Make, shell, native proof sources and Lean. The matcher also recognizes verifier calls without a literal. It cannot discover every computed or numeric identifier.

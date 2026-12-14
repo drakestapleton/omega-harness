@@ -74,6 +74,7 @@ end
 fn recordfile label view uchar * to void
 fd = workfile label 0
 n = pipeinput fd
+put hm_size 0 n
 closefile fd
 for i ulong n bound 16777216
 put sh_dat i get scanbytes i
@@ -213,7 +214,7 @@ requireok runfile fd cplan
 policyargs stagecmd
 pushfile cpublic
 requireok runfile fd cpatch
-if isarg 1 ho_mode
+if or isarg 1 ho_mode isarg 1 hm_cmd
 policyargs ho_part
 else
 policyargs auditcmd
@@ -221,7 +222,7 @@ end
 pushfile cpublic
 pushparam 7
 pushparam 8
-if isarg 1 ho_mode
+if or isarg 1 ho_mode isarg 1 hm_cmd
 pushfile ho_dir
 end
 rc = runfile fd caudit
@@ -229,9 +230,14 @@ closefile fd
 if and ne rc 0 ne rc 76
 exit rc
 end
-if isarg 1 ho_mode
+if or isarg 1 ho_mode isarg 1 hm_cmd
 recordfile ho_checks
 recordfile ho_manifest
+if isarg 1 hm_cmd
+for j ulong 32
+put hm_pin j get sh_dig j
+end
+end
 recordfile ho_clean
 end
 ret rc
@@ -256,7 +262,13 @@ if and eq held 76 ne rc 76
 exit 65
 end
 requireok graphstep fd cycle_cn cnodes
+if isarg 1 hm_cmd
+put hm_counts 0 hm_lines
+end
 requireok graphstep fd cycle_ce cedges
+if isarg 1 hm_cmd
+put hm_counts 1 hm_lines
+end
 requireok graphstep fd cycle_cq cqueue
 closefile fd
 ret rc
@@ -286,6 +298,11 @@ fd = workfile ctools 194
 put destination 0 fd
 recordtool 7 ckernel
 recordtool 9 cgraph
+if isarg 1 hm_cmd
+recordtool 12 hm_storetag
+recordtool 14 hm_memtag
+recordtool 16 hm_checktag
+end
 flushbuf
 sealfile fd
 put destination 0 workfile csum 194
@@ -317,6 +334,9 @@ dfd = cycleinit
 collectindex
 held = collectplan
 rc = collectgraph held
+if isarg 1 hm_cmd
+hm_complete rc
+end
 sealfile get destination 0
 put destination 0 workfile cpart 194
 cycleresult rc

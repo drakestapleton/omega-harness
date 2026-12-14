@@ -1,0 +1,12 @@
+'Maintain.initial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Maintain.replay' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Maintain.fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Maintain.held' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Maintain.patch' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Maintain.noClear' depends on axioms: [propext]
+'Maintain.limit' depends on axioms: [propext, Quot.sound]
+'Maintain.uniquePairs' depends on axioms: [propext, Quot.sound]
+'Maintain.mixed' does not depend on any axioms
+'Maintain.equalImage' depends on axioms: [propext, Quot.sound]
+'Maintain.changed' depends on axioms: [propext, Quot.sound]
+'Maintain.current' depends on axioms: [propext, Quot.sound]

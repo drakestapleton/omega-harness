@@ -1,0 +1,23 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note Portable replay of a held-proof report on standard input.
+text hm_ok "REPORT_OK\n"
+fn main to int
+  if ne argcnt 1
+    ret 64
+  end
+  n = ulong 0
+  while lt n len scanbytes bound 16777217
+    r = read 0 scanbytes n sub len scanbytes n
+    if lt r 0
+      ret 74
+    end
+    if eq r 0
+      rc = hm_report n
+      os hm_ok
+      flushbuf
+      ret rc
+    end
+    n = add n ulong r
+  end
+  ret 75
+end

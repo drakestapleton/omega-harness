@@ -1,0 +1,186 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note One private maintenance transaction. Preserve every graph hold.
+text hm_cmd "maintain"
+text hm_heads "check-heads"
+text hm_storetag "store\t"
+text hm_memtag "mind4d\t"
+text hm_checktag "check\t"
+text hm_diagnosis "diagnosis.tsv"
+text hm_input "input.txt"
+text hm_map "format.om4d"
+text hm_init "init"
+text hm_initlog "init.txt"
+text hm_verify "verify"
+text hm_ingest "ingest"
+text hm_ingestlog "ingest.txt"
+text hm_replaylog "reingest.txt"
+text hm_verifylog "verify.txt"
+text hm_repeatlog "reverify.txt"
+text hm_closed "heads.txt"
+text hm_initok "INIT OK "
+text hm_checked "INGEST_REPOS_OK nodes="
+text hm_verified "VERIFY OK nodes="
+text hm_header "OM4D01"
+global hm_pin uchar 32
+global hm_size ulong 1
+global hm_counts ulong 2
+
+fn hm_lines to ulong
+  n = get hm_size 0
+  if eq n 0
+    exit 65
+  end
+  if ne get scanbytes sub n 1 10
+    exit 65
+  end
+  rows = ulong 0
+  for j ulong n bound 16777216
+    if eq get scanbytes j 10
+      rows = add rows 1
+    end
+  end
+  ret sub rows 1
+end
+
+fn hm_diagnose graph int to void
+  selfargs hx_cmd
+  pushfile ho_dir
+  p = argslot 64
+  for j ulong 32
+    v = uint get hm_pin j
+    put argvbytes add p mul j 2 sh_hexd shr v 4
+    put argvbytes add add p mul j 2 1 sh_hexd and v 15
+  end
+  pushparam 7
+  pushparam 8
+  pushparam 12
+  pushparam 13
+  fd = workfile ho_manifest 0
+  rc = runfile fd hm_diagnosis
+  closefile fd
+  if and ne rc 0 and ne rc 76 ne rc 78
+    exit rc
+  end
+  if ne rc hm_report get hm_size 0
+    exit 65
+  end
+  if and eq rc 76 ne graph 76
+    exit 65
+  end
+  if and eq rc 78 eq graph 0
+    exit 65
+  end
+end
+
+fn hm_log prefix view uchar * to void
+  n = get hm_size 0
+  hm_begin n
+  hm_eat prefix
+  if ne get scanbytes sub n 1 10
+    exit 65
+  end
+end
+
+fn hm_open fd int to void
+  pinbinary 16
+  newpacket
+  pushparam 16
+  append hm_verify
+  pushfile cnodes
+  pushfile cedges
+  requireok runfile fd hm_input
+  hm_log hm_checked
+  pinbinary 14
+  newpacket
+  pushparam 14
+  append hm_init
+  pushfile hm_map
+  requireok runfile fd hm_initlog
+  hm_log hm_initok
+end
+
+fn hm_step fd int again bool to void
+  pinbinary 14
+  newpacket
+  pushparam 14
+  append hm_ingest
+  pushfile hm_map
+  pushfile cnodes
+  pushfile cedges
+  if again
+    requireok runfile fd hm_replaylog
+  else
+    requireok runfile fd hm_ingestlog
+  end
+  hm_import get hm_size 0 get hm_counts 0 get hm_counts 1 again
+  pinbinary 14
+  newpacket
+  pushparam 14
+  append hm_verify
+  pushfile hm_map
+  if again
+    requireok runfile fd hm_repeatlog
+  else
+    requireok runfile fd hm_verifylog
+  end
+  hm_log hm_verified
+end
+
+fn hm_uint off ulong to ulong
+  v = ulong 0
+  for j ulong 4
+    v = add mul 256 v ulong get scanbytes sub add off 3 j
+  end
+  ret v
+end
+
+fn hm_image to void
+  n = get hm_size 0
+  if lt n 64
+    exit 65
+  end
+  hm_begin n
+  hm_eat hm_header
+  if or ne get scanbytes 6 0 ne get scanbytes 7 0
+    exit 65
+  end
+  if or ne hm_uint 8 1 ne hm_uint 12 0
+    exit 65
+  end
+  if or ne hm_uint 16 get hm_counts 0 ne hm_uint 20 get hm_counts 1
+    exit 65
+  end
+end
+
+fn hm_complete graph int to void
+  hm_diagnose graph
+  fd = workfile cplan 0
+  hm_open fd
+  hm_step fd false
+  src = workfile hm_map 0
+  n = pipeinput src
+  closefile src
+  put hm_size 0 n
+  hm_image
+  note Parent scratch is separate from the children that parse the plan.
+  for i ulong n bound 16777216
+    put records i get scanbytes i
+  end
+  hm_step fd true
+  closefile fd
+  sealfile workfile hm_map 0
+  recordfile hm_map
+  if ne get hm_size 0 n
+    exit 76
+  end
+  for i ulong n bound 16777216
+    if ne get records i get scanbytes i
+      exit 76
+    end
+  end
+  policyargs hm_heads
+  pushfile cpublic
+  current = workfile hq_refs 0
+  requireok runfile current hm_closed
+  closefile current
+end

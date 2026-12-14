@@ -21,7 +21,7 @@ B := $(D)/om-huskd
 M := $(CURDIR)
 F := $(M)/fixtures
 T := timeout -k 5 60
-SRC := io.om table.om capture.om references.om plan.om stage.om qualify.om audit.om cycle.om copy.om rehearse.om reason.om explain.om names.om dispatcher.om
+SRC := io.om table.om capture.om references.om plan.om stage.om qualify.om audit.om cycle.om copy.om rehearse.om reason.om protocol.om explain.om maintain.om names.om dispatcher.om
 LEGACY := $(addprefix ../src/,$(shell cat ../src/huskd.units))
 NAMES_ROOT := 85ec8ab99879efa98f9d8762d4d5b5f0b53df7c3ac09fb24b1f9647c1234bc1d
 .PHONY: all build pin inspect proof names-proof names-test sandbox test verify macos paired
@@ -36,13 +36,18 @@ pin:
 $(D)/migration.om: $(SRC) Makefile | $(D)
 	{ cat io.om table.om; sed 's/^fn main to int$$/fn migrate_capture to int/' capture.om; \
 	  sed 's/^fn main to int$$/fn migrate_index to int/' references.om; \
-	  cat plan.om stage.om qualify.om audit.om cycle.om copy.om rehearse.om reason.om explain.om names.om dispatcher.om; } > "$@"
+	  cat plan.om stage.om qualify.om audit.om cycle.om copy.om rehearse.om reason.om protocol.om explain.om maintain.om names.om dispatcher.om; } > "$@"
 
 $(D)/full.om: $(D)/migration.om ../src/huskd.units $(LEGACY)
 	{ printf 'om2\n'; (cd ../src && xargs cat < huskd.units) | sed 's/^fn main to int$$/fn lifecycle_main to int/'; \
 	  cat "$<"; } > "$(D)/assembly"
 	{ printf 'om2\n'; grep -E '^(global|const|text) ' "$(D)/assembly"; \
 	  grep -vE '^(om2$$|(global|const|text) )' "$(D)/assembly"; } > "$@"
+
+$(D)/protocol.om: io.om capture.om protocol.om protocol_cli.om | $(D)
+	{ printf 'om2\n'; grep '^global scanbytes ' capture.om; \
+	  grep -hE '^(global|const|text) ' io.om protocol.om protocol_cli.om; \
+	  grep -hvE '^(global|const|text) ' io.om protocol.om protocol_cli.om; } > "$@"
 
 $(D)/load.om: io.om names_load.om | $(D)
 	{ printf 'om2\n'; grep -hE '^(global|const|text) ' $^; grep -hvE '^(global|const|text) ' $^; } > "$@"
@@ -62,15 +67,15 @@ build: pin $(D)/full.om
 	mv "$(B).x86.new" "$(B).x86"
 	sha256sum "$(D)/full.om" "$(B)" "$(B).x86"
 
-inspect: $(D)/reason.om $(D)/copy.om $(D)/full.om $(D)/plan.om $(D)/index.om $(D)/names.om $(D)/load.om
+inspect: $(D)/protocol.om $(D)/reason.om $(D)/copy.om $(D)/full.om $(D)/plan.om $(D)/index.om $(D)/names.om $(D)/load.om
 	{ printf 'om2\n'; grep -hE '^(global|const|text) ' ../src/crypto/sha256.om "$(D)/migration.om"; \
 	  grep -hvE '^(global|const|text) ' ../src/crypto/sha256.om "$(D)/migration.om"; } > "$(D)/slice.om"
-	for f in $(LEGACY) $(SRC) reason_cli.om copy_cli.om plan_cli.om names_cli.om names_load.om fixtures/worker.om fixtures/names.{src,short} "$(D)"/{full,slice,index,plan,names,load,copy,reason}.om; do \
+	for f in $(LEGACY) $(SRC) protocol_cli.om reason_cli.om copy_cli.om plan_cli.om names_cli.om names_load.om fixtures/worker.om fixtures/refuse.om fixtures/names.{src,short} "$(D)"/{full,slice,index,plan,names,load,copy,reason,protocol}.om; do \
 	  $(T) "$(SCAN)" scan --strict --json "$$f" > "$(D)/inspection"; grep -q '"verdict":"CLEAN"' "$(D)/inspection"; \
 	  printf '%s ' "$$f"; cat "$(D)/inspection"; done
 
-macos: $(D)/reason.om $(D)/copy.om $(D)/plan.om $(D)/index.om $(D)/names.om $(D)/load.om
-	for f in "$(D)/reason" "$(D)/copy" "$(D)/plan" "$(D)/index" "$(D)/names" "$(D)/load"; do \
+macos: $(D)/protocol.om $(D)/reason.om $(D)/copy.om $(D)/plan.om $(D)/index.om $(D)/names.om $(D)/load.om
+	for f in "$(D)/protocol" "$(D)/reason" "$(D)/copy" "$(D)/plan" "$(D)/index" "$(D)/names" "$(D)/load"; do \
 	  { printf 'target a64macos\n'; cat "$$f.om"; } | "$(MACOMC)" > "$$f.mac"; \
 	  chmod 755 "$$f.mac"; codesign -s - -f "$$f.mac"; shasum -a 256 "$$f.mac"; done
 
@@ -470,3 +475,92 @@ diagnostic: qualification diagnostic-proof $(D)/reason.om
 	  test "$$rc" = 76; test ! -s refused; \
 	  (cd examples; sha256sum -c SHA256SUMS; cd objects; sha256sum -c SHA256SUMS); \
 	  echo DIAGNOSTIC_PASS
+
+# lean_version: 4.36.0
+# sorry_count: 0
+# native_decide_count: 0
+# axioms: [propext, Classical.choice, Quot.sound]
+# broken_model_controls: 5/5 refuted (REFUTED_AS_EXPECTED)
+HM_ROOT := 434cd672a7c1c552b944b144fdcf0f3158ed64baf639d5115a4a510369cbeb99
+maintenance-proof: | $(D)
+	if grep -wE 'sorry|native_decide|admit' proofs/Maintain.lean; then exit 1; fi
+	d=$$(mktemp -d "$(D)/maintain-proof.XXXXXX"); \
+	  $(T) "$(STORE)" author "$(EV)/specs/native/induction.evp" "$$d/types"; \
+	  $(T) "$(STORE)" author "$(EV)/specs/native/arithmetic.evp" "$$d/base" "$$d/types"; \
+	  $(T) "$(STORE)" author proofs/Maintain.evp "$$d/slab" "$$d/base"; \
+	  cmp "$$d/slab" proofs/Maintain.omev2; \
+	  $(T) "$(KERNEL)" --verify-v2 "$$d/slab" --no-axioms --require-root $(HM_ROOT); \
+	  $(T) "$(ZINGA)" verify-proofs "$(KERNEL)" "$$d/slab" $(HM_ROOT); \
+	  for case in '1 0 1 1' '0 1 1 1' '0 0 0 1' '0 0 1 0'; do \
+	    sed "s/Maintain.Fixed 0 0 1 1/Maintain.Fixed $$case/" proofs/Maintain.evp > "$$d/$$case.evp"; \
+	    $(T) "$(STORE)" author "$$d/$$case.evp" "$$d/$$case" "$$d/base"; \
+	    rc=0; $(T) "$(KERNEL)" --verify-v2 "$$d/$$case" --no-axioms || rc=$$?; test $$rc = 76; done; \
+	  $(T) "$(LEAN)" -j1 -DwarningAsError=true proofs/Maintain.lean > "$$d/axioms"; \
+	  test "$$(grep -c axioms "$$d/axioms")" = 12; cmp proofs/maintain.txt "$$d/axioms"; \
+	  sed -e 's/a.added = b.skipped/a.added ≠ b.skipped/' -e 's/) : g = 76 :=/) : g = 78 :=/' -e 's/2 \* p ≤ 20480/2 * p ≤ 20479/' -e 's/1 + 2 \* 4 = 9/1 + 2 * 4 = 8/' -e 's/(different : a ≠ b)/(different : a = b)/' \
+	    proofs/Maintain.lean > "$$d/Bad.lean"; \
+	  rc=0; $(T) "$(LEAN)" -j1 "$$d/Bad.lean" > "$$d/refuted" 2>&1 || rc=$$?; test $$rc = 1; \
+	  test "$$(grep -c 'error:' "$$d/refuted")" = 5; \
+	  sed -n 's/.*Bad\.lean:\([0-9][0-9]*\):[0-9]*: error:.*/\1/p' "$$d/refuted" > "$$d/lines"; \
+	  while read -r line; do head -n "$$line" "$$d/Bad.lean" | grep '^theorem ' | tail -1 | cut -d' ' -f2; \
+	    done < "$$d/lines" > "$$d/names"; \
+	  printf '%s\n' fixed held limit mixed changed | cmp - "$$d/names"; \
+	  cat "$$d/axioms"; echo MAINTAIN_MODEL_PASS
+
+.PHONY: maintenance maintenance-proof
+OM4D_PIN ?= fd1d13e4d94d871749bfa10a4323193c4fe185d24bdf061f97f29bf67ce98b98
+CHECK_PIN ?= eea0ea6a7255716b89a032ed3bcf8b158718f532be874e5454a46f839c78bd45
+HM_ARGS := "$(STORE)" "$(STORE_PIN)" "$(OM4D)" "$(OM4D_PIN)" "$(CHECK)" "$(CHECK_PIN)"
+HM_CLEAN := $(HO_ARGS) "$(F)/spec.md" good.tsv $(HO_TOOLS)
+maintenance: diagnostic maintenance-proof $(D)/protocol.om
+	test -x "$(OM4D)" && test -x "$(CHECK)"
+	$(T) "$(OMC)" < "$(D)/protocol.om" > "$(D)/protocol"; chmod +x "$(D)/protocol"
+	$(T) "$(OMC)" < fixtures/refuse.om > "$(D)/refusal"; chmod +x "$(D)/refusal"
+	cd "$$(cat "$(D)/last")"; \
+	  for name in mix unchanged clean-only examples spec-changed tags; do \
+	    next="$(F)/new.tsv"; spec="$(F)/spec.md"; catalog=good.tsv; status=76; report=76; \
+	    case "$$name" in \
+	      mix) catalog=mix.tsv ;; unchanged) next="$(F)/old.tsv"; status=0; report=0 ;; \
+	      clean-only) status=78; report=78 ;; examples) catalog=examples.tsv ;; \
+	      spec-changed) spec=spec ;; tags) catalog=variants.tsv; report=78 ;; esac; \
+	    out="hm-$$name"; rc=0; \
+	    $(T) "$(B)" maintain "$(F)/old.tsv" "$$next" "$(F)/spec.md" "$$spec" "$$catalog" \
+	      $(HO_TOOLS) "$$out" $(HM_ARGS) > run || rc=$$?; test "$$rc" = "$$status"; \
+	    cmp run "$$out/DONE"; cmp run "$$name/DONE"; cmp "$$out/verify.txt" "$$out/reverify.txt"; \
+	    cmp "$$out/objects/eligible.patch" "$$name/objects/eligible.patch"; \
+	    cmp "$$out/objects/catalog.tsv" "$$name/objects/catalog.tsv"; \
+	    cmp "$$out/queue.tsv" "$$name/queue.tsv"; test "$$(wc -l < "$$out/tools.tsv")" = 5; \
+	    (cd "$$out"; sha256sum --quiet -c SHA256SUMS; cd objects; sha256sum --quiet -c SHA256SUMS); \
+	    grep -q 'added_nodes=0 .*added_edges=0 ' "$$out/reingest.txt"; \
+	    rc=0; $(T) "$(D)/protocol" < "$$out/diagnosis.tsv" > receipt || rc=$$?; \
+	    test "$$rc" = "$$report"; grep -Fxq REPORT_OK receipt; \
+	    $(T) "$(OM4D)" verify "$$out/format.om4d" | cmp - "$$out/verify.txt"; \
+	  done; \
+	  cmp finding hm-examples/diagnosis.tsv; \
+	  grep -Fx 'INGEST OK nodes=6 added_nodes=0 skipped_nodes=6 edges=8 added_edges=0 skipped_edges=8' hm-mix/reingest.txt; \
+	  rc=0; $(T) "$(B)" maintain $(HM_CLEAN) hm-mix $(HM_ARGS) || rc=$$?; test $$rc = 73; \
+	  (cd hm-mix; sha256sum --quiet -c SHA256SUMS); \
+	  rc=0; $(T) "$(B)" maintain $(HM_CLEAN) hm-none || rc=$$?; test $$rc = 64; test ! -e hm-none; \
+	  nil=$$(printf '%064d' 0); fake=$$(sha256sum "$(D)/refusal" | cut -c1-64); \
+	  silent=$$(sha256sum /usr/bin/true | cut -c1-64); \
+	  for mode in wrong-map wrong-check wrong-store silent-map silent-check fail-import; do \
+	    store="$(STORE_PIN)"; mem="$(OM4D)"; mp="$(OM4D_PIN)"; ck="$(CHECK)"; cp="$(CHECK_PIN)"; status=76; \
+	    case "$$mode" in \
+	      wrong-map) mp="$$nil" ;; wrong-check) cp="$$nil" ;; wrong-store) store="$$nil" ;; \
+	      silent-map) mem=/usr/bin/true; mp="$$silent"; status=65 ;; \
+	      silent-check) ck=/usr/bin/true; cp="$$silent"; status=65 ;; \
+	      fail-import) mem="$(D)/refusal"; mp="$$fake"; status=71 ;; esac; \
+	    rc=0; $(T) "$(B)" maintain $(HM_CLEAN) "$$mode" "$(STORE)" "$$store" \
+	      "$$mem" "$$mp" "$$ck" "$$cp" > run || rc=$$?; test "$$rc" = "$$status"; \
+	    test ! -e "$$mode/DONE"; test ! -s run; \
+	  done; \
+	  grep -Fx 'INIT OK fixture' fail-import/init.txt; test -e fail-import/ingest.txt; test ! -e fail-import/verify.txt; \
+	  $(T) "$(B)" check-heads $(HO_ARGS) "$(F)/spec.md" mix.tsv < hm-mix/qualified.tsv; \
+	  sed "s/$$(git --git-dir=gamma.git rev-parse main)/$$(printf '%040d' 0)/g" hm-mix/qualified.tsv > old-head; \
+	  rc=0; $(T) "$(B)" check-heads $(HO_ARGS) "$(F)/spec.md" mix.tsv < old-head || rc=$$?; test $$rc = 76; \
+	  sed '$$d' finding > partial-report; sed '2s/QUARANTINE/CLEAR/' finding > released; \
+	  sed 's/objects=10/objects=010/' finding > padded; sed 's/objects=10/objects=11/' finding > excess; \
+	  sed 's/vetoed_pairs=1/vetoed_pairs=3/' finding > excess-veto; cat finding finding > repeat; \
+	  for file in /dev/null partial-report released padded excess excess-veto repeat; do \
+	    rc=0; $(T) "$(D)/protocol" < "$$file" > refused || rc=$$?; test $$rc = 65; test ! -s refused; done; \
+	  echo MAINTENANCE_PASS
