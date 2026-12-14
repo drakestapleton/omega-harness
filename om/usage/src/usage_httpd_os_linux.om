@@ -123,6 +123,95 @@ fn uh_tcp_send_g_fbuf fd long n ulong to bool
   ret true
 end
 
+fn uh_tcp_send_g_body fd long n ulong to bool
+  if lt fd long 0
+    ret false
+  end
+  sent = ulong 0
+  while lt sent n bound 4096
+    rem_b = sub n sent
+    w = send int fd g_uh_body sent rem_b UH_L_MSG_NOSIGNAL
+    if eq w UH_L_EINTR
+      continue
+    end
+    if le w long 0
+      ret false
+    end
+    sent = add sent bitcast ulong w
+  end
+  ret true
+end
+
+fn uh_tcp_recv_body_chunk fd long off ulong cap ulong to long
+  if lt fd long 0
+    ret long -1
+  end
+  for step ulong 64
+    k = recv int fd g_uh_body off cap int 0
+    if eq k UH_L_EINTR
+      continue
+    end
+    ret k
+  end
+  ret long -1
+end
+
+fn uh_tcp_recv_req_at fd long off ulong cap ulong to long
+  if lt fd long 0
+    ret long -1
+  end
+  for step ulong 64
+    k = recv int fd g_uh_req off cap int 0
+    if eq k UH_L_EINTR
+      continue
+    end
+    ret k
+  end
+  ret long -1
+end
+
+fn uh_tcp_recv_fbuf fd long cap ulong to long
+  if lt fd long 0
+    ret long -1
+  end
+  for step ulong 64
+    k = recv int fd g_uh_fbuf ulong 0 cap int 0
+    if eq k UH_L_EINTR
+      continue
+    end
+    ret k
+  end
+  ret long -1
+end
+
+fn uh_tcp_connect_loopback port ulong to long
+  if or eq port ulong 0 gt port ulong 65535
+    ret long -1
+  end
+  fd = socknew UH_L_AF_INET or UH_L_SOCK_STREAM UH_L_SOCK_CLOEXEC int 0
+  if or lt fd long 0 gt fd long 2147483647
+    ret long -1
+  end
+  tv = new uchar 16 0
+  put tv ulong 0 uchar 10
+  rt1 = sockopt int fd UH_L_SOL_SOCKET UH_L_SO_RCVTIMEO tv ulong 0 ulong 16
+  rt2 = sockopt int fd UH_L_SOL_SOCKET UH_L_SO_SNDTIMEO tv ulong 0 ulong 16
+  sa = new uchar 16 0
+  put sa ulong 0 uchar 2
+  put sa ulong 1 uchar 0
+  put sa ulong 2 uchar and shr port ulong 8 ulong 255
+  put sa ulong 3 uchar and port ulong 255
+  put sa ulong 4 uchar 127
+  put sa ulong 5 uchar 0
+  put sa ulong 6 uchar 0
+  put sa ulong 7 uchar 1
+  if lt connect int fd sa ulong 0 ulong 16 long 0
+    r2 = fclose int fd
+    ret long -1
+  end
+  ret fd
+end
+
 fn uh_tcp_send_text fd long s view uchar * to bool
   if lt fd long 0
     ret false

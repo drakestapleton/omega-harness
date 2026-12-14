@@ -6,6 +6,8 @@ const UH_HDR_CAP ulong 2048
 const UH_FBUF_CAP ulong 65536
 const UH_PATH_CAP ulong 1024
 const UH_PORT_DEF ulong 18195
+const UH_RPORT_DEF ulong 18090
+const UH_BODY_CAP ulong 16384
 
 const UH_FNV_OFFSET ulong 14695981039346656037
 const UH_FNV_PRIME ulong 1099511628211
@@ -15,6 +17,8 @@ const UH_L_SOCK_STREAM int 1
 const UH_L_SOCK_CLOEXEC int 524288
 const UH_L_SOL_SOCKET int 1
 const UH_L_SO_REUSEADDR int 2
+const UH_L_SO_RCVTIMEO int 20
+const UH_L_SO_SNDTIMEO int 21
 const UH_L_MSG_NOSIGNAL int 16384
 const UH_L_EINTR long -4
 const UH_L_O_RDONLY int 0
@@ -24,6 +28,8 @@ const UH_D_AF_INET ulong 2
 const UH_D_SOCK_STREAM ulong 1
 const UH_D_SOL_SOCKET ulong 65535
 const UH_D_SO_REUSEADDR ulong 4
+const UH_D_SO_SNDTIMEO ulong 4101
+const UH_D_SO_RCVTIMEO ulong 4102
 const UH_D_SO_NOSIGPIPE ulong 4130
 const UH_D_O_RDONLY ulong 0
 const UH_D_O_NOFOLLOW ulong 256
@@ -47,14 +53,17 @@ text t_uh_nsargc "_NSGetArgc"
 text t_uh_nsargv "_NSGetArgv"
 text t_uh_memcpy "memcpy"
 text t_uh_strlen "strlen"
+text t_uh_connect "connect"
 
 text t_uh_chk_cmd "check"
 text t_uh_flg_port "--port"
+text t_uh_flg_rport "--router-port"
 text t_uh_flg_ledger "--ledger"
 text t_uh_flg_ui "--ui"
 text t_uh_flg_pricing "--pricing"
 text t_uh_flg_once "--once"
 text t_uh_env_port "OMEGA_USAGE_PORT"
+text t_uh_env_rport "OMEGA_USAGE_ROUTER_PORT"
 text t_uh_env_ledger "OMEGA_USAGE_LEDGER"
 text t_uh_env_ui "OMEGA_USAGE_UI"
 text t_uh_env_pricing "OMEGA_USAGE_PRICING"
@@ -65,12 +74,15 @@ text t_uh_msg_bind "ERROR: failed to bind 127.0.0.1\n"
 
 text t_uh_get "GET"
 text t_uh_head "HEAD"
+text t_uh_post "POST"
 text t_uh_r_root "/"
 text t_uh_r_index "/index.html"
 text t_uh_r_tok "/assets/tokens.css"
 text t_uh_r_comp "/assets/components.css"
 text t_uh_r_lock "/assets/aienos-lockup.svg"
 text t_uh_r_lock_l "/assets/aienos-lockup-on-light.svg"
+text t_uh_r_ulock "/assets/usage-lockup.svg"
+text t_uh_r_ulock_l "/assets/usage-lockup-on-light.svg"
 text t_uh_r_fav "/assets/aienos-favicon.svg"
 text t_uh_r_price "/api/pricing.tsv"
 text t_uh_r_health "/api/health"
@@ -78,12 +90,15 @@ text t_uh_r_man "/api/manifest.tsv"
 text t_uh_r_daily "/api/daily.tsv"
 text t_uh_r_sess "/api/sessions.tsv"
 text t_uh_r_srv "/api/serving.tsv"
+text t_uh_r_agent "/api/agent"
 
 text t_uh_f_index "index.html"
 text t_uh_f_tok "assets/tokens.css"
 text t_uh_f_comp "assets/components.css"
 text t_uh_f_lock "assets/aienos-lockup.svg"
 text t_uh_f_lock_l "assets/aienos-lockup-on-light.svg"
+text t_uh_f_ulock "assets/usage-lockup.svg"
+text t_uh_f_ulock_l "assets/usage-lockup-on-light.svg"
 text t_uh_f_fav "assets/aienos-favicon.svg"
 text t_uh_f_man "manifest.tsv"
 text t_uh_f_daily "daily.tsv"
@@ -93,8 +108,16 @@ text t_uh_f_srv "serving_daily.tsv"
 text t_uh_200 "HTTP/1.1 200 OK"
 text t_uh_404 "HTTP/1.1 404 Not Found"
 text t_uh_405 "HTTP/1.1 405 Method Not Allowed"
+text t_uh_413 "HTTP/1.1 413 Payload Too Large"
+text t_uh_502 "HTTP/1.1 502 Bad Gateway"
 text t_uh_h_allow "Allow: GET, HEAD"
 text t_uh_503 "HTTP/1.1 503 Service Unavailable"
+
+text t_uh_up_req "POST /v1/chat/completions HTTP/1.1"
+text t_uh_up_host "Host: 127.0.0.1"
+text t_uh_up_ct "Content-Type: application/json"
+text t_uh_up_cl "Content-Length: "
+text t_uh_cl_hdr "content-length:"
 
 text t_uh_ct_html "Content-Type: text/html; charset=utf-8"
 text t_uh_ct_css "Content-Type: text/css; charset=utf-8"
@@ -112,8 +135,12 @@ text t_uh_ok_json "{\"status\":\"ok\",\"verified\":true}\n"
 text t_uh_bad_json "{\"status\":\"tampered\",\"verified\":false}\n"
 text t_uh_404_body "Not Found\n"
 text t_uh_405_body "Method Not Allowed\n"
+text t_uh_413_body "{\"error\":\"payload_too_large\"}\n"
+text t_uh_502_body "{\"error\":\"router_unavailable\"}\n"
 
 global g_uh_req uchar 8192
+global g_uh_req_tot ulong 1
+global g_uh_body uchar 16384
 global g_uh_hdr uchar 2048
 global g_uh_hlen ulong 1
 global g_uh_fbuf uchar 65536
@@ -126,6 +153,7 @@ global g_uh_ulen ulong 1
 global g_uh_pricing uchar 512
 global g_uh_prlen ulong 1
 global g_uh_port ulong 1
+global g_uh_rport ulong 1
 global g_uh_once ulong 1
 global g_uh_arg uchar 1024
 global g_uh_arg_len ulong 1
@@ -138,7 +166,7 @@ global g_uh_vsess ulong 1
 global g_uh_vsrv ulong 1
 global g_uh_vhash ulong 1
 global g_uh_init ulong 1
-global g_uh_syms ulong 16
+global g_uh_syms ulong 17
 global g_uh_rg uchar 128
 
 fn uh_fnv64_step h ulong b uchar to ulong
@@ -246,8 +274,10 @@ fn uh_path_join which ulong subp view uchar * to void
   for i ulong dlen bound 512
     uh_path_byte uh_dir_char which i
   end
-  if and gt dlen ulong 0 ne uh_dir_char which sub dlen ulong 1 uchar 47
-    uh_path_byte uchar 47
+  if gt dlen ulong 0
+    if ne uh_dir_char which sub dlen ulong 1 uchar 47
+      uh_path_byte uchar 47
+    end
   end
   uh_path_text subp
 end
@@ -297,4 +327,32 @@ fn uh_hdr_finish_sec to void
   uh_hdr_line t_uh_h_csp
   uh_hdr_line t_uh_h_conn
   uh_hdr_crlf
+end
+
+fn uh_hdr_byte b uchar to void
+  n = get g_uh_hlen ulong 0
+  if lt n ulong 2046
+    put g_uh_hdr n b
+    put g_uh_hlen ulong 0 add n ulong 1
+  end
+end
+
+fn uh_hdr_u64 v ulong to void
+  if eq v ulong 0
+    uh_hdr_byte uchar 48
+    ret
+  end
+  dig = new uchar 24 0
+  k = ulong 0
+  x = v
+  while gt x ulong 0 bound 24
+    r = rem x ulong 10
+    put dig k uchar add ulong 48 r
+    k = add k ulong 1
+    x = div x ulong 10
+  end
+  while gt k ulong 0 bound 24
+    k = sub k ulong 1
+    uh_hdr_byte get dig k
+  end
 end
