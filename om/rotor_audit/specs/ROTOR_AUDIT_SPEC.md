@@ -2,7 +2,7 @@
 
 Status: `ACTIVE` (Milestone 2 / `EXP-AUDIT-02`)
 Owning Repository: `omega-harness` (`om/rotor_audit/`)
-Pinned Compiler: `/home/drakestapleton/omega-mv/seed/out/omc` (`SHA-256 6ac2b1e7bd9b37f8800a0199960f9cb8170707d9fc58f51f3f00125a2d070173`)
+Use the `omc-sha256` digest in the [Harness compiler pin](../../../PIN) to verify `omc`.
 License: `Apache-2.0 WITH LLVM-exception`
 
 ## 1. Scope and Hard Safety Boundaries

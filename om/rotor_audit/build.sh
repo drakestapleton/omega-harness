@@ -7,8 +7,8 @@ set -eu
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
-PIN_OMC_SHA="6ac2b1e7bd9b37f8800a0199960f9cb8170707d9fc58f51f3f00125a2d070173"
-OMC_BIN="${OMC:-/home/drakestapleton/omega-mv/seed/out/omc}"
+PIN_OMC_SHA="$(sed -n 's/^omc-sha256 //p' "$ROOT/../../PIN")"
+OMC_BIN="${OMC:-$HOME/omega-mv/seed/out/omc}"
 INSPECTOR_BIN="${OMEGA_INSPECTOR:-$HOME/.local/bin/omega-inspector}"
 TARGET_ARG=""
 
