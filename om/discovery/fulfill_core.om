@@ -883,8 +883,10 @@ fn df_store_pay_b klo ulong khi ulong vlo ulong vhi ulong to void
     ret
   end
   if df_pay_key_eq klo khi df_pk_dry
-    if and eq vn ulong 1 eq get df_payload vlo uchar 49
-      put df_dryrun ulong 0 ulong 1
+    if eq vn ulong 1
+      if eq get df_payload vlo uchar 49
+        put df_dryrun ulong 0 ulong 1
+      end
     end
   end
 end
@@ -1211,9 +1213,12 @@ fn df_pay_is_known_key klo ulong khi ulong to bool
   ret false
 end
 
+note A possible key is still prose until we see '=' and recognize the whole name.
+note A digest alone can occupy 64 bytes before its delimiter. Each scan below
+note advances through the payload or stops. Use the input buffer as its bound.
 fn df_pay_starts_known_kv pos ulong pl ulong to bool
   p = pos
-  while lt p pl bound 64
+  while lt p pl bound 8192
     c = get df_payload p
     if eq c uchar 32
       ret false
@@ -1229,9 +1234,9 @@ end
 fn df_pay_read_unquoted_multi pos ulong pl ulong to ulong
   p = df_skip_pay_word pos pl
   vhi = p
-  while lt p pl bound 1024
+  while lt p pl bound 8192
     sp = p
-    while lt sp pl bound 64
+    while lt sp pl bound 8192
       if ne get df_payload sp uchar 32
         break
       end
@@ -1253,7 +1258,7 @@ fn df_parse_payload_kv to void
   df_init_payload_defaults
   pl = get df_payload_len ulong 0
   pos = ulong 0
-  while lt pos pl bound 256
+  while lt pos pl bound 8192
     while lt pos pl bound 8192
       if ne get df_payload pos uchar 32
         break

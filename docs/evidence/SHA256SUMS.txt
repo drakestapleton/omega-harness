@@ -6,3 +6,7 @@ af9d1ed46aa6b4fbb7670feb94391f371cdc0eb0d418b8fbc1c798385317ba3f  docs/evidence/
 57cc03bf0d86f2eb3b5f5e112d2c7f8b1bc4cbebdbd7ba85152de2bddc4500d0  docs/evidence/rcca-core-beliefs-2026-12-13.md
 2d46f52dcc8730b46b0549ffa931bb2181dd540749280334f30a05d1d2064de2  docs/evidence/mind4d-doc-fix-aien-repositories-2026-12-13.md
 971f527e26cbb9065cc5892f90d6cdc5011fc886edbc055521378331c497427e  docs/evidence/principia-layout-2026-12-14.md
+118850931659bc4f1e92119687043c9d184ce8e90e89d58f93d25104c4f9456c  docs/evidence/discovery-intake-2026-12-14/IntakeBoundary.lean
+db051bfdf66bb553b89d9d6f7117c08b431e7bc553d524afa0a022e8ba223ba0  docs/evidence/discovery-intake-2026-12-14/IntakeBounds.espec
+0472cb8f8d93883af36265e39a85148782fd48d7b1110a254ce26596a83b3514  docs/evidence/discovery-intake-2026-12-14/IntakeBounds.omev
+4e8e574723c1816a55be97e0fd85919ea6340fe803646d484eb2193601842346  docs/evidence/discovery-intake-2026-12-14/README.md

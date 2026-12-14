@@ -1,5 +1,5 @@
 note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-note om/tests/discovery_safety_test.om -- Pure-OM-2 safety test suite (12 in-process unit checks + 8 real-process E2E checks).
+note om/tests/discovery_safety_test.om -- Pure-OM-2 safety test suite (14 in-process unit checks + 8 real-process E2E checks).
 note Links against fulfill_defs.om, fulfill_gen.om, and fulfill_core.om. Never publishes anything.
 
 const DST_O_CREATE int 524865
@@ -7,7 +7,7 @@ const DST_O_CREATE int 524865
 text dst_msg_u_ok   "PASS unit_"
 text dst_msg_e_ok   "PASS e2e_"
 text dst_msg_fail   "FAIL "
-text dst_msg_done   "DISCOVERY_SAFETY_PASS (20/20: 12 in-process unit + 8 process E2E)\n"
+text dst_msg_done   "DISCOVERY_SAFETY_PASS (22/22: 14 in-process unit + 8 process E2E)\n"
 text dst_nl         "\n"
 text dst_sp         " "
 
@@ -28,6 +28,15 @@ text dst_u11_pay_b  "claim=provenance multi word evidence=/tmp/e.md lean=/tmp/a.
 text dst_u11_exp_b  "provenance multi word"
 text dst_u11_exp_ev "/tmp/e.md"
 text dst_u11_exp_ln "/tmp/a.lean"
+text dst_u13_name   "unquoted_digest_and_field_boundaries"
+text dst_u13_pay    "title=Digest 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef claim=Checked (0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef), rc=61 dryrun=1 evidence=/tmp/e.md lean=/tmp/a.lean"
+text dst_u13_title  "Digest 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+text dst_u13_claim  "Checked (0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef), rc=61"
+text dst_u13_quote  "claim=\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef evidence=literal\" evidence=/tmp/e.md dryrun="
+text dst_u13_exact  "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef evidence=literal"
+text dst_u14_name   "payload_span_and_separator_runs"
+text dst_u14_start  "claim="
+text dst_u14_end    "evidence=/tmp/e.md"
 text dst_u12_name   "lean_private_theorem_skip"
 text dst_lean_u12a  "namespace P\nprivate theorem helper_a : True := trivial\n@[simp] private lemma helper_b : True := trivial\ntheorem pub_main : True := helper_a\ntheorem neg_ctrl_1 : False -> False := id\ntheorem neg_ctrl_2 : False -> False := id\ntheorem neg_ctrl_3 : False -> False := id\nend P\n"
 text dst_sh_u12a    "'P.pub_main' does not depend on any axioms\n'P.neg_ctrl_1' depends on axioms: [propext]\n'P.neg_ctrl_2' does not depend on any axioms\n'P.neg_ctrl_3' does not depend on any axioms\n"
@@ -37,6 +46,14 @@ text dst_lean_u12d  "def notprivate : Nat := 1\ntheorem after_ident : True := tr
 
 text dst_e8_name    "principia_article_and_layout_refusals"
 text dst_article    "/prep/DISC-20261212-901/paper/prov_only_stem.tex"
+text dst_metadata   "/prep/DISC-20261212-901/paper/prov_only_stem.zenodo.json"
+text dst_plain_meta "pdftitle={Local 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}"
+text dst_tex_title  "\\title{\\textbf{Local 0123456789abcdef\\allowbreak{}0123456789abcdef\\allowbreak{}0123456789abcdef\\allowbreak{}0123456789abcdef}}"
+text dst_tex_digest "Checked 0123456789abcdef\\allowbreak{}0123456789abcdef\\allowbreak{}0123456789abcdef\\allowbreak{}0123456789abcdef."
+text dst_json_claim "Checked 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+text dst_json_title "Local 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+text dst_mut_stem   "single_column"
+text dst_mut_paper  "/prep/DISC-20261212-901/paper/single_column.tex"
 text dst_class      "\\documentclass[10pt,twocolumn]{article}\n"
 text dst_margin     "\\usepackage[margin=0.52in]{geometry}\n"
 text dst_byline     "\\author{M. Drake Stapleton\\\\AIEN (Omega Principia) \\texttt{<drake@aienos.com>} \\quad ORCID: 0009-0002-6890-7111}\n"
@@ -163,7 +180,7 @@ text dst_p_5        "/prep/DISC-20261212-905"
 text dst_p_910      "/prep/DISC-20261212-910"
 text dst_p_911      "/prep/DISC-20261212-911"
 
-text dst_m_1a       "disc_id\tDISC-20261212-901\nutc\t2026-12-12T17:00:00Z\nreporter\tagy-test\npillar\tbare-silicon\ndirection_status\tACTIVE\npublish_policy\tAUTO_PUBLISH\nstem\tprov_only_stem\npayload\tclaim=provenance test evidence="
+text dst_m_1a       "disc_id\tDISC-20261212-901\nutc\t2026-12-12T17:00:00Z\nreporter\tagy-test\npillar\tbare-silicon\ndirection_status\tACTIVE\npublish_policy\tAUTO_PUBLISH\nstem\tprov_only_stem\npayload\ttitle=Local 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef claim=Checked 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef evidence="
 text dst_m_2a       "disc_id\tDISC-20261212-902\nutc\t2026-12-12T17:00:00Z\nreporter\tagy-test\npillar\tbare-silicon\ndirection_status\tACTIVE\npublish_policy\tAUTO_PUBLISH\nstem\tmiss_ax_stem\npayload\tclaim=missing axiom test evidence="
 text dst_m_3a       "disc_id\tDISC-20261212-903\nutc\t2026-12-12T17:00:00Z\nreporter\tagy-test\npillar\tbare-silicon\ndirection_status\tACTIVE\npublish_policy\tAUTO_PUBLISH\nstem\tbad_ax_stem\npayload\tclaim=bad axiom test evidence="
 text dst_m_4a       "disc_id\tDISC-20261212-904\nutc\t2026-12-12T17:00:00Z\nreporter\tagy-test\npillar\tbare-silicon\ndirection_status\tACTIVE\npublish_policy\tAUTO_PUBLISH\nstem\tpub_once_stem\npayload\tclaim=custom lean test evidence="
@@ -550,7 +567,17 @@ fn dst_unit_10 to bool
   ret dst_prep_res_contains dst_s_u dst_hold_prov
 end
 
+fn dst_clear_payload_fields to void
+  note The publisher handles one row per process. Isolate the fields tested here too.
+  put df_claim_len ulong 0 ulong 0
+  put df_title_len ulong 0 ulong 0
+  put df_evid_len ulong 0 ulong 0
+  put df_cust_ln_len ulong 0 ulong 0
+  put df_dryrun ulong 0 ulong 0
+end
+
 fn dst_load_payload s view uchar * to void
+  dst_clear_payload_fields
   n = len s
   for i ulong n bound 512
     put df_payload i get s i
@@ -612,6 +639,82 @@ fn dst_unit_11 to bool
     ret false
   end
   ret dst_buf_eq_lean dst_u11_exp_ln
+end
+
+fn dst_unit_13 to bool
+  dst_load_payload dst_u13_pay
+  df_parse_payload_kv
+  if ne get df_dryrun ulong 0 ulong 1
+    ret false
+  end
+  if ne get df_title_len ulong 0 len dst_u13_title
+    ret false
+  end
+  for i ulong len dst_u13_title bound 512
+    if ne get df_title i get dst_u13_title i
+      ret false
+    end
+  end
+  if not dst_buf_eq_claim dst_u13_claim
+    ret false
+  end
+  if not and dst_buf_eq_evid dst_u11_exp_ev dst_buf_eq_lean dst_u11_exp_ln
+    ret false
+  end
+  dst_load_payload dst_u13_quote
+  df_parse_payload_kv
+  if ne get df_dryrun ulong 0 ulong 0
+    ret false
+  end
+  ret and dst_buf_eq_claim dst_u13_exact dst_buf_eq_evid dst_u11_exp_ev
+end
+
+fn dst_unit_14 to bool
+  note Each input fits the manifest. First try a single token spanning the input.
+  for j ulong 8100
+    put df_payload j uchar 120
+  end
+  if df_pay_starts_known_kv ulong 0 ulong 8100
+    ret false
+  end
+  note Repeated prose, a dense claim, then a gap before a real evidence key.
+  dst_clear_payload_fields
+  p = ulong 0
+  for a ulong 260
+    put df_payload p uchar 120
+    put df_payload add p ulong 1 uchar 32
+    p = add p ulong 2
+  end
+  for b ulong len dst_u14_start bound 32
+    put df_payload p get dst_u14_start b
+    p = add p ulong 1
+  end
+  lo = p
+  for c ulong 1100
+    put df_payload p uchar 97
+    put df_payload add p ulong 1 uchar 32
+    p = add p ulong 2
+  end
+  hi = sub p ulong 1
+  for d ulong 80
+    put df_payload p uchar 32
+    p = add p ulong 1
+  end
+  for e ulong len dst_u14_end bound 64
+    put df_payload p get dst_u14_end e
+    p = add p ulong 1
+  end
+  put df_payload_len ulong 0 p
+  df_parse_payload_kv
+  if ne get df_claim_len ulong 0 sub hi lo
+    ret false
+  end
+  for i ulong sub hi lo bound 4096
+    if ne get df_claim i get df_payload add lo i
+      ret false
+    end
+  end
+  ret dst_buf_eq_evid dst_u11_exp_ev
 end
 
 fn dst_unit_12 to bool
@@ -1416,6 +1519,45 @@ fn dst_reject_article_change marker view uchar * to bool
   ret false
 end
 
+note Send a changed copy of the actual S9 article through the publisher's Gate 7.
+note Confirm the bad line was read and the PDF command was never constructed.
+fn dst_gate7_refuses_single pos ulong to bool
+  dst_set_gpath_root dst_mut_paper
+  if ne os_write_file_mode_g get g_file_len 0 LINUX_MODE_0644 long 0
+    ret false
+  end
+  put g_file_len 0 ulong 0
+  put g_file_buf pos uchar 0
+  dst_set_pdir_root dst_p_1
+  for i ulong len dst_mut_stem bound 96
+    put df_stem i get dst_mut_stem i
+  end
+  put df_stem_len 0 len dst_mut_stem
+  df_cmd_reset
+  df_set_fail_gate dst_e8_name long 0
+  if df_gate7_tectonic
+    ret false
+  end
+  if ne get g_cmd_len 0 ulong 0
+    ret false
+  end
+  if not df_article_at pos dst_single
+    ret false
+  end
+  if ne get df_fail_rc 0 long DF_LAYOUT
+    ret false
+  end
+  if ne get df_fail_gate_l 0 len df_g_layout
+    ret false
+  end
+  for k ulong len df_g_layout bound 64
+    if ne get df_fail_gate k get df_g_layout k
+      ret false
+    end
+  end
+  ret true
+end
+
 fn dst_e2e_8 to bool
   note The first end-to-end case used the real S9 program and held publication.
   dst_set_arg_bin dst_bin_fulf
@@ -1432,6 +1574,22 @@ fn dst_e2e_8 to bool
   end
   dst_set_arg2_root dst_old_tex
   if ne dst_run_args el true long 79
+    ret false
+  end
+  note Only the visible title and prose may contain discretionary breaks.
+  if not dst_file_contains dst_metadata dst_json_claim
+    ret false
+  end
+  if not dst_file_contains dst_metadata dst_json_title
+    ret false
+  end
+  if not dst_file_contains dst_article dst_plain_meta
+    ret false
+  end
+  if not dst_file_contains dst_article dst_tex_title
+    ret false
+  end
+  if not dst_file_contains dst_article dst_tex_digest
     ret false
   end
   if not dst_file_contains dst_article dst_hashes
@@ -1470,7 +1628,10 @@ fn dst_e2e_8 to bool
       for j ulong len dst_single bound 64
         put g_file_buf add i j get dst_single j
       end
-      ret not df_article_layout
+      if df_article_layout
+        ret false
+      end
+      ret dst_gate7_refuses_single i
     end
   end
   ret false
@@ -1544,6 +1705,16 @@ fn main to int
     ret dst_fail dst_u12_name
   end
   dst_ok dst_msg_u_ok dst_u12_name
+  if not dst_unit_13
+    dst_cleanup_tmp
+    ret dst_fail dst_u13_name
+  end
+  dst_ok dst_msg_u_ok dst_u13_name
+  if not dst_unit_14
+    dst_cleanup_tmp
+    ret dst_fail dst_u14_name
+  end
+  dst_ok dst_msg_u_ok dst_u14_name
 
   if not dst_setup_e2e_env
     dst_cleanup_tmp

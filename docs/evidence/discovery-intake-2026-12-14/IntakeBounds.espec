@@ -1,0 +1,46 @@
+espec_version 1
+namespace IntakeBounds
+axiom_optin 0
+
+theorem storage
+  conclude 8100 <= 8192
+  proof farkas auto
+end
+
+# The loader copies at most 8100 bytes. A scan starts at or after byte 0.
+theorem suffix_fits
+  params (n:Int) (start:Int)
+  assume size : n <= 8100
+  assume origin : 0 <= start
+  conclude n - start <= 8100
+  proof farkas 0 1 1
+end
+
+# Include the step that observes the delimiter itself.
+theorem delimiter_step
+  params (pos:Int) (n:Int) (beginPos:Int) (used:Int)
+  assume before : pos + 1 <= n
+  assume limit : n <= 8100
+  assume origin : 0 <= beginPos
+  assume advance : used + beginPos <= pos
+  conclude used + 1 <= 8100
+  proof farkas 0 1 1 1 1
+end
+
+# A continuation that moves forward preserves the bound on completed steps.
+theorem progress
+  params (pos:Int) (nextPos:Int) (used:Int) (beginPos:Int)
+  assume previous : used + beginPos <= pos
+  assume moved : pos + 1 <= nextPos
+  conclude used + 1 + beginPos <= nextPos
+  proof farkas 0 1 1
+end
+
+# The old budget cannot cover a 64-byte word followed by one delimiter.
+theorem old_limit
+  params (steps:Int)
+  assume at_delimiter : 65 <= steps
+  assume old_budget : steps <= 64
+  conclude False
+  proof neg_farkas 0 1 1
+end
