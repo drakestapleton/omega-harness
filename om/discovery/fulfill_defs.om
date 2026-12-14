@@ -121,6 +121,8 @@ global df_man_buf      uchar 16384
 global df_man_len      ulong 1
 global df_num          uchar 32
 
+text df_hex_break "\\\\allowbreak{}"
+
 fn df_mix64 a ulong b ulong to ulong
   z = xor a add b 0x9e3779b97f4a7c15
   z = mul xor z shr z 30 0xbf58476d1ce4e5b9
@@ -293,58 +295,61 @@ fn df_gput_tex_in_om c uchar prev uchar nxt uchar to void
   df_gput c
 end
 
+note Break long hexadecimal runs in typeset text. The generated Omega string
+note needs two backslashes to emit one TeX command. Keep metadata plain.
+fn df_tex_hex_digit c uchar to bool
+  if and ge c uchar 48 le c uchar 57
+    ret true
+  end
+  if and ge c uchar 65 le c uchar 70
+    ret true
+  end
+  ret and ge c uchar 97 le c uchar 102
+end
+
+fn df_gbuf_tex_prose src view uchar * n ulong wrap bool to void
+  run = ulong 0
+  for i ulong n bound 4096
+    c = get src i
+    pr = uchar 32
+    if gt i ulong 0
+      pr = get src sub i ulong 1
+    end
+    nx = uchar 32
+    if lt add i ulong 1 n
+      nx = get src add i ulong 1
+    end
+    df_gput_tex_in_om c pr nx
+    if and wrap df_tex_hex_digit c
+      run = add run ulong 1
+      if and eq run ulong 16 df_tex_hex_digit nx
+        df_gstr df_hex_break
+        run = ulong 0
+      end
+    else
+      run = ulong 0
+    end
+  end
+end
+
 fn df_gbuf_tex_claim to void
   n = get df_claim_len ulong 0
   if gt n ulong 600
     n = ulong 600
   end
-  for i ulong n bound 640
-    c = get df_claim i
-    pr = uchar 32
-    if gt i ulong 0
-      pr = get df_claim sub i ulong 1
-    end
-    nx = uchar 32
-    if lt add i ulong 1 n
-      nx = get df_claim add i ulong 1
-    end
-    df_gput_tex_in_om c pr nx
-  end
+  df_gbuf_tex_prose df_claim n true
 end
 
-fn df_gbuf_tex_title to void
+fn df_gbuf_tex_title wrap bool to void
   n = get df_title_len ulong 0
   if gt n ulong 200
     n = ulong 200
   end
-  for i ulong n bound 256
-    c = get df_title i
-    pr = uchar 32
-    if gt i ulong 0
-      pr = get df_title sub i ulong 1
-    end
-    nx = uchar 32
-    if lt add i ulong 1 n
-      nx = get df_title add i ulong 1
-    end
-    df_gput_tex_in_om c pr nx
-  end
+  df_gbuf_tex_prose df_title n wrap
 end
 
 fn df_gbuf_tex_repo to void
-  n = get df_repo_len ulong 0
-  for i ulong n bound 256
-    c = get df_repo i
-    pr = uchar 32
-    if gt i ulong 0
-      pr = get df_repo sub i ulong 1
-    end
-    nx = uchar 32
-    if lt add i ulong 1 n
-      nx = get df_repo add i ulong 1
-    end
-    df_gput_tex_in_om c pr nx
-  end
+  df_gbuf_tex_prose df_repo get df_repo_len ulong 0 true
 end
 
 fn df_gbuf_tex_commit to void

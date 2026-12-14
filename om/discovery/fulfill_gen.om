@@ -275,9 +275,9 @@ end
 fn df_generate_article to void
   df_gtex fg_article_head
   df_gtex fg_meta
-  df_gbuf_tex_title
+  df_gbuf_tex_title false
   df_gtex fg_title
-  df_gbuf_tex_title
+  df_gbuf_tex_title true
   df_gtex fg_title_end
   df_gtex fg_byline
   df_gtex fg_date
