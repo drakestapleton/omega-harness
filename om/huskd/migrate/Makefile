@@ -21,7 +21,7 @@ B := $(D)/om-huskd
 M := $(CURDIR)
 F := $(M)/fixtures
 T := timeout -k 5 60
-SRC := io.om table.om capture.om references.om plan.om stage.om audit.om cycle.om names.om dispatcher.om
+SRC := io.om table.om capture.om references.om plan.om stage.om qualify.om audit.om cycle.om copy.om rehearse.om names.om dispatcher.om
 LEGACY := $(addprefix ../src/,$(shell cat ../src/huskd.units))
 NAMES_ROOT := 85ec8ab99879efa98f9d8762d4d5b5f0b53df7c3ac09fb24b1f9647c1234bc1d
 .PHONY: all build pin inspect proof names-proof names-test sandbox test verify macos paired
@@ -36,7 +36,7 @@ pin:
 $(D)/migration.om: $(SRC) Makefile | $(D)
 	{ cat io.om table.om; sed 's/^fn main to int$$/fn migrate_capture to int/' capture.om; \
 	  sed 's/^fn main to int$$/fn migrate_index to int/' references.om; \
-	  cat plan.om stage.om audit.om cycle.om names.om dispatcher.om; } > "$@"
+	  cat plan.om stage.om qualify.om audit.om cycle.om copy.om rehearse.om names.om dispatcher.om; } > "$@"
 
 $(D)/full.om: $(D)/migration.om ../src/huskd.units $(LEGACY)
 	{ printf 'om2\n'; (cd ../src && xargs cat < huskd.units) | sed 's/^fn main to int$$/fn lifecycle_main to int/'; \
@@ -62,15 +62,15 @@ build: pin $(D)/full.om
 	mv "$(B).x86.new" "$(B).x86"
 	sha256sum "$(D)/full.om" "$(B)" "$(B).x86"
 
-inspect: $(D)/full.om $(D)/plan.om $(D)/index.om $(D)/names.om $(D)/load.om
+inspect: $(D)/copy.om $(D)/full.om $(D)/plan.om $(D)/index.om $(D)/names.om $(D)/load.om
 	{ printf 'om2\n'; grep -hE '^(global|const|text) ' ../src/crypto/sha256.om "$(D)/migration.om"; \
 	  grep -hvE '^(global|const|text) ' ../src/crypto/sha256.om "$(D)/migration.om"; } > "$(D)/slice.om"
-	for f in $(LEGACY) $(SRC) plan_cli.om names_cli.om names_load.om fixtures/worker.om fixtures/names.{src,short} "$(D)"/{full,slice,index,plan,names,load}.om; do \
+	for f in $(LEGACY) $(SRC) copy_cli.om plan_cli.om names_cli.om names_load.om fixtures/worker.om fixtures/names.{src,short} "$(D)"/{full,slice,index,plan,names,load,copy}.om; do \
 	  $(T) "$(SCAN)" scan --strict --json "$$f" > "$(D)/inspection"; grep -q '"verdict":"CLEAN"' "$(D)/inspection"; \
 	  printf '%s ' "$$f"; cat "$(D)/inspection"; done
 
-macos: $(D)/plan.om $(D)/index.om $(D)/names.om $(D)/load.om
-	for f in "$(D)/plan" "$(D)/index" "$(D)/names" "$(D)/load"; do \
+macos: $(D)/copy.om $(D)/plan.om $(D)/index.om $(D)/names.om $(D)/load.om
+	for f in "$(D)/copy" "$(D)/plan" "$(D)/index" "$(D)/names" "$(D)/load"; do \
 	  { printf 'target a64macos\n'; cat "$$f.om"; } | "$(MACOMC)" > "$$f.mac"; \
 	  chmod 755 "$$f.mac"; codesign -s - -f "$$f.mac"; shasum -a 256 "$$f.mac"; done
 
@@ -242,3 +242,134 @@ paired: verify
 
 verify: inspect proof names-proof names-test test
 	@echo MIGRATION_PASS
+
+# A clean project can coexist with vetoed projects in one private rehearsal.
+.PHONY: rehearsal rehearsal-proof qualification
+HO_ARGS := "$(F)/old.tsv" "$(F)/new.tsv" "$(F)/spec.md"
+HO_TOOLS := "$(KERNEL)" $(KERNEL_PIN) "$(GRAPH)" "$(GRAPH_PIN)"
+HO_COMMIT := -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgSign=false
+$(D)/copy.om: ../src/crypto/sha256.om io.om copy.om copy_cli.om | $(D)
+	{ printf 'om2\n'; grep -hE '^(global|const|text) ' $^; grep -hvE '^(global|const|text) ' $^; } > "$@"
+
+rehearsal: paired rehearsal-proof $(D)/copy.om
+	$(T) "$(OMC)" < "$(D)/copy.om" > "$(D)/copy"; chmod +x "$(D)/copy"
+	cd "$$(cat "$(D)/last")"; \
+	  git init -q -b main clean; sed '/^text domain /d' seed/worker.om > clean/worker.om; \
+	  cp seed/Migration.omev2 clean/; git -C clean add worker.om Migration.omev2; \
+	  git -C clean $(HO_COMMIT) commit -qm clean; git clone --bare -q clean gamma.git; \
+	  git init -q -b main damaged; cp clean/worker.om damaged/; \
+	  { head -c -1 clean/Migration.omev2; printf X; } > damaged/damaged.omev2; \
+	  git -C damaged add worker.om damaged.omev2; git -C damaged $(HO_COMMIT) commit -qm damaged; \
+	  git clone --bare -q damaged delta.git; \
+	  git init -q -b main absent; cp clean/worker.om absent/; git -C absent add worker.om; \
+	  git -C absent $(HO_COMMIT) commit -qm missing; git clone --bare -q absent epsilon.git; \
+	  printf 'gamma\tmain\n' > good.tsv; \
+	  printf 'alpha\tmain\ngamma\tmain\ndelta\tmain\nepsilon\tmain\n' > mix.tsv; \
+	  rc=0; $(T) "$(B)" rehearse $(HO_ARGS) "$(F)/spec.md" good.tsv $(HO_TOOLS) clean-only || rc=$$?; \
+	  test $$rc = 78; grep -q 'status=TEST_REQUIRED' clean-only/DONE; \
+	  cmp clean-only/candidate.patch clean-only/objects/eligible.patch; \
+	  rc=0; $(T) "$(B)" rehearse $(HO_ARGS) "$(F)/spec.md" mix.tsv $(HO_TOOLS) mix || rc=$$?; \
+	  test $$rc = 76; grep -q 'status=QUARANTINE' mix/DONE; \
+	  (cd mix; sha256sum -c SHA256SUMS; cd objects; sha256sum -c SHA256SUMS); \
+	  o=mix/objects; cmp "$$o/eligible.patch" clean-only/candidate.patch; \
+	  test "$$(grep -c '^VETO' "$$o/catalog.tsv")" = 3; \
+	  test "$$(grep -c '^CANDIDATE' "$$o/catalog.tsv")" = 1; \
+	  test "$$(grep -c '^QUARANTINE' "$$o/catalog.tsv")" = 1; \
+	  test "$$(grep -c MISSING mix/proofs.tsv)" = 1; \
+	  test "$$(grep -c REPLAYED mix/proofs.tsv)" = 2; \
+	  cmp damaged/damaged.omev2 "$$o/b00000.dat"; cmp clean/worker.om "$$o/b00003.dat"; \
+	  mkdir gamma; cp clean/worker.om gamma/; git apply --check "$$o/eligible.patch"; git apply "$$o/eligible.patch"; \
+	  cmp gamma/worker.om "$$o/b00004.dat"; $(T) "$(OMC)" < gamma/worker.om > compiled; chmod +x compiled; \
+	  test "$$(./compiled)" = OMAA02OMAA0220AAMO; rc=0; ./compiled bad || rc=$$?; test $$rc = 64; \
+	  git apply -R "$$o/eligible.patch"; cmp gamma/worker.om clean/worker.om; \
+	  h=$$(sha256sum "$$o/b00004.dat" | cut -c1-64); \
+	  $(T) "$(B)" copy-checked "$$h" < "$$o/b00004.dat" | cmp - "$$o/b00004.dat"; \
+	  $(T) qemu-x86_64 "$(B).x86" copy-checked "$$h" < "$$o/b00004.dat" | cmp - "$$o/b00004.dat"; \
+	  $(T) "$(D)/copy" copy-checked "$$h" < "$$o/b00004.dat" | cmp - "$$o/b00004.dat"; \
+	  head -c -1 "$$o/b00004.dat" > truncated; { cat "$$o/b00004.dat"; printf X; } > longer; \
+	  for p in truncated longer "$$o/b00000.dat" "$$o/b00003.dat"; do \
+	    rc=0; $(T) "$(B)" copy-checked "$$h" < "$$p" > refuse || rc=$$?; test $$rc = 76; test ! -s refuse; done; \
+	  rc=0; $(T) "$(B)" rehearse $(HO_ARGS) spec good.tsv $(HO_TOOLS) spec-changed || rc=$$?; \
+	  test $$rc = 76; grep '^VETO' spec-changed/objects/catalog.tsv; test ! -s spec-changed/objects/eligible.patch; \
+	  rc=0; $(T) "$(B)" rehearse $(HO_ARGS) "$(F)/spec.md" mix.tsv $(HO_TOOLS) mix || rc=$$?; \
+	  test $$rc = 73; (cd mix/objects; sha256sum -c SHA256SUMS); \
+	  $(T) "$(B)" rehearse "$(F)/old.tsv" "$(F)/old.tsv" "$(F)/spec.md" "$(F)/spec.md" good.tsv $(HO_TOOLS) unchanged; \
+	  test ! -s unchanged/objects/eligible.patch; test "$$(wc -l < unchanged/objects/catalog.tsv)" = 1; \
+	  (cd unchanged; sha256sum -c SHA256SUMS; cd objects; sha256sum -c SHA256SUMS); \
+	  echo REHEARSAL_PASS
+
+# lean_version: 4.36.0
+# sorry_count: 0
+# native_decide_count: 0
+# axioms: [propext, Classical.choice, Quot.sound]
+# broken_model_controls: 7/7 refuted (REFUTED_AS_EXPECTED)
+HO_ROOT := 4cfb125d92f98073c32b0eb29a5b2f83c838dfaddde29f4d7cb17b47ae8962c7
+rehearsal-proof: | $(D)
+	if grep -wE 'sorry|native_decide|admit' proofs/Rehearsal.lean; then exit 1; fi
+	d=$$(mktemp -d "$(D)/object-proof.XXXXXX"); \
+	  $(T) "$(STORE)" author "$(EV)/specs/native/induction.evp" "$$d/types"; \
+	  $(T) "$(STORE)" author "$(EV)/specs/native/arithmetic.evp" "$$d/base" "$$d/types"; \
+	  $(T) "$(STORE)" author proofs/Rehearsal.evp "$$d/slab" "$$d/base"; \
+	  cmp "$$d/slab" proofs/Rehearsal.omev2; \
+	  $(T) "$(KERNEL)" --verify-v2 "$$d/slab" --no-axioms --require-root $(HO_ROOT); \
+	  $(T) "$(ZINGA)" verify-proofs "$(KERNEL)" "$$d/slab" $(HO_ROOT); \
+	  sed 's/Overlay.Ready 0 1 0 1/Overlay.Ready 1 1 0 1/' proofs/Rehearsal.evp > "$$d/hold.evp"; \
+	  sed 's/Overlay.Ready 0 1 0 1/Overlay.Ready 0 1 1 1/' proofs/Rehearsal.evp > "$$d/accepted.evp"; \
+	  sed 's/Overlay.Scope 1)/Overlay.Scope 2)/' proofs/Rehearsal.evp > "$$d/duplicate.evp"; \
+	  sed 's/5))) 22)/5))) 21)/' proofs/Rehearsal.evp > "$$d/lost.evp"; \
+	  for case in hold accepted duplicate lost; do \
+	    $(T) "$(STORE)" author "$$d/$$case.evp" "$$d/$$case" "$$d/base"; \
+	    rc=0; $(T) "$(KERNEL)" --verify-v2 "$$d/$$case" --no-axioms || rc=$$?; test $$rc = 76; done; \
+	  $(T) "$(LEAN)" -j1 -DwarningAsError=true proofs/Rehearsal.lean > "$$d/axioms"; \
+	  test "$$(grep -c axioms "$$d/axioms")" = 18; cmp proofs/rehearsal.txt "$$d/axioms"; \
+	  sed -e 's/:: post) o a r = none/:: post) o a r = some a/' -e 's/≤ 20480 :=/≤ 20479 :=/' -e 's/2\*g + 2 - 2/2*g + 2 - 1/' -e 's/< q + 2\*b :=/> q + 2*b :=/' -e 's/route xs o a (o ++ \[b\]) = none/route xs o a (o ++ [b]) = some a/' -e 's/min (count + 1) 2/min (count + 2) 2/' -e 's/route \[qualified 1\]/route [qualified 2]/' \
+	    proofs/Rehearsal.lean > "$$d/Bad.lean"; \
+	  rc=0; $(T) "$(LEAN)" -j1 "$$d/Bad.lean" > "$$d/refuted" 2>&1 || rc=$$?; test $$rc = 1; \
+	  test "$$(grep -c 'error:' "$$d/refuted")" = 7; \
+	  sed -n 's/.*Bad\.lean:\([0-9][0-9]*\):[0-9]*: error:.*/\1/p' "$$d/refuted" > "$$d/lines"; \
+	  while read -r line; do head -n "$$line" "$$d/Bad.lean" | grep '^theorem ' | tail -1 | cut -d' ' -f2; \
+	    done < "$$d/lines" > "$$d/names"; \
+	  printf '%s\n' isolated trailing copies slot distinct saturated keepsBinding | cmp - "$$d/names"; \
+	  cat "$$d/axioms"; echo REHEARSAL_MODEL_PASS
+
+# Missing, repeated and comment-only domain tags must all lead to a hold.
+qualification: rehearsal
+	cd "$$(cat "$(D)/last")"; \
+	  for repo in zeta eta theta iota; do git init -q -b main "$$repo"; done; \
+	  sed '/^text tag /d' clean/worker.om > zeta/worker.om; \
+	  sed '/^text tag /p' clean/worker.om | sed '0,/^text tag /s//text duplicate /' > eta/worker.om; \
+	  sed 's/^text tag /note text tag /' clean/worker.om > theta/worker.om; \
+	  printf 'om2\nfn main to int\nret 0\nend\n' > iota/worker.om; \
+	  for repo in zeta eta theta iota; do \
+	    if test "$$repo" != iota; then cp clean/Migration.omev2 "$$repo/"; fi; \
+	    git -C "$$repo" add .; git -C "$$repo" $(HO_COMMIT) commit -qm "$$repo"; \
+	    git clone --bare -q "$$repo" "$$repo.git"; done; \
+	  printf 'zeta\tmain\neta\tmain\ntheta\tmain\niota\tmain\ngamma\tmain\n' > variants.tsv; \
+	  rc=0; $(T) "$(B)" rehearse $(HO_ARGS) "$(F)/spec.md" variants.tsv $(HO_TOOLS) tags || rc=$$?; \
+	  test $$rc = 76; grep -q 'status=QUARANTINE' tags/DONE; \
+	  (cd tags; sha256sum -c SHA256SUMS; cd objects; sha256sum -c SHA256SUMS); \
+	  test "$$(grep -c 'OMAA01.*source' tags/qualified.tsv)" = 6; \
+	  test "$$(grep -c 'OMAA01.*literal' tags/qualified.tsv)" = 2; \
+	  for r in zeta eta theta; do grep -q "^$$r.*OMAA01.*QUARANTINE" tags/queue.tsv; done; \
+	  cmp tags/objects/eligible.patch clean-only/candidate.patch; cmp tags/candidate.patch clean-only/candidate.patch; \
+	  rc=0; $(T) "$(B)" stage $(HO_ARGS) "$(F)/spec.md" variants.tsv < tags/references.tsv > refuse || rc=$$?; \
+	  test $$rc = 76; test ! -s refuse; \
+	  sed "s/$$(git -C iota rev-parse HEAD)/$$(printf '%040d' 0)/" tags/qualified.tsv > stale-head; \
+	  rc=0; $(T) "$(B)" rehearsal-audit $(HO_ARGS) "$(F)/spec.md" variants.tsv "$(KERNEL)" $(KERNEL_PIN) \
+	    stale-objects < stale-head > stale-audit || rc=$$?; \
+	  test $$rc = 76; test -e stale-objects/.closing; test ! -e stale-objects/SHA256SUMS; \
+	  for collision in OMAA01 10AAMO OMAA02 20AAMO; do \
+	    sed "s/FRAME-DOMAIN/$$collision/" "$(F)/old.tsv" > before.tsv; \
+	    sed "s/FRAME-DOMAIN/$$collision/" "$(F)/new.tsv" > after.tsv; \
+	    $(T) "$(B)" plan before.tsv after.tsv "$(F)/spec.md" "$(F)/spec.md" < clean-only/references.tsv > held.tsv; \
+	    test "$$(grep -c 'OMAA01.*QUARANTINE' held.tsv)" = 2; done; \
+	  h=$$(sha256sum /dev/null | cut -c1-64); \
+	  $(T) "$(B)" copy-checked "$$h" </dev/null > nil; test ! -s nil; \
+	  rc=0; $(T) "$(B)" copy-checked short </dev/null > refuse || rc=$$?; test $$rc = 64; test ! -s refuse; \
+	  head -c 16777216 /dev/zero > bound; \
+	  rc=0; $(T) "$(B)" copy-checked "$$h" < bound > refuse || rc=$$?; test $$rc = 75; test ! -s refuse; \
+	  head -c -1 bound > limit; h=$$(sha256sum limit | cut -c1-64); \
+	  $(T) "$(B)" copy-checked "$$h" < limit | cmp - limit; \
+	  test "$$(stat -c %a tags/objects)" = 700; \
+	  for file in tags/objects/*; do test "$$(stat -c %a "$$file")" = 600; done; \
+	  echo QUALIFICATION_PASS

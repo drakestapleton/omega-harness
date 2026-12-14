@@ -39,6 +39,7 @@ global hlen ulong 4096
 global edits ulong 57344
 global queued ulong 1
 global proofuse ulong 4096
+global ho_hold uchar 4096
 
 fn cellpos f ulong i ulong to ulong
 ret get rfields add mul f 8 i
@@ -159,6 +160,7 @@ end
 ret true
 end
 
+note Headers and trailers cannot double as a domain declaration in either registry.
 note A trailer equal to a registered name cannot be renamed unambiguously.
 fn reversepair p ulong a ulong n ulong to bool
 for i ulong n bound 16
@@ -176,6 +178,12 @@ p = cellpos r 0
 for block ulong 2
 for j ulong get rcount block bound 256
 k = add mul block 256 j
+if eq cellwidth k 1 n
+tag = cellpos k 1
+if or samespan p n tag n reversepair p tag n
+ret true
+end
+end
 if ne cellwidth k 0 n
 continue
 end
@@ -244,11 +252,13 @@ end
 outspan cellpos f 3 cellwidth f 3
 emitbyte 9
 if and matchfield 4 evtag ne get istate 0 0
+put ho_hold sub get istate 1 1 1
 os proofword
 ret
 end
 if eq old 512
 if reqcell f 5 activeword
+put ho_hold sub get istate 1 1 1
 os addword
 else
 os privateword
@@ -258,10 +268,12 @@ end
 if eq now 512
 targetrow = rebadge old
 if or eq targetrow 512 proofname old
+put ho_hold sub get istate 1 1 1
 os dropword
 ret
 end
 if or not literal proofname targetrow
+put ho_hold sub get istate 1 1 1
 os reviewword
 ret
 end
@@ -274,6 +286,7 @@ emitbyte 10
 ret
 end
 if not contract old now
+put ho_hold sub get istate 1 1 1
 os holdword
 ret
 end
@@ -333,6 +346,7 @@ end
 
 fn makeplan to int
 inputs 2
+put istate 6 get tbstate 1
 readtable 0
 musthead 6 refhd
 os planhd

@@ -5,6 +5,7 @@ text kind "OMAA01"
 text samekind "OMAA01"
 text tail "10AAMO"
 text domain "OMAA01-EXAMPLE"
+text tag "FRAME-DOMAIN"
 text proof "OMEV02"
 text nl "\n"
 fn main to int

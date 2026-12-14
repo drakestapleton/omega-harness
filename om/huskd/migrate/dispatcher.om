@@ -1,13 +1,28 @@
 note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 note Existing lifecycle commands retain the original dispatcher.
 text mhelp "migration-help"
-text musage "om-huskd names8-apply < unit.om > short.om\nom-huskd names8-restore < unit.om 3< short.om > restored.om\nom-huskd names8 < unit.om > forward.map\nom-huskd names8-undo < unit.om > reverse.map\nom-huskd capture < public.tsv > scan\nom-huskd index < scan > references.tsv\nom-huskd plan OLD NEW SPEC_OLD SPEC_NEW < references.tsv\nom-huskd stage OLD NEW SPEC_OLD SPEC_NEW public.tsv < references.tsv\nom-huskd audit OLD NEW SPEC_OLD SPEC_NEW public.tsv KERNEL SHA256 < references.tsv\nom-huskd cycle OLD NEW SPEC_OLD SPEC_NEW public.tsv KERNEL SHA256 GRAPH SHA256 NEW_DIR\n"
+text musage "om-huskd qualify OLD NEW SPEC_OLD SPEC_NEW public.tsv < references.tsv > qualified.tsv\nom-huskd copy-checked SHA256 < artifact > copy\nom-huskd rehearse OLD NEW SPEC_OLD SPEC_NEW public.tsv KERNEL SHA256 GRAPH SHA256 NEW_DIR\nom-huskd names8-apply < unit.om > short.om\nom-huskd names8-restore < unit.om 3< short.om > restored.om\nom-huskd names8 < unit.om > forward.map\nom-huskd names8-undo < unit.om > reverse.map\nom-huskd capture < public.tsv > scan\nom-huskd index < scan > references.tsv\nom-huskd plan OLD NEW SPEC_OLD SPEC_NEW < references.tsv\nom-huskd stage OLD NEW SPEC_OLD SPEC_NEW public.tsv < references.tsv\nom-huskd audit OLD NEW SPEC_OLD SPEC_NEW public.tsv KERNEL SHA256 < references.tsv\nom-huskd cycle OLD NEW SPEC_OLD SPEC_NEW public.tsv KERNEL SHA256 GRAPH SHA256 NEW_DIR\n"
 fn main to int
 if ge argcnt 2
 if isarg 1 mhelp
 os musage
 flushbuf
 ret 0
+end
+if isarg 1 hq_cmd
+if ne argcnt 7
+ret 64
+end
+ret hq_index
+end
+if isarg 1 ho_read
+ret ho_copy
+end
+if isarg 1 ho_part
+if ne argcnt 10
+ret 64
+end
+ret makeaudit
 end
 if isarg 1 hnapply
   ret nameaction false
@@ -33,7 +48,7 @@ ret 64
 end
 ret makeplan
 end
-if isarg 1 cyclecmd
+if or isarg 1 cyclecmd isarg 1 ho_mode
 if ne argcnt 12
 ret 64
 end

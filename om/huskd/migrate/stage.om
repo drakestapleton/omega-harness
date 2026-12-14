@@ -405,19 +405,9 @@ ret rc
 end
 first = ulong 0
 while lt first get queued 0 bound 8192
-stop = add first 1
-while lt stop get queued 0 bound 8192
-if not sametree first stop
-break
-end
-stop = add stop 1
-end
-for k ulong first bound 8192
-if sametree k first
-ret 65
-end
-end
+stop = hq_end first
 n = fileblob first
+hq_require first stop n
 lines = transform first stop n
 sh_all n
 patchhead first lines

@@ -202,20 +202,37 @@ pushfile cspecb
 end
 
 fn collectplan to int
-fd = workfile cindex 0
+raw = workfile cindex 0
+policyargs hq_cmd
+pushfile cpublic
+requireok runfile raw hq_refs
+closefile raw
+fd = workfile hq_refs 0
 policyargs plancmd
 requireok runfile fd cplan
 policyargs stagecmd
 pushfile cpublic
 requireok runfile fd cpatch
+if isarg 1 ho_mode
+policyargs ho_part
+else
 policyargs auditcmd
+end
 pushfile cpublic
 pushparam 7
 pushparam 8
+if isarg 1 ho_mode
+pushfile ho_dir
+end
 rc = runfile fd caudit
 closefile fd
 if and ne rc 0 ne rc 76
 exit rc
+end
+if isarg 1 ho_mode
+recordfile ho_checks
+recordfile ho_manifest
+recordfile ho_clean
 end
 ret rc
 end

@@ -1,0 +1,146 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note A literal marker alone cannot identify the registered format.
+note A concrete rename needs a separate unescaped domain declaration in
+note the same pinned blob. A missing or ambiguous binding is a source
+note reference, so its normal rename policy is QUARANTINE.
+text hq_cmd "qualify"
+text hq_refs "qualified.tsv"
+global hq_found uchar 8192
+
+fn hq_match a ulong pos ulong n ulong to bool
+  for j ulong n bound 128
+    b = get records add a j
+    if or eq b 34 eq b 92
+      ret false
+    end
+    if ne b get scanbytes add pos j
+      ret false
+    end
+  end
+  ret true
+end
+
+fn hq_domain old ulong pos ulong hi ulong to bool
+  n = cellwidth old 1
+  if or eq n 0 gt n 128
+    ret false
+  end
+  a = cellpos old 1
+  q = add pos n
+  if ge q hi
+    ret false
+  end
+  if ne get scanbytes q 34
+    ret false
+  end
+  if samespan a n cellpos old 0 cellwidth old 0
+    ret false
+  end
+  if not hq_match a pos n
+    ret false
+  end
+  q = add q 1
+  while lt q hi bound 1048576
+    if not hspace q
+      ret false
+    end
+    q = add q 1
+  end
+  ret true
+end
+
+fn hq_mark i ulong pos ulong hi ulong to void
+  if hq_domain editfield i 5 pos hi
+    if lt get hq_found i 2
+      put hq_found i uchar add uint get hq_found i 1
+    end
+  end
+end
+
+fn hq_scan first ulong stop ulong n ulong to void
+  if gt sub stop first 128
+    exit 75
+  end
+  lo = ulong 0
+  for j ulong n bound 4194304
+    if ne get scanbytes j 10
+      continue
+    end
+    if ge sub j lo 1048576
+      exit 75
+    end
+    pos = valuepos lo j
+    if lt pos j
+      for t ulong sub stop first bound 128
+        hq_mark add first t pos j
+      end
+    end
+    lo = add j 1
+  end
+end
+
+fn hq_require first ulong stop ulong n ulong to void
+  hq_scan first stop n
+  for t ulong sub stop first bound 128
+    if ne get hq_found add first t 1
+      exit 76
+    end
+  end
+end
+
+fn hq_end first ulong to ulong
+  stop = add first 1
+  while lt stop get queued 0 bound 8192
+    if not sametree first stop
+      break
+    end
+    stop = add stop 1
+  end
+  for j ulong first bound 8192
+    if sametree j first
+      exit 65
+    end
+  end
+  ret stop
+end
+
+fn hq_index to int
+  rc = validateinputs
+  if ne rc 0
+    ret rc
+  end
+  first = ulong 0
+  while lt first get queued 0 bound 8192
+    stop = hq_end first
+    n = fileblob first
+    hq_scan first stop n
+    first = stop
+  end
+  put tbstate 0 get istate 6
+  i = ulong 0
+  while row 6 bound 262144
+    cut = false
+    if lt i get queued 0
+      if eq get tabs 0 editfield i 0
+        if not matchfield 5 literalword
+          ret 65
+        end
+        cut = ne get hq_found i 1
+        i = add i 1
+      end
+    end
+    a = get tabs 0
+    if cut
+      outspan a sub get tabs 5 a
+      os useword
+      emitbyte 10
+    else
+      outspan a sub get tabs 6 a
+    end
+  end
+  if ne i get queued 0
+    ret 65
+  end
+  flushbuf
+  ret 0
+end

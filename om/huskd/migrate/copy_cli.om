@@ -1,0 +1,9 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+fn main to int
+  if ge argcnt 2
+    if isarg 1 ho_read
+      ret ho_copy
+    end
+  end
+  ret 64
+end

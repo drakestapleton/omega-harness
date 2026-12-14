@@ -4,7 +4,7 @@ Run one bounded pass over an ordered catalog of public bare Git repositories. Th
 
 ## Build and run
 
-Run `make -C om/huskd/migrate` from the Harness root with the compiler named by `PIN`. The output is `build/huskd-migration/om-huskd`. The original lifecycle commands continue through their existing dispatcher. The additional commands are listed by `migration-help`. `make -C om/huskd/migrate macos` builds the portable indexer, planner, compatibility tool and boundary fixture generator on Apple Silicon.
+Run `make -C om/huskd/migrate` from the Harness root with the compiler named by `PIN`. The output is `build/huskd-migration/om-huskd`. The original lifecycle commands continue through their existing dispatcher. The additional commands are listed by `migration-help`. `make -C om/huskd/migrate macos` builds the portable indexer, planner, digest-checked reader, compatibility tool and boundary fixture generator on Apple Silicon.
 
 Build `format_graph` in the companion omega-mind4d checkout with `make -C tests/format_graph`. Use the two absolute executable paths and the approved SHA-256 values from their build receipts. The source of the public catalog must be trusted. Supply just two tab-separated columns, the public repository name and branch name, one per line. No header. Use the same catalog order throughout the run. Never feed a private inventory. The scanner additionally excludes names and branches containing the reserved substrings pearl, crypto or private.
 
@@ -22,7 +22,7 @@ Only a directory with a complete `DONE` marker and matching `SHA256SUMS` is a re
 | QUARANTINE | 76 | At least one consumer or proof observation needs attention. |
 | TEST_REQUIRED | 78 | There is staged work or a new format requires tests. |
 
-A status never authorizes a deployment. Exit 76 alone can also signal a stale head or a failed tool pin. Check the marker before interpreting it. Directory reuse fails with 73. Wrong arguments, malformed input, unreadable files, failed Git reads, I/O errors and capacity alarms fail closed. The run writes its five input snapshots, tool identities, six TSV outputs, a patch and a summary. Do not publish those files. They can contain public source excerpts and local operational metadata. The Git grep capture stays in an anonymous file during a cycle.
+A status never authorizes a deployment. Exit 76 alone can also signal a stale head or a failed tool pin. Check the marker before interpreting it. Directory reuse fails with 73. Wrong arguments, malformed input, unreadable files, failed Git reads, I/O errors and capacity alarms fail closed. The run writes its five input snapshots, tool identities, seven TSV outputs, a patch and a summary. Do not publish those files. They can contain public source excerpts and local operational metadata. The Git grep capture stays in an anonymous file during a cycle.
 
 ## What is checked
 
@@ -33,6 +33,58 @@ A status never authorizes a deployment. Exit 76 alone can also signal a stale he
 * `cycle` runs the stages with fixed argument packets and gives the plan and proof audit to the checked Mind4D executable. A hold outranks a stage, a test, a report and a tracked dependency. Open `queue.tsv` first, then use `plan.tsv` for paths and lines and `proofs.tsv` for kernel and mutant exits. `nodes.tsv` and `edges.tsv` are isolated graph inputs. The status describes a snapshot. There is no watcher, scheduled job, consumer-script execution, archive move or automatic commit.
 
 The buffers alarm at their declared bounds. In particular, a catalog can contain at most 4,096 projects, each registry at most 256 markers, the combined planner inputs must fit below 16 MiB, and each checksummed output must fit below 16 MiB. The Mind4D reader enforces its own limits for nodes, edges, paths and slug storage. Use smaller complete catalogs with separate manifests when an alarm fires.
+
+## Project isolation and rollback
+
+Use `rehearse` in place of `cycle` to copy the held proof bytes and proposed edits into an isolated directory. It uses the same arguments and exit codes. Only a completed rehearsal provides the two manifests and a project-filtered patch. Give it a private output location on stable local storage. Keep the directory private even when the catalog itself is public.
+
+```sh
+rc=0
+timeout -k 10 180 "$HUSKD" rehearse "$OLD_REG" "$NEW_REG" "$OLD_SPEC" "$NEW_SPEC" "$PUBLIC_TSV" "$KERNEL" "$KERNEL_SHA" "$GRAPH" "$GRAPH_SHA" "$RUN" || rc=$?
+case "$rc" in
+  0) expected=UNCHANGED ;;
+  76) expected=QUARANTINE ;;
+  78) expected=TEST_REQUIRED ;;
+  *) exit "$rc" ;;
+esac
+(
+  cd "$RUN" &&
+  grep -Fx "OM_HUSKD_CYCLE_COMPLETE dry_run=1 status=$expected" DONE &&
+  sha256sum -c SHA256SUMS &&
+  cd objects && sha256sum -c SHA256SUMS
+) || exit 1
+```
+
+Both commands retain raw `references.tsv`. When a rename is possible, `qualify` reads the pinned file and requires exactly one separate, unescaped `text` declaration of the registered domain. Missing or repeated tags, comments and prefixes cannot establish that match. The affected marker becomes an ordinary `source` reference in `qualified.tsv`, so planning places it on hold. A header or reversed trailer cannot also be a domain in either registry. Both commands pass the qualified rows to the planner, stager and verifier. A standalone `plan` on raw input has no access to Git and remains preliminary. Use `qualify` first. A direct `stage` with an unqualified edit fails. Discard any partial output.
+
+Open `objects/catalog.tsv` for the repository, commit, original path, byte count and digest of each copy. The files have flat numbered names and mode 0600. Paths in the catalog are metadata. The output directory is mode 0700.
+
+| Kind | Contents |
+| --- | --- |
+| QUARANTINE | Exact proof bytes from the pinned Git tree. Missing artifacts have a decision in `proofs.tsv` and no copy. |
+| ORIGINAL | Source before an edit. |
+| VETO | Reversible candidate excluded by a hold or test requirement anywhere in that project. |
+| CANDIDATE | Reversible candidate that can proceed to consumer testing. |
+
+The ordinary `candidate.patch` previews every qualified edit. Only `objects/eligible.patch` excludes vetoes. Each copy is read back to EOF, compared byte for byte and checked against a final-byte change or length mismatch. For every source pair the reverse transform must reproduce the saved original. The rehearsal rechecks every project head before closing the object manifest. It cannot lock the branch after that point. Revalidate the heads at use time. In a fresh disposable checkout, check the prepared patch with `git apply --check`, verify the changed bytes against the candidate, run the consumer's tests, and verify rollback against the original. Do not apply patches in a live checkout.
+
+To recover a single copy with a digest pinned outside the run, use `"$HUSKD" copy-checked "$SHA" < "$OBJECT" > "$NEW_COPY"`. Use a fresh destination and check the exit code. The reader buffers the entire object before releasing bytes. A digest mismatch returns 76. An argument of the wrong length returns 64. A file of 16 MiB or more returns 75. Checksums detect changes relative to trusted inputs. They give no independent authority to the catalog.
+
+A rehearsal accepts up to 4,096 proof blobs totaling at most 512 MiB and up to 8,192 queued declarations. Source files are limited to 4 MiB each and 64 MiB together. A group has at most 128 declarations. At most 20,480 payload files and 640 MiB of payload can be retained. Plan room separately for indexes, patches and manifests. As with `cycle`, provide a catalog that includes a proof consumer. An empty proof audit fails closed.
+
+### Reproduction
+
+Run `make qualification EV="$EV" GRAPH="$GRAPH" GRAPH_PIN="$GRAPH_SHA"` in this directory. It includes the paired and native verification suites. Fixtures cover a clean migration mixed with a held source, bad proof and missing proof, a proof-specification change, a stale head with no edits or proofs, declaration collisions, partial copies, the exact size boundary and a full rollback. The [native model](proofs/Rehearsal.evp) checks the gate premises and count identities with root `4cfb125d92f98073c32b0eb29a5b2f83c838dfaddde29f4d7cb17b47ae8962c7`. Four false terms must fail. The [Lean model](proofs/Rehearsal.lean) covers project vetoes, recovery of byte lists, domain counts and capacity bounds. See the [dependencies](proofs/rehearsal.txt). Both models assume the observations have been parsed correctly. Neither proves the Git implementation, source parser or consumer behavior.
+
+```text
+lean_version: 4.36.0
+sorry_count: 0
+native_decide_count: 0
+axioms: [propext, Classical.choice, Quot.sound]
+broken_model_controls: 7/7 refuted (REFUTED_AS_EXPECTED)
+```
+
+The 14 December 2026 trial shows why both checks matter. A proposed `OMRC01` rename encountered a mesh file with the same marker as a landing receipt and a different layout. The domain check removed the entire proposal. In a separate synthetic `OMQT01` change across 870 public pins it excluded three of eight earlier file proposals. The remaining five reversed cleanly but other references in the same repository vetoed the patch. Twelve held proof files and five pairs produced 22 verified copies. The eligible patch was empty. Nothing in the experiment moves, deletes or releases a source repository.
 
 ## Rehearsing a compiler downgrade
 
@@ -72,4 +124,4 @@ broken_model_controls: 2/2 refuted (REFUTED_AS_EXPECTED)
 
 `make paired EV="$EV" GRAPH="$GRAPH" GRAPH_PIN="$GRAPH_SHA"` also checks a stable pass, a held patch, destination reuse and an incorrect graph digest. Neither test target needs access to the production supervisor.
 
-On 14 December 2026, a catalog pass after the companion reader landed covered 869 eligible repositories and 835 distinct dependencies. The strict kernel replayed 17 files and both mutants of each were refused. Twelve files in four projects were held. The registry and specification were unchanged, so the patch was empty. A separate synthetic change to a fixed-width marker staged eight header and two footer replacements across three projects. All eight original files were recovered byte for byte in a disposable checkout. This exercise does not change the live registry.
+On 14 December 2026, a catalog pass after the companion reader landed covered 869 eligible repositories and 835 distinct dependencies. The strict kernel replayed 17 files and both mutants of each were refused. Twelve files in four projects were held. The registry and specification were unchanged, so the patch was empty. An earlier synthetic change to a fixed-width marker, before the domain check, staged eight header and two footer replacements across three projects. All eight original files were recovered byte for byte in a disposable checkout. This exercise does not change the live registry.

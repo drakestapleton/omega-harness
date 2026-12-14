@@ -1,0 +1,278 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note One opt-in, private rehearsal. Paths from Git appear only inside TSV
+note and patches. Flat inert files are exclusive, owner-only and numbered.
+text ho_mode "rehearse"
+text ho_part "rehearsal-audit"
+text ho_dir "objects"
+text ho_list "catalog.tsv"
+text ho_patch "eligible.patch"
+text ho_checks "objects/SHA256SUMS"
+text ho_manifest "objects/catalog.tsv"
+text ho_clean "objects/eligible.patch"
+text ho_title "kind\tfile\trepo\thead\tpath\tbytes\tsha256\n"
+text ho_held "QUARANTINE"
+text ho_base "ORIGINAL"
+text ho_new "CANDIDATE"
+text ho_blocked "VETO"
+global ho_label uchar 10
+global ho_ctl ulong 6
+global ho_fds int 5
+global ho_temp uchar 8192
+note ho_ctl: enabled, objects, payload bytes, quarantined, eligible pairs, vetoed pairs.
+note ho_fds: directory, catalog, checksums, patch, prior output.
+
+fn ho_start to void
+  n = argread 9 cdir 0 len cdir
+  if or le n 0 ge n long len cdir
+    exit 64
+  end
+  put clength 0 ulong n
+  if ne makedir cdir 0 ulong n 448 0
+    exit 73
+  end
+  df = int fopen cdir 0 ulong n 0 0
+  if lt df 3
+    exit 73
+  end
+  put ho_fds 0 df
+  put ho_fds 1 workfile ho_list 194
+  put ho_fds 2 workfile cpart 194
+  put ho_fds 3 workfile ho_patch 194
+  put ho_fds 4 get destination 0
+  put ho_ctl 0 1
+  put destination 0 get ho_fds 1
+  os ho_title
+  flushbuf
+  put destination 0 get ho_fds 4
+end
+
+fn ho_number id ulong to void
+  if ge id 20480
+    exit 75
+  end
+  put ho_label 0 98
+  num = id
+  for i ulong 5
+    put ho_label sub 5 i uchar add 48 rem num 10
+    num = div num 10
+  end
+  put ho_label 6 46
+  put ho_label 7 100
+  put ho_label 8 97
+  put ho_label 9 116
+end
+
+fn ho_open mode int to int
+  name = new uchar 10 0
+  for i ulong 10
+    put name i get ho_label i
+  end
+  ret workfile name mode
+end
+
+fn ho_name to void
+  for i ulong 10
+    emitbyte get ho_label i
+  end
+end
+
+note Compare bytes all the way through EOF, independent of the digest.
+fn ho_equal n ulong to bool
+  fd = ho_open 0
+  p = ulong 0
+  same = true
+  while true bound 16777217
+    got = read fd ho_temp 0 len ho_temp
+    if lt got 0
+      exit 74
+    end
+    if eq got 0
+      break
+    end
+    if gt add p ulong got n
+      same = false
+      break
+    end
+    for j ulong ulong got bound 8192
+      if ne get ho_temp j get sh_dat add p j
+        same = false
+      end
+    end
+    p = add p ulong got
+  end
+  closefile fd
+  ret and same eq p n
+end
+
+note Input sh_dat and sh_dig contain the original bytes and hash even
+note after proofcheck mutates its anonymous copy of a valid proof.
+fn ho_store n ulong to void
+  if ge n len sh_dat
+    exit 75
+  end
+  total = add n get ho_ctl 2
+  if gt total 671088640
+    exit 75
+  end
+  ho_number get ho_ctl 1
+  fd = ho_open 194
+  pos = ulong 0
+  while lt pos n bound 16777216
+    w = write fd sh_dat pos sub n pos
+    if le w 0
+      exit 74
+    end
+    pos = add pos ulong w
+  end
+  sealfile fd
+  if not ho_equal n
+    exit 76
+  end
+  if eq n 0
+    if ho_equal 1
+      exit 76
+    end
+  else
+    last = sub n 1
+    saved = get sh_dat last
+    put sh_dat last uchar xor uint saved 1
+    if ho_equal n
+      exit 76
+    end
+    put sh_dat last saved
+  end
+  put ho_ctl 1 add get ho_ctl 1 1
+  put ho_ctl 2 total
+end
+
+fn ho_entry kind view uchar * k ulong to void
+  flushbuf
+  put destination 0 get ho_fds 2
+  digesthex false
+  os cdash
+  ho_name
+  emitbyte 10
+  flushbuf
+  put destination 0 get ho_fds 1
+  os kind
+  emitbyte 9
+  ho_name
+  emitbyte 9
+  evprefix k
+end
+
+fn ho_endrow n ulong to void
+  emitbyte 9
+  ou n
+  emitbyte 9
+  digesthex false
+  emitbyte 10
+  flushbuf
+  put destination 0 get ho_fds 4
+end
+
+fn ho_isolate k ulong a ulong size ulong n ulong to void
+  put ho_hold k 1
+  if eq get ho_ctl 0 0
+    ret
+  end
+  ho_store n
+  ho_entry ho_held k
+  for j ulong size bound 2048
+    emitbyte get evnames add a j
+  end
+  ho_endrow n
+  put ho_ctl 3 add get ho_ctl 3 1
+end
+
+fn ho_source kind view uchar * k ulong r ulong n ulong to void
+  ho_store n
+  ho_entry kind k
+  outspan editfield r 2 editfield r 3
+  ho_endrow n
+end
+
+fn ho_reverse first ulong stop ulong n ulong to void
+  for i ulong n bound 4194304
+    put scanbytes i get sh_dat i
+  end
+  for j ulong sub stop first bound 128
+    base = mul add first j 7
+    old = get edits add base 5
+    put edits add base 5 get edits add base 6
+    put edits add base 6 old
+  end
+  lines = transform first stop n
+  if eq lines 0
+    exit 76
+  end
+  ho_number sub get ho_ctl 1 2
+  if not ho_equal n
+    exit 76
+  end
+end
+
+fn ho_group first ulong stop ulong to void
+  k = locaterepo first
+  n = fileblob first
+  hq_require first stop n
+  ho_source ho_base k first n
+  lines = transform first stop n
+  sh_all n
+  if eq get ho_hold k 0
+    ho_source ho_new k first n
+    put destination 0 get ho_fds 3
+    patchhead first lines
+    patchbody n
+    flushbuf
+    put destination 0 get ho_fds 4
+    put ho_ctl 4 add get ho_ctl 4 1
+  else
+    ho_source ho_blocked k first n
+    put ho_ctl 5 add get ho_ctl 5 1
+  end
+  ho_reverse first stop n
+end
+
+note Reread every branch after collecting every proof and pair, even
+note when the project contributed only a head row. This is a snapshot.
+fn ho_recheck to void
+  for k ulong get sstate 0 bound 4096
+    loadproject k
+    if ne runpacket true 41
+      exit 69
+    end
+    for j ulong 40
+      if ne get scanbytes j get records add evheadpos k j
+        exit 76
+      end
+    end
+  end
+end
+
+fn ho_finish to void
+  first = ulong 0
+  while lt first get queued 0 bound 8192
+    stop = hq_end first
+    ho_group first stop
+    first = stop
+  end
+  if ne get ho_ctl 1 add get ho_ctl 3 mul 2 add get ho_ctl 4 get ho_ctl 5
+    exit 76
+  end
+  ho_recheck
+  sealfile get ho_fds 1
+  sealfile get ho_fds 3
+  put destination 0 get ho_fds 2
+  recordfile ho_list
+  recordfile ho_patch
+  sealfile get ho_fds 2
+  newpacket
+  pushfile cpart
+  pushfile csum
+  if ne renames argvbytes 0 get argcells 0 0 0
+    exit 74
+  end
+  sealfile get ho_fds 0
+  put destination 0 get ho_fds 4
+end

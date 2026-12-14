@@ -1,0 +1,53 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note Portable extraction. Compare an externally pinned digest before writing a byte.
+text ho_read "copy-checked"
+global ho_pin uchar 65
+
+fn ho_matches n ulong to bool
+  sh_all n
+  for i ulong 32
+    a = get sh_dig i
+    if ne sh_hexd shr uint a 4 get ho_pin mul i 2
+      ret false
+    end
+    if ne sh_hexd and uint a 15 get ho_pin add mul i 2 1
+      ret false
+    end
+  end
+  ret true
+end
+
+fn ho_copy to int
+  if ne argcnt 3
+    ret 64
+  end
+  if ne argread 2 ho_pin 0 len ho_pin 64
+    ret 64
+  end
+  n = ulong 0
+  while lt n len sh_dat bound 16777216
+    r = read 0 sh_dat n sub len sh_dat n
+    if lt r 0
+      ret 74
+    end
+    if eq r 0
+      break
+    end
+    n = add n ulong r
+  end
+  if eq n len sh_dat
+    ret 75
+  end
+  if not ho_matches n
+    ret 76
+  end
+  p = ulong 0
+  while lt p n bound 16777216
+    w = write 1 sh_dat p sub n p
+    if le w 0
+      ret 74
+    end
+    p = add p ulong w
+  end
+  ret 0
+end
