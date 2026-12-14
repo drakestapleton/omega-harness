@@ -1,0 +1,481 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note usage_httpd_main.om -- HTTP/1.1 loopback router, fail-closed manifest verifier, and CLI for omega-usage-httpd.
+
+fn uh_arg_eq s view uchar * to bool
+  al = get g_uh_arg_len ulong 0
+  if ne al len s
+    ret false
+  end
+  for i ulong al bound 1024
+    if ne get g_uh_arg i get s i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn uh_arg_to_dir which ulong to void
+  n = get g_uh_arg_len ulong 0
+  if gt n ulong 510
+    n = ulong 510
+  end
+  for i ulong n bound 512
+    c = get g_uh_arg i
+    if eq which ulong 0
+      put g_uh_ledger i c
+    else
+      if eq which ulong 1
+        put g_uh_ui i c
+      else
+        put g_uh_pricing i c
+      end
+    end
+  end
+  if eq which ulong 0
+    put g_uh_llen ulong 0 n
+  else
+    if eq which ulong 1
+      put g_uh_ulen ulong 0 n
+    else
+      put g_uh_prlen ulong 0 n
+    end
+  end
+end
+
+fn uh_env_to_dir which ulong to void
+  n = get g_uh_env_len ulong 0
+  if gt n ulong 510
+    n = ulong 510
+  end
+  for i ulong n bound 512
+    c = get g_uh_env i
+    if eq which ulong 0
+      put g_uh_ledger i c
+    else
+      if eq which ulong 1
+        put g_uh_ui i c
+      else
+        put g_uh_pricing i c
+      end
+    end
+  end
+  if eq which ulong 0
+    put g_uh_llen ulong 0 n
+  else
+    if eq which ulong 1
+      put g_uh_ulen ulong 0 n
+    else
+      put g_uh_prlen ulong 0 n
+    end
+  end
+end
+
+fn uh_hash_file_g to bool
+  fd = uh_open_ro_g
+  if lt fd long 0
+    ret false
+  end
+  h = UH_FNV_OFFSET
+  for c ulong 100000 bound 100000
+    nr = uh_read_fbuf fd UH_FBUF_CAP
+    if lt nr long 0
+      uh_close fd
+      ret false
+    end
+    if eq nr long 0
+      break
+    end
+    unr = bitcast ulong nr
+    for i ulong unr bound UH_FBUF_CAP
+      h = uh_fnv64_step h get g_uh_fbuf i
+    end
+  end
+  uh_close fd
+  put g_uh_vhash ulong 0 h
+  ret true
+end
+
+fn uh_parse_manifest_g to bool
+  fd = uh_open_ro_g
+  if lt fd long 0
+    ret false
+  end
+  nr = uh_read_mline fd ulong 4096
+  uh_close fd
+  if le nr long 0
+    ret false
+  end
+  unr = bitcast ulong nr
+  nl = ulong 0
+  while lt nl unr bound 4096
+    if eq get g_uh_mline nl uchar 10
+      nl = add nl ulong 1
+      break
+    end
+    nl = add nl ulong 1
+  end
+  if ge nl unr
+    ret false
+  end
+  col = ulong 0
+  p = nl
+  fstart = p
+  while lt p unr bound 4096
+    ch = get g_uh_mline p
+    if or eq ch uchar 9 eq ch uchar 10
+      fl = sub p fstart
+      if eq col ulong 7
+        put g_uh_vdaily ulong 0 uh_parse_hex64_m fstart fl
+      end
+      if eq col ulong 8
+        put g_uh_vsess ulong 0 uh_parse_hex64_m fstart fl
+      end
+      if eq col ulong 9
+        put g_uh_vsrv ulong 0 uh_parse_hex64_m fstart fl
+      end
+      col = add col ulong 1
+      fstart = add p ulong 1
+      if eq ch uchar 10
+        break
+      end
+    end
+    p = add p ulong 1
+  end
+  ret ge col ulong 10
+end
+
+fn uh_verify_ledger to bool
+  if eq get g_uh_llen ulong 0 ulong 0
+    ret false
+  end
+  uh_path_join ulong 0 t_uh_f_man
+  if not uh_parse_manifest_g
+    ret false
+  end
+  uh_path_join ulong 0 t_uh_f_daily
+  if not uh_hash_file_g
+    ret false
+  end
+  if ne get g_uh_vhash ulong 0 get g_uh_vdaily ulong 0
+    ret false
+  end
+  uh_path_join ulong 0 t_uh_f_sess
+  if not uh_hash_file_g
+    ret false
+  end
+  if ne get g_uh_vhash ulong 0 get g_uh_vsess ulong 0
+    ret false
+  end
+  uh_path_join ulong 0 t_uh_f_srv
+  if not uh_hash_file_g
+    ret false
+  end
+  if ne get g_uh_vhash ulong 0 get g_uh_vsrv ulong 0
+    ret false
+  end
+  ret true
+end
+
+fn uh_send_simple cfd long head_only bool code ulong to void
+  uh_hdr_reset
+  if eq code ulong 200
+    uh_hdr_line t_uh_200
+    uh_hdr_line t_uh_ct_json
+  else
+    if eq code ulong 405
+      uh_hdr_line t_uh_405
+      uh_hdr_line t_uh_h_allow
+      uh_hdr_line t_uh_ct_txt
+    else
+      if eq code ulong 503
+        uh_hdr_line t_uh_503
+        uh_hdr_line t_uh_ct_json
+      else
+        uh_hdr_line t_uh_404
+        uh_hdr_line t_uh_ct_txt
+      end
+    end
+  end
+  uh_hdr_finish_sec
+  ok = uh_tcp_send_g_hdr cfd get g_uh_hlen ulong 0
+  if and ok not head_only
+    if eq code ulong 200
+      ok2 = uh_tcp_send_text cfd t_uh_ok_json
+    else
+      if eq code ulong 405
+        ok2 = uh_tcp_send_text cfd t_uh_405_body
+      else
+        if eq code ulong 503
+          ok2 = uh_tcp_send_text cfd t_uh_bad_json
+        else
+          ok2 = uh_tcp_send_text cfd t_uh_404_body
+        end
+      end
+    end
+  end
+end
+
+fn uh_stream_file_g cfd long head_only bool mime view uchar * to void
+  fd = uh_open_ro_g
+  if lt fd long 0
+    uh_send_simple cfd head_only ulong 404
+    ret
+  end
+  uh_hdr_reset
+  uh_hdr_line t_uh_200
+  uh_hdr_line mime
+  uh_hdr_finish_sec
+  if not uh_tcp_send_g_hdr cfd get g_uh_hlen ulong 0
+    uh_close fd
+    ret
+  end
+  if not head_only
+    for chunk ulong 100000 bound 100000
+      nr = uh_read_fbuf fd UH_FBUF_CAP
+      if le nr long 0
+        break
+      end
+      if not uh_tcp_send_g_fbuf cfd bitcast ulong nr
+        break
+      end
+    end
+  end
+  uh_close fd
+end
+
+fn uh_req_eq start ulong stop ulong pat view uchar * to bool
+  n = sub stop start
+  if ne n len pat
+    ret false
+  end
+  for i ulong n bound 512
+    if ne get g_uh_req add start i get pat i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn uh_req_has_dotdot start ulong stop ulong to bool
+  n = sub stop start
+  if lt n ulong 2
+    ret false
+  end
+  lim = sub n ulong 1
+  for k ulong lim bound 2048
+    i = add start k
+    if and eq get g_uh_req i uchar 46 eq get g_uh_req add i ulong 1 uchar 46
+      ret true
+    end
+  end
+  ret false
+end
+
+fn uh_handle_route cfd long head_only bool ps ulong pe ulong to void
+  if uh_req_has_dotdot ps pe
+    uh_send_simple cfd head_only ulong 404
+    ret
+  end
+  if or uh_req_eq ps pe t_uh_r_root uh_req_eq ps pe t_uh_r_index
+    uh_path_join ulong 1 t_uh_f_index
+    uh_stream_file_g cfd head_only t_uh_ct_html
+    ret
+  end
+  if uh_req_eq ps pe t_uh_r_tok
+    uh_path_join ulong 1 t_uh_f_tok
+    uh_stream_file_g cfd head_only t_uh_ct_css
+    ret
+  end
+  if uh_req_eq ps pe t_uh_r_comp
+    uh_path_join ulong 1 t_uh_f_comp
+    uh_stream_file_g cfd head_only t_uh_ct_css
+    ret
+  end
+  if uh_req_eq ps pe t_uh_r_lock
+    uh_path_join ulong 1 t_uh_f_lock
+    uh_stream_file_g cfd head_only t_uh_ct_svg
+    ret
+  end
+  if uh_req_eq ps pe t_uh_r_lock_l
+    uh_path_join ulong 1 t_uh_f_lock_l
+    uh_stream_file_g cfd head_only t_uh_ct_svg
+    ret
+  end
+  if uh_req_eq ps pe t_uh_r_fav
+    uh_path_join ulong 1 t_uh_f_fav
+    uh_stream_file_g cfd head_only t_uh_ct_svg
+    ret
+  end
+  if uh_req_eq ps pe t_uh_r_price
+    uh_path_set_pricing
+    uh_stream_file_g cfd head_only t_uh_ct_tsv
+    ret
+  end
+  if uh_req_eq ps pe t_uh_r_health
+    if uh_verify_ledger
+      uh_send_simple cfd head_only ulong 200
+    else
+      uh_send_simple cfd head_only ulong 503
+    end
+    ret
+  end
+  if uh_req_eq ps pe t_uh_r_man
+    if not uh_verify_ledger
+      uh_send_simple cfd head_only ulong 503
+      ret
+    end
+    uh_path_join ulong 0 t_uh_f_man
+    uh_stream_file_g cfd head_only t_uh_ct_tsv
+    ret
+  end
+  if uh_req_eq ps pe t_uh_r_daily
+    if not uh_verify_ledger
+      uh_send_simple cfd head_only ulong 503
+      ret
+    end
+    uh_path_join ulong 0 t_uh_f_daily
+    uh_stream_file_g cfd head_only t_uh_ct_tsv
+    ret
+  end
+  if uh_req_eq ps pe t_uh_r_sess
+    if not uh_verify_ledger
+      uh_send_simple cfd head_only ulong 503
+      ret
+    end
+    uh_path_join ulong 0 t_uh_f_sess
+    uh_stream_file_g cfd head_only t_uh_ct_tsv
+    ret
+  end
+  if uh_req_eq ps pe t_uh_r_srv
+    if not uh_verify_ledger
+      uh_send_simple cfd head_only ulong 503
+      ret
+    end
+    uh_path_join ulong 0 t_uh_f_srv
+    uh_stream_file_g cfd head_only t_uh_ct_tsv
+    ret
+  end
+  uh_send_simple cfd head_only ulong 404
+end
+
+fn uh_handle_conn cfd long to void
+  nr = uh_tcp_recv_req cfd
+  if le nr long 0
+    ret
+  end
+  n = bitcast ulong nr
+  sp1 = ulong 0
+  while lt sp1 n bound 32
+    if eq get g_uh_req sp1 uchar 32
+      break
+    end
+    sp1 = add sp1 ulong 1
+  end
+  if ge sp1 n
+    uh_send_simple cfd false ulong 404
+    ret
+  end
+  is_get = uh_req_eq ulong 0 sp1 t_uh_get
+  is_head = uh_req_eq ulong 0 sp1 t_uh_head
+  if and not is_get not is_head
+    uh_send_simple cfd false ulong 405
+    ret
+  end
+  ps = add sp1 ulong 1
+  pe = ps
+  while lt pe n bound 2048
+    ch = get g_uh_req pe
+    if or eq ch uchar 32 or eq ch uchar 13 or eq ch uchar 10 eq ch uchar 63
+      break
+    end
+    pe = add pe ulong 1
+  end
+  uh_handle_route cfd is_head ps pe
+end
+
+fn main to int
+  put g_uh_port ulong 0 UH_PORT_DEF
+  put g_uh_once ulong 0 ulong 0
+  if gt uh_getenv t_uh_env_port long 0
+    ep = uh_parse_u64_env
+    if gt ep ulong 0
+      put g_uh_port ulong 0 ep
+    end
+  end
+  if gt uh_getenv t_uh_env_ledger long 0
+    uh_env_to_dir ulong 0
+  end
+  if gt uh_getenv t_uh_env_ui long 0
+    uh_env_to_dir ulong 1
+  end
+  if gt uh_getenv t_uh_env_pricing long 0
+    uh_env_to_dir ulong 2
+  end
+  ac = uh_argc
+  i = ulong 1
+  while lt i ac bound 64
+    r = uh_argv i
+    if ge r long 0
+      if and eq i ulong 1 uh_arg_eq t_uh_chk_cmd
+        uh_write_out long 1 t_uh_msg_chk
+        ret int 0
+      end
+      if uh_arg_eq t_uh_flg_once
+        put g_uh_once ulong 0 ulong 1
+      else
+        if uh_arg_eq t_uh_flg_port
+          i = add i ulong 1
+          if lt i ac
+            r2 = uh_argv i
+            pv = uh_parse_u64_arg
+            if gt pv ulong 0
+              put g_uh_port ulong 0 pv
+            end
+          end
+        else
+          if uh_arg_eq t_uh_flg_ledger
+            i = add i ulong 1
+            if lt i ac
+              r2 = uh_argv i
+              uh_arg_to_dir ulong 0
+            end
+          else
+            if uh_arg_eq t_uh_flg_ui
+              i = add i ulong 1
+              if lt i ac
+                r2 = uh_argv i
+                uh_arg_to_dir ulong 1
+              end
+            else
+              if uh_arg_eq t_uh_flg_pricing
+                i = add i ulong 1
+                if lt i ac
+                  r2 = uh_argv i
+                  uh_arg_to_dir ulong 2
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+    i = add i ulong 1
+  end
+  lfd = uh_tcp_listen get g_uh_port ulong 0
+  if lt lfd long 0
+    uh_write_out long 2 t_uh_msg_bind
+    ret int 1
+  end
+  for iter ulong 1000000000 bound 1000000000
+    cfd = uh_tcp_accept lfd
+    if ge cfd long 0
+      uh_handle_conn cfd
+      uh_close cfd
+      if eq get g_uh_once ulong 0 ulong 1
+        break
+      end
+    end
+  end
+  uh_close lfd
+  ret int 0
+end

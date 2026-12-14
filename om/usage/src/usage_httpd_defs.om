@@ -1,0 +1,300 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note usage_httpd_defs.om -- Constants, globals, HTTP templates, and FNV-64 helpers for omega-usage-httpd.
+
+const UH_REQ_CAP ulong 8192
+const UH_HDR_CAP ulong 2048
+const UH_FBUF_CAP ulong 65536
+const UH_PATH_CAP ulong 1024
+const UH_PORT_DEF ulong 18195
+
+const UH_FNV_OFFSET ulong 14695981039346656037
+const UH_FNV_PRIME ulong 1099511628211
+
+const UH_L_AF_INET int 2
+const UH_L_SOCK_STREAM int 1
+const UH_L_SOCK_CLOEXEC int 524288
+const UH_L_SOL_SOCKET int 1
+const UH_L_SO_REUSEADDR int 2
+const UH_L_MSG_NOSIGNAL int 16384
+const UH_L_EINTR long -4
+const UH_L_O_RDONLY int 0
+const UH_L_O_NOFOLLOW int 131072
+
+const UH_D_AF_INET ulong 2
+const UH_D_SOCK_STREAM ulong 1
+const UH_D_SOL_SOCKET ulong 65535
+const UH_D_SO_REUSEADDR ulong 4
+const UH_D_SO_NOSIGPIPE ulong 4130
+const UH_D_O_RDONLY ulong 0
+const UH_D_O_NOFOLLOW ulong 256
+const UH_D_O_CLOEXEC ulong 16777216
+const UH_D_RTLD_DEF ulong 18446744073709551614
+
+text t_uh_libsys "/usr/lib/libSystem.B.dylib"
+text t_uh_socket "socket"
+text t_uh_setsockopt "setsockopt"
+text t_uh_bind "bind"
+text t_uh_listen "listen"
+text t_uh_accept "accept"
+text t_uh_recv "recv"
+text t_uh_send "send"
+text t_uh_open "open"
+text t_uh_read "read"
+text t_uh_write "write"
+text t_uh_close "close"
+text t_uh_getenv "getenv"
+text t_uh_nsargc "_NSGetArgc"
+text t_uh_nsargv "_NSGetArgv"
+text t_uh_memcpy "memcpy"
+text t_uh_strlen "strlen"
+
+text t_uh_chk_cmd "check"
+text t_uh_flg_port "--port"
+text t_uh_flg_ledger "--ledger"
+text t_uh_flg_ui "--ui"
+text t_uh_flg_pricing "--pricing"
+text t_uh_flg_once "--once"
+text t_uh_env_port "OMEGA_USAGE_PORT"
+text t_uh_env_ledger "OMEGA_USAGE_LEDGER"
+text t_uh_env_ui "OMEGA_USAGE_UI"
+text t_uh_env_pricing "OMEGA_USAGE_PRICING"
+
+text t_uh_msg_chk "OMEGA_USAGE_HTTPD_CHECK PASS\n"
+text t_uh_msg_usage "usage: omega-usage-httpd [--port N] [--ledger dir] [--ui dir] [--pricing file] [--once] | check\n"
+text t_uh_msg_bind "ERROR: failed to bind 127.0.0.1\n"
+
+text t_uh_get "GET"
+text t_uh_head "HEAD"
+text t_uh_r_root "/"
+text t_uh_r_index "/index.html"
+text t_uh_r_tok "/assets/tokens.css"
+text t_uh_r_comp "/assets/components.css"
+text t_uh_r_lock "/assets/aienos-lockup.svg"
+text t_uh_r_lock_l "/assets/aienos-lockup-on-light.svg"
+text t_uh_r_fav "/assets/aienos-favicon.svg"
+text t_uh_r_price "/api/pricing.tsv"
+text t_uh_r_health "/api/health"
+text t_uh_r_man "/api/manifest.tsv"
+text t_uh_r_daily "/api/daily.tsv"
+text t_uh_r_sess "/api/sessions.tsv"
+text t_uh_r_srv "/api/serving.tsv"
+
+text t_uh_f_index "index.html"
+text t_uh_f_tok "assets/tokens.css"
+text t_uh_f_comp "assets/components.css"
+text t_uh_f_lock "assets/aienos-lockup.svg"
+text t_uh_f_lock_l "assets/aienos-lockup-on-light.svg"
+text t_uh_f_fav "assets/aienos-favicon.svg"
+text t_uh_f_man "manifest.tsv"
+text t_uh_f_daily "daily.tsv"
+text t_uh_f_sess "sessions.tsv"
+text t_uh_f_srv "serving_daily.tsv"
+
+text t_uh_200 "HTTP/1.1 200 OK"
+text t_uh_404 "HTTP/1.1 404 Not Found"
+text t_uh_405 "HTTP/1.1 405 Method Not Allowed"
+text t_uh_h_allow "Allow: GET, HEAD"
+text t_uh_503 "HTTP/1.1 503 Service Unavailable"
+
+text t_uh_ct_html "Content-Type: text/html; charset=utf-8"
+text t_uh_ct_css "Content-Type: text/css; charset=utf-8"
+text t_uh_ct_svg "Content-Type: image/svg+xml"
+text t_uh_ct_tsv "Content-Type: text/tab-separated-values; charset=utf-8"
+text t_uh_ct_json "Content-Type: application/json; charset=utf-8"
+text t_uh_ct_txt "Content-Type: text/plain; charset=utf-8"
+text t_uh_h_nosniff "X-Content-Type-Options: nosniff"
+text t_uh_h_ref "Referrer-Policy: no-referrer"
+text t_uh_h_cache "Cache-Control: no-store"
+text t_uh_h_csp "Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:"
+text t_uh_h_conn "Connection: close"
+
+text t_uh_ok_json "{\"status\":\"ok\",\"verified\":true}\n"
+text t_uh_bad_json "{\"status\":\"tampered\",\"verified\":false}\n"
+text t_uh_404_body "Not Found\n"
+text t_uh_405_body "Method Not Allowed\n"
+
+global g_uh_req uchar 8192
+global g_uh_hdr uchar 2048
+global g_uh_hlen ulong 1
+global g_uh_fbuf uchar 65536
+global g_uh_path uchar 1024
+global g_uh_plen ulong 1
+global g_uh_ledger uchar 512
+global g_uh_llen ulong 1
+global g_uh_ui uchar 512
+global g_uh_ulen ulong 1
+global g_uh_pricing uchar 512
+global g_uh_prlen ulong 1
+global g_uh_port ulong 1
+global g_uh_once ulong 1
+global g_uh_arg uchar 1024
+global g_uh_arg_len ulong 1
+global g_uh_env uchar 1024
+global g_uh_env_len ulong 1
+global g_uh_ebuf uchar 1024
+global g_uh_mline uchar 4096
+global g_uh_vdaily ulong 1
+global g_uh_vsess ulong 1
+global g_uh_vsrv ulong 1
+global g_uh_vhash ulong 1
+global g_uh_init ulong 1
+global g_uh_syms ulong 16
+global g_uh_rg uchar 128
+
+fn uh_fnv64_step h ulong b uchar to ulong
+  x = xor h ulong b
+  ret mul x UH_FNV_PRIME
+end
+
+fn uh_parse_hex64_m start ulong n ulong to ulong
+  v = ulong 0
+  for i ulong n bound 32
+    c = get g_uh_mline add start i
+    d = ulong 0
+    if and ge c uchar 48 le c uchar 57
+      d = ulong sub c uchar 48
+    else
+      if and ge c uchar 97 le c uchar 102
+        d = add ulong 10 ulong sub c uchar 97
+      else
+        if and ge c uchar 65 le c uchar 70
+          d = add ulong 10 ulong sub c uchar 65
+        else
+          break
+        end
+      end
+    end
+    v = or shl v ulong 4 d
+  end
+  ret v
+end
+
+fn uh_parse_u64_arg to ulong
+  n = get g_uh_arg_len ulong 0
+  if eq n ulong 0
+    ret ulong 0
+  end
+  v = ulong 0
+  for i ulong n bound 16
+    c = get g_uh_arg i
+    if or lt c uchar 48 gt c uchar 57
+      ret ulong 0
+    end
+    v = add mul v ulong 10 ulong sub c uchar 48
+  end
+  ret v
+end
+
+fn uh_parse_u64_env to ulong
+  n = get g_uh_env_len ulong 0
+  if eq n ulong 0
+    ret ulong 0
+  end
+  v = ulong 0
+  for i ulong n bound 16
+    c = get g_uh_env i
+    if or lt c uchar 48 gt c uchar 57
+      ret ulong 0
+    end
+    v = add mul v ulong 10 ulong sub c uchar 48
+  end
+  ret v
+end
+
+fn uh_path_reset to void
+  put g_uh_plen ulong 0 ulong 0
+end
+
+fn uh_path_byte b uchar to void
+  n = get g_uh_plen ulong 0
+  if lt n ulong 1022
+    put g_uh_path n b
+    put g_uh_plen ulong 0 add n ulong 1
+  end
+end
+
+fn uh_path_text s view uchar * to void
+  sn = len s
+  for i ulong sn bound 256
+    uh_path_byte get s i
+  end
+end
+
+fn uh_dir_len which ulong to ulong
+  if eq which ulong 0
+    ret get g_uh_llen ulong 0
+  end
+  if eq which ulong 1
+    ret get g_uh_ulen ulong 0
+  end
+  ret get g_uh_prlen ulong 0
+end
+
+fn uh_dir_char which ulong idx ulong to uchar
+  if eq which ulong 0
+    ret get g_uh_ledger idx
+  end
+  if eq which ulong 1
+    ret get g_uh_ui idx
+  end
+  ret get g_uh_pricing idx
+end
+
+fn uh_path_join which ulong subp view uchar * to void
+  dlen = uh_dir_len which
+  uh_path_reset
+  for i ulong dlen bound 512
+    uh_path_byte uh_dir_char which i
+  end
+  if and gt dlen ulong 0 ne uh_dir_char which sub dlen ulong 1 uchar 47
+    uh_path_byte uchar 47
+  end
+  uh_path_text subp
+end
+
+fn uh_path_set_pricing to void
+  dlen = get g_uh_prlen ulong 0
+  uh_path_reset
+  for i ulong dlen bound 512
+    uh_path_byte get g_uh_pricing i
+  end
+end
+
+fn uh_hdr_reset to void
+  put g_uh_hlen ulong 0 ulong 0
+end
+
+fn uh_hdr_text s view uchar * to void
+  sn = len s
+  n = get g_uh_hlen ulong 0
+  for i ulong sn bound 1024
+    if lt n ulong 2046
+      put g_uh_hdr n get s i
+      n = add n ulong 1
+    end
+  end
+  put g_uh_hlen ulong 0 n
+end
+
+fn uh_hdr_crlf to void
+  n = get g_uh_hlen ulong 0
+  if lt n ulong 2045
+    put g_uh_hdr n uchar 13
+    put g_uh_hdr add n ulong 1 uchar 10
+    put g_uh_hlen ulong 0 add n ulong 2
+  end
+end
+
+fn uh_hdr_line s view uchar * to void
+  uh_hdr_text s
+  uh_hdr_crlf
+end
+
+fn uh_hdr_finish_sec to void
+  uh_hdr_line t_uh_h_nosniff
+  uh_hdr_line t_uh_h_ref
+  uh_hdr_line t_uh_h_cache
+  uh_hdr_line t_uh_h_csp
+  uh_hdr_line t_uh_h_conn
+  uh_hdr_crlf
+end

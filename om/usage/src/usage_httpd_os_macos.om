@@ -1,0 +1,443 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note usage_httpd_os_macos.om -- Pure Darwin ARM64 libSystem.B.dylib socket/file abstraction for omega-usage-httpd.
+
+fn uh_p64 o ulong v ulong to void
+  for i ulong 8
+    put g_uh_rg add o i uchar and shr v mul i ulong 8 ulong 255
+  end
+end
+
+fn uh_s32 r long to long
+  u = and bitcast ulong r ulong 4294967295
+  if ge u ulong 2147483648
+    ret sub long u long 4294967296
+  end
+  ret long u
+end
+
+fn uh_sym slot ulong name view uchar * to bool
+  nb = new uchar 64 0
+  nn = len name
+  if ge nn ulong 63
+    ret false
+  end
+  for i ulong nn bound 64
+    put nb i get name i
+  end
+  put nb nn uchar 0
+  sp = bitcast ulong libptr nb ulong 0 ulong 64
+  uh_p64 ulong 0 UH_D_RTLD_DEF
+  uh_p64 ulong 8 sp
+  uh_p64 ulong 120 ulong 0
+  r = bitcast ulong libcall bitcast ulong libfn int 1 g_uh_rg ulong 0 ulong 128
+  if eq r ulong 0
+    ret false
+  end
+  put g_uh_syms slot r
+  ret true
+end
+
+fn uh_init to bool
+  if eq get g_uh_init ulong 0 ulong 1
+    ret true
+  end
+  lb = new uchar 64 0
+  ln = len t_uh_libsys
+  for i ulong ln bound 64
+    put lb i get t_uh_libsys i
+  end
+  put lb ln uchar 0
+  lp = bitcast ulong libptr lb ulong 0 ulong 64
+  uh_p64 ulong 0 lp
+  uh_p64 ulong 8 ulong 2
+  uh_p64 ulong 120 ulong 0
+  h = bitcast ulong libcall bitcast ulong libfn int 0 g_uh_rg ulong 0 ulong 128
+  if eq h ulong 0
+    ret false
+  end
+  if not uh_sym ulong 0 t_uh_socket
+    ret false
+  end
+  if not uh_sym ulong 1 t_uh_setsockopt
+    ret false
+  end
+  if not uh_sym ulong 2 t_uh_bind
+    ret false
+  end
+  if not uh_sym ulong 3 t_uh_listen
+    ret false
+  end
+  if not uh_sym ulong 4 t_uh_accept
+    ret false
+  end
+  if not uh_sym ulong 5 t_uh_recv
+    ret false
+  end
+  if not uh_sym ulong 6 t_uh_send
+    ret false
+  end
+  if not uh_sym ulong 7 t_uh_open
+    ret false
+  end
+  if not uh_sym ulong 8 t_uh_read
+    ret false
+  end
+  if not uh_sym ulong 9 t_uh_write
+    ret false
+  end
+  if not uh_sym ulong 10 t_uh_close
+    ret false
+  end
+  if not uh_sym ulong 11 t_uh_getenv
+    ret false
+  end
+  if not uh_sym ulong 12 t_uh_nsargc
+    ret false
+  end
+  if not uh_sym ulong 13 t_uh_nsargv
+    ret false
+  end
+  if not uh_sym ulong 14 t_uh_memcpy
+    ret false
+  end
+  if not uh_sym ulong 15 t_uh_strlen
+    ret false
+  end
+  put g_uh_init ulong 0 ulong 1
+  ret true
+end
+
+fn uh_c0 slot ulong to long
+  uh_p64 ulong 120 ulong 0
+  ret libcall get g_uh_syms slot g_uh_rg ulong 0 ulong 128
+end
+
+fn uh_c1 slot ulong a ulong to long
+  uh_p64 ulong 0 a
+  uh_p64 ulong 120 ulong 0
+  ret libcall get g_uh_syms slot g_uh_rg ulong 0 ulong 128
+end
+
+fn uh_c2 slot ulong a ulong b ulong to long
+  uh_p64 ulong 0 a
+  uh_p64 ulong 8 b
+  uh_p64 ulong 120 ulong 0
+  ret libcall get g_uh_syms slot g_uh_rg ulong 0 ulong 128
+end
+
+fn uh_c3 slot ulong a ulong b ulong c ulong to long
+  uh_p64 ulong 0 a
+  uh_p64 ulong 8 b
+  uh_p64 ulong 16 c
+  uh_p64 ulong 120 ulong 0
+  ret libcall get g_uh_syms slot g_uh_rg ulong 0 ulong 128
+end
+
+fn uh_c4 slot ulong a ulong b ulong c ulong d ulong to long
+  uh_p64 ulong 0 a
+  uh_p64 ulong 8 b
+  uh_p64 ulong 16 c
+  uh_p64 ulong 24 d
+  uh_p64 ulong 120 ulong 0
+  ret libcall get g_uh_syms slot g_uh_rg ulong 0 ulong 128
+end
+
+fn uh_c5 slot ulong a ulong b ulong c ulong d ulong e ulong to long
+  uh_p64 ulong 0 a
+  uh_p64 ulong 8 b
+  uh_p64 ulong 16 c
+  uh_p64 ulong 24 d
+  uh_p64 ulong 32 e
+  uh_p64 ulong 120 ulong 0
+  ret libcall get g_uh_syms slot g_uh_rg ulong 0 ulong 128
+end
+
+fn uh_setsockopt_one fd long opt ulong to long
+  v = new uchar 4 0
+  put v ulong 0 uchar 1
+  vp = bitcast ulong libptr v ulong 0 ulong 4
+  ret uh_s32 uh_c5 ulong 1 bitcast ulong fd UH_D_SOL_SOCKET opt vp ulong 4
+end
+
+fn uh_close fd long to void
+  if and uh_init ge fd long 0
+    r = uh_c1 ulong 10 bitcast ulong fd
+  end
+end
+
+fn uh_tcp_listen port ulong to long
+  if not uh_init
+    ret long -1
+  end
+  if gt port ulong 65535
+    ret long -1
+  end
+  fd = uh_s32 uh_c3 ulong 0 UH_D_AF_INET UH_D_SOCK_STREAM ulong 0
+  if lt fd long 0
+    ret long -1
+  end
+  r1 = uh_setsockopt_one fd UH_D_SO_REUSEADDR
+  sa = new uchar 16 0
+  put sa ulong 0 uchar 16
+  put sa ulong 1 uchar 2
+  put sa ulong 2 uchar and shr port ulong 8 ulong 255
+  put sa ulong 3 uchar and port ulong 255
+  put sa ulong 4 uchar 127
+  put sa ulong 5 uchar 0
+  put sa ulong 6 uchar 0
+  put sa ulong 7 uchar 1
+  sap = bitcast ulong libptr sa ulong 0 ulong 16
+  if ne uh_s32 uh_c3 ulong 2 bitcast ulong fd sap ulong 16 long 0
+    uh_close fd
+    ret long -1
+  end
+  if ne uh_s32 uh_c2 ulong 3 bitcast ulong fd ulong 32 long 0
+    uh_close fd
+    ret long -1
+  end
+  ret fd
+end
+
+fn uh_tcp_accept lfd long to long
+  if or not uh_init lt lfd long 0
+    ret long -1
+  end
+  cfd = uh_s32 uh_c3 ulong 4 bitcast ulong lfd ulong 0 ulong 0
+  if ge cfd long 0
+    rn = uh_setsockopt_one cfd UH_D_SO_NOSIGPIPE
+  end
+  ret cfd
+end
+
+fn uh_tcp_recv_req fd long to long
+  if or not uh_init lt fd long 0
+    ret long -1
+  end
+  tot = ulong 0
+  for step ulong 64
+    if ge tot UH_REQ_CAP
+      break
+    end
+    cap = sub UH_REQ_CAP tot
+    bp = bitcast ulong libptr g_uh_req tot cap
+    k = uh_c4 ulong 5 bitcast ulong fd bp cap ulong 0
+    if le k long 0
+      break
+    end
+    tot = add tot bitcast ulong k
+    done = false
+    if ge tot ulong 4
+      lim = sub tot ulong 3
+      for i ulong lim bound 8192
+        if and eq get g_uh_req i uchar 13 and eq get g_uh_req add i ulong 1 uchar 10 and eq get g_uh_req add i ulong 2 uchar 13 eq get g_uh_req add i ulong 3 uchar 10
+          done = true
+          break
+        end
+      end
+    end
+    if done
+      break
+    end
+  end
+  ret long tot
+end
+
+fn uh_tcp_send_g_hdr fd long n ulong to bool
+  if or not uh_init lt fd long 0
+    ret false
+  end
+  sent = ulong 0
+  while lt sent n bound 256
+    rem_b = sub n sent
+    bp = bitcast ulong libptr g_uh_hdr sent rem_b
+    w = uh_c4 ulong 6 bitcast ulong fd bp rem_b ulong 0
+    if le w long 0
+      ret false
+    end
+    sent = add sent bitcast ulong w
+  end
+  ret true
+end
+
+fn uh_tcp_send_g_fbuf fd long n ulong to bool
+  if or not uh_init lt fd long 0
+    ret false
+  end
+  sent = ulong 0
+  while lt sent n bound 4096
+    rem_b = sub n sent
+    bp = bitcast ulong libptr g_uh_fbuf sent rem_b
+    w = uh_c4 ulong 6 bitcast ulong fd bp rem_b ulong 0
+    if le w long 0
+      ret false
+    end
+    sent = add sent bitcast ulong w
+  end
+  ret true
+end
+
+fn uh_tcp_send_text fd long s view uchar * to bool
+  if or not uh_init lt fd long 0
+    ret false
+  end
+  n = len s
+  tmp = new uchar 256 0
+  tp = bitcast ulong libptr tmp ulong 0 ulong 256
+  sent = ulong 0
+  while lt sent n bound 4096
+    rem_b = sub n sent
+    chunk = rem_b
+    if gt chunk ulong 256
+      chunk = ulong 256
+    end
+    for i ulong chunk bound 256
+      put tmp i get s add sent i
+    end
+    w = uh_c4 ulong 6 bitcast ulong fd tp chunk ulong 0
+    if le w long 0
+      ret false
+    end
+    sent = add sent bitcast ulong w
+  end
+  ret true
+end
+
+fn uh_open_ro_g to long
+  if not uh_init
+    ret long -1
+  end
+  plen = get g_uh_plen ulong 0
+  if or eq plen ulong 0 ge plen ulong 1023
+    ret long -1
+  end
+  put g_uh_path plen uchar 0
+  pp = bitcast ulong libptr g_uh_path ulong 0 ulong 1024
+  fl = or UH_D_O_RDONLY or UH_D_O_NOFOLLOW UH_D_O_CLOEXEC
+  ret uh_s32 uh_c2 ulong 7 pp ulong fl
+end
+
+fn uh_read_fbuf fd long cap ulong to long
+  if or not uh_init lt fd long 0
+    ret long -1
+  end
+  bp = bitcast ulong libptr g_uh_fbuf ulong 0 UH_FBUF_CAP
+  ret uh_c3 ulong 8 bitcast ulong fd bp cap
+end
+
+fn uh_read_mline fd long cap ulong to long
+  if or not uh_init lt fd long 0
+    ret long -1
+  end
+  bp = bitcast ulong libptr g_uh_mline ulong 0 ulong 4096
+  ret uh_c3 ulong 8 bitcast ulong fd bp cap
+end
+
+fn uh_argc to ulong
+  if not uh_init
+    ret ulong 0
+  end
+  p = bitcast ulong uh_c0 ulong 12
+  if eq p ulong 0
+    ret ulong 0
+  end
+  b = new uchar 4 0
+  bp = bitcast ulong libptr b ulong 0 ulong 4
+  r = uh_c3 ulong 14 bp p ulong 4
+  ret or or ulong get b ulong 0 shl ulong get b ulong 1 ulong 8 or shl ulong get b ulong 2 ulong 16 shl ulong get b ulong 3 ulong 24
+end
+
+fn uh_read_u64_ptr addr ulong to ulong
+  b = new uchar 8 0
+  bp = bitcast ulong libptr b ulong 0 ulong 8
+  r = uh_c3 ulong 14 bp addr ulong 8
+  v = ulong 0
+  for i ulong 8
+    v = or v shl ulong get b i mul i ulong 8
+  end
+  ret v
+end
+
+fn uh_argv idx ulong to long
+  if not uh_init
+    ret long -1
+  end
+  if ge idx uh_argc
+    put g_uh_arg_len ulong 0 ulong 0
+    ret long -1
+  end
+  p = bitcast ulong uh_c0 ulong 13
+  if eq p ulong 0
+    ret long -1
+  end
+  arr = uh_read_u64_ptr p
+  sp = uh_read_u64_ptr add arr mul idx ulong 8
+  if eq sp ulong 0
+    ret long -1
+  end
+  sl = bitcast ulong uh_c1 ulong 15 sp
+  if gt sl ulong 1023
+    sl = ulong 1023
+  end
+  if gt sl ulong 0
+    ap = bitcast ulong libptr g_uh_arg ulong 0 ulong 1024
+    r = uh_c3 ulong 14 ap sp sl
+  end
+  put g_uh_arg_len ulong 0 sl
+  ret long sl
+end
+
+fn uh_getenv key view uchar * to long
+  if not uh_init
+    ret long -1
+  end
+  kn = len key
+  if ge kn ulong 255
+    ret long -1
+  end
+  kbuf = new uchar 256 0
+  for i ulong kn bound 256
+    put kbuf i get key i
+  end
+  put kbuf kn uchar 0
+  kp = bitcast ulong libptr kbuf ulong 0 ulong 256
+  vp = bitcast ulong uh_c1 ulong 11 kp
+  if eq vp ulong 0
+    put g_uh_env_len ulong 0 ulong 0
+    ret long -1
+  end
+  sl = bitcast ulong uh_c1 ulong 15 vp
+  if gt sl ulong 1023
+    sl = ulong 1023
+  end
+  if gt sl ulong 0
+    ep = bitcast ulong libptr g_uh_env ulong 0 ulong 1024
+    r = uh_c3 ulong 14 ep vp sl
+  end
+  put g_uh_env_len ulong 0 sl
+  ret long sl
+end
+
+fn uh_write_out fd long s view uchar * to void
+  if or not uh_init lt fd long 0
+    ret
+  end
+  n = len s
+  tmp = new uchar 256 0
+  tp = bitcast ulong libptr tmp ulong 0 ulong 256
+  sent = ulong 0
+  while lt sent n bound 4096
+    rem_b = sub n sent
+    chunk = rem_b
+    if gt chunk ulong 256
+      chunk = ulong 256
+    end
+    for i ulong chunk bound 256
+      put tmp i get s add sent i
+    end
+    w = uh_c3 ulong 9 bitcast ulong fd tp chunk
+    if le w long 0
+      break
+    end
+    sent = add sent bitcast ulong w
+  end
+end
