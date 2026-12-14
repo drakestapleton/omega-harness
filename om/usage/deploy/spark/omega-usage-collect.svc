@@ -1,0 +1,10 @@
+# Pure Seeded OM-2 background token usage collector (every 300s, nice 15)
+exec /home/drakestapleton/.local/bin/omega-usage-sync spark
+type oneshot
+every 300
+delay 15
+timeout 240
+nice 15
+umask 0077
+env HOME=/home/drakestapleton USER=drakestapleton LOGNAME=drakestapleton LANG=en_US.utf8
+env PATH=/home/drakestapleton/.local/bin:/usr/local/bin:/usr/bin:/bin
