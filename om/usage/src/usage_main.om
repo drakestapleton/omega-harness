@@ -219,6 +219,17 @@ fn main to int
     ret run_cmd_check
   end
   if arg_eq t_cmd_scan
+    put g_backfill_mac ulong 0 ulong 0
+    parse_scan_flags argc
+    ret run_cmd_scan
+  end
+  if arg_eq t_cmd_bfmac
+    put g_backfill_mac ulong 0 ulong 1
+    hl = len t_host_mac
+    for i ulong hl bound 64
+      put g_host i get t_host_mac i
+    end
+    put g_host_len ulong 0 hl
     parse_scan_flags argc
     ret run_cmd_scan
   end

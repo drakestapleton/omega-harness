@@ -284,6 +284,7 @@ global g_codex_prev_tot ulong 1
 global g_cur_har_id ulong 1
 
 const WSTACK_CAP ulong 512
+const SEEN_F_CAP ulong 32768
 
 text t_sub_claude "/.claude/projects"
 text t_sub_codex1 "/.codex/sessions"
@@ -300,6 +301,11 @@ text t_sub_ret_cx "/archive/agent-chats/retired/codex"
 text t_sub_arc_omp "/archive/agent-chats/raw/omp/spark"
 text t_sub_arc_muse "/archive/agent-chats/raw/muse/spark"
 text t_sub_q36 "/.local/state/aien-q36"
+text t_sub_bf_cl "/archive/agent-chats/raw/claude/macbook"
+text t_sub_bf_cx "/archive/agent-chats/raw/codex/macbook"
+text t_sub_bf_omp "/archive/agent-chats/raw/omp/macbook"
+text t_cmd_bfmac "backfill-macbook"
+text t_bf_cutoff "2026-11-29"
 
 text t_ext_jsonl ".jsonl"
 text t_ext_log ".log"
@@ -307,13 +313,21 @@ text t_fn_tr "transcript.jsonl"
 text t_fn_gupd "updates.jsonl"
 text t_fn_guse "usage.json"
 text t_host_spark "spark"
+text t_host_mac "macbook"
 text t_skip_mac "macbook"
+text t_skip_mac_as "macbook-app-support"
 text t_skip_cta "chat-transcripts-archive"
 
 global w_sp ulong 1
 global w_paths uchar 524288
 global w_lens ulong 512
 global w_hars ulong 512
+global sf_used uchar 32768
+global sf_hash ulong 32768
+global g_backfill_mac ulong 1
+global g_tail uchar 8192
+global g_tpos ulong 1
+global g_tlen_ovf ulong 1
 global g_v_daily ulong 1
 global g_v_sess ulong 1
 global g_v_srv ulong 1
@@ -719,7 +733,68 @@ fn day_key_eq slot ulong kl ulong to bool
   ret true
 end
 
+fn cur_date_allowed_for_backfill to bool
+  if eq get g_backfill_mac ulong 0 ulong 0
+    ret true
+  end
+  if ne get g_cur_dlen ulong 0 ulong 10
+    ret false
+  end
+  for i ulong 10
+    c = get g_cur_date i
+    k = get t_bf_cutoff i
+    if lt c k
+      ret true
+    end
+    if gt c k
+      ret false
+    end
+  end
+  ret false
+end
+
+fn seen_file_check_add har ulong to bool
+  if or eq har H_AGY_IDE eq har H_AGY_CLI
+    ret true
+  end
+  plen = get g_plen ulong 0
+  last_s = ulong 0
+  prev_s = ulong 0
+  for i ulong plen bound 1024
+    if eq get g_path i uchar 47
+      prev_s = last_s
+      last_s = add i ulong 1
+    end
+  end
+  start = last_s
+  if or eq har H_AGY_IDE eq har H_AGY_CLI
+    start = prev_s
+  end
+  h = fnv64_step FNV_OFFSET uchar and har ulong 255
+  lim = sub plen start
+  for k ulong lim bound 1024
+    h = fnv64_step h get g_path add start k
+  end
+  mask = sub SEEN_F_CAP ulong 1
+  idx = and h mask
+  for p ulong 256 bound 256
+    slot = and add idx p mask
+    if eq get sf_used slot uchar 0
+      put sf_used slot uchar 1
+      put sf_hash slot h
+      ret true
+    end
+    if eq get sf_hash slot h
+      ret false
+    end
+  end
+  ret true
+end
+
 fn day_upsert to void
+  if not cur_date_allowed_for_backfill
+    ret
+  end
   build_daily_key
   kl = get g_cur_klen ulong 0
   hv = fnv64_key kl
@@ -856,6 +931,9 @@ fn ses_update_meta slot ulong to void
 end
 
 fn ses_upsert to void
+  if not cur_date_allowed_for_backfill
+    ret
+  end
   build_sess_key
   kl = get g_cur_klen ulong 0
   hv = fnv64_key kl
@@ -1081,6 +1159,9 @@ fn reset_all_tables to void
   end
   for q ulong CAP_SREQ bound CAP_SREQ
     put sr_used q uchar 0
+  end
+  for sf ulong SEEN_F_CAP bound SEEN_F_CAP
+    put sf_used sf uchar 0
   end
 end
 

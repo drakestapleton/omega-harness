@@ -71,7 +71,7 @@ if [ -n "$PEER_SSH" ]; then
   fi
   if [ "$SYNC_OK" -eq 1 ]; then
     if scp -q $SSH_OPTS "$STATE/local/"*.tsv "$PEER_SSH:~/.local/state/omega-usage/peers/$HOST.incoming/" 2>/dev/null; then
-      ssh $SSH_OPTS "$PEER_SSH" "~/.local/bin/omega-usage-collect verify ~/.local/state/omega-usage/peers/$HOST.incoming >/dev/null && rm -rf ~/.local/state/omega-usage/peers/$HOST.old && mv ~/.local/state/omega-usage/peers/$HOST ~/.local/state/omega-usage/peers/$HOST.old && mv ~/.local/state/omega-usage/peers/$HOST.incoming ~/.local/state/omega-usage/peers/$HOST && rm -rf ~/.local/state/omega-usage/peers/$HOST.old && if [ -f ~/.local/state/omega-usage/local/manifest.tsv ]; then rm -rf ~/.local/state/omega-usage/merged.new ~/.local/state/omega-usage/merged.old && ~/.local/bin/omega-usage-collect merge ~/.local/state/omega-usage/local ~/.local/state/omega-usage/peers/$HOST ~/.local/state/omega-usage/merged.new && ~/.local/bin/omega-usage-collect verify ~/.local/state/omega-usage/merged.new >/dev/null && ( [ ! -d ~/.local/state/omega-usage/merged ] || mv ~/.local/state/omega-usage/merged ~/.local/state/omega-usage/merged.old ) && mv ~/.local/state/omega-usage/merged.new ~/.local/state/omega-usage/merged && rm -rf ~/.local/state/omega-usage/merged.old; fi" 2>/dev/null || echo "WARN: peer remote verify/merge skipped" >&2
+      ssh $SSH_OPTS "$PEER_SSH" "~/.local/bin/omega-usage-collect verify ~/.local/state/omega-usage/peers/$HOST.incoming >/dev/null && rm -rf ~/.local/state/omega-usage/peers/$HOST.old && mv ~/.local/state/omega-usage/peers/$HOST ~/.local/state/omega-usage/peers/$HOST.old && mv ~/.local/state/omega-usage/peers/$HOST.incoming ~/.local/state/omega-usage/peers/$HOST && rm -rf ~/.local/state/omega-usage/peers/$HOST.old && if [ -f ~/.local/state/omega-usage/local/manifest.tsv ]; then rm -rf ~/.local/state/omega-usage/merged.base ~/.local/state/omega-usage/merged.new ~/.local/state/omega-usage/merged.old && ~/.local/bin/omega-usage-collect merge ~/.local/state/omega-usage/local ~/.local/state/omega-usage/peers/$HOST ~/.local/state/omega-usage/merged.base && if [ -f ~/.local/state/omega-usage/backfill/manifest.tsv ] && ~/.local/bin/omega-usage-collect verify ~/.local/state/omega-usage/backfill >/dev/null 2>&1; then ~/.local/bin/omega-usage-collect merge ~/.local/state/omega-usage/merged.base ~/.local/state/omega-usage/backfill ~/.local/state/omega-usage/merged.new; else mv ~/.local/state/omega-usage/merged.base ~/.local/state/omega-usage/merged.new; fi && rm -rf ~/.local/state/omega-usage/merged.base && ~/.local/bin/omega-usage-collect verify ~/.local/state/omega-usage/merged.new >/dev/null && ( [ ! -d ~/.local/state/omega-usage/merged ] || mv ~/.local/state/omega-usage/merged ~/.local/state/omega-usage/merged.old ) && mv ~/.local/state/omega-usage/merged.new ~/.local/state/omega-usage/merged && rm -rf ~/.local/state/omega-usage/merged.old; fi" 2>/dev/null || echo "WARN: peer remote verify/merge skipped" >&2
     else
       echo "WARN: peer push skipped (offline or unreachable: $PEER_SSH)" >&2
     fi
@@ -97,17 +97,26 @@ if [ -n "$PEER_SSH" ]; then
   fi
 fi
 
-# 3. Fail-closed merge of verified local + verified peer (fallback to verified local only)
-rm -rf "$STATE/merged.new" "$STATE/merged.old"
-mkdir -p "$STATE/merged.new"
+# 3. Fail-closed merge of verified local + verified peer + optional verified backfill
+rm -rf "$STATE/merged.base" "$STATE/merged.new" "$STATE/merged.old"
+mkdir -p "$STATE/merged.base" "$STATE/merged.new"
 if [ -f "$STATE/peers/$PEER_NAME/manifest.tsv" ] && "$COLLECT" verify "$STATE/peers/$PEER_NAME" >/dev/null 2>&1; then
-  "$COLLECT" merge "$STATE/local" "$STATE/peers/$PEER_NAME" "$STATE/merged.new"
+  "$COLLECT" merge "$STATE/local" "$STATE/peers/$PEER_NAME" "$STATE/merged.base"
 else
   if [ -d "$STATE/peers/$PEER_NAME" ] && [ -f "$STATE/peers/$PEER_NAME/manifest.tsv" ]; then
     echo "WARN: refusing unverified peer ledger at $STATE/peers/$PEER_NAME" >&2
   fi
-  cp "$STATE/local/"*.tsv "$STATE/merged.new/"
+  cp "$STATE/local/"*.tsv "$STATE/merged.base/"
 fi
+if [ -f "$STATE/backfill/manifest.tsv" ] && "$COLLECT" verify "$STATE/backfill" >/dev/null 2>&1; then
+  "$COLLECT" merge "$STATE/merged.base" "$STATE/backfill" "$STATE/merged.new"
+else
+  if [ -d "$STATE/backfill" ] && [ -f "$STATE/backfill/manifest.tsv" ]; then
+    echo "WARN: refusing unverified backfill ledger at $STATE/backfill" >&2
+  fi
+  cp "$STATE/merged.base/"*.tsv "$STATE/merged.new/"
+fi
+rm -rf "$STATE/merged.base"
 "$COLLECT" verify "$STATE/merged.new" >/dev/null
 if [ -d "$STATE/merged" ]; then
   mv "$STATE/merged" "$STATE/merged.old"

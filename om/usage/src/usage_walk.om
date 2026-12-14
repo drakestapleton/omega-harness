@@ -40,8 +40,13 @@ fn dent_is_dot_or_skip to bool
   if and eq dl ulong 2 and eq get g_dent_name ulong 0 uchar 46 eq get g_dent_name ulong 1 uchar 46
     ret true
   end
-  if or dent_eq t_skip_mac dent_eq t_skip_cta
+  if dent_eq t_skip_cta
     ret true
+  end
+  if eq get g_backfill_mac ulong 0 ulong 0
+    if or dent_eq t_skip_mac dent_eq t_skip_mac_as
+      ret true
+    end
   end
   ret false
 end
@@ -114,7 +119,9 @@ fn walk_dir_entry cur_len ulong har ulong to void
   if eq kind UO_KIND_REG
     if dent_matches_harness har
       if eq uo_lstat_kind_g UO_KIND_REG
-        process_file_g har
+        if seen_file_check_add har
+          process_file_g har
+        end
       end
     end
   end
@@ -170,22 +177,29 @@ fn run_scan to void
   end
   put g_cur_hlen ulong 0 hl
   put w_sp ulong 0 ulong 0
-  wstack_push_root t_sub_claude H_CLAUDE
-  wstack_push_root t_sub_codex1 H_CODEX
-  wstack_push_root t_sub_codex2 H_CODEX
-  wstack_push_root t_sub_omp H_OMP
-  wstack_push_root t_sub_agy_ide H_AGY_IDE
-  wstack_push_root t_sub_agy_cli H_AGY_CLI
-  wstack_push_root t_sub_pi H_PI
-  wstack_push_root t_sub_grok H_GROK
-  if is_host_spark
-    wstack_push_root t_sub_arc_cl H_CLAUDE
-    wstack_push_root t_sub_ret_cl H_CLAUDE
-    wstack_push_root t_sub_arc_cx H_CODEX
-    wstack_push_root t_sub_ret_cx H_CODEX
-    wstack_push_root t_sub_arc_omp H_OMP
-    wstack_push_root t_sub_arc_muse H_MUSE
-    wstack_push_root t_sub_q36 H_SERVE_Q36
+  if eq get g_backfill_mac ulong 0 ulong 1
+    wstack_push_root t_sub_bf_omp H_OMP
+    wstack_push_root t_sub_bf_cx H_CODEX
+    wstack_push_root t_sub_bf_cl H_CLAUDE
+    walk_drain
+    ret
   end
+  if is_host_spark
+    wstack_push_root t_sub_q36 H_SERVE_Q36
+    wstack_push_root t_sub_arc_muse H_MUSE
+    wstack_push_root t_sub_arc_omp H_OMP
+    wstack_push_root t_sub_ret_cx H_CODEX
+    wstack_push_root t_sub_arc_cx H_CODEX
+    wstack_push_root t_sub_ret_cl H_CLAUDE
+    wstack_push_root t_sub_arc_cl H_CLAUDE
+  end
+  wstack_push_root t_sub_grok H_GROK
+  wstack_push_root t_sub_pi H_PI
+  wstack_push_root t_sub_agy_cli H_AGY_CLI
+  wstack_push_root t_sub_agy_ide H_AGY_IDE
+  wstack_push_root t_sub_omp H_OMP
+  wstack_push_root t_sub_codex2 H_CODEX
+  wstack_push_root t_sub_codex1 H_CODEX
+  wstack_push_root t_sub_claude H_CLAUDE
   walk_drain
 end
