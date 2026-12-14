@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("omega-usage-theme") || "dark";
+        if (t !== "dark" && t !== "light" && t !== "contrast" && t !== "cvd") t = "dark";
+        document.documentElement.setAttribute("data-theme", t);
+        var m = document.querySelector('meta[name="color-scheme"]');
+        if (m) m.content = t === "light" ? "light" : "dark";
+      } catch (e) {}
+    })();
+  </script>
+  <title>AienOS Token Usage</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/aienos-favicon.svg">
+  <link rel="stylesheet" href="/assets/tokens.css">
+  <link rel="stylesheet" href="/assets/components.css">
+  <style>
+    .u-wrap { max-width: var(--container-6xl); margin: 0 auto; padding: var(--space-6); }
+    .u-logo { height: 26px; width: auto; display: block; }
+    .u-logo-light { display: none; }
+    html[data-theme="light"] .u-logo-dark { display: none; }
+    html[data-theme="light"] .u-logo-light { display: block; }
+    .u-brand { display: flex; align-items: center; gap: var(--space-3); }
+    .u-brand-sub { color: var(--text-secondary); font: 500 13px/18px var(--font-mono); }
+    .u-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+    .u-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-5); }
+    .u-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+    .u-search { width: 260px; max-width: 100%; padding: var(--space-2) var(--space-3); font-size: 13px; line-height: 18px; }
+    .u-section { margin-top: var(--space-6); }
+    .u-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); }
+    .u-section-title { margin: 0; color: var(--text-primary); font: 600 16px/24px var(--font-sans); }
+    .u-meta { color: var(--text-secondary); font: 400 12px/16px var(--font-mono); font-variant-numeric: tabular-nums; }
+    .u-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+    @media (max-width: 900px) { .u-grid-2 { grid-template-columns: 1fr; } }
+    .table-wrapper { overflow-x: auto; max-inline-size: 100%; max-block-size: min(460px, 75vh); container-type: inline-size; }
+    .u-sort-btn { display: inline-flex; align-items: center; gap: var(--space-1); width: 100%; padding: var(--space-2_5) var(--space-4); border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit; cursor: pointer; min-height: 36px; }
+    .u-sort-btn.is-num { justify-content: flex-end; }
+    .si-table th:has(> .u-sort-btn) { padding: 0; }
+    .u-sort-ind { opacity: 0.45; font-size: 10px; }
+    th[aria-sort] .u-sort-ind { opacity: 1; color: var(--accent); }
+    th[aria-sort="ascending"] .u-sort-ind::before { content: "\25B2"; }
+    th[aria-sort="descending"] .u-sort-ind::before { content: "\25BC"; }
+    th:not([aria-sort]) .u-sort-ind::before { content: "\25B4"; }
+    .u-chart-card { padding: var(--space-5); }
+    .u-chart-svg { width: 100%; height: 220px; display: block; }
+    .u-legend { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-3); }
+    .u-legend-item { display: inline-flex; align-items: center; gap: var(--space-1_5); color: var(--text-secondary); font: 400 12px/16px var(--font-sans); }
+    .u-swatch { width: 10px; height: 10px; border-radius: var(--radius-sm); display: inline-block; }
+    .u-sr-only { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+    .u-hidden { display: none; }
+    dialog { border: 1px solid var(--border-strong); border-radius: var(--radius-2xl); background: var(--bg-card); color: var(--text-primary); max-width: 640px; width: calc(100% - 32px); padding: var(--space-6); }
+    dialog:modal { overscroll-behavior: contain; }
+    dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: var(--bg-header); }
+    .u-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
+    .u-dialog-title { margin: 0; font: 600 18px/24px var(--font-sans); color: var(--text-primary); }
+    .u-cov-list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2_5); }
+    .u-cov-item { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-secondary); }
+  </style>
+</head>
+<body>
+  <header class="si-header">
+    <div class="si-header__inner" style="max-width: var(--container-6xl);">
+      <div class="u-brand">
+        <img src="/assets/aienos-lockup.svg" alt="AienOS" class="u-logo u-logo-dark">
+        <img src="/assets/aienos-lockup-on-light.svg" alt="AienOS" class="u-logo u-logo-light">
+        <span class="u-brand-sub">Token Usage</span>
+        <span id="integrity-badge" class="si-badge si-badge--info">Checking</span>
+      </div>
+      <div class="u-actions">
+        <div class="si-seg" role="group" aria-label="Color theme">
+          <button type="button" class="si-seg__opt" data-theme-btn="dark" aria-pressed="true">Dark</button>
+          <button type="button" class="si-seg__opt" data-theme-btn="light" aria-pressed="false">Light</button>
+          <button type="button" class="si-seg__opt" data-theme-btn="contrast" aria-pressed="false">Contrast</button>
+          <button type="button" class="si-seg__opt" data-theme-btn="cvd" aria-pressed="false">CVD</button>
+        </div>
+        <button type="button" class="si-btn si-btn--sm si-btn--outline" id="btn-export-json">Export JSON</button>
+        <button type="button" class="si-btn si-btn--sm si-btn--outline" id="btn-export-csv">Export CSV</button>
+        <button type="button" class="si-btn si-btn--sm si-btn--outline" id="btn-coverage" command="show-modal" commandfor="coverage-dialog">Coverage</button>
+        <button type="button" class="si-btn si-btn--sm" id="btn-refresh">Refresh</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="u-wrap">
+    <div id="tamper-banner" class="si-banner si-banner--danger u-hidden" role="alert" style="margin-bottom: var(--space-5);">
+      <div class="si-banner__head"><span class="si-dot"></span><span>Ledger verification failed</span></div>
+      <div class="si-banner__body">The FNV-64 manifest check returned 503. Data serving is halted fail-closed until the collector re-seals the ledger.</div>
+    </div>
+
+    <div class="u-toolbar">
+      <div class="u-filters">
+        <div class="si-seg" role="group" aria-label="Date range">
+          <button type="button" class="si-seg__opt" data-range="1" aria-pressed="false">Today</button>
+          <button type="button" class="si-seg__opt" data-range="7" aria-pressed="false">7d</button>
+          <button type="button" class="si-seg__opt" data-range="30" aria-pressed="false">30d</button>
+          <button type="button" class="si-seg__opt" data-range="90" aria-pressed="true">90d</button>
+          <button type="button" class="si-seg__opt" data-range="all" aria-pressed="false">All</button>
+        </div>
+        <div class="si-seg" role="group" aria-label="Host filter">
+          <button type="button" class="si-seg__opt" data-host="all" aria-pressed="true">All hosts</button>
+          <button type="button" class="si-seg__opt" data-host="macbook" aria-pressed="false">MacBook</button>
+          <button type="button" class="si-seg__opt" data-host="spark" aria-pressed="false">Spark</button>
+        </div>
+      </div>
+      <div class="u-filters">
+        <label class="u-sr-only" for="search-input">Filter by harness, model, project, or session</label>
+        <input id="search-input" type="search" class="si-input u-search" placeholder="Filter harness, model, project...">
+      </div>
+    </div>
+
+    <section aria-label="Key metrics" class="si-grid si-grid--4">
+      <article class="si-stat">
+        <span class="si-stat__label">Total tokens</span>
+        <span id="kpi-total" class="si-stat__value si-num">0</span>
+        <span id="kpi-total-foot" class="si-stat__foot">In 0 | Out 0 | Cache 0</span>
+      </article>
+      <article class="si-stat">
+        <span class="si-stat__label">Cache hit ratio</span>
+        <span id="kpi-cache" class="si-stat__value si-num">0.0%</span>
+        <span id="kpi-cache-foot" class="si-stat__foot">Read / (Input + Read)</span>
+      </article>
+      <article class="si-stat">
+        <span class="si-stat__label">Est. API cost equivalent</span>
+        <span id="kpi-cost" class="si-stat__value si-num">$0.00</span>
+        <span id="kpi-cost-foot" class="si-stat__foot">Computed from pricing.tsv</span>
+      </article>
+      <article class="si-stat">
+        <span class="si-stat__label">Local Spark serving</span>
+        <span id="kpi-serving" class="si-stat__value si-num">0</span>
+        <span id="kpi-serving-foot" class="si-stat__foot">0 requests (q36-35b / ollm)</span>
+      </article>
+    </section>
+
+    <section class="u-section si-card u-chart-card" aria-labelledby="trend-title">
+      <div class="u-section-head">
+        <h2 id="trend-title" class="u-section-title">Daily token trend</h2>
+        <span id="trend-readout" class="u-meta">Hover or focus a bar to inspect daily totals</span>
+      </div>
+      <svg id="trend-svg" class="u-chart-svg" viewBox="0 0 960 220" role="img" aria-label="Daily token usage stacked bar chart"></svg>
+      <div id="trend-legend" class="u-legend"></div>
+    </section>
+
+    <div class="u-section u-grid-2">
+      <section aria-labelledby="cap-harness">
+        <div class="u-section-head">
+          <h2 id="cap-harness" class="u-section-title">By harness</h2>
+          <span id="meta-harness" class="u-meta">0 harnesses</span>
+        </div>
+        <div tabindex="0" role="region" aria-labelledby="cap-harness" class="si-table-wrap table-wrapper">
+          <table id="tbl-harness" class="si-table">
+            <caption class="u-sr-only">By harness</caption>
+            <thead>
+              <tr>
+                <th scope="col" data-type="text"><button type="button" class="u-sort-btn" commandfor="tbl-harness" command="--sort" aria-description="Sortable">Harness <span class="u-sort-ind" aria-hidden="true"></span></button></th>
+                <th scope="col" class="is-num" data-type="number" aria-sort="descending"><button type="button" class="u-sort-btn is-num" commandfor="tbl-harness" command="--sort" aria-description="Sortable">Total <span class="u-sort-ind" aria-hidden="true"></span></button></th>
+                <th scope="col" class="is-num" data-type="number"><button type="button" class="u-sort-btn is-num" commandfor="tbl-harness" command="--sort" aria-description="Sortable">Cache % <span class="u-sort-ind" aria-hidden="true"></span></button></th>
+                <th scope="col" class="is-num" data-type="number"><button type="button" class="u-sort-btn is-num" commandfor="tbl-harness" command="--sort" aria-description="Sortable">Est. USD <span class="u-sort-ind" aria-hidden="true"></span></button></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="cap-model">
+        <div class="u-section-head">
+          <h2 id="cap-model" class="u-section-title">By model</h2>
+          <span id="meta-model" class="u-meta">0 models</span>
+        </div>
+        <div tabindex="0" role="region" aria-labelledby="cap-model" class="si-table-wrap table-wrapper">
+          <table id="tbl-model" class="si-table">
+            <caption class="u-sr-only">By model</caption>
+            <thead>
+              <tr>
+                <th scope="col" data-type="text"><button type="button" class="u-sort-btn" commandfor="tbl-model" command="--sort" aria-description="Sortable">Model <span class="u-sort-ind" aria-hidden="true"></span></button></th>
+                <th scope="col" class="is-num" data-type="number" aria-sort="descending"><button type="button" class="u-sort-btn is-num" commandfor="tbl-model" command="--sort" aria-description="Sortable">Total <span class="u-sort-ind" aria-hidden="true"></span></button></th>
+                <th scope="col" class="is-num" data-type="number"><button type="button" class="u-sort-btn is-num" commandfor="tbl-model" command="--sort" aria-description="Sortable">Output <span class="u-sort-ind" aria-hidden="true"></span></button></th>
+                <th scope="col" class="is-num" data-type="number"><button type="button" class="u-sort-btn is-num" commandfor="tbl-model" command="--sort" aria-description="Sortable">Est. USD <span class="u-sort-ind" aria-hidden="true"></span></button></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div class="u-section u-grid-2">
+      <section aria-labelledby="cap-project">
+        <div class="u-section-head">
+          <h2 id="cap-project" class="u-section-title">By project</h2>
+          <span id="meta-project" class="u-meta">0 projects</span>
+        </div>
+        <div tabindex="0" role="region" aria-labelledby="cap-project" class="si-table-wrap table-wrapper">
+          <table id="tbl-project" class="si-table">
+            <caption class="u-sr-only">By project</caption>
+            <thead>
+              <tr>
+                <th scope="col" data-type="text"><button type="button" class="u-sort-btn" commandfor="tbl-project" command="--sort" aria-description="Sortable">Project <span class="u-sort-ind" aria-hidden="true"></span></button></th>
+                <th scope="col" class="is-num" data-type="number"><button type="button" class="u-sort-btn is-num" commandfor="tbl-project" command="--sort" aria-description="Sortable">Sessions <span class="u-sort-ind" aria-hidden="true"></span></button></th>
+                <th scope="col" class="is-num" data-type="number" aria-sort="descending"><button type="button" class="u-sort-btn is-num" commandfor="tbl-project" command="--sort" aria-description="Sortable">Total <span class="u-sort-ind" aria-hidden="true"></span></button></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="cap-sessions">
+        <div class="u-section-head">
+          <h2 id="cap-sessions" class="u-section-title">Heaviest sessions (top 50)</h2>
+          <span id="meta-sessions" class="u-meta">0 sessions</span>
+        </div>
+        <div tabindex="0" role="region" aria-labelledby="cap-sessions" class="si-table-wrap table-wrapper">
+          <table id="tbl-sessions" class="si-table">
+            <caption class="u-sr-only">Heaviest sessions</caption>
+            <thead>
+              <tr>
+                <th scope="col" data-type="text"><button type="button" class="u-sort-btn" commandfor="tbl-sessions" command="--sort" aria-description="Sortable">Session <span class="u-sort-ind" aria-hidden="true"></span></button></th>
+                <th scope="col" data-type="text"><button type="button" class="u-sort-btn" commandfor="tbl-sessions" command="--sort" aria-description="Sortable">Harness <span class="u-sort-ind" aria-hidden="true"></span></button></th>
+                <th scope="col" class="is-num" data-type="number" aria-sort="descending"><button type="button" class="u-sort-btn is-num" commandfor="tbl-sessions" command="--sort" aria-description="Sortable">Total <span class="u-sort-ind" aria-hidden="true"></span></button></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div id="table-status" class="u-sr-only" role="status"></div>
+  </main>
+
+  <dialog id="coverage-dialog" closedby="any" aria-labelledby="coverage-title">
+    <div class="u-dialog-head">
+      <h1 id="coverage-title" class="u-dialog-title">Coverage and uninstrumented harnesses</h1>
+      <form method="dialog">
+        <button type="submit" class="si-btn si-btn--sm si-btn--outline" autofocus>Close</button>
+      </form>
+    </div>
+    <p class="si-muted" style="margin: 0 0 var(--space-4); font-size: 14px;">
+      Ledger integrity is checked with FNV-64 before any TSV is served.
+    </p>
+    <ul class="u-cov-list">
+      <li class="u-cov-item"><span>Claude Code (deduped by message.id + requestId, synthetic excluded)</span><span class="si-badge si-badge--success">Active</span></li>
+      <li class="u-cov-item"><span>Codex CLI (cumulative deltas with 1B fork-inheritance guard)</span><span class="si-badge si-badge--success">Active</span></li>
+      <li class="u-cov-item"><span>OMP, Pi, Antigravity (step_index dedup), Grok, Muse</span><span class="si-badge si-badge--success">Active</span></li>
+      <li class="u-cov-item"><span>Spark q36-35b / ollm local serving logs</span><span class="si-badge si-badge--info">Separate counter</span></li>
+      <li class="u-cov-item"><span>OpenCode / Hermes / raw curl callers</span><span class="si-badge si-badge--warning">Uninstrumented</span></li>
+    </ul>
+    <p id="manifest-meta" class="u-meta" style="margin: var(--space-4) 0 0;">Manifest: waiting</p>
+  </dialog>
+
+  <script>
+    (function () {
+      var SERIES = [
+        "var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)",
+        "var(--series-5)", "var(--series-6)", "var(--series-7)", "var(--series-8)"
+      ];
+      var collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+      var state = {
+        daily: [],
+        sessions: [],
+        serving: [],
+        pricing: {},
+        manifest: "",
+        range: "90",
+        host: "all",
+        query: "",
+        verified: false
+      };
+
+      function fmtInt(n) {
+        return Math.round(n).toLocaleString("en-US");
+      }
+
+      function fmtCompact(n) {
+        if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";
+        if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
+        if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
+        return String(Math.round(n));
+      }
+
+      function parseTsv(txt) {
+        var lines = txt.trim().split(/\r?\n/);
+        if (lines.length < 2) return [];
+        var hdr = lines[0].split("\t");
+        var out = [];
+        for (var i = 1; i < lines.length; i++) {
+          if (!lines[i]) continue;
+          var cols = lines[i].split("\t");
+          var row = {};
+          for (var c = 0; c < hdr.length; c++) row[hdr[c]] = cols[c] || "";
+          out.push(row);
+        }
+        return out;
+      }
+
+      function setTheme(t) {
+        document.documentElement.setAttribute("data-theme", t);
+        var m = document.querySelector('meta[name="color-scheme"]');
+        if (m) m.content = t === "light" ? "light" : "dark";
+        try { localStorage.setItem("omega-usage-theme", t); } catch (e) {}
+        document.querySelectorAll("[data-theme-btn]").forEach(function (b) {
+          b.setAttribute("aria-pressed", String(b.getAttribute("data-theme-btn") === t));
+        });
+      }
+
+      function priceFor(model) {
+        if (state.pricing[model]) return state.pricing[model];
+        var keys = Object.keys(state.pricing).sort(function (a, b) { return b.length - a.length; });
+        for (var i = 0; i < keys.length; i++) {
+          var k = keys[i];
+          if (k !== "*" && k !== "default" && model.indexOf(k) === 0) return state.pricing[k];
+        }
+        return state.pricing["default"] || state.pricing["*"] || { inP: 0, cwP: 0, crP: 0, outP: 0 };
+      }
+
+      function rowCost(r) {
+        var p = priceFor(r.model || "");
+        var inp = +r.input || 0;
+        var cw = +r.cache_write || 0;
+        var cr = +r.cache_read || 0;
+        var out = (+r.output || 0) + (+r.reasoning || 0);
+        return (inp * p.inP + cw * p.cwP + cr * p.crP + out * p.outP) / 1e6;
+      }
+
+      function cutoffDate() {
+        if (state.range === "all") return "0000-00-00";
+        var days = parseInt(state.range, 10) || 90;
+        var d = new Date(Date.now() - (days - 1) * 86400000);
+        return d.toISOString().slice(0, 10);
+      }
+
+      function filterRows(rows, dateField) {
+        var cut = cutoffDate();
+        var q = state.query.trim().toLowerCase();
+        return rows.filter(function (r) {
+          if (state.host !== "all" && (r.host || "").toLowerCase() !== state.host) return false;
+          if (dateField && r[dateField] && r[dateField] < cut) return false;
+          if (q) {
+            var hay = ((r.harness || "") + " " + (r.model || "") + " " + (r.project || "") + " " + (r.session_id || "")).toLowerCase();
+            if (hay.indexOf(q) === -1) return false;
+          }
+          return true;
+        });
+      }
+
+      function clearEl(el) {
+        while (el.firstChild) el.removeChild(el.firstChild);
+      }
+
+      function addCell(tr, text, cls, val) {
+        var td = document.createElement("td");
+        if (cls) td.className = cls;
+        if (val !== undefined) td.setAttribute("data-value", String(val));
+        td.textContent = text;
+        tr.appendChild(td);
+      }
+
+      function renderChart(daily) {
+        var svg = document.getElementById("trend-svg");
+        var legend = document.getElementById("trend-legend");
+        var readout = document.getElementById("trend-readout");
+        clearEl(svg);
+        clearEl(legend);
+        if (!daily.length) {
+          readout.textContent = "No daily rows in selected window";
+          return;
+        }
+        var byDate = {};
+        var harnesses = {};
+        daily.forEach(function (r) {
+          var dt = r.date_utc || "unknown";
+          var h = r.harness || "unknown";
+          var tot = +r.total || 0;
+          if (!byDate[dt]) byDate[dt] = { total: 0, cost: 0, byH: {} };
+          byDate[dt].total += tot;
+          byDate[dt].cost += rowCost(r);
+          byDate[dt].byH[h] = (byDate[dt].byH[h] || 0) + tot;
+          harnesses[h] = (harnesses[h] || 0) + tot;
+        });
+        var dates = Object.keys(byDate).sort();
+        var hList = Object.keys(harnesses).sort(function (a, b) { return harnesses[b] - harnesses[a]; });
+        var maxV = 1;
+        dates.forEach(function (d) { if (byDate[d].total > maxV) maxV = byDate[d].total; });
+
+        var W = 960, H = 200, padL = 8, padR = 8, padT = 10, padB = 22;
+        var plotW = W - padL - padR;
+        var plotH = H - padT - padB;
+        var barW = Math.max(2, Math.floor(plotW / Math.max(dates.length, 1)) - 2);
+        var ns = "http://www.w3.org/2000/svg";
+
+        dates.forEach(function (d, idx) {
+          var x = padL + idx * (plotW / dates.length);
+          var yCursor = padT + plotH;
+          hList.forEach(function (h, hi) {
+            var v = byDate[d].byH[h] || 0;
+            if (!v) return;
+            var bh = (v / maxV) * plotH;
+            yCursor -= bh;
+            var rect = document.createElementNS(ns, "rect");
+            rect.setAttribute("x", x.toFixed(1));
+            rect.setAttribute("y", yCursor.toFixed(1));
+            rect.setAttribute("width", String(barW));
+            rect.setAttribute("height", Math.max(1, bh).toFixed(1));
+            rect.setAttribute("fill", SERIES[hi % SERIES.length]);
+            rect.setAttribute("tabindex", "0");
+            var msg = d + " | " + fmtCompact(byDate[d].total) + " tokens | $" + byDate[d].cost.toFixed(2);
+            rect.addEventListener("mouseenter", function () { readout.textContent = msg; });
+            rect.addEventListener("focus", function () { readout.textContent = msg; });
+            svg.appendChild(rect);
+          });
+        });
+
+        hList.forEach(function (h, hi) {
+          var sp = document.createElement("span");
+          sp.className = "u-legend-item";
+          var sw = document.createElement("span");
+          sw.className = "u-swatch";
+          sw.style.background = SERIES[hi % SERIES.length];
+          sp.appendChild(sw);
+          sp.appendChild(document.createTextNode(h + " (" + fmtCompact(harnesses[h]) + ")"));
+          legend.appendChild(sp);
+        });
+      }
+
+      function renderAll() {
+        var daily = filterRows(state.daily, "date_utc");
+        var sessions = filterRows(state.sessions, "last_date");
+        var serving = filterRows(state.serving, "date_utc");
+
+        var totIn = 0, totCw = 0, totCr = 0, totOut = 0, totAll = 0, totCost = 0;
+        var byH = {}, byM = {}, byP = {};
+        daily.forEach(function (r) {
+          var inp = +r.input || 0, cw = +r.cache_write || 0, cr = +r.cache_read || 0;
+          var out = (+r.output || 0) + (+r.reasoning || 0), tot = +r.total || 0;
+          var cost = rowCost(r);
+          totIn += inp; totCw += cw; totCr += cr; totOut += out; totAll += tot; totCost += cost;
+          var hk = r.harness || "unknown";
+          if (!byH[hk]) byH[hk] = { k: hk, tot: 0, inp: 0, cr: 0, cost: 0 };
+          byH[hk].tot += tot; byH[hk].inp += inp; byH[hk].cr += cr; byH[hk].cost += cost;
+          var mk = r.model || "unknown";
+          if (!byM[mk]) byM[mk] = { k: mk, tot: 0, out: 0, cost: 0 };
+          byM[mk].tot += tot; byM[mk].out += out; byM[mk].cost += cost;
+        });
+        sessions.forEach(function (r) {
+          var pk = r.project || "-";
+          if (!byP[pk]) byP[pk] = { k: pk, cnt: 0, tot: 0 };
+          byP[pk].cnt += 1;
+          byP[pk].tot += (+r.total || 0);
+        });
+
+        var srvTok = 0, srvReq = 0;
+        serving.forEach(function (r) { srvTok += (+r.total_tokens || 0); srvReq += (+r.requests || 0); });
+
+        var denom = totIn + totCr;
+        var hit = denom > 0 ? (totCr * 100) / denom : 0;
+        document.getElementById("kpi-total").textContent = fmtCompact(totAll);
+        document.getElementById("kpi-total-foot").textContent = "In " + fmtCompact(totIn) + " | Out " + fmtCompact(totOut) + " | Cache " + fmtCompact(totCr + totCw);
+        document.getElementById("kpi-cache").textContent = hit.toFixed(1) + "%";
+        document.getElementById("kpi-cost").textContent = "$" + totCost.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        document.getElementById("kpi-serving").textContent = fmtCompact(srvTok);
+        document.getElementById("kpi-serving-foot").textContent = fmtInt(srvReq) + " requests (q36-35b / ollm)";
+
+        renderChart(daily);
+
+        var hRows = Object.keys(byH).map(function (k) { return byH[k]; }).sort(function (a, b) { return b.tot - a.tot; });
+        var tbH = document.querySelector("#tbl-harness tbody");
+        clearEl(tbH);
+        hRows.forEach(function (r) {
+          var tr = document.createElement("tr");
+          var hPct = (r.inp + r.cr) > 0 ? (r.cr * 100) / (r.inp + r.cr) : 0;
+          addCell(tr, r.k, "is-mono");
+          addCell(tr, fmtCompact(r.tot), "is-num", r.tot);
+          addCell(tr, hPct.toFixed(1) + "%", "is-num", hPct);
+          addCell(tr, "$" + r.cost.toFixed(2), "is-num", r.cost);
+          tbH.appendChild(tr);
+        });
+        document.getElementById("meta-harness").textContent = hRows.length + " harnesses";
+
+        var mRows = Object.keys(byM).map(function (k) { return byM[k]; }).sort(function (a, b) { return b.tot - a.tot; });
+        var tbM = document.querySelector("#tbl-model tbody");
+        clearEl(tbM);
+        mRows.forEach(function (r) {
+          var tr = document.createElement("tr");
+          addCell(tr, r.k, "is-mono");
+          addCell(tr, fmtCompact(r.tot), "is-num", r.tot);
+          addCell(tr, fmtCompact(r.out), "is-num", r.out);
+          addCell(tr, "$" + r.cost.toFixed(2), "is-num", r.cost);
+          tbM.appendChild(tr);
+        });
+        document.getElementById("meta-model").textContent = mRows.length + " models";
+
+        var pRows = Object.keys(byP).map(function (k) { return byP[k]; }).sort(function (a, b) { return b.tot - a.tot; });
+        var tbP = document.querySelector("#tbl-project tbody");
+        clearEl(tbP);
+        pRows.slice(0, 100).forEach(function (r) {
+          var tr = document.createElement("tr");
+          addCell(tr, r.k, "is-mono");
+          addCell(tr, fmtInt(r.cnt), "is-num", r.cnt);
+          addCell(tr, fmtCompact(r.tot), "is-num", r.tot);
+          tbP.appendChild(tr);
+        });
+        document.getElementById("meta-project").textContent = pRows.length + " projects";
+
+        var sTop = sessions.slice().sort(function (a, b) { return (+b.total || 0) - (+a.total || 0); }).slice(0, 50);
+        var tbS = document.querySelector("#tbl-sessions tbody");
+        clearEl(tbS);
+        sTop.forEach(function (r) {
+          var tr = document.createElement("tr");
+          addCell(tr, r.session_id || "-", "is-mono");
+          addCell(tr, r.harness || "-");
+          addCell(tr, fmtCompact(+r.total || 0), "is-num", +r.total || 0);
+          tbS.appendChild(tr);
+        });
+        document.getElementById("meta-sessions").textContent = sessions.length + " sessions";
+      }
+
+      function sortTableBy(button) {
+        var th = button.closest("th");
+        var table = th.closest("table");
+        var tbody = table.tBodies[0];
+        var dir = th.getAttribute("aria-sort") === "ascending" ? "descending" : "ascending";
+        for (var i = 0; i < table.tHead.rows[0].cells.length; i++) {
+          table.tHead.rows[0].cells[i].removeAttribute("aria-sort");
+        }
+        th.setAttribute("aria-sort", dir);
+        var factor = dir === "ascending" ? 1 : -1;
+        var idx = th.cellIndex;
+        var typ = th.getAttribute("data-type");
+        var rows = Array.prototype.slice.call(tbody.rows);
+        rows.sort(function (a, b) {
+          var va = a.cells[idx].getAttribute("data-value");
+          var vb = b.cells[idx].getAttribute("data-value");
+          if (va === null) va = a.cells[idx].textContent.trim();
+          if (vb === null) vb = b.cells[idx].textContent.trim();
+          return factor * (typ === "number" ? (+va - +vb) : collator.compare(va, vb));
+        });
+        rows.forEach(function (row) {
+          if (typeof tbody.moveBefore === "function") tbody.moveBefore(row, null);
+          else tbody.appendChild(row);
+        });
+        document.getElementById("table-status").textContent =
+          "Sorted by " + button.textContent.trim() + ", " + dir + ", " + rows.length + " rows";
+      }
+
+      function bindTableSort(table) {
+        table.addEventListener("command", function (ev) {
+          if (ev.command === "--sort" && ev.source) sortTableBy(ev.source);
+        });
+        if (!("commandForElement" in HTMLButtonElement.prototype)) {
+          table.querySelectorAll('button[command="--sort"]').forEach(function (btn) {
+            btn.addEventListener("click", function () { sortTableBy(btn); });
+          });
+        }
+      }
+
+      function loadAll() {
+        var badge = document.getElementById("integrity-badge");
+        var banner = document.getElementById("tamper-banner");
+        Promise.all([
+          fetch("/api/health").then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }),
+          fetch("/api/pricing.tsv").then(function (r) { return r.ok ? r.text() : ""; }),
+          fetch("/api/daily.tsv").then(function (r) { return r.ok ? r.text() : ""; }),
+          fetch("/api/sessions.tsv").then(function (r) { return r.ok ? r.text() : ""; }),
+          fetch("/api/serving.tsv").then(function (r) { return r.ok ? r.text() : ""; }),
+          fetch("/api/manifest.tsv").then(function (r) { return r.ok ? r.text() : ""; })
+        ]).then(function (res) {
+          var health = res[0];
+          state.verified = !!(health.ok && health.j && health.j.verified);
+          if (state.verified) {
+            badge.className = "si-badge si-badge--success";
+            badge.textContent = "Verified";
+            banner.classList.add("u-hidden");
+          } else {
+            badge.className = "si-badge si-badge--danger";
+            badge.textContent = "Tampered";
+            banner.classList.remove("u-hidden");
+          }
+          var pMap = {};
+          parseTsv(res[1]).forEach(function (r) {
+            if (!r.model_prefix) return;
+            pMap[r.model_prefix] = {
+              inP: +r.input_usd_per_1m || 0,
+              cwP: +r.cache_write_usd_per_1m || 0,
+              crP: +r.cache_read_usd_per_1m || 0,
+              outP: +r.output_usd_per_1m || 0
+            };
+          });
+          state.pricing = pMap;
+          state.daily = parseTsv(res[2]);
+          state.sessions = parseTsv(res[3]);
+          state.serving = parseTsv(res[4]);
+          state.manifest = (res[5] || "").trim().split(/\r?\n/)[1] || "none";
+          document.getElementById("manifest-meta").textContent = "Manifest: " + state.manifest;
+          renderAll();
+        }).catch(function () {
+          badge.className = "si-badge si-badge--danger";
+          badge.textContent = "Offline";
+          banner.classList.remove("u-hidden");
+        });
+      }
+
+      function downloadText(name, mime, text) {
+        var blob = new Blob([text], { type: mime });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      document.querySelectorAll("[data-theme-btn]").forEach(function (b) {
+        b.addEventListener("click", function () { setTheme(b.getAttribute("data-theme-btn")); });
+      });
+      setTheme(document.documentElement.getAttribute("data-theme") || "dark");
+
+      document.querySelectorAll("[data-range]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          state.range = b.getAttribute("data-range");
+          document.querySelectorAll("[data-range]").forEach(function (x) {
+            x.setAttribute("aria-pressed", String(x === b));
+          });
+          renderAll();
+        });
+      });
+      document.querySelectorAll("[data-host]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          state.host = b.getAttribute("data-host");
+          document.querySelectorAll("[data-host]").forEach(function (x) {
+            x.setAttribute("aria-pressed", String(x === b));
+          });
+          renderAll();
+        });
+      });
+      document.getElementById("search-input").addEventListener("input", function (e) {
+        state.query = e.target.value || "";
+        renderAll();
+      });
+      document.getElementById("btn-refresh").addEventListener("click", loadAll);
+      document.getElementById("btn-export-json").addEventListener("click", function () {
+        var payload = {
+          range: state.range,
+          host: state.host,
+          daily: filterRows(state.daily, "date_utc"),
+          sessions: filterRows(state.sessions, "last_date"),
+          serving: filterRows(state.serving, "date_utc")
+        };
+        downloadText("omega-usage-export.json", "application/json", JSON.stringify(payload, null, 2));
+      });
+      document.getElementById("btn-export-csv").addEventListener("click", function () {
+        var rows = filterRows(state.daily, "date_utc");
+        var lines = ["date_utc,host,harness,model,project,sessions,turns,input,cache_read,cache_write,output,reasoning,total"];
+        rows.forEach(function (r) {
+          lines.push([r.date_utc, r.host, r.harness, r.model, r.project, r.sessions, r.turns, r.input, r.cache_read, r.cache_write, r.output, r.reasoning, r.total].join(","));
+        });
+        downloadText("omega-usage-daily.csv", "text/csv", lines.join("\n") + "\n");
+      });
+
+      var dlg = document.getElementById("coverage-dialog");
+      if (!("commandForElement" in HTMLButtonElement.prototype)) {
+        document.getElementById("btn-coverage").addEventListener("click", function () { dlg.showModal(); });
+      }
+      if (!("closedBy" in HTMLDialogElement.prototype)) {
+        var outside = function (e) {
+          var r = dlg.getBoundingClientRect();
+          return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        var downOut = false;
+        dlg.addEventListener("pointerdown", function (e) { downOut = outside(e); });
+        dlg.addEventListener("pointerup", function (e) { if (downOut && outside(e)) dlg.close(); });
+      }
+
+      document.querySelectorAll("table.si-table").forEach(bindTableSort);
+      loadAll();
+    })();
+  </script>
+</body>
+</html>
