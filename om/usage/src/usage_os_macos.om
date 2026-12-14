@@ -1,0 +1,445 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note usage_os_macos.om -- Pure Darwin ARM64 libSystem.B.dylib OM-2 OS abstraction.
+
+
+
+
+
+fn uo_p64 o ulong v ulong to void
+  for i ulong 8
+    put g_uo_rg add o i uchar and shr v mul i ulong 8 ulong 255
+  end
+end
+
+fn uo_u16_le b view uchar * o ulong to ulong
+  lo = ulong get b o
+  hi = ulong get b add o ulong 1
+  ret or lo shl hi ulong 8
+end
+
+fn uo_s32 r long to long
+  u = and bitcast ulong r ulong 4294967295
+  if ge u ulong 2147483648
+    ret sub long u long 4294967296
+  end
+  ret long u
+end
+
+fn uo_sym slot ulong name view uchar * to bool
+  nb = new uchar 64 0
+  nn = len name
+  if ge nn ulong 63
+    ret false
+  end
+  for i ulong nn bound 64
+    put nb i get name i
+  end
+  put nb nn uchar 0
+  sp = bitcast ulong libptr nb ulong 0 ulong 64
+  uo_p64 ulong 0 ulong 18446744073709551614
+  uo_p64 ulong 8 sp
+  r = bitcast ulong libcall bitcast ulong libfn int 1 g_uo_rg ulong 0 ulong 128
+  if eq r ulong 0
+    ret false
+  end
+  put g_uo_syms slot r
+  ret true
+end
+
+fn uo_init to bool
+  if eq get g_uo_init ulong 0 ulong 1
+    ret true
+  end
+  lb = new uchar 64 0
+  ln = len t_uo_libsys
+  for i ulong ln bound 64
+    put lb i get t_uo_libsys i
+  end
+  put lb ln uchar 0
+  lp = bitcast ulong libptr lb ulong 0 ulong 64
+  uo_p64 ulong 0 lp
+  uo_p64 ulong 8 ulong 2
+  h = bitcast ulong libcall bitcast ulong libfn int 0 g_uo_rg ulong 0 ulong 128
+  if eq h ulong 0
+    ret false
+  end
+  if not uo_sym ulong 0 t_uo_open
+    ret false
+  end
+  if not uo_sym ulong 1 t_uo_read
+    ret false
+  end
+  if not uo_sym ulong 2 t_uo_write
+    ret false
+  end
+  if not uo_sym ulong 3 t_uo_close
+    ret false
+  end
+  if not uo_sym ulong 4 t_uo_lstat
+    ret false
+  end
+  if not uo_sym ulong 5 t_uo_mkdir
+    ret false
+  end
+  if not uo_sym ulong 6 t_uo_rename
+    ret false
+  end
+  if not uo_sym ulong 7 t_uo_opendir
+    ret false
+  end
+  if not uo_sym ulong 8 t_uo_readdir
+    ret false
+  end
+  if not uo_sym ulong 9 t_uo_closedir
+    ret false
+  end
+  if not uo_sym ulong 10 t_uo_getenv
+    ret false
+  end
+  if not uo_sym ulong 11 t_uo_time
+    ret false
+  end
+  if not uo_sym ulong 12 t_uo_nsargc
+    ret false
+  end
+  if not uo_sym ulong 13 t_uo_nsargv
+    ret false
+  end
+  if not uo_sym ulong 14 t_uo_memcpy
+    ret false
+  end
+  if not uo_sym ulong 15 t_uo_strlen
+    ret false
+  end
+  if not uo_sym ulong 16 t_uo_creat
+    ret false
+  end
+  put g_uo_init ulong 0 ulong 1
+  ret true
+end
+
+fn uo_c0 slot ulong to long
+  uo_p64 ulong 120 ulong 0
+  ret libcall get g_uo_syms slot g_uo_rg ulong 0 ulong 128
+end
+
+fn uo_c1 slot ulong a ulong to long
+  uo_p64 ulong 0 a
+  uo_p64 ulong 120 ulong 0
+  ret libcall get g_uo_syms slot g_uo_rg ulong 0 ulong 128
+end
+
+fn uo_c2 slot ulong a ulong b ulong to long
+  uo_p64 ulong 0 a
+  uo_p64 ulong 8 b
+  uo_p64 ulong 120 ulong 0
+  ret libcall get g_uo_syms slot g_uo_rg ulong 0 ulong 128
+end
+
+fn uo_c3 slot ulong a ulong b ulong c ulong to long
+  uo_p64 ulong 0 a
+  uo_p64 ulong 8 b
+  uo_p64 ulong 16 c
+  uo_p64 ulong 120 ulong 0
+  ret libcall get g_uo_syms slot g_uo_rg ulong 0 ulong 128
+end
+
+fn uo_open_ro_g to long
+  if not uo_init
+    ret long -1
+  end
+  plen = get g_plen ulong 0
+  if or eq plen ulong 0 ge plen ulong 1023
+    ret long -1
+  end
+  put g_path plen uchar 0
+  pp = bitcast ulong libptr g_path ulong 0 ulong 1024
+  fl = or UO_O_RDONLY or UO_O_NOFOLLOW_MAC UO_O_CLOEXEC_MAC
+  ret uo_s32 uo_c2 ulong 0 pp ulong fl
+end
+
+fn uo_open_wr_g to long
+  if not uo_init
+    ret long -1
+  end
+  plen = get g_plen ulong 0
+  if or eq plen ulong 0 ge plen ulong 1023
+    ret long -1
+  end
+  put g_path plen uchar 0
+  pp = bitcast ulong libptr g_path ulong 0 ulong 1024
+  ret uo_s32 uo_c2 ulong 16 pp ulong UO_MODE_FILE
+end
+
+fn uo_read_rbuf fd long cap ulong to long
+  if or not uo_init lt fd long 0
+    ret long -1
+  end
+  bp = bitcast ulong libptr g_rbuf ulong 0 RBUF_CAP
+  ret uo_c3 ulong 1 bitcast ulong fd bp cap
+end
+
+fn uo_read_line fd long cap ulong to long
+  if or not uo_init lt fd long 0
+    ret long -1
+  end
+  bp = bitcast ulong libptr g_line ulong 0 LINE_CAP
+  ret uo_c3 ulong 1 bitcast ulong fd bp cap
+end
+
+fn uo_write_out fd long off ulong n ulong to long
+  if or not uo_init lt fd long 0
+    ret long -1
+  end
+  bp = bitcast ulong libptr g_out off n
+  ret uo_c3 ulong 2 bitcast ulong fd bp n
+end
+
+fn uo_write fd long buf view uchar * off ulong n ulong to long
+  if or not uo_init lt fd long 0
+    ret long -1
+  end
+  tmp = new uchar 256 0
+  tp = bitcast ulong libptr tmp ulong 0 ulong 256
+  sent = ulong 0
+  while lt sent n bound 1048576
+    rem_b = sub n sent
+    chunk = rem_b
+    if gt chunk ulong 256
+      chunk = ulong 256
+    end
+    for i ulong chunk bound 256
+      put tmp i get buf add off add sent i
+    end
+    w = uo_c3 ulong 2 bitcast ulong fd tp chunk
+    if le w long 0
+      if eq sent ulong 0
+        ret w
+      end
+      ret long sent
+    end
+    sent = add sent bitcast ulong w
+  end
+  ret long sent
+end
+
+fn uo_close fd long to void
+  if and uo_init ge fd long 0
+    r = uo_c1 ulong 3 bitcast ulong fd
+  end
+end
+
+fn uo_lstat_kind_g to ulong
+  if not uo_init
+    ret UO_KIND_MISS
+  end
+  plen = get g_plen ulong 0
+  if or eq plen ulong 0 ge plen ulong 1023
+    ret UO_KIND_MISS
+  end
+  put g_path plen uchar 0
+  pp = bitcast ulong libptr g_path ulong 0 ulong 1024
+  sp = bitcast ulong libptr g_uo_st ulong 0 ulong 144
+  if lt uo_s32 uo_c2 ulong 4 pp sp long 0
+    ret UO_KIND_MISS
+  end
+  lo = ulong get g_uo_st ulong 4
+  hi = ulong get g_uo_st ulong 5
+  m = or lo shl hi ulong 8
+  k = and m ulong 61440
+  if eq k ulong 32768
+    ret UO_KIND_REG
+  end
+  if eq k ulong 16384
+    ret UO_KIND_DIR
+  end
+  ret UO_KIND_OTHER
+end
+
+fn uo_mkdir_g to long
+  if not uo_init
+    ret long -1
+  end
+  plen = get g_plen ulong 0
+  if or eq plen ulong 0 ge plen ulong 1023
+    ret long -1
+  end
+  put g_path plen uchar 0
+  pp = bitcast ulong libptr g_path ulong 0 ulong 1024
+  ret uo_s32 uo_c2 ulong 5 pp ulong UO_MODE_DIR
+end
+
+fn uo_rename_tmp_to_path to long
+  if not uo_init
+    ret long -1
+  end
+  tlen = get g_tlen ulong 0
+  plen = get g_plen ulong 0
+  if or eq tlen ulong 0 eq plen ulong 0
+    ret long -1
+  end
+  if or ge tlen ulong 1023 ge plen ulong 1023
+    ret long -1
+  end
+  put g_tmp tlen uchar 0
+  put g_path plen uchar 0
+  tp = bitcast ulong libptr g_tmp ulong 0 ulong 1024
+  pp = bitcast ulong libptr g_path ulong 0 ulong 1024
+  ret uo_s32 uo_c2 ulong 6 tp pp
+end
+
+fn uo_dir_open_g to long
+  if not uo_init
+    ret long -1
+  end
+  plen = get g_plen ulong 0
+  if or eq plen ulong 0 ge plen ulong 1023
+    ret long -1
+  end
+  put g_path plen uchar 0
+  pp = bitcast ulong libptr g_path ulong 0 ulong 1024
+  d = uo_c1 ulong 7 pp
+  if eq d long 0
+    ret long -1
+  end
+  ret d
+end
+
+fn uo_dir_next handle long to long
+  if or not uo_init le handle long 0
+    ret long -1
+  end
+  de = bitcast ulong uo_c1 ulong 8 bitcast ulong handle
+  if eq de ulong 0
+    ret long 0
+  end
+  hdr = new uchar 21 0
+  hp = bitcast ulong libptr hdr ulong 0 ulong 21
+  r = uo_c3 ulong 14 hp de ulong 21
+  nlen = uo_u16_le hdr ulong 18
+  dt = ulong get hdr ulong 20
+  if gt nlen ulong 255
+    nlen = ulong 255
+  end
+  if gt nlen ulong 0
+    dp = bitcast ulong libptr g_dent_name ulong 0 ulong 256
+    r2 = uo_c3 ulong 14 dp add de ulong 21 nlen
+  end
+  put g_dent_len ulong 0 nlen
+  kind = UO_KIND_MISS
+  if eq dt ulong 8
+    kind = UO_KIND_REG
+  else
+    if eq dt ulong 4
+      kind = UO_KIND_DIR
+    else
+      if ne dt ulong 0
+        kind = UO_KIND_OTHER
+      end
+    end
+  end
+  put g_dent_kind ulong 0 kind
+  ret long 1
+end
+
+fn uo_dir_close handle long to void
+  if and uo_init gt handle long 0
+    r = uo_c1 ulong 9 bitcast ulong handle
+  end
+end
+
+fn uo_argc to ulong
+  if not uo_init
+    ret ulong 0
+  end
+  p = bitcast ulong uo_c0 ulong 12
+  if eq p ulong 0
+    ret ulong 0
+  end
+  b = new uchar 4 0
+  bp = bitcast ulong libptr b ulong 0 ulong 4
+  r = uo_c3 ulong 14 bp p ulong 4
+  ret or or ulong get b ulong 0 shl ulong get b ulong 1 ulong 8 or shl ulong get b ulong 2 ulong 16 shl ulong get b ulong 3 ulong 24
+end
+
+fn uo_read_u64_ptr addr ulong to ulong
+  b = new uchar 8 0
+  bp = bitcast ulong libptr b ulong 0 ulong 8
+  r = uo_c3 ulong 14 bp addr ulong 8
+  v = ulong 0
+  for i ulong 8
+    v = or v shl ulong get b i mul i ulong 8
+  end
+  ret v
+end
+
+fn uo_argv idx ulong to long
+  if not uo_init
+    ret long -1
+  end
+  if ge idx uo_argc
+    put g_arg_len ulong 0 ulong 0
+    ret long -1
+  end
+  p = bitcast ulong uo_c0 ulong 13
+  if eq p ulong 0
+    ret long -1
+  end
+  arr = uo_read_u64_ptr p
+  sp = uo_read_u64_ptr add arr mul idx ulong 8
+  if eq sp ulong 0
+    ret long -1
+  end
+  sl = bitcast ulong uo_c1 ulong 15 sp
+  if gt sl ulong 1023
+    sl = ulong 1023
+  end
+  if gt sl ulong 0
+    ap = bitcast ulong libptr g_arg_buf ulong 0 ulong 1024
+    r = uo_c3 ulong 14 ap sp sl
+  end
+  put g_arg_len ulong 0 sl
+  ret long sl
+end
+
+fn uo_getenv key view uchar * to long
+  if not uo_init
+    ret long -1
+  end
+  kn = len key
+  if ge kn ulong 255
+    ret long -1
+  end
+  kbuf = new uchar 256 0
+  for i ulong kn bound 256
+    put kbuf i get key i
+  end
+  put kbuf kn uchar 0
+  kp = bitcast ulong libptr kbuf ulong 0 ulong 256
+  vp = bitcast ulong uo_c1 ulong 10 kp
+  if eq vp ulong 0
+    put g_env_len ulong 0 ulong 0
+    ret long -1
+  end
+  sl = bitcast ulong uo_c1 ulong 15 vp
+  if gt sl ulong 1023
+    sl = ulong 1023
+  end
+  if gt sl ulong 0
+    ep = bitcast ulong libptr g_env_val ulong 0 ulong 1024
+    r = uo_c3 ulong 14 ep vp sl
+  end
+  put g_env_len ulong 0 sl
+  ret long sl
+end
+
+fn uo_now_sec to ulong
+  if not uo_init
+    ret ulong 0
+  end
+  t = uo_c1 ulong 11 ulong 0
+  if le t long 0
+    ret ulong 0
+  end
+  ret bitcast ulong t
+end

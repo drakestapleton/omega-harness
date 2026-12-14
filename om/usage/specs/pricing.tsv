@@ -1,0 +1,23 @@
+model_prefix	input_usd_per_1m	cache_read_usd_per_1m	cache_write_usd_per_1m	output_usd_per_1m	notes
+claude-opus-5-5	15.00	1.50	18.75	75.00	Opus tier reference
+claude-sonnet-5-5	3.00	0.30	3.75	15.00	Sonnet tier reference
+claude-fable-5-2	5.00	0.50	6.25	25.00	Fable tier reference
+claude-fable-5-1	5.00	0.50	6.25	25.00	Fable tier reference
+claude-haiku-5-5	0.80	0.08	1.00	4.00	Haiku tier reference
+gemini-4-neon	2.50	0.25	0.00	15.00	Gemini 4 Neon reference
+gemini-4-hydrogen	1.25	0.125	0.00	5.00	Gemini 4 Hydrogen reference
+gemini-4-carbon	1.25	0.125	0.00	5.00	Gemini 4 Carbon reference
+gemini-3.8-flash	0.30	0.03	0.00	2.50	Gemini Flash reference
+gemini-flash	0.30	0.03	0.00	2.50	Gemini Flash worker reference
+gpt-6.3-astra	5.00	0.50	0.00	20.00	GPT-6 Astra reference
+gpt-6.2-astra	5.00	0.50	0.00	20.00	GPT-6 Astra reference
+gpt-6-astra	5.00	0.50	0.00	20.00	GPT-6 Astra reference
+gpt-6.1-sol	2.00	0.20	0.00	8.00	GPT-6 Sol reference
+gpt-6-sol	2.00	0.20	0.00	8.00	GPT-6 Sol reference
+gpt-6-luna	1.00	0.10	0.00	4.00	GPT-6 Luna reference
+gpt-6.1-terra	1.50	0.15	0.00	6.00	GPT-6 Terra reference
+deepseek	0.28	0.028	0.00	0.42	DeepSeek reference
+grok-4.7	3.00	0.30	0.00	15.00	Grok reference
+q36-35b	0.00	0.00	0.00	0.00	Local Spark Zero-CUDA serving
+ollm	0.00	0.00	0.00	0.00	Local Spark CPU serving
+llama-server	0.00	0.00	0.00	0.00	Local Spark serving

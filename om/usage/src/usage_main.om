@@ -1,0 +1,245 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note usage_main.om -- CLI & env-var entrypoint for omega-usage-collect.
+
+fn arg_eq s view uchar * to bool
+  al = get g_arg_len ulong 0
+  if ne al len s
+    ret false
+  end
+  for i ulong al bound 256
+    if ne get g_arg_buf i get s i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn arg_to_cur which ulong to void
+  al = get g_arg_len ulong 0
+  if eq which ulong 0
+    if gt al ulong 63
+      al = ulong 63
+    end
+    for i ulong al bound 64
+      put g_host i get g_arg_buf i
+    end
+    put g_host_len ulong 0 al
+    ret
+  end
+  if gt al ulong 511
+    al = ulong 511
+  end
+  if eq which ulong 1
+    for i ulong al bound 512
+      put g_root i get g_arg_buf i
+    end
+    put g_root_len ulong 0 al
+    ret
+  end
+  if eq which ulong 2
+    for i ulong al bound 512
+      put g_out_dir i get g_arg_buf i
+    end
+    put g_out_len ulong 0 al
+    ret
+  end
+  for i ulong al bound 512
+    put g_in2_dir i get g_arg_buf i
+  end
+  put g_in2_len ulong 0 al
+end
+
+fn env_to_cur which ulong to void
+  el = get g_env_len ulong 0
+  if eq which ulong 0
+    if gt el ulong 63
+      el = ulong 63
+    end
+    for i ulong el bound 64
+      put g_host i get g_env_val i
+    end
+    put g_host_len ulong 0 el
+    ret
+  end
+  if eq which ulong 4
+    if gt el ulong 1023
+      el = ulong 1023
+    end
+    for i ulong el bound 1024
+      put g_arg_buf i get g_env_val i
+    end
+    put g_arg_len ulong 0 el
+    ret
+  end
+  if gt el ulong 511
+    el = ulong 511
+  end
+  if eq which ulong 1
+    for i ulong el bound 512
+      put g_root i get g_env_val i
+    end
+    put g_root_len ulong 0 el
+    ret
+  end
+  if eq which ulong 2
+    for i ulong el bound 512
+      put g_out_dir i get g_env_val i
+    end
+    put g_out_len ulong 0 el
+    ret
+  end
+  for i ulong el bound 512
+    put g_in2_dir i get g_env_val i
+  end
+  put g_in2_len ulong 0 el
+end
+
+fn load_env_config to void
+  if gt uo_getenv t_env_host long 0
+    env_to_cur ulong 0
+  end
+  if gt uo_getenv t_env_root long 0
+    env_to_cur ulong 1
+  end
+  if gt uo_getenv t_env_out long 0
+    env_to_cur ulong 2
+  end
+  if gt uo_getenv t_env_in2 long 0
+    env_to_cur ulong 3
+  end
+end
+
+fn run_cmd_check to int
+  w = uo_write long 1 t_msg_chk ulong 0 len t_msg_chk
+  ret int 0
+end
+
+fn run_cmd_scan to int
+  if or eq get g_host_len ulong 0 ulong 0 or eq get g_root_len ulong 0 ulong 0 eq get g_out_len ulong 0 ulong 0
+    w = uo_write long 2 t_msg_usage ulong 0 len t_msg_usage
+    ret int 2
+  end
+  run_scan
+  if not write_all_ledgers ulong 2
+    w2 = uo_write long 2 t_msg_io ulong 0 len t_msg_io
+    ret int 1
+  end
+  ret int 0
+end
+
+fn run_cmd_verify to int
+  if eq get g_root_len ulong 0 ulong 0
+    w = uo_write long 2 t_msg_usage ulong 0 len t_msg_usage
+    ret int 2
+  end
+  rc = verify_dir ulong 0
+  if ne rc ulong 0
+    w2 = uo_write long 2 t_msg_tamper ulong 0 len t_msg_tamper
+    ret int rc
+  end
+  w3 = uo_write long 1 t_msg_vfy ulong 0 len t_msg_vfy
+  ret int 0
+end
+
+fn run_cmd_merge to int
+  if or eq get g_root_len ulong 0 ulong 0 or eq get g_in2_len ulong 0 ulong 0 eq get g_out_len ulong 0 ulong 0
+    w = uo_write long 2 t_msg_usage ulong 0 len t_msg_usage
+    ret int 2
+  end
+  rc = merge_two_dirs
+  if ne rc ulong 0
+    if eq rc ulong 65
+      w2 = uo_write long 2 t_msg_tamper ulong 0 len t_msg_tamper
+    else
+      w3 = uo_write long 2 t_msg_io ulong 0 len t_msg_io
+    end
+    ret int rc
+  end
+  ret int 0
+end
+
+fn parse_scan_flags argc ulong to void
+  i = ulong 2
+  while lt i argc bound 64
+    r = uo_argv i
+    if and ge r long 0 arg_eq t_flg_host
+      i = add i ulong 1
+      if lt i argc
+        r2 = uo_argv i
+        arg_to_cur ulong 0
+      end
+    else
+      if and ge r long 0 arg_eq t_flg_root
+        i = add i ulong 1
+        if lt i argc
+          r3 = uo_argv i
+          arg_to_cur ulong 1
+        end
+      else
+        if and ge r long 0 arg_eq t_flg_out
+          i = add i ulong 1
+          if lt i argc
+            r4 = uo_argv i
+            arg_to_cur ulong 2
+          end
+        end
+      end
+    end
+    i = add i ulong 1
+  end
+end
+
+fn main to int
+  load_env_config
+  argc = uo_argc
+  if lt argc ulong 2
+    if gt uo_getenv t_env_cmd long 0
+      env_to_cur ulong 4
+      if arg_eq t_cmd_check
+        ret run_cmd_check
+      end
+      if arg_eq t_cmd_scan
+        ret run_cmd_scan
+      end
+      if arg_eq t_cmd_verify
+        ret run_cmd_verify
+      end
+      if arg_eq t_cmd_merge
+        ret run_cmd_merge
+      end
+    end
+    w = uo_write long 2 t_msg_usage ulong 0 len t_msg_usage
+    ret int 2
+  end
+  r1 = uo_argv ulong 1
+  if lt r1 long 0
+    ret int 2
+  end
+  if arg_eq t_cmd_check
+    ret run_cmd_check
+  end
+  if arg_eq t_cmd_scan
+    parse_scan_flags argc
+    ret run_cmd_scan
+  end
+  if arg_eq t_cmd_verify
+    if ge argc ulong 3
+      r2 = uo_argv ulong 2
+      arg_to_cur ulong 1
+    end
+    ret run_cmd_verify
+  end
+  if arg_eq t_cmd_merge
+    if ge argc ulong 5
+      r2 = uo_argv ulong 2
+      arg_to_cur ulong 1
+      r3 = uo_argv ulong 3
+      arg_to_cur ulong 3
+      r4 = uo_argv ulong 4
+      arg_to_cur ulong 2
+    end
+    ret run_cmd_merge
+  end
+  w2 = uo_write long 2 t_msg_usage ulong 0 len t_msg_usage
+  ret int 2
+end

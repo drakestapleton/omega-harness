@@ -1,0 +1,552 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note usage_ledger.om -- Atomic TSV ledger writer, FNV-64 verifier, and multi-host merger.
+
+fn mkdir_p_dir which ulong to void
+  dlen = dir_g_len which
+  path_reset
+  for i ulong dlen bound 512
+    c = dir_g_char which i
+    if and eq c uchar 47 gt i ulong 0
+      r = uo_mkdir_g
+    end
+    path_byte c
+  end
+  r2 = uo_mkdir_g
+end
+
+fn write_out_to_dir which ulong fname view uchar * to bool
+  path_join_dir which fname
+  path_to_tmp_with_sfx
+  sv_plen = get g_plen ulong 0
+  for i ulong get g_tlen ulong 0 bound 1024
+    put g_path i get g_tmp i
+  end
+  put g_plen ulong 0 get g_tlen ulong 0
+  fd = uo_open_wr_g
+  if lt fd long 0
+    ret false
+  end
+  tot = get g_olen ulong 0
+  sent = ulong 0
+  ok = true
+  while lt sent tot bound 20000
+    rem_b = sub tot sent
+    w = uo_write_out fd sent rem_b
+    if le w long 0
+      ok = false
+      break
+    end
+    sent = add sent bitcast ulong w
+  end
+  uo_close fd
+  if not ok
+    ret false
+  end
+  path_join_dir which fname
+  if lt uo_rename_tmp_to_path long 0
+    ret false
+  end
+  ret true
+end
+
+fn serialize_daily which ulong to bool
+  out_reset
+  out_text t_hdr_daily
+  for i ulong CAP_DAILY bound CAP_DAILY
+    if eq get day_used i uchar 1
+      base = mul i STRIDE_KEY
+      kl = get day_klen i
+      for k ulong kl bound STRIDE_KEY
+        out_byte get day_key add base k
+      end
+      out_byte uchar 9
+      out_u64 get day_sess i
+      out_byte uchar 9
+      out_u64 get day_turns i
+      out_byte uchar 9
+      out_u64 get day_in i
+      out_byte uchar 9
+      out_u64 get day_cr i
+      out_byte uchar 9
+      out_u64 get day_cw i
+      out_byte uchar 9
+      out_u64 get day_out i
+      out_byte uchar 9
+      out_u64 get day_reas i
+      out_byte uchar 9
+      out_u64 get day_tot i
+      out_byte uchar 10
+    end
+  end
+  put g_fnv_daily ulong 0 fnv64_out_buf
+  ret write_out_to_dir which t_fn_daily
+end
+
+fn serialize_sess_row idx ulong to void
+  base = mul idx STRIDE_KEY
+  kl = get ses_klen idx
+  for k ulong kl bound STRIDE_KEY
+    out_byte get ses_key add base k
+  end
+  out_byte uchar 9
+  off = mul idx ulong 12
+  if eq get ses_first off uchar 0
+    out_text t_unknown
+    out_byte uchar 9
+    out_text t_unknown
+  else
+    for d1 ulong 10
+      out_byte get ses_first add off d1
+    end
+    out_byte uchar 9
+    for d2 ulong 10
+      out_byte get ses_last add off d2
+    end
+  end
+  out_byte uchar 9
+  ml = get ses_mlen idx
+  if eq ml ulong 0
+    out_text t_unknown
+  else
+    moff = mul idx ulong 64
+    for m ulong ml bound 64
+      out_byte get ses_mod add moff m
+    end
+  end
+  out_byte uchar 9
+  pl = get ses_plen idx
+  if eq pl ulong 0
+    out_byte uchar 45
+  else
+    poff = mul idx ulong 64
+    for p ulong pl bound 64
+      out_byte get ses_proj add poff p
+    end
+  end
+  out_byte uchar 9
+  out_u64 get ses_turns idx
+  out_byte uchar 9
+  out_u64 get ses_in idx
+  out_byte uchar 9
+  out_u64 get ses_cr idx
+  out_byte uchar 9
+  out_u64 get ses_cw idx
+  out_byte uchar 9
+  out_u64 get ses_out idx
+  out_byte uchar 9
+  out_u64 get ses_reas idx
+  out_byte uchar 9
+  out_u64 get ses_tot idx
+  out_byte uchar 10
+end
+
+fn serialize_sess which ulong to bool
+  out_reset
+  out_text t_hdr_sess
+  for i ulong CAP_SESS bound CAP_SESS
+    if eq get ses_used i uchar 1
+      serialize_sess_row i
+    end
+  end
+  put g_fnv_sess ulong 0 fnv64_out_buf
+  ret write_out_to_dir which t_fn_sess
+end
+
+fn serialize_srv which ulong to bool
+  out_reset
+  out_text t_hdr_srv
+  for i ulong CAP_SRV bound CAP_SRV
+    if eq get srv_used i uchar 1
+      base = mul i STRIDE_KEY
+      kl = get srv_klen i
+      for k ulong kl bound STRIDE_KEY
+        out_byte get srv_key add base k
+      end
+      out_byte uchar 9
+      out_u64 get srv_reqs i
+      out_byte uchar 9
+      out_u64 get srv_prm i
+      out_byte uchar 9
+      out_u64 get srv_rep i
+      out_byte uchar 9
+      out_u64 get srv_tot i
+      out_byte uchar 10
+    end
+  end
+  put g_fnv_srv ulong 0 fnv64_out_buf
+  ret write_out_to_dir which t_fn_srv
+end
+
+fn serialize_manifest which ulong to bool
+  out_reset
+  out_text t_hdr_man
+  out_text t_ver1
+  out_byte uchar 9
+  hl = get g_host_len ulong 0
+  if eq hl ulong 0
+    out_text t_unknown
+  else
+    for i ulong hl bound 64
+      out_byte get g_host i
+    end
+  end
+  out_byte uchar 9
+  out_u64 uo_now_sec
+  out_byte uchar 9
+  out_u64 get g_files_scanned ulong 0
+  out_byte uchar 9
+  out_u64 get g_daily_cnt ulong 0
+  out_byte uchar 9
+  out_u64 get g_sess_cnt ulong 0
+  out_byte uchar 9
+  out_u64 get g_srv_cnt ulong 0
+  out_byte uchar 9
+  out_hex64 get g_fnv_daily ulong 0
+  out_byte uchar 9
+  out_hex64 get g_fnv_sess ulong 0
+  out_byte uchar 9
+  out_hex64 get g_fnv_srv ulong 0
+  out_byte uchar 10
+  ret write_out_to_dir which t_fn_man
+end
+
+fn write_all_ledgers which ulong to bool
+  mkdir_p_dir which
+  if not serialize_daily which
+    ret false
+  end
+  if not serialize_sess which
+    ret false
+  end
+  if not serialize_srv which
+    ret false
+  end
+  ret serialize_manifest which
+end
+
+fn hash_file_g to bool
+  fd = uo_open_ro_g
+  if lt fd long 0
+    ret false
+  end
+  h = FNV_OFFSET
+  for c ulong 100000 bound 100000
+    nr = uo_read_rbuf fd RBUF_CAP
+    if lt nr long 0
+      uo_close fd
+      ret false
+    end
+    if eq nr long 0
+      break
+    end
+    unr = bitcast ulong nr
+    for i ulong unr bound RBUF_CAP
+      h = fnv64_step h get g_rbuf i
+    end
+  end
+  uo_close fd
+  put g_v_hash ulong 0 h
+  ret true
+end
+
+fn parse_manifest_g to bool
+  fd = uo_open_ro_g
+  if lt fd long 0
+    ret false
+  end
+  nr = uo_read_line fd ulong 4096
+  uo_close fd
+  if le nr long 0
+    ret false
+  end
+  unr = bitcast ulong nr
+  nl = ulong 0
+  while lt nl unr bound 4096
+    if eq get g_line nl uchar 10
+      nl = add nl ulong 1
+      break
+    end
+    nl = add nl ulong 1
+  end
+  if ge nl unr
+    ret false
+  end
+  col = ulong 0
+  p = nl
+  fstart = p
+  while lt p unr bound 4096
+    ch = get g_line p
+    if or eq ch uchar 9 eq ch uchar 10
+      fl = sub p fstart
+      if eq col ulong 7
+        put g_v_daily ulong 0 parse_hex64_line fstart fl
+      end
+      if eq col ulong 8
+        put g_v_sess ulong 0 parse_hex64_line fstart fl
+      end
+      if eq col ulong 9
+        put g_v_srv ulong 0 parse_hex64_line fstart fl
+      end
+      col = add col ulong 1
+      fstart = add p ulong 1
+      if eq ch uchar 10
+        break
+      end
+    end
+    p = add p ulong 1
+  end
+  ret ge col ulong 10
+end
+
+fn verify_dir which ulong to ulong
+  path_join_dir which t_fn_man
+  if not parse_manifest_g
+    ret ulong 65
+  end
+  path_join_dir which t_fn_daily
+  if not hash_file_g
+    ret ulong 65
+  end
+  if ne get g_v_hash ulong 0 get g_v_daily ulong 0
+    ret ulong 65
+  end
+  path_join_dir which t_fn_sess
+  if not hash_file_g
+    ret ulong 65
+  end
+  if ne get g_v_hash ulong 0 get g_v_sess ulong 0
+    ret ulong 65
+  end
+  path_join_dir which t_fn_srv
+  if not hash_file_g
+    ret ulong 65
+  end
+  if ne get g_v_hash ulong 0 get g_v_srv ulong 0
+    ret ulong 65
+  end
+  ret ulong 0
+end
+
+fn tsv_col_bounds n ulong target_col ulong out_se edit ulong 2 to bool
+  col = ulong 0
+  s = ulong 0
+  for i ulong n bound LINE_CAP
+    ch = get g_line i
+    if eq ch uchar 9
+      if eq col target_col
+        put out_se ulong 0 s
+        put out_se ulong 1 sub i s
+        ret true
+      end
+      col = add col ulong 1
+      s = add i ulong 1
+    end
+  end
+  if eq col target_col
+    put out_se ulong 0 s
+    put out_se ulong 1 sub n s
+    ret true
+  end
+  ret false
+end
+
+fn col_to_cur n ulong col ulong which ulong to void
+  se = new ulong 2 0
+  if not tsv_col_bounds n col se
+    ret
+  end
+  off = get se ulong 0
+  cl = get se ulong 1
+  if eq which ulong 0
+    if gt cl ulong 16
+      cl = ulong 16
+    end
+    for i ulong cl bound 16
+      put g_cur_date i get g_line add off i
+    end
+    put g_cur_dlen ulong 0 cl
+    ret
+  end
+  if eq which ulong 1
+    if gt cl ulong 63
+      cl = ulong 63
+    end
+    for i ulong cl bound 64
+      put g_cur_host i get g_line add off i
+    end
+    put g_cur_hlen ulong 0 cl
+    ret
+  end
+  if eq which ulong 2
+    if gt cl ulong 31
+      cl = ulong 31
+    end
+    for i ulong cl bound 32
+      put g_cur_har i get g_line add off i
+    end
+    put g_cur_harlen ulong 0 cl
+    ret
+  end
+  if eq which ulong 3
+    if gt cl ulong 95
+      cl = ulong 95
+    end
+    for i ulong cl bound 96
+      put g_cur_model i get g_line add off i
+    end
+    put g_cur_mlen ulong 0 cl
+    ret
+  end
+  if eq which ulong 4
+    if gt cl ulong 95
+      cl = ulong 95
+    end
+    for i ulong cl bound 96
+      put g_cur_proj i get g_line add off i
+    end
+    put g_cur_prjlen ulong 0 cl
+    ret
+  end
+  if gt cl ulong 95
+    cl = ulong 95
+  end
+  for i ulong cl bound 96
+    put g_cur_sess i get g_line add off i
+  end
+  put g_cur_slen ulong 0 cl
+end
+
+fn col_u64 n ulong col ulong to ulong
+  se = new ulong 2 0
+  if not tsv_col_bounds n col se
+    ret ulong 0
+  end
+  ret parse_u64_line get se ulong 0 get se ulong 1
+end
+
+fn ingest_tsv_daily_line n ulong to void
+  col_to_cur n ulong 0 ulong 0
+  col_to_cur n ulong 1 ulong 1
+  col_to_cur n ulong 2 ulong 2
+  col_to_cur n ulong 3 ulong 3
+  col_to_cur n ulong 4 ulong 4
+  put g_t_sess ulong 0 col_u64 n ulong 5
+  put g_t_turns ulong 0 col_u64 n ulong 6
+  put g_t_in ulong 0 col_u64 n ulong 7
+  put g_t_cr ulong 0 col_u64 n ulong 8
+  put g_t_cw ulong 0 col_u64 n ulong 9
+  put g_t_out ulong 0 col_u64 n ulong 10
+  put g_t_reas ulong 0 col_u64 n ulong 11
+  put g_t_tot ulong 0 col_u64 n ulong 12
+  day_upsert
+end
+
+fn ingest_tsv_sess_line n ulong to void
+  col_to_cur n ulong 0 ulong 5
+  col_to_cur n ulong 1 ulong 1
+  col_to_cur n ulong 2 ulong 2
+  col_to_cur n ulong 3 ulong 0
+  col_to_cur n ulong 5 ulong 3
+  col_to_cur n ulong 6 ulong 4
+  put g_t_turns ulong 0 col_u64 n ulong 7
+  put g_t_in ulong 0 col_u64 n ulong 8
+  put g_t_cr ulong 0 col_u64 n ulong 9
+  put g_t_cw ulong 0 col_u64 n ulong 10
+  put g_t_out ulong 0 col_u64 n ulong 11
+  put g_t_reas ulong 0 col_u64 n ulong 12
+  put g_t_tot ulong 0 col_u64 n ulong 13
+  ses_upsert
+  col_to_cur n ulong 4 ulong 0
+  put g_t_turns ulong 0 ulong 0
+  put g_t_in ulong 0 ulong 0
+  put g_t_cr ulong 0 ulong 0
+  put g_t_cw ulong 0 ulong 0
+  put g_t_out ulong 0 ulong 0
+  put g_t_reas ulong 0 ulong 0
+  put g_t_tot ulong 0 ulong 0
+  ses_upsert
+end
+
+fn ingest_tsv_srv_line n ulong to void
+  col_to_cur n ulong 0 ulong 0
+  col_to_cur n ulong 1 ulong 1
+  col_to_cur n ulong 2 ulong 2
+  col_to_cur n ulong 3 ulong 3
+  rq = col_u64 n ulong 4
+  pr = col_u64 n ulong 5
+  rp = col_u64 n ulong 6
+  tt = col_u64 n ulong 7
+  srv_upsert rq pr rp tt
+end
+
+fn load_tsv_file kind ulong to void
+  fd = uo_open_ro_g
+  if lt fd long 0
+    ret
+  end
+  llen = ulong 0
+  lno = ulong 0
+  for chunk ulong 100000 bound 100000
+    nr = uo_read_rbuf fd RBUF_CAP
+    if le nr long 0
+      break
+    end
+    unr = bitcast ulong nr
+    for i ulong unr bound RBUF_CAP
+      ch = get g_rbuf i
+      if eq ch uchar 10
+        if and gt lno ulong 0 gt llen ulong 0
+          if eq kind ulong 0
+            ingest_tsv_daily_line llen
+          end
+          if eq kind ulong 1
+            ingest_tsv_sess_line llen
+          end
+          if eq kind ulong 2
+            ingest_tsv_srv_line llen
+          end
+        end
+        lno = add lno ulong 1
+        llen = ulong 0
+      else
+        if lt llen LINE_CAP
+          put g_line llen ch
+          llen = add llen ulong 1
+        end
+      end
+    end
+  end
+  uo_close fd
+end
+
+fn merge_two_dirs to ulong
+  r1 = verify_dir ulong 0
+  if ne r1 ulong 0
+    ret r1
+  end
+  r2 = verify_dir ulong 1
+  if ne r2 ulong 0
+    ret r2
+  end
+  reset_all_tables
+  path_join_dir ulong 0 t_fn_daily
+  load_tsv_file ulong 0
+  path_join_dir ulong 1 t_fn_daily
+  load_tsv_file ulong 0
+  path_join_dir ulong 0 t_fn_sess
+  load_tsv_file ulong 1
+  path_join_dir ulong 1 t_fn_sess
+  load_tsv_file ulong 1
+  path_join_dir ulong 0 t_fn_srv
+  load_tsv_file ulong 2
+  path_join_dir ulong 1 t_fn_srv
+  load_tsv_file ulong 2
+  put g_host ulong 0 uchar 97
+  put g_host ulong 1 uchar 108
+  put g_host ulong 2 uchar 108
+  put g_host_len ulong 0 ulong 3
+  if not write_all_ledgers ulong 2
+    ret ulong 1
+  end
+  ret ulong 0
+end
