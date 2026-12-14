@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.omega.usage-httpd</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/drakestapleton/.local/bin/omega-usage-httpd</string>
+    <string>--port</string>
+    <string>18195</string>
+    <string>--ledger</string>
+    <string>/Users/drakestapleton/.local/state/omega-usage/merged</string>
+    <string>--ui</string>
+    <string>/Users/drakestapleton/.local/share/omega-usage/ui</string>
+    <string>--pricing</string>
+    <string>/Users/drakestapleton/.local/share/omega-usage/pricing.tsv</string>
+  </array>
+  <key>KeepAlive</key>
+  <true/>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>Nice</key>
+  <integer>10</integer>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>/Users/drakestapleton</string>
+    <key>PATH</key>
+    <string>/Users/drakestapleton/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>/Users/drakestapleton/Library/Logs/omega-usage-httpd.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/drakestapleton/Library/Logs/omega-usage-httpd.log</string>
+</dict>
+</plist>
