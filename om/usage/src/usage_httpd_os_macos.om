@@ -103,6 +103,9 @@ fn uh_init to bool
   if not uh_sym ulong 15 t_uh_strlen
     ret false
   end
+  if not uh_sym ulong 16 t_uh_connect
+    ret false
+  end
   put g_uh_init ulong 0 ulong 1
   ret true
 end
@@ -274,6 +277,78 @@ fn uh_tcp_send_g_fbuf fd long n ulong to bool
     sent = add sent bitcast ulong w
   end
   ret true
+end
+
+fn uh_tcp_send_g_body fd long n ulong to bool
+  if or not uh_init lt fd long 0
+    ret false
+  end
+  sent = ulong 0
+  while lt sent n bound 4096
+    rem_b = sub n sent
+    bp = bitcast ulong libptr g_uh_body sent rem_b
+    w = uh_c4 ulong 6 bitcast ulong fd bp rem_b ulong 0
+    if le w long 0
+      ret false
+    end
+    sent = add sent bitcast ulong w
+  end
+  ret true
+end
+
+fn uh_tcp_recv_body_chunk fd long off ulong cap ulong to long
+  if or not uh_init lt fd long 0
+    ret long -1
+  end
+  bp = bitcast ulong libptr g_uh_body off cap
+  ret uh_c4 ulong 5 bitcast ulong fd bp cap ulong 0
+end
+
+fn uh_tcp_recv_req_at fd long off ulong cap ulong to long
+  if or not uh_init lt fd long 0
+    ret long -1
+  end
+  bp = bitcast ulong libptr g_uh_req off cap
+  ret uh_c4 ulong 5 bitcast ulong fd bp cap ulong 0
+end
+
+fn uh_tcp_recv_fbuf fd long cap ulong to long
+  if or not uh_init lt fd long 0
+    ret long -1
+  end
+  bp = bitcast ulong libptr g_uh_fbuf ulong 0 UH_FBUF_CAP
+  ret uh_c4 ulong 5 bitcast ulong fd bp cap ulong 0
+end
+
+fn uh_tcp_connect_loopback port ulong to long
+  if or not uh_init or eq port ulong 0 gt port ulong 65535
+    ret long -1
+  end
+  fd = uh_s32 uh_c3 ulong 0 UH_D_AF_INET UH_D_SOCK_STREAM ulong 0
+  if lt fd long 0
+    ret long -1
+  end
+  rn = uh_setsockopt_one fd UH_D_SO_NOSIGPIPE
+  tv = new uchar 16 0
+  put tv ulong 0 uchar 10
+  tvp = bitcast ulong libptr tv ulong 0 ulong 16
+  rt1 = uh_s32 uh_c5 ulong 1 bitcast ulong fd UH_D_SOL_SOCKET UH_D_SO_RCVTIMEO tvp ulong 16
+  rt2 = uh_s32 uh_c5 ulong 1 bitcast ulong fd UH_D_SOL_SOCKET UH_D_SO_SNDTIMEO tvp ulong 16
+  sa = new uchar 16 0
+  put sa ulong 0 uchar 16
+  put sa ulong 1 uchar 2
+  put sa ulong 2 uchar and shr port ulong 8 ulong 255
+  put sa ulong 3 uchar and port ulong 255
+  put sa ulong 4 uchar 127
+  put sa ulong 5 uchar 0
+  put sa ulong 6 uchar 0
+  put sa ulong 7 uchar 1
+  sap = bitcast ulong libptr sa ulong 0 ulong 16
+  if ne uh_s32 uh_c3 ulong 16 bitcast ulong fd sap ulong 16 long 0
+    uh_close fd
+    ret long -1
+  end
+  ret fd
 end
 
 fn uh_tcp_send_text fd long s view uchar * to bool

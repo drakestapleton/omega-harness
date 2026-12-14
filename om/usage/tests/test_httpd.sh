@@ -62,11 +62,13 @@ H2_OK=1
 curl -fsSI "http://127.0.0.1:$PORT/" > "$TMP/hdr.txt" 2>/dev/null || H2_OK=0
 grep -qi "X-Content-Type-Options: nosniff" "$TMP/hdr.txt" || H2_OK=0
 grep -qi "Content-Security-Policy:" "$TMP/hdr.txt" || H2_OK=0
-curl -fsS "http://127.0.0.1:$PORT/" | grep -q "aienos-lockup.svg" || H2_OK=0
+curl -fsS "http://127.0.0.1:$PORT/" | grep -q "usage-lockup.svg" || H2_OK=0
 curl -fsS "http://127.0.0.1:$PORT/assets/tokens.css" | grep -q "\-\-bg-primary" || H2_OK=0
 curl -fsS "http://127.0.0.1:$PORT/assets/components.css" | grep -q "\.si-stat" || H2_OK=0
 curl -fsS "http://127.0.0.1:$PORT/assets/aienos-lockup.svg" | grep -q "<svg" || H2_OK=0
 curl -fsS "http://127.0.0.1:$PORT/assets/aienos-lockup-on-light.svg" | grep -q "<svg" || H2_OK=0
+curl -fsS "http://127.0.0.1:$PORT/assets/usage-lockup.svg" | grep -q "<svg" || H2_OK=0
+curl -fsS "http://127.0.0.1:$PORT/assets/usage-lockup-on-light.svg" | grep -q "<svg" || H2_OK=0
 curl -fsS "http://127.0.0.1:$PORT/api/health" | grep -q '"verified":true' || H2_OK=0
 curl -fsS "http://127.0.0.1:$PORT/api/daily.tsv" | grep -q "claude-opus-4-6" || H2_OK=0
 curl -fsS "http://127.0.0.1:$PORT/api/sessions.tsv" | grep -q "session_id" || H2_OK=0
@@ -115,6 +117,30 @@ if [ -z "$EXT_UI" ] && [ -z "$EXT_CSS" ]; then
   pass "H6: zero external network URLs in ui/index.html and ui/assets/components.css"
 else
   fail "H6: found external URLs in UI"
+fi
+
+# H7 (NC-12): POST /api/agent oversized body -> 413, unreachable router -> 502, server stays healthy
+kill "$PID" 2>/dev/null || true
+wait "$PID" 2>/dev/null || true
+PORT2=$((PORT + 2))
+"$HTTPD" --port "$PORT2" --router-port 18299 --ledger "$OUT" --ui "$ROOT/ui" --pricing "$ROOT/specs/pricing.tsv" > "$TMP/httpd2.log" 2>&1 &
+PID="$!"
+i=0
+while [ "$i" -lt 30 ]; do
+  if curl -s -o /dev/null "http://127.0.0.1:$PORT2/api/pricing.tsv" 2>/dev/null; then
+    break
+  fi
+  sleep 0.1
+  i=$((i + 1))
+done
+BIG_BODY="$(printf '%017000d' 0 | tr '0' 'a')"
+CODE_413="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Expect:" -H "Content-Type: application/json" -d "$BIG_BODY" "http://127.0.0.1:$PORT2/api/agent" || true)"
+CODE_502="$(curl -s -o "$TMP/b502.json" -w '%{http_code}' -X POST -H "Content-Type: application/json" -d '{"messages":[{"role":"user","content":"hi"}]}' "http://127.0.0.1:$PORT2/api/agent" || true)"
+CODE_AFTER="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT2/api/pricing.tsv" || true)"
+if [ "$CODE_413" = "413" ] && [ "$CODE_502" = "502" ] && grep -q "router_unavailable" "$TMP/b502.json" && [ "$CODE_AFTER" = "200" ]; then
+  pass "H7 (NC-12): POST /api/agent 413 oversized & 502 unreachable router handled cleanly"
+else
+  fail "H7 (NC-12): expected 413/502/200, got 413=$CODE_413 502=$CODE_502 after=$CODE_AFTER"
 fi
 
 printf 'SUMMARY: pass=%s fail=%s\n' "$PASS" "$FAIL"
