@@ -43,3 +43,20 @@ Your live dashboard at `http://127.0.0.1:18195/` now merges live MacBook and Spa
 | `spark:pi` | `578,390,808` | `576,214,574` | Bit-exact baseline + live growth |
 | `spark:grok` | `43,843` | `364,769,148` | Remaining `364.7M` is in non-JSONL / archived Grok stores |
 | SQLite-only (`Hermes`, `OpenCode`, `T3`, `Muse`) | `0` | `8,002,755,054` | Documented as `Audit-only` in UI Coverage dialog |
+
+## 2026-12-14 Upgrade: Astra 6.3 Token Usage Lockups & Real-Time Trend Agent
+
+- **Brand lockups (Astra 6.3 / `gpt-6.3-astra`):** Added bespoke `ui/assets/usage-lockup.svg` and `ui/assets/usage-lockup-on-light.svg` (`752 x 128` viewBox, `48px` rendered height, precision divider + `TOKEN USAGE` badge) while preserving official `ui/assets/aienos-lockup.svg` and `ui/assets/aienos-lockup-on-light.svg` byte-identical to brand originals (`cmp -s` verified; `brand-check.sh ui` `0 failure(s), 0 warning(s)`).
+- **Pure Seeded OM-2 `POST /api/agent` proxy:** Added bounded (`<= 16 KB`) loopback proxy in `omega-usage-httpd` (`--router-port` default `18090`, 10s socket timeout) with fail-closed `413` / `502` (`{"error":"router_unavailable"}`) handling verified by `H7 (NC-12)`.
+- **Real-time trend agent & multi-axis UI:** Added interactive `#agent-form` with 6 1-click presets, hybrid execution (`POST /api/agent` + deterministic local fallback), `metric`, `granularity`, `chartType`, `groupBy`, 7-pt moving average, exclude cache, compare prior period, custom date windows, removable filter pills, and `Undo` / `Reset`.
+
+| Check / Artifact | Spark (`a64linux`) | MacBook (`a64macos`) |
+| :--- | :--- | :--- |
+| `omega-inspector scan --strict` (`11/11`) | `CLEAN` | `CLEAN` |
+| `omega-usage-httpd` SHA-256 | `90ef9015b77a5634b27754e20aed8a91d838a0a3b984dac18139ec7175009547` | `f9a9361c02b9a7274bcffe36ee41015337319f9fc54c24d0be18014db7776e23` |
+| `tests/test_collect.sh` | `pass=11 fail=0` | `pass=11 fail=0` |
+| `tests/test_httpd.sh` (incl. `H7 / NC-12`) | `pass=7 fail=0` | `pass=7 fail=0` |
+| `tests/test_sync.sh` | `pass=4 fail=0` | `pass=4 fail=0` |
+| `aienos-brand/scripts/brand-check.sh ui` | `NOT_RUN` (verified on MacBook) | `0 failure(s), 0 warning(s)` |
+| Live `127.0.0.1:18195/assets/usage-lockup.svg` | `200 OK` (`image/svg+xml`) | `200 OK` (`image/svg+xml`) |
+| Live `127.0.0.1:18195/assets/usage-lockup-on-light.svg` | `200 OK` (`image/svg+xml`) | `200 OK` (`image/svg+xml`) |

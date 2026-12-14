@@ -187,12 +187,22 @@ fn uh_send_simple cfd long head_only bool code ulong to void
       uh_hdr_line t_uh_h_allow
       uh_hdr_line t_uh_ct_txt
     else
-      if eq code ulong 503
-        uh_hdr_line t_uh_503
+      if eq code ulong 413
+        uh_hdr_line t_uh_413
         uh_hdr_line t_uh_ct_json
       else
-        uh_hdr_line t_uh_404
-        uh_hdr_line t_uh_ct_txt
+        if eq code ulong 502
+          uh_hdr_line t_uh_502
+          uh_hdr_line t_uh_ct_json
+        else
+          if eq code ulong 503
+            uh_hdr_line t_uh_503
+            uh_hdr_line t_uh_ct_json
+          else
+            uh_hdr_line t_uh_404
+            uh_hdr_line t_uh_ct_txt
+          end
+        end
       end
     end
   end
@@ -205,10 +215,18 @@ fn uh_send_simple cfd long head_only bool code ulong to void
       if eq code ulong 405
         ok2 = uh_tcp_send_text cfd t_uh_405_body
       else
-        if eq code ulong 503
-          ok2 = uh_tcp_send_text cfd t_uh_bad_json
+        if eq code ulong 413
+          ok2 = uh_tcp_send_text cfd t_uh_413_body
         else
-          ok2 = uh_tcp_send_text cfd t_uh_404_body
+          if eq code ulong 502
+            ok2 = uh_tcp_send_text cfd t_uh_502_body
+          else
+            if eq code ulong 503
+              ok2 = uh_tcp_send_text cfd t_uh_bad_json
+            else
+              ok2 = uh_tcp_send_text cfd t_uh_404_body
+            end
+          end
         end
       end
     end
@@ -301,6 +319,16 @@ fn uh_handle_route cfd long head_only bool ps ulong pe ulong to void
     uh_stream_file_g cfd head_only t_uh_ct_svg
     ret
   end
+  if uh_req_eq ps pe t_uh_r_ulock
+    uh_path_join ulong 1 t_uh_f_ulock
+    uh_stream_file_g cfd head_only t_uh_ct_svg
+    ret
+  end
+  if uh_req_eq ps pe t_uh_r_ulock_l
+    uh_path_join ulong 1 t_uh_f_ulock_l
+    uh_stream_file_g cfd head_only t_uh_ct_svg
+    ret
+  end
   if uh_req_eq ps pe t_uh_r_fav
     uh_path_join ulong 1 t_uh_f_fav
     uh_stream_file_g cfd head_only t_uh_ct_svg
@@ -358,6 +386,186 @@ fn uh_handle_route cfd long head_only bool ps ulong pe ulong to void
   uh_send_simple cfd head_only ulong 404
 end
 
+fn uh_find_hdr_end_in_req n ulong to ulong
+  if lt n ulong 4
+    ret ulong 0
+  end
+  lim = sub n ulong 3
+  for i ulong lim bound 8192
+    if and eq get g_uh_req i uchar 13 and eq get g_uh_req add i ulong 1 uchar 10 and eq get g_uh_req add i ulong 2 uchar 13 eq get g_uh_req add i ulong 3 uchar 10
+      ret add i ulong 4
+    end
+  end
+  ret ulong 0
+end
+
+fn uh_lower c uchar to uchar
+  if and ge c uchar 65 le c uchar 90
+    ret add c uchar 32
+  end
+  ret c
+end
+
+fn uh_parse_content_length hend ulong to ulong
+  plen = len t_uh_cl_hdr
+  if lt hend plen
+    ret ulong 0
+  end
+  lim = sub hend plen
+  for i ulong lim bound 8192
+    at_start = false
+    if eq i ulong 0
+      at_start = true
+    else
+      if eq get g_uh_req sub i ulong 1 uchar 10
+        at_start = true
+      end
+    end
+    if at_start
+      matched = true
+      for k ulong plen bound 32
+        if ne uh_lower get g_uh_req add i k get t_uh_cl_hdr k
+          matched = false
+          break
+        end
+      end
+      if matched
+        p = add i plen
+        while lt p hend bound 64
+          ws = get g_uh_req p
+          if and ne ws uchar 32 ne ws uchar 9
+            break
+          end
+          p = add p ulong 1
+        end
+        val = ulong 0
+        while lt p hend bound 32
+          ch = get g_uh_req p
+          if or lt ch uchar 48 gt ch uchar 57
+            break
+          end
+          val = add mul val ulong 10 ulong sub ch uchar 48
+          if gt val UH_BODY_CAP
+            ret add UH_BODY_CAP ulong 1
+          end
+          p = add p ulong 1
+        end
+        ret val
+      end
+    end
+  end
+  ret ulong 0
+end
+
+fn uh_proxy_router cfd long clen ulong to void
+  ufd = uh_tcp_connect_loopback get g_uh_rport ulong 0
+  if lt ufd long 0
+    uh_send_simple cfd false ulong 502
+    ret
+  end
+  uh_hdr_reset
+  uh_hdr_line t_uh_up_req
+  uh_hdr_line t_uh_up_host
+  uh_hdr_line t_uh_up_ct
+  uh_hdr_text t_uh_up_cl
+  uh_hdr_u64 clen
+  uh_hdr_crlf
+  uh_hdr_line t_uh_h_conn
+  uh_hdr_crlf
+  if not uh_tcp_send_g_hdr ufd get g_uh_hlen ulong 0
+    uh_close ufd
+    uh_send_simple cfd false ulong 502
+    ret
+  end
+  if not uh_tcp_send_g_body ufd clen
+    uh_close ufd
+    uh_send_simple cfd false ulong 502
+    ret
+  end
+  utot = ulong 0
+  uhend = ulong 0
+  for step ulong 64
+    if ge utot UH_REQ_CAP
+      break
+    end
+    nr = uh_tcp_recv_req_at ufd utot sub UH_REQ_CAP utot
+    if le nr long 0
+      break
+    end
+    utot = add utot bitcast ulong nr
+    uhend = uh_find_hdr_end_in_req utot
+    if gt uhend ulong 0
+      break
+    end
+  end
+  if eq uhend ulong 0
+    uh_close ufd
+    uh_send_simple cfd false ulong 502
+    ret
+  end
+  uh_hdr_reset
+  uh_hdr_line t_uh_200
+  uh_hdr_line t_uh_ct_json
+  uh_hdr_finish_sec
+  if not uh_tcp_send_g_hdr cfd get g_uh_hlen ulong 0
+    uh_close ufd
+    ret
+  end
+  if gt utot uhend
+    rem0 = sub utot uhend
+    for k ulong rem0 bound 8192
+      put g_uh_fbuf k get g_uh_req add uhend k
+    end
+    ok0 = uh_tcp_send_g_fbuf cfd rem0
+  end
+  for chunk ulong 100000 bound 100000
+    nr2 = uh_tcp_recv_fbuf ufd UH_FBUF_CAP
+    if le nr2 long 0
+      break
+    end
+    if not uh_tcp_send_g_fbuf cfd bitcast ulong nr2
+      break
+    end
+  end
+  uh_close ufd
+end
+
+fn uh_handle_agent_post cfd long req_tot ulong to void
+  hend = uh_find_hdr_end_in_req req_tot
+  if eq hend ulong 0
+    uh_send_simple cfd false ulong 413
+    ret
+  end
+  clen = uh_parse_content_length hend
+  if or eq clen ulong 0 gt clen UH_BODY_CAP
+    uh_send_simple cfd false ulong 413
+    ret
+  end
+  got = ulong 0
+  if gt req_tot hend
+    avail = sub req_tot hend
+    if gt avail clen
+      avail = clen
+    end
+    for k ulong avail bound 8192
+      put g_uh_body k get g_uh_req add hend k
+    end
+    got = avail
+  end
+  while lt got clen bound 1024
+    nr = uh_tcp_recv_body_chunk cfd got sub clen got
+    if le nr long 0
+      break
+    end
+    got = add got bitcast ulong nr
+  end
+  if lt got clen
+    uh_send_simple cfd false ulong 413
+    ret
+  end
+  uh_proxy_router cfd clen
+end
+
 fn uh_handle_conn cfd long to void
   nr = uh_tcp_recv_req cfd
   if le nr long 0
@@ -377,10 +585,7 @@ fn uh_handle_conn cfd long to void
   end
   is_get = uh_req_eq ulong 0 sp1 t_uh_get
   is_head = uh_req_eq ulong 0 sp1 t_uh_head
-  if and not is_get not is_head
-    uh_send_simple cfd false ulong 405
-    ret
-  end
+  is_post = uh_req_eq ulong 0 sp1 t_uh_post
   ps = add sp1 ulong 1
   pe = ps
   while lt pe n bound 2048
@@ -390,16 +595,35 @@ fn uh_handle_conn cfd long to void
     end
     pe = add pe ulong 1
   end
+  if is_post
+    if uh_req_eq ps pe t_uh_r_agent
+      uh_handle_agent_post cfd n
+    else
+      uh_send_simple cfd false ulong 405
+    end
+    ret
+  end
+  if and not is_get not is_head
+    uh_send_simple cfd false ulong 405
+    ret
+  end
   uh_handle_route cfd is_head ps pe
 end
 
 fn main to int
   put g_uh_port ulong 0 UH_PORT_DEF
+  put g_uh_rport ulong 0 UH_RPORT_DEF
   put g_uh_once ulong 0 ulong 0
   if gt uh_getenv t_uh_env_port long 0
     ep = uh_parse_u64_env
     if gt ep ulong 0
       put g_uh_port ulong 0 ep
+    end
+  end
+  if gt uh_getenv t_uh_env_rport long 0
+    erp = uh_parse_u64_env
+    if gt erp ulong 0
+      put g_uh_rport ulong 0 erp
     end
   end
   if gt uh_getenv t_uh_env_ledger long 0
@@ -433,6 +657,16 @@ fn main to int
             end
           end
         else
+          if uh_arg_eq t_uh_flg_rport
+            i = add i ulong 1
+            if lt i ac
+              r2 = uh_argv i
+              rpv = uh_parse_u64_arg
+              if gt rpv ulong 0
+                put g_uh_rport ulong 0 rpv
+              end
+            end
+          else
           if uh_arg_eq t_uh_flg_ledger
             i = add i ulong 1
             if lt i ac
@@ -454,6 +688,7 @@ fn main to int
                   uh_arg_to_dir ulong 2
                 end
               end
+            end
             end
           end
         end
