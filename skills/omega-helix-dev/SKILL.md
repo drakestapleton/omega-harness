@@ -23,7 +23,7 @@ description: "Build, verify, benchmark, and release the pure-Omega omega-helix r
 ## 3. Remote Spark Verification & Fair GB10 H2H Benchmarks
 - Sync cleanly without macOS extended attributes or caches:
   `COPYFILE_DISABLE=1 tar --exclude='.git' --exclude='._*' --exclude='.DS_Store' --exclude='build' --exclude='.cache' --exclude='__pycache__' -cf - .`
-- Use `~/.local/bin/omc` (matches `PIN` `6ac2b1e7...`) on Spark; only override `OMC="$HOME/canon/omega-mv/seed/out/omc"` for legacy gates pinned to `28fca13d...`.
+- On Spark, check the SHA-256 of `~/.local/bin/omc` against the Harness checkout's `PIN` before use. Override `OMC="$HOME/canon/omega-mv/seed/out/omc"` only for legacy gates pinned to `28fca13d...`.
 - Follow `nvidia-gb10` window discipline (`CLAIM`/`RELEASE` in `~/handoffs/BOARD.md`, `spark-window open ... --wait` with `EXIT` trap, 10 s GPU RM cooldown between GPU processes).
 - For fair `gtrainb` steady-state H2H against PyTorch (`tests/bench_pytorch_h2h.py`, `~/.venv/bin/python3` on Spark): match `H=12` (`P=15,833,472`, `init ... 4096 256 384 12 1536 8 64 1 60000 3000 16`) and pass `every = UNTIL` (e.g. `35 35` minus `5 5`) so 380 MB `f64` `ocksave` disk I/O is not mixed into per-step GPU compute. Never commit `.ck` checkpoints under `evidence/`.
 
