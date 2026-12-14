@@ -86,6 +86,35 @@ broken_model_controls: 7/7 refuted (REFUTED_AS_EXPECTED)
 
 The 14 December 2026 trial shows why both checks matter. A proposed `OMRC01` rename encountered a mesh file with the same marker as a landing receipt and a different layout. The domain check removed the entire proposal. In a separate synthetic `OMQT01` change across 870 public pins it excluded three of eight earlier file proposals. The remaining five reversed cleanly but other references in the same repository vetoed the patch. Twelve held proof files and five pairs produced 22 verified copies. The eligible patch was empty. Nothing in the experiment moves, deletes or releases a source repository.
 
+## Explaining quarantined proofs
+
+Use `explain` on an already completed rehearsal to distinguish a storage error from a logical check or a policy mismatch. The command reads a pinned object catalog and every listed copy. It runs no programs from the projects. The separate native store and kernel must be trusted, immutable executables matching the two expected digests. This diagnosis can take much longer than the initial strict check, which can stop at an axiom flag.
+
+```sh
+rc=0
+timeout -k 10 900 "$HUSKD" explain "$RUN/objects" "$CATALOG_SHA" "$KERNEL" "$KERNEL_SHA" "$STORE" "$STORE_SHA" < "$RUN/objects/catalog.tsv" > "$NEW_REPORT" || rc=$?
+```
+
+Use the digest of `objects/catalog.tsv` recorded by the trusted rehearsal in its outer `SHA256SUMS`. Check the original `DONE` and both checksum lists as above. Capture the output in a fresh file outside the rehearsal. Only interpret a complete report with its `END` line, a matching catalog and a corresponding exit code. On invalid input the command can return 76 without the footer. Discard that output. An output I/O error can also leave a partial file.
+
+* Every filename must equal the next flat number, starting at `b00000.dat`. The reader checks the digest and size of **every** object, including source pairs. The candidate or veto must have the same repository, head, path and length as the preceding original. It buffers all observations before emitting any report.
+* For a held proof, the native store tests storage integrity. The kernel repeats the strict verification with the recorded root and zero axioms on full headers. Only a valid storage result, strict exit 73 and a mask from 1 through 7 permit the second kernel run with the slab's own standard axiom declarations. If that succeeds, a changed last byte and a wrong root must both return 74. All modifications are to an anonymous in-memory copy.
+* `DECLARED_ONLY` records precisely that second success and both rejected controls. It cannot satisfy the strict gate. `CONTROL` indicates that a mutation did not fail as required. A dash means an observation was skipped or the mask is outside the supported range. `RECHECK` means a prior hold now returns zero under the strict kernel. Inspect the original mutant results and pins before drawing conclusions.
+* `SHORT`, `STORAGE`, `UNSUPPORTED`, `TYPE` and the other labels describe tool results. A `TYPE` row alone cannot identify a version mismatch. Consult the original project's pinned verifier, root and reproduction notes. A valid storage fixture need never have represented a theorem.
+* Every observation remains `QUARANTINE`. Exit 76 with a complete footer means this catalog has held proofs or vetoed pairs. With neither present, exit 78 means there are candidate pairs, and 0 means the object catalog is empty. These codes describe only the copied objects. Missing proofs and other source holds may have no copies. The parent `DONE`, `proofs.tsv` and `queue.tsv` remain authoritative for the run.
+
+Reproduce with `make diagnostic EV="$EV" GRAPH="$GRAPH" GRAPH_PIN="$GRAPH_SHA"`. Use omega-evidentia at `61ed15d6327b2b7d549f6ea6c8b55175175ea467` for the fixture set and the kernel and store pins in the Makefile. The test includes `qualification`, six held objects and two source pairs. It also verifies that a stale catalog, a wrong store pin, an unpaired record, a changed head or name, and a damaged final copy all produce no report. The portable `reason` program reads exactly six tab-separated fields (columns 6 through 11 of one report row) and returns the label and unchanged disposition. It only checks the tuple's consistency. `make macos` builds `reason.mac` as well. The [valid cases](fixtures/reasons) and [refusals](fixtures/reasons-bad) are space-delimited test vectors.
+
+[Hold.evp](proofs/Hold.evp) checks the policy and control premises and the concrete accounting identities. Root `d3501513aefce657e63dd4aa1cacc7c23a45af54f2711d4f802c5942edcd0b65` is checked natively and via Bazinga. The [Lean model](proofs/Hold.lean) checks the separation from admission, standard mask limits, observation slots and source pair equality. It starts from the verifier's observations and assumes correctly parsed fields. The kernel, byte handling and tool invocation still require the executable tests. See the [15 dependency reports](proofs/hold.txt).
+
+```text
+lean_version: 4.36.0
+sorry_count: 0
+native_decide_count: 0
+axioms: [propext, Classical.choice, Quot.sound]
+broken_model_controls: 5/5 refuted (REFUTED_AS_EXPECTED)
+```
+
 ## Rehearsing a compiler downgrade
 
 Use `names8` when a pre-existing OM-2 program hits the older compiler's eight-byte variable limit. This is a separate compatibility test. It has no repository write path. Keep the trusted original in a read-only checkout. Work with the full assembled source *before* adding any target header. Compile and run the original with the current pin first.

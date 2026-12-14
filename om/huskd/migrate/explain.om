@@ -1,0 +1,254 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note Read a private catalog and its copies. No verdict here can clear a hold.
+text hx_cmd "explain"
+text hx_inspect "inspect"
+text hx_header "file\trepo\thead\tpath\tsha256\tstore_rc\tstrict_rc\tmask\tdeclared_rc\tpayload_mutant_rc\troot_mutant_rc\tdiagnosis\taction\n"
+text hx_footer "END\tobjects="
+text hx_nheld "\theld_proofs="
+text hx_pairs "\tsource_pairs="
+text hx_nveto "\tvetoed_pairs="
+global hx_count ulong 6
+note Per hold: storage, strict, low opt-in mask (when canonical), declared, last byte, root.
+note Counts: objects, held proofs, source pairs, vetoes, held bytes, original bytes.
+
+fn hx_digest i ulong to void
+  if ne fieldlen i 64
+    exit 65
+  end
+  for j ulong 64
+    put ho_pin j get records add get tabs i j
+  end
+end
+
+fn hx_pair prev ulong to void
+  start = get tabs 2
+  width = sub get tabs 6 start
+  if not samespan prev width start width
+    exit 65
+  end
+end
+
+fn hx_object id ulong to ulong
+  if or not validname 2 not validhead 3
+    exit 65
+  end
+  if or gt fieldlen 4 2048 ne fieldlen 1 10
+    exit 65
+  end
+  ho_number id
+  for j ulong 10
+    if ne get ho_label j get records add get tabs 1 j
+      exit 65
+    end
+  end
+  hx_digest 6
+  n = readdecimal 5
+  if ge n len sh_dat
+    exit 75
+  end
+  fd = ho_open 0
+  size = pipeinput fd
+  closefile fd
+  if ne n size
+    exit 76
+  end
+  for j ulong n bound 16777216
+    put sh_dat j get scanbytes j
+  end
+  if not ho_matches n
+    exit 76
+  end
+  ret n
+end
+
+fn hx_mask n ulong to ulong
+  if lt n 128
+    ret 999
+  end
+  for i ulong 7
+    if ne get scanbytes add 25 i 0
+      ret 999
+    end
+  end
+  if gt get scanbytes 24 7
+    ret 999
+  end
+  ret ulong get scanbytes 24
+end
+
+fn hx_observe base ulong n ulong fd int to void
+  for j ulong 6
+    put hx_results add base j 999
+  end
+  newpacket
+  pushparam 6
+  append hx_inspect
+  append evpath
+  stored = evchild fd
+  put hx_results base stored
+  if lt n 128
+    ret
+  end
+  strict = runverifier fd false
+  put hx_results add base 1 strict
+  mask = hx_mask n
+  put hx_results add base 2 mask
+  if not hx_permitted stored strict mask
+    ret
+  end
+  note This separate observation permits only the standard declarations
+  note in the already pinned bytes. It is never used by the strict gate.
+  evpacket false false
+  rc = evchild fd
+  put hx_results add base 3 rc
+  if ne rc 0
+    ret
+  end
+  evpacket true false
+  put hx_results add base 5 evchild fd
+  fliplast fd n
+  evpacket false false
+  put hx_results add base 4 evchild fd
+end
+
+fn hx_held n ulong to void
+  k = get hx_count 1
+  if or ne k get hx_count 0 ge k 4096
+    exit 65
+  end
+  total = add n get hx_count 4
+  if gt total 536870912
+    exit 75
+  end
+  put hx_count 4 total
+  fd = evcopy n
+  hx_observe mul k 6 n fd
+  closefile fd
+  if not hx_valid mul k 6
+    exit 69
+  end
+  put hx_count 1 add k 1
+end
+
+fn hx_check to void
+  if not row 7
+    exit 65
+  end
+  if not eqspan 0 get tabs 7 ho_title
+    exit 65
+  end
+  prev = ulong 0
+  width = ulong 0
+  while row 7 bound 20481
+    i = get hx_count 0
+    n = hx_object i
+    if ne prev 0
+      if ne sub get tabs 6 get tabs 2 width
+        exit 65
+      end
+      hx_pair prev
+      if matchfield 0 ho_blocked
+        put hx_count 3 add get hx_count 3 1
+      else
+        if not matchfield 0 ho_new
+          exit 65
+        end
+      end
+      prev = 0
+    else
+      if matchfield 0 ho_held
+        hx_held n
+      else
+        if or not matchfield 0 ho_base eq n 0
+          exit 65
+        end
+        if or gt n 4194304 ge get hx_count 2 8192
+          exit 75
+        end
+        total = add n get hx_count 5
+        if gt total 67108864
+          exit 75
+        end
+        put hx_count 5 total
+        put hx_count 2 add get hx_count 2 1
+        prev = get tabs 2
+        width = sub get tabs 6 prev
+      end
+    end
+    put hx_count 0 add i 1
+  end
+  if ne prev 0
+    exit 65
+  end
+end
+
+fn hx_report to void
+  put tbstate 0 0
+  if not row 7
+    exit 65
+  end
+  os hx_header
+  for i ulong get hx_count 1 bound 4096
+    if not row 7
+      exit 65
+    end
+    outspan get tabs 1 sub get tabs 5 get tabs 1
+    outfield 6
+    emitbyte 9
+    base = mul i 6
+    for t ulong 6
+      x = get hx_results add base t
+      if eq x 999
+        emitbyte 45
+      else
+        ou x
+      end
+      emitbyte 9
+    end
+    hx_kind base
+    os hx_keep
+  end
+  os hx_footer
+  ou get hx_count 0
+  os hx_nheld
+  ou get hx_count 1
+  os hx_pairs
+  ou get hx_count 2
+  os hx_nveto
+  ou get hx_count 3
+  emitbyte 10
+  flushbuf
+end
+
+fn hx_explain to int
+  if ne argcnt 8
+    ret 64
+  end
+  pinbinary 6
+  pinbinary 4
+  n = argread 2 cdir 0 len cdir
+  if or le n 0 ge n long len cdir
+    ret 64
+  end
+  put clength 0 ulong n
+  if ne argread 3 ho_pin 0 len ho_pin 64
+    ret 64
+  end
+  readtable 0
+  size = get tbstate 1
+  for j ulong size bound 16777216
+    put sh_dat j get records j
+  end
+  if not ho_matches size
+    ret 76
+  end
+  hx_check
+  hx_report
+  if or ne get hx_count 1 0 ne get hx_count 3 0
+    ret 76
+  end
+  if ne get hx_count 2 0
+    ret 78
+  end
+  ret 0
+end

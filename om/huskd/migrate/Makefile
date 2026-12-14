@@ -21,7 +21,7 @@ B := $(D)/om-huskd
 M := $(CURDIR)
 F := $(M)/fixtures
 T := timeout -k 5 60
-SRC := io.om table.om capture.om references.om plan.om stage.om qualify.om audit.om cycle.om copy.om rehearse.om names.om dispatcher.om
+SRC := io.om table.om capture.om references.om plan.om stage.om qualify.om audit.om cycle.om copy.om rehearse.om reason.om explain.om names.om dispatcher.om
 LEGACY := $(addprefix ../src/,$(shell cat ../src/huskd.units))
 NAMES_ROOT := 85ec8ab99879efa98f9d8762d4d5b5f0b53df7c3ac09fb24b1f9647c1234bc1d
 .PHONY: all build pin inspect proof names-proof names-test sandbox test verify macos paired
@@ -36,7 +36,7 @@ pin:
 $(D)/migration.om: $(SRC) Makefile | $(D)
 	{ cat io.om table.om; sed 's/^fn main to int$$/fn migrate_capture to int/' capture.om; \
 	  sed 's/^fn main to int$$/fn migrate_index to int/' references.om; \
-	  cat plan.om stage.om qualify.om audit.om cycle.om copy.om rehearse.om names.om dispatcher.om; } > "$@"
+	  cat plan.om stage.om qualify.om audit.om cycle.om copy.om rehearse.om reason.om explain.om names.om dispatcher.om; } > "$@"
 
 $(D)/full.om: $(D)/migration.om ../src/huskd.units $(LEGACY)
 	{ printf 'om2\n'; (cd ../src && xargs cat < huskd.units) | sed 's/^fn main to int$$/fn lifecycle_main to int/'; \
@@ -62,15 +62,15 @@ build: pin $(D)/full.om
 	mv "$(B).x86.new" "$(B).x86"
 	sha256sum "$(D)/full.om" "$(B)" "$(B).x86"
 
-inspect: $(D)/copy.om $(D)/full.om $(D)/plan.om $(D)/index.om $(D)/names.om $(D)/load.om
+inspect: $(D)/reason.om $(D)/copy.om $(D)/full.om $(D)/plan.om $(D)/index.om $(D)/names.om $(D)/load.om
 	{ printf 'om2\n'; grep -hE '^(global|const|text) ' ../src/crypto/sha256.om "$(D)/migration.om"; \
 	  grep -hvE '^(global|const|text) ' ../src/crypto/sha256.om "$(D)/migration.om"; } > "$(D)/slice.om"
-	for f in $(LEGACY) $(SRC) copy_cli.om plan_cli.om names_cli.om names_load.om fixtures/worker.om fixtures/names.{src,short} "$(D)"/{full,slice,index,plan,names,load,copy}.om; do \
+	for f in $(LEGACY) $(SRC) reason_cli.om copy_cli.om plan_cli.om names_cli.om names_load.om fixtures/worker.om fixtures/names.{src,short} "$(D)"/{full,slice,index,plan,names,load,copy,reason}.om; do \
 	  $(T) "$(SCAN)" scan --strict --json "$$f" > "$(D)/inspection"; grep -q '"verdict":"CLEAN"' "$(D)/inspection"; \
 	  printf '%s ' "$$f"; cat "$(D)/inspection"; done
 
-macos: $(D)/copy.om $(D)/plan.om $(D)/index.om $(D)/names.om $(D)/load.om
-	for f in "$(D)/copy" "$(D)/plan" "$(D)/index" "$(D)/names" "$(D)/load"; do \
+macos: $(D)/reason.om $(D)/copy.om $(D)/plan.om $(D)/index.om $(D)/names.om $(D)/load.om
+	for f in "$(D)/reason" "$(D)/copy" "$(D)/plan" "$(D)/index" "$(D)/names" "$(D)/load"; do \
 	  { printf 'target a64macos\n'; cat "$$f.om"; } | "$(MACOMC)" > "$$f.mac"; \
 	  chmod 755 "$$f.mac"; codesign -s - -f "$$f.mac"; shasum -a 256 "$$f.mac"; done
 
@@ -248,6 +248,8 @@ verify: inspect proof names-proof names-test test
 HO_ARGS := "$(F)/old.tsv" "$(F)/new.tsv" "$(F)/spec.md"
 HO_TOOLS := "$(KERNEL)" $(KERNEL_PIN) "$(GRAPH)" "$(GRAPH_PIN)"
 HO_COMMIT := -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgSign=false
+$(D)/reason.om: io.om table.om reason.om reason_cli.om | $(D)
+	{ printf 'om2\n'; grep -hE '^(global|const|text) ' $^; grep -hvE '^(global|const|text) ' $^; } > "$@"
 $(D)/copy.om: ../src/crypto/sha256.om io.om copy.om copy_cli.om | $(D)
 	{ printf 'om2\n'; grep -hE '^(global|const|text) ' $^; grep -hvE '^(global|const|text) ' $^; } > "$@"
 
@@ -373,3 +375,98 @@ qualification: rehearsal
 	  test "$$(stat -c %a tags/objects)" = 700; \
 	  for file in tags/objects/*; do test "$$(stat -c %a "$$file")" = 600; done; \
 	  echo QUALIFICATION_PASS
+
+# lean_version: 4.36.0
+# sorry_count: 0
+# native_decide_count: 0
+# axioms: [propext, Classical.choice, Quot.sound]
+# broken_model_controls: 5/5 refuted (REFUTED_AS_EXPECTED)
+HX_ROOT := d3501513aefce657e63dd4aa1cacc7c23a45af54f2711d4f802c5942edcd0b65
+diagnostic-proof: | $(D)
+	if grep -wE 'sorry|native_decide|admit' proofs/Hold.lean; then exit 1; fi
+	d=$$(mktemp -d "$(D)/hold-proof.XXXXXX"); \
+	  $(T) "$(STORE)" author "$(EV)/specs/native/induction.evp" "$$d/types"; \
+	  $(T) "$(STORE)" author "$(EV)/specs/native/arithmetic.evp" "$$d/base" "$$d/types"; \
+	  $(T) "$(STORE)" author proofs/Hold.evp "$$d/slab" "$$d/base"; \
+	  cmp "$$d/slab" proofs/Hold.omev2; \
+	  $(T) "$(KERNEL)" --verify-v2 "$$d/slab" --no-axioms --require-root $(HX_ROOT); \
+	  $(T) "$(ZINGA)" verify-proofs "$(KERNEL)" "$$d/slab" $(HX_ROOT); \
+	  sed 's/Report.Separate 73 0 74 74/Report.Separate 0 0 74 74/' proofs/Hold.evp > "$$d/admit.evp"; \
+	  sed 's/Report.Separate 73 0 74 74/Report.Separate 73 0 0 74/' proofs/Hold.evp > "$$d/changed.evp"; \
+	  sed 's/Report.Separate 73 0 74 74/Report.Separate 73 0 74 0/' proofs/Hold.evp > "$$d/wrong.evp"; \
+	  sed 's/8 2)) 12)/8 2)) 11)/' proofs/Hold.evp > "$$d/count.evp"; \
+	  for case in admit changed wrong count; do \
+	    $(T) "$(STORE)" author "$$d/$$case.evp" "$$d/$$case" "$$d/base"; \
+	    rc=0; $(T) "$(KERNEL)" --verify-v2 "$$d/$$case" --no-axioms || rc=$$?; test $$rc = 76; done; \
+	  $(T) "$(LEAN)" -j1 -DwarningAsError=true proofs/Hold.lean > "$$d/axioms"; \
+	  test "$$(grep -c axioms "$$d/axioms")" = 15; cmp proofs/hold.txt "$$d/axioms"; \
+	  sed -e 's/v.strict ≠ v.declared/v.strict = v.declared/' -e 's/6 \* i + j < 24576/6 * i + j < 24575/' -e 's/6 \* a + s < 6 \* b + t/6 * a + s > 6 * b + t/' -e 's/status 0 0 p = 78/status 0 0 p = 0/' -e 's/⟨0,73,4,0,74,74⟩/⟨0,73,8,0,74,74⟩/' \
+	    proofs/Hold.lean > "$$d/Bad.lean"; \
+	  rc=0; $(T) "$(LEAN)" -j1 "$$d/Bad.lean" > "$$d/refuted" 2>&1 || rc=$$?; test $$rc = 1; \
+	  test "$$(grep -c 'error:' "$$d/refuted")" = 5; \
+	  sed -n 's/.*Bad\.lean:\([0-9][0-9]*\):[0-9]*: error:.*/\1/p' "$$d/refuted" > "$$d/lines"; \
+	  while read -r line; do head -n "$$line" "$$d/Bad.lean" | grep '^theorem ' | tail -1 | cut -d' ' -f2; \
+	    done < "$$d/lines" > "$$d/names"; \
+	  printf '%s\n' narrower slots noOverlap needTest sample | cmp - "$$d/names"; \
+	  cat "$$d/axioms"; echo HOLD_MODEL_PASS
+
+# Use the exact tool and fixture versions from the Evidentia checkout.
+.PHONY: diagnostic-proof diagnostic
+STORE_PIN ?= f82d0e926b79bbbd3637d01c61d7e3464dbdd94f1900b74b78cfc57448889049
+HX_ARGS := "$(KERNEL)" $(KERNEL_PIN) "$(STORE)" $(STORE_PIN)
+diagnostic: qualification diagnostic-proof $(D)/reason.om
+	$(T) "$(OMC)" < "$(D)/reason.om" > "$(D)/reason"; chmod +x "$(D)/reason"
+	cd "$$(cat "$(D)/last")"; \
+	  while read -r a b c x y z why; do \
+	    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$$a" "$$b" "$$c" "$$x" "$$y" "$$z" | $(T) "$(D)/reason" > label; \
+	    printf '%s\tQUARANTINE\n' "$$why" | cmp - label; done < "$(F)/reasons"; \
+	  while IFS= read -r input; do \
+	    rc=0; printf '%s\n' "$$input" | tr ' ' '\t' | $(T) "$(D)/reason" > refused || rc=$$?; \
+	    test "$$rc" = 65; test ! -s refused; done < "$(F)/reasons-bad"; \
+	  git init -q -b main samples; cp clean/worker.om samples/; \
+	  cp "$(EV)"/data/omev02_fixtures/{id_prop,nat_bigint,poly_const,import_chain}.omev2 samples/; \
+	  cp "$(EV)/data/pilots/quot_pilot_v4331.omev2" samples/; \
+	  : > samples/blank.omev2; cp damaged/damaged.omev2 samples/; \
+	  git -C samples add .; git -C samples $(HO_COMMIT) commit -qm fixtures; git clone --bare -q samples sample.git; \
+	  printf 'sample\tmain\ngamma\tmain\n' > examples.tsv; \
+	  rc=0; $(T) "$(B)" rehearse $(HO_ARGS) "$(F)/spec.md" examples.tsv $(HO_TOOLS) examples || rc=$$?; \
+	  test "$$rc" = 76; grep -q 'status=QUARANTINE' examples/DONE; \
+	  test "$$(grep -c REPLAYED examples/proofs.tsv)" = 2; test "$$(grep -c QUARANTINE examples/proofs.tsv)" = 6; \
+	  o=examples/objects; hash=$$(sha256sum "$$o/catalog.tsv" | cut -c1-64); \
+	  rc=0; $(T) "$(B)" explain "$$o" "$$hash" $(HX_ARGS) < "$$o/catalog.tsv" > finding || rc=$$?; test "$$rc" = 76; \
+	  grep -Fx "$$(printf 'END\tobjects=10\theld_proofs=6\tsource_pairs=2\tvetoed_pairs=1')" finding; \
+	  test "$$(grep -c 'QUARANTINE$$' finding)" = 6; grep -q 'blank.omev2.*SHORT' finding; \
+	  grep -q 'damaged.omev2.*STORAGE' finding; grep -q 'import_chain.omev2.*UNSUPPORTED' finding; \
+	  test "$$(grep -c 'TYPE.*QUARANTINE' finding)" = 2; \
+	  grep -F "$$(printf '\t0\t73\t4\t0\t74\t74\tDECLARED_ONLY\tQUARANTINE')" finding; \
+	  cut -f6-11 finding | sed '1d;$$d' > seen; cut -f12,13 finding | sed '1d;$$d' > expected; \
+	  while IFS= read -r input; do printf '%s\n' "$$input" | $(T) "$(D)/reason"; done < seen > diagnosed; \
+	  cmp expected diagnosed; \
+	  for example in clean-only unchanged mix; do \
+	    dir="$$example/objects"; pin=$$(sha256sum "$$dir/catalog.tsv" | cut -c1-64); \
+	    rc=0; $(T) "$(B)" explain "$$dir" "$$pin" $(HX_ARGS) < "$$dir/catalog.tsv" > seen || rc=$$?; \
+	    grep -q '^END' seen; case "$$example" in clean-only) test "$$rc" = 78 ;; \
+	      unchanged) test "$$rc" = 0 ;; mix) test "$$rc" = 76 ;; esac; done; \
+	  sed '$$d' "$$o/catalog.tsv" > unpaired; sed 's/b00001.dat/b00000.dat/' "$$o/catalog.tsv" > duplicate; \
+	  sed '$$s/gamma/bogus/' "$$o/catalog.tsv" > mismatch; sed 's/QUARANTINE/ORIGINAL/' "$$o/catalog.tsv" > relabel; \
+	  for input in unpaired duplicate mismatch relabel; do \
+	    pin=$$(sha256sum "$$input" | cut -c1-64); \
+	    rc=0; $(T) "$(B)" explain "$$o" "$$pin" $(HX_ARGS) < "$$input" > refused || rc=$$?; \
+	    test "$$rc" = 65; test ! -s refused; done; \
+	  nil=$$(printf '%064d' 0); \
+	  rc=0; $(T) "$(B)" explain "$$o" "$$nil" $(HX_ARGS) < "$$o/catalog.tsv" > refused || rc=$$?; \
+	  test "$$rc" = 76; test ! -s refused; \
+	  rc=0; $(T) "$(B)" explain "$$o" "$$hash" "$(KERNEL)" $(KERNEL_PIN) "$(STORE)" "$$nil" < "$$o/catalog.tsv" > refused || rc=$$?; \
+	  test "$$rc" = 76; test ! -s refused; \
+	  rc=0; $(T) "$(B)" explain "$$o" "$$hash" "$(STORE)" $(STORE_PIN) "$(KERNEL)" $(KERNEL_PIN) < "$$o/catalog.tsv" > refused || rc=$$?; \
+	  test "$$rc" = 69; test ! -s refused; \
+	  rc=0; $(T) "$(B)" explain "$$o" "$$hash" $(HX_ARGS) extra < "$$o/catalog.tsv" > refused || rc=$$?; \
+	  test "$$rc" = 64; test ! -s refused; \
+	  cp -R "$$o" hx-stale; printf X >> hx-stale/b00009.dat; \
+	  rc=0; $(T) "$(B)" explain hx-stale "$$hash" $(HX_ARGS) < "$$o/catalog.tsv" > refused || rc=$$?; \
+	  test "$$rc" = 76; test ! -s refused; \
+	  cp -R "$$o" hx-broken; sed 's/OMAA02/OMAA09/g' "$$o/b00009.dat" > hx-broken/b00009.dat; \
+	  rc=0; $(T) "$(B)" explain hx-broken "$$hash" $(HX_ARGS) < "$$o/catalog.tsv" > refused || rc=$$?; \
+	  test "$$rc" = 76; test ! -s refused; \
+	  (cd examples; sha256sum -c SHA256SUMS; cd objects; sha256sum -c SHA256SUMS); \
+	  echo DIAGNOSTIC_PASS

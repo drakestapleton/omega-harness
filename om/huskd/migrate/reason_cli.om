@@ -1,0 +1,30 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note Decode one observation tuple. The original proofs are required for replay.
+text hx_skip "-"
+fn main to int
+  if ne argcnt 1
+    ret 64
+  end
+  readtable 0
+  if not row 6
+    ret 65
+  end
+  for j ulong 6
+    if matchfield j hx_skip
+      put hx_results j 999
+    else
+      value = readdecimal j
+      if ge value 999
+        ret 65
+      end
+      put hx_results j value
+    end
+  end
+  if or row 6 not hx_valid 0
+    ret 65
+  end
+  hx_kind 0
+  os hx_keep
+  flushbuf
+  ret 0
+end

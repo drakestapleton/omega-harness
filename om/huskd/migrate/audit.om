@@ -146,7 +146,7 @@ sh_all l
 ret l
 end
 
-fn evpacket wrong bool to void
+fn evpacket wrong bool strict bool to void
 newpacket
 s = argslot get evstate 0
 for i ulong get evstate 0 bound 2048
@@ -154,7 +154,9 @@ put argvbytes add s i get kernelpath i
 end
 append evmode
 append evpath
+if strict
 append evaxioms
+end
 append evroot
 b = argslot 64
 for j ulong 32
@@ -167,11 +169,10 @@ put argvbytes add add b mul j 2 1 sh_hexd and v 15
 end
 end
 
-fn runverifier fd int wrong bool to ulong
+fn evchild fd int to ulong
 if ne fseek fd 0 0 0
 exit 74
 end
-evpacket wrong
 pid = fork
 if lt pid 0
 exit 74
@@ -202,6 +203,38 @@ end
 ret ulong get retval 1
 end
 
+fn runverifier fd int wrong bool to ulong
+evpacket wrong true
+ret evchild fd
+end
+
+fn evcopy n ulong to int
+fd = int memfd evmem 0 len evmem 0
+if lt fd 3
+exit 74
+end
+p = ulong 0
+while lt p n bound 16777216
+w = write fd scanbytes p sub n p
+if le w 0
+exit 74
+end
+p = add p ulong w
+end
+ret fd
+end
+
+fn fliplast fd int n ulong to void
+last = sub n 1
+if ne fseek fd long last 0 long last
+exit 74
+end
+put scanbytes last uchar xor uint get scanbytes last 1
+if ne write fd scanbytes last 1 1
+exit 74
+end
+end
+
 fn proofcheck n ulong to bool
 if lt n 128
 emitbyte 45
@@ -216,18 +249,7 @@ emitbyte sh_hexd shr v 4
 emitbyte sh_hexd and v 15
 end
 emitbyte 9
-fd = int memfd evmem 0 len evmem 0
-if lt fd 3
-exit 74
-end
-p = ulong 0
-while lt p n bound 16777216
-w = write fd scanbytes p sub n p
-if le w 0
-exit 74
-end
-p = add p ulong w
-end
+fd = evcopy n
 rc = runverifier fd false
 ou rc
 if ne rc 0
@@ -236,14 +258,7 @@ os evskip
 ret false
 end
 rootrc = runverifier fd true
-last = sub n 1
-if ne fseek fd long last 0 long last
-exit 74
-end
-put scanbytes last uchar xor uint get scanbytes last 1
-if ne write fd scanbytes last 1 1
-exit 74
-end
+fliplast fd n
 badrc = runverifier fd false
 c = fclose fd
 emitbyte 9

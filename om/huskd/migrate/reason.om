@@ -1,0 +1,138 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note A diagnostic reason never changes the quarantine action.
+text hx_none "UNKNOWN"
+text hx_short "SHORT"
+text hx_invalid "STORAGE"
+text hx_type "TYPE"
+text hx_feature "UNSUPPORTED"
+text hx_axioms "DECLARED_ONLY"
+text hx_rule "AXIOM"
+text hx_control "CONTROL"
+text hx_again "RECHECK"
+text hx_resource "CAPACITY"
+text hx_keep "\tQUARANTINE\n"
+global hx_results ulong 24576
+text hx_policy "POLICY"
+text hx_defeq "DEFINITION"
+text hx_shape "INDUCTIVE"
+text hx_bad "CORRUPT"
+
+fn hx_kernelcode rc ulong to bool
+  ret or eq rc 0 or eq rc 85 and ge rc 71 le rc 80
+end
+
+fn hx_storecode rc ulong to bool
+  ret or eq rc 0 or eq rc 73 or eq rc 74 or eq rc 80 eq rc 85
+end
+
+fn hx_permitted stored ulong strict ulong mask ulong to bool
+  ret and and eq stored 0 eq strict 73 and ge mask 1 le mask 7
+end
+
+note Only a skipped run has the sentinel 999, shown as a dash.
+fn hx_valid base ulong to bool
+  stored = get hx_results base
+  strict = get hx_results add base 1
+  mask = get hx_results add base 2
+  rc = get hx_results add base 3
+  bad = get hx_results add base 4
+  wrong = get hx_results add base 5
+  if not hx_storecode stored
+    ret false
+  end
+  if eq strict 999
+    if or ne mask 999 eq stored 0
+      ret false
+    end
+  else
+    if not hx_kernelcode strict
+      ret false
+    end
+  end
+  if and gt mask 7 ne mask 999
+    ret false
+  end
+  if hx_permitted stored strict mask
+    if not hx_kernelcode rc
+      ret false
+    end
+    if eq rc 0
+      ret and hx_kernelcode bad hx_kernelcode wrong
+    end
+  else
+    if ne rc 999
+      ret false
+    end
+  end
+  ret and eq bad 999 eq wrong 999
+end
+
+fn hx_reason rc ulong to void
+  if eq rc 75
+    os hx_type
+    ret
+  end
+  if eq rc 85
+    os hx_feature
+    ret
+  end
+  if eq rc 80
+    os hx_resource
+    ret
+  end
+  if eq rc 74
+    os hx_bad
+    ret
+  end
+  if eq rc 76
+    os hx_defeq
+    ret
+  end
+  if or eq rc 78 eq rc 79
+    os hx_shape
+    ret
+  end
+  if or eq rc 77 or eq rc 71 eq rc 72
+    os hx_policy
+    ret
+  end
+  os hx_none
+end
+
+fn hx_kind base ulong to void
+  strict = get hx_results add base 1
+  if eq strict 999
+    os hx_short
+    ret
+  end
+  stored = get hx_results base
+  if ne stored 0
+    if or eq stored 85 eq stored 80
+      hx_reason stored
+    else
+      os hx_invalid
+    end
+    ret
+  end
+  if eq strict 0
+    os hx_again
+    ret
+  end
+  rc = strict
+  if eq strict 73
+    rc = get hx_results add base 3
+    if eq rc 0
+      if and eq get hx_results add base 4 74 eq get hx_results add base 5 74
+        os hx_axioms
+      else
+        os hx_control
+      end
+      ret
+    end
+    if or eq rc 999 eq rc 73
+      os hx_rule
+      ret
+    end
+  end
+  hx_reason rc
+end

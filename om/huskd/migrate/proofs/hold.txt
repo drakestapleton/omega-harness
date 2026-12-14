@@ -1,0 +1,15 @@
+'Hold.disjoint' does not depend on any axioms
+'Hold.bothMutants' does not depend on any axioms
+'Hold.noStorage' does not depend on any axioms
+'Hold.invalidMask' depends on axioms: [propext, Quot.sound]
+'Hold.controlFailure' does not depend on any axioms
+'Hold.differentKernel' depends on axioms: [propext, Quot.sound]
+'Hold.narrower' does not depend on any axioms
+'Hold.slots' depends on axioms: [propext, Quot.sound]
+'Hold.noOverlap' depends on axioms: [propext, Quot.sound]
+'Hold.binding' does not depend on any axioms
+'Hold.differentHead' does not depend on any axioms
+'Hold.veto' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hold.needTest' depends on axioms: [propext]
+'Hold.empty' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hold.sample' depends on axioms: [propext]

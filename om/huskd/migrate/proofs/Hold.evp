@@ -1,0 +1,47 @@
+; Diagnostic branch of the held-proof reader. Storage and mask eligibility
+; precede the replay. Admission still requires a strict return of zero.
+def Report.Separate (forall strict Nat (forall declared Nat (forall edited Nat (forall wrong Nat Prop))))
+  (fun strict Nat (fun declared Nat (fun edited Nat (fun wrong Nat
+    (forall P Prop (forall use (forall policy (Eq@1 Nat strict 73)
+      (forall success (Eq@1 Nat declared 0) (forall changed (Eq@1 Nat edited 74)
+        (forall root (Eq@1 Nat wrong 74) P)))) P))))))
+
+theorem Report.held (Report.Separate 73 0 74 74)
+  by exact (fun P Prop (fun use (forall policy (Eq@1 Nat 73 73)
+    (forall success (Eq@1 Nat 0 0) (forall changed (Eq@1 Nat 74 74)
+      (forall root (Eq@1 Nat 74 74) P))))
+    (use (Count.same 73) (Count.same 0) (Count.same 74) (Count.same 74))))
+
+theorem Report.mustHold
+  (forall s Nat (forall d Nat (forall c Nat (forall r Nat
+    (forall seen (Report.Separate s d c r) (Eq@1 Nat s 73))))))
+  by intro s intro d intro c intro r intro seen exact
+    (seen (Eq@1 Nat s 73) (fun a (Eq@1 Nat s 73) (fun b (Eq@1 Nat d 0)
+      (fun x (Eq@1 Nat c 74) (fun y (Eq@1 Nat r 74) a)))))
+
+theorem Report.payload
+  (forall s Nat (forall d Nat (forall c Nat (forall r Nat
+    (forall seen (Report.Separate s d c r) (Eq@1 Nat c 74))))))
+  by intro s intro d intro c intro r intro seen exact
+    (seen (Eq@1 Nat c 74) (fun a (Eq@1 Nat s 73) (fun b (Eq@1 Nat d 0)
+      (fun x (Eq@1 Nat c 74) (fun y (Eq@1 Nat r 74) x)))))
+
+theorem Report.root
+  (forall s Nat (forall d Nat (forall c Nat (forall r Nat
+    (forall seen (Report.Separate s d c r) (Eq@1 Nat r 74))))))
+  by intro s intro d intro c intro r intro seen exact
+    (seen (Eq@1 Nat r 74) (fun a (Eq@1 Nat s 73) (fun b (Eq@1 Nat d 0)
+      (fun x (Eq@1 Nat c 74) (fun y (Eq@1 Nat r 74) y)))))
+
+theorem Report.replay
+  (forall s Nat (forall d Nat (forall c Nat (forall r Nat
+    (forall seen (Report.Separate s d c r) (Eq@1 Nat d 0))))))
+  by intro s intro d intro c intro r intro seen exact
+    (seen (Eq@1 Nat d 0) (fun a (Eq@1 Nat s 73) (fun b (Eq@1 Nat d 0)
+      (fun x (Eq@1 Nat c 74) (fun y (Eq@1 Nat r 74) b)))))
+
+; Four groups of 1024 rows, each with six result slots.
+theorem Report.slots (Eq@1 Nat (Count.times 4 6) 24) by rfl
+; Corrupt, unsupported, type check and declared-only categories.
+theorem Report.total (Eq@1 Nat (Count.plus (Count.plus 1 1) (Count.plus 8 2)) 12) by rfl
+theorem Report.controls (Eq@1 Nat (Count.times 2 2) 4) by rfl
