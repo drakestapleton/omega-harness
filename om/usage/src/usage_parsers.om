@@ -503,6 +503,28 @@ fn dispatch_parsed_line har ulong n ulong to void
   end
 end
 
+fn merge_line_tail to void
+  ovf = get g_tlen_ovf ulong 0
+  if eq ovf ulong 0
+    ret
+  end
+  keep = ovf
+  if gt keep ulong 8192
+    keep = ulong 8192
+  end
+  dst_start = sub LINE_CAP keep
+  put g_line sub dst_start ulong 1 uchar 32
+  tpos = get g_tpos ulong 0
+  src_start = ulong 0
+  if gt ovf ulong 8192
+    src_start = tpos
+  end
+  for i ulong keep bound 8192
+    idx = rem add src_start i ulong 8192
+    put g_line add dst_start i get g_tail idx
+  end
+end
+
 fn process_file_g har ulong to void
   fd = uo_open_ro_g
   if lt fd long 0
@@ -522,7 +544,8 @@ fn process_file_g har ulong to void
   put g_codex_prev_reas ulong 0 ulong 0
   put g_codex_prev_tot ulong 0 ulong 0
   llen = ulong 0
-  skip_long = false
+  put g_tpos ulong 0 ulong 0
+  put g_tlen_ovf ulong 0 ulong 0
   for chunk ulong 100000 bound 100000
     nr = uo_read_rbuf fd RBUF_CAP
     if le nr long 0
@@ -532,24 +555,28 @@ fn process_file_g har ulong to void
     for i ulong unr bound RBUF_CAP
       ch = get g_rbuf i
       if eq ch uchar 10
-        if and not skip_long gt llen ulong 0
+        if gt llen ulong 0
+          merge_line_tail
           dispatch_parsed_line har llen
         end
         llen = ulong 0
-        skip_long = false
+        put g_tpos ulong 0 ulong 0
+        put g_tlen_ovf ulong 0 ulong 0
       else
-        if not skip_long
-          if lt llen LINE_CAP
-            put g_line llen ch
-            llen = add llen ulong 1
-          else
-            skip_long = true
-          end
+        if lt llen LINE_CAP
+          put g_line llen ch
+          llen = add llen ulong 1
+        else
+          tp = get g_tpos ulong 0
+          put g_tail tp ch
+          put g_tpos ulong 0 rem add tp ulong 1 ulong 8192
+          put g_tlen_ovf ulong 0 add get g_tlen_ovf ulong 0 ulong 1
         end
       end
     end
   end
-  if and not skip_long gt llen ulong 0
+  if gt llen ulong 0
+    merge_line_tail
     dispatch_parsed_line har llen
   end
   uo_close fd

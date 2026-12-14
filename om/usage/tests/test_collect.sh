@@ -162,5 +162,32 @@ else
   bad "NC-3: tamper check expected rc=65, got verify=$RC_VFY merge=$RC_MRG"
 fi
 
+# 6. T7 (NC-10): Archive-mirror 2x dedup on Spark + T8 (NC-11): >128 KB long-line tail preservation
+FIX_M4="$TMPD/home_m4"
+OUT_M4="$TMPD/out_m4"
+mkdir -p "$FIX_M4/.omp/agent/sessions/p1" "$FIX_M4/archive/agent-chats/raw/omp/spark/p1" "$OUT_M4"
+cat > "$FIX_M4/.omp/agent/sessions/p1/s_dup.jsonl" << 'EOF'
+{"type":"message","id":"dup1","timestamp":"2026-12-10T10:00:00Z","message":{"role":"assistant","model":"claude-opus-4-6","usage":{"input":10,"cacheRead":20,"cacheWrite":30,"output":40,"totalTokens":100}}}
+EOF
+cp "$FIX_M4/.omp/agent/sessions/p1/s_dup.jsonl" "$FIX_M4/archive/agent-chats/raw/omp/spark/p1/s_dup.jsonl"
+
+# >128 KB synthetic OMP line (head timestamp + 145 KB padding + tail usage)
+PAD="$(printf '%0145000d' 0 | tr '0' 'A')"
+printf '{"type":"message","id":"long1","timestamp":"2026-12-11T10:00:00Z","message":{"role":"assistant","content":[{"type":"thinking","thinkingSignature":"%s"}],"model":"claude-opus-4-6","usage":{"input":10,"cacheRead":20,"cacheWrite":30,"output":40,"totalTokens":100}}}\n' "$PAD" > "$FIX_M4/.omp/agent/sessions/p1/s_long.jsonl"
+
+"$BIN" scan --host spark --root "$FIX_M4" --out "$OUT_M4"
+DUP_TOT="$(awk -F'\t' 'NR>1 && $1=="2026-12-10"{s+=$13} END{print s+0}' "$OUT_M4/daily.tsv")"
+LONG_TOT="$(awk -F'\t' 'NR>1 && $1=="2026-12-11"{s+=$13} END{print s+0}' "$OUT_M4/daily.tsv")"
+if [ "$DUP_TOT" -eq 100 ]; then
+  ok "T7 (NC-10): archive-mirror 2x dedup keeps exact 1x total (total=$DUP_TOT)"
+else
+  bad "T7 (NC-10): expected 100 for duplicated archive file, got $DUP_TOT"
+fi
+if [ "$LONG_TOT" -eq 100 ]; then
+  ok "T8 (NC-11): >128 KB long-line tail preservation extracts usage (total=$LONG_TOT)"
+else
+  bad "T8 (NC-11): expected 100 from 145 KB line tail, got $LONG_TOT"
+fi
+
 echo "SUMMARY: pass=$PASS fail=$FAIL"
 [ "$FAIL" -eq 0 ]
