@@ -38,22 +38,45 @@ text fg_lean_a9 ".neg_ctrl_sorry_admitted_refused\n#print axioms "
 text fg_lean_a10 ".neg_ctrl_skip_stage_refused\n"
 
 text fg_pub_1 "om2\nnote SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception\nnote Fail-closed OMSC01 Stage S9 Outer Translator (TEX1 / ZEN1 / CFF1) for "
-text fg_pub_2 "\nconst GF_P          ulong 0xffffffff00000001\nconst GF_EPS        ulong 0xffffffff\nconst GENESIS_H     ulong 0x4f4d534330310000\nconst CAPSULE_LEN   ulong 672\nconst HDR_LEN       ulong 32\nconst FRAME_LEN     ulong 64\nconst NUM_STAGES    ulong 10\nconst ERR_OK           ulong 0\nconst ERR_TAMPER       ulong 61\nconst ERR_STAGE_ORDER  ulong 62\nconst ERR_NO_NEG_CTRL  ulong 63\nconst ERR_LEAN_HYGIENE ulong 64\nconst ERR_CHAIN_BREAK  ulong 65\nconst ERR_UNSEALED_PUB ulong 66\n\nglobal cap_buf      uchar 672\nglobal in_buf       uchar 704\nglobal obuf         uchar 16384\nglobal olen         ulong 1\n\ntext t_h1 \"\\\\documentclass[10pt]{article}\\n\\\\usepackage[margin=0.85in]{geometry}\\n\\\\usepackage{amsmath,amssymb,booktabs,hyperref,microtype}\\n\\\\sloppy\\n\\\\setlength{\\\\emergencystretch}{3em}\\n\\\\title{\\\\textbf{"
-text fg_pub_3 "}}\\n\\\\author{M. Drake Stapleton\\\\\\\\AIEN \\\\texttt{<drake@aienos.com>} \\\\quad ORCID: 0009-0002-6890-7111}\\n\\\\date{"
-text fg_pub_4 "}\\n\\\\begin{document}\\n\\\\maketitle\\n\\n\\\\begin{abstract}\\nI report a verified, capsule-sealed discovery logged under identifier \\\\texttt{"
-text fg_pub_5 "} in pillar \\\\texttt{"
-text fg_pub_6 "}. Claim summary: "
-text fg_pub_7 ". Every stage from S0 through S9 is hash-chained into a 672-byte \\\\texttt{OMSC01} binary capsule over the Goldilocks prime field $\\\\mathbb{F}_p$ ($p = 2^{64} - 2^{32} + 1$) and verified against Lean 4.36.0 proofs (0 sorry, 0 native\\\\_decide, standard core axioms) and refuted adversarial negative controls. This manuscript is emitted directly from its verified binary capsule (\\\\texttt{OMH08 x0 = 0x\"\ntext t_h2 \"}, \\\\texttt{root\\\\_digest = 0x\"\ntext t_h3 \"}).\\n\\\\end{abstract}\\n\\n\\\\section{Verified Discovery Provenance}\\nVerified provenance and source artifacts for this record:\\n\\\\begin{itemize}\\n\\\\item Repository: \\\\texttt{"
-text fg_pub_8 "}\\n\\\\item Commit: \\\\texttt{"
-text fg_pub_9 "}\\n\\\\item Evidence digest: \\\\texttt{0x"
-text fg_pub_10 "} ("
-text fg_pub_11 " bytes)\\n\\\\item Reproduction digest: \\\\texttt{0x"
-text fg_pub_12 "} ("
-text fg_pub_13 " bytes)\\n\\\\item Witness engine: \\\\texttt{src/omsci\\\\_"
-text fg_pub_14 ".om}\\n\\\\item Outer translator: \\\\texttt{src/omsci\\\\_"
-text fg_pub_15 "\\\\_publish.om}\\n\\\\item Formal kernel proofs: \\\\texttt{proofs/"
-text fg_pub_16 ".lean}\\n\\\\item Sealed 672-byte capsule: \\\\texttt{paper/"
-text fg_pub_17 ".omp}\\n\\\\end{itemize}\\n\\n\\\\section{Decoded 10-Stage OMSC01 Chain}\\nTable~\\\\ref{tab:stages} decodes all ten hash-chained stages directly from the verified 672-byte capsule.\\n\\n\\\\begin{table}[h]\\n\\\\centering\\n\\\\footnotesize\\n\\\\begin{tabular}{clcccc}\\n\\\\toprule\\n\\\\textbf{Stage} & \\\\textbf{Role} & \\\\textbf{Droid} & \\\\textbf{C/E/NC} & \\\\textbf{OMH08 (lo)} & \\\\textbf{Frame Hash} \\\\\\\\\\n\\\\midrule\\n\"\ntext t_t2 \"\\\\bottomrule\\n\\\\end{tabular}\\n\\\\caption{Exact 10-stage OMSC01 chain decoded from the verified 672-byte capsule.}\\n\\\\label{tab:stages}\\n\\\\end{table}\\n\\n\\\\section{Formal Soundness and Negative Controls}\\nAll finite-model state-machine invariants are kernel-checked in Lean 4.36.0 with 0 sorry, 0 native\\\\_decide, and standard core axioms only, together with 4 broken-model negative control refutations (unsealed publish, zero red-team controls, admitted sorry, and skipped stage order) and 6 runtime adversarial controls (exit codes 61 through 66). \\\\textbf{AI Tooling Disclosure:} Deterministic witness execution, Lean 4 proof checking, and fail-closed \\\\LaTeX\\\\ translation were executed with AI tooling inside Omega Principia; M.~Drake Stapleton is the sole author.\\n\\n\\\\vspace{1em}\\\\noindent\\\\footnotesize\\\\texttt{OMSC01 Provenance: x0=0x\"\ntext t_t3 \" | root=0x\"\ntext t_t4 \" | Lean4 theorems=\"\ntext t_t5 \" (sorry=0, native\\\\_decide=0)}\\n\\\\end{document}\\n\"\n\n"
+text fg_pub_2 "\nconst GF_P          ulong 0xffffffff00000001\nconst GF_EPS        ulong 0xffffffff\nconst GENESIS_H     ulong 0x4f4d534330310000\nconst CAPSULE_LEN   ulong 672\nconst HDR_LEN       ulong 32\nconst FRAME_LEN     ulong 64\nconst NUM_STAGES    ulong 10\nconst ERR_OK           ulong 0\nconst ERR_TAMPER       ulong 61\nconst ERR_STAGE_ORDER  ulong 62\nconst ERR_NO_NEG_CTRL  ulong 63\nconst ERR_LEAN_HYGIENE ulong 64\nconst ERR_CHAIN_BREAK  ulong 65\nconst ERR_UNSEALED_PUB ulong 66\n\nglobal cap_buf      uchar 672\nglobal in_buf       uchar 704\nglobal obuf         uchar 16384\nglobal olen         ulong 1\n\ntext t_h1 \""
+
+note Paper 591 is the visual reference. Keep readable TeX here, then escape it once
+note for the generated S9 program. The article and its Gate 7 check share these bytes.
+text fg_article_head "\\documentclass[10pt,twocolumn]{article}\n\\usepackage[margin=0.52in]{geometry}\n\\usepackage{amsmath,amssymb,booktabs,graphicx,hyperref,microtype}\n\\emergencystretch=3em\n\\sloppy\n\\raggedbottom\n\\ifdefined\\pdfinfoomitdate\\pdfinfoomitdate=1\\fi\n\\ifdefined\\pdftrailerid\\pdftrailerid{}\\fi\n"
+text fg_byline "\\author{M. Drake Stapleton\\\\AIEN (Omega Principia) \\texttt{<drake@aienos.com>} \\quad ORCID: 0009-0002-6890-7111}"
+text fg_first_column "\\begin{document}\n\\maketitle\n\n\\begin{abstract}\n"
+text fg_meta "\\usepackage{xurl}\n\\hypersetup{hidelinks,pdfauthor={M. Drake Stapleton},pdftitle={"
+text fg_title "}}\n\\title{\\textbf{"
+text fg_title_end "}}\n"
+text fg_date "\n\\date{"
+text fg_version " \\quad (Version 1.0.0)}\n"
+text fg_months "January February March April May June July August September October November December "
+text fg_dir_start "I logged discovery \\texttt{"
+text fg_dir_mid "} under \\texttt{"
+text fg_dir_end "}. "
+text fg_capsule " I bound ten stages to a 672-byte \\texttt{OMSC01} capsule. The capsule fingerprint is \\texttt{0x"
+text fg_root "} and the final digest is \\texttt{0x"
+text fg_prov "}.\n\\end{abstract}\n\n\\section{Evidence}\nI list the inputs and the programs that produced this record.\n\\begin{itemize}\\setlength{\\itemsep}{2pt}\\raggedright\\footnotesize\n\\item Source project\\par\\texttt{"
+text fg_commit "}\n\\item Revision\\par\\texttt{"
+text fg_evidence "}\n\\item Evidence, \\texttt{0x"
+text fg_bytes "} ("
+text fg_repro " bytes)\n\\item Reproduction log, \\texttt{0x"
+text fg_wpath " bytes)\n\\item Witness\\par\\path{src/omsci_"
+text fg_ppath ".om}\n\\item Translator\\par\\path{src/omsci_"
+text fg_lpath "_publish.om}\n\\item Formal proof\\par\\path{proofs/"
+text fg_cpath ".lean}\n\\item Capsule\\par\\path{paper/"
+text fg_table ".omp}\n\\end{itemize}\n\n\\newpage\n\\section{Stage records}\nI read the evidence word and the hash from each frame at byte offsets 32 and 56. The last hash must equal the root printed above.\n\n\\begin{table}[htbp]\n\\centering\\scriptsize\\renewcommand{\\arraystretch}{1.20}\\setlength{\\tabcolsep}{1.8pt}\n\\resizebox{\\linewidth}{!}{\\begin{tabular}{@{}clcccc@{}}\n\\toprule\nStage & Role & Droid & C/E/NC & OMH08 (lo) & Frame hash \\\\\n\\midrule\n"
+text fg_checks "\\bottomrule\n\\end{tabular}}\n\\caption{The ten frames in order. C, E and NC give the claim, evidence and negative control counts.}\n\\end{table}\n\n\\section{Verification}\nI checked the capsule, replayed its chain of frame hashes and tested the rejection of altered records. The scope of the formal result is the set of statements in the accompanying Lean source. Provenance checks alone cannot establish a scientific claim.\n\n\\section*{Artifact Reproduction}\nCompile the witness and translator with the recorded Omega compiler. Supply \\texttt{CAPS} to the witness. Compare the result byte for byte with the supplied capsule. Send \\texttt{TEX1} followed by those bytes to the translator and compile the returned source with Tectonic.\n\n\\paragraph{AI Tooling Disclosure.} I used the Omega Principia discovery agent to assemble this record, run the checks and typeset the article.\n\n\\par\\smallskip\\noindent{\\footnotesize\\texttt{OMSC01\\quad x0=0x"
+text fg_tail_root "\\\\root=0x"
+text fg_tail_lean "\\\\S8 Lean count = "
+text fg_end "}}\n\\end{document}\n"
+text fg_t2 "\"\ntext t_h2 \""
+text fg_t3 "\"\ntext t_h3 \""
+text fg_t4 "\"\ntext t_t2 \""
+text fg_t5 "\"\ntext t_t3 \""
+text fg_t6 "\"\ntext t_t4 \""
+text fg_t7 "\"\ntext t_t5 \""
+text fg_tend "\"\n\n"
 
 text fg_pub_z1 "text sn0 \"PLAN\"\ntext sn1 \"RESEARCH\"\ntext sn2 \"EXPERIMENT\"\ntext sn3 \"NOTATE\"\ntext sn4 \"AUTHOR\"\ntext sn5 \"CRITIQUE\"\ntext sn6 \"REDTEAM\"\ntext sn7 \"REVIEW\"\ntext sn8 \"AUDIT\"\ntext sn9 \"PUBLISH\"\ntext t_sp \"S\"\ntext t_am \" & \"\ntext t_sl \"/\"\ntext t_tt1 \"\\\\texttt{0x\"\ntext t_tt2 \"}\"\ntext t_eol \" \\\\\\\\\\n\"\n\ntext z_1 \"{\\n  \\\"metadata\\\": {\\n    \\\"upload_type\\\": \\\"publication\\\",\\n    \\\"publication_type\\\": \\\"preprint\\\",\\n    \\\"title\\\": \\\""
 text fg_pub_z2 "\\\",\\n    \\\"version\\\": \\\"1.0.0\\\",\\n    \\\"publication_date\\\": \\\""
@@ -193,41 +216,126 @@ fn df_generate_lean_proof to bool
   ret df_write_gen_to_path
 end
 
+note Escape TeX for the S9 text literal. Metadata remains in its original ISO form.
+fn df_gtex s view uchar * to void
+  for i ulong len s bound 4096
+    c = get s i
+    if eq c uchar 10
+      df_gput uchar 92
+      df_gput uchar 110
+    else
+      if or eq c uchar 92 eq c uchar 34
+        df_gput uchar 92
+      end
+      df_gput c
+    end
+  end
+end
+
+fn df_article_date to void
+  if lt get df_utc_len 0 10
+    df_gbuf_utc_date
+    ret
+  end
+  month_a = get df_utc 5
+  month_b = get df_utc 6
+  if or lt month_a uchar 48 gt month_a uchar 49
+    df_gbuf_utc_date
+    ret
+  end
+  if or lt month_b uchar 48 gt month_b uchar 57
+    df_gbuf_utc_date
+    ret
+  end
+  m = add mul sub ulong month_a 48 10 sub ulong month_b 48
+  if or lt m 1 gt m 12
+    df_gbuf_utc_date
+    ret
+  end
+  if ne get df_utc 8 uchar 48
+    df_gput get df_utc 8
+  end
+  df_gput get df_utc 9
+  df_gput uchar 32
+  idx = ulong 1
+  for i ulong len fg_months bound 128
+    c = get fg_months i
+    if eq idx m
+      df_gput c
+    end
+    if eq c uchar 32
+      idx = add idx 1
+    end
+  end
+  for j ulong 4 bound 4
+    df_gput get df_utc j
+  end
+end
+
+fn df_generate_article to void
+  df_gtex fg_article_head
+  df_gtex fg_meta
+  df_gbuf_tex_title
+  df_gtex fg_title
+  df_gbuf_tex_title
+  df_gtex fg_title_end
+  df_gtex fg_byline
+  df_gtex fg_date
+  df_article_date
+  df_gtex fg_version
+  df_gtex fg_first_column
+  df_gtex fg_dir_start
+  df_gbuf_id
+  df_gtex fg_dir_mid
+  df_gbuf_pillar
+  df_gtex fg_dir_end
+  df_gbuf_tex_claim
+  last = get df_gen sub get df_gen_len 0 1
+  if not or eq last uchar 46 or eq last uchar 33 eq last uchar 63
+    df_gput uchar 46
+  end
+  df_gtex fg_capsule
+  df_gstr fg_t2
+  df_gtex fg_root
+  df_gstr fg_t3
+  df_gtex fg_prov
+  df_gbuf_tex_repo
+  df_gtex fg_commit
+  df_gbuf_tex_commit
+  df_gtex fg_evidence
+  df_ghex64 get df_ev_hash 0
+  df_gtex fg_bytes
+  df_gdec get df_ev_bytes 0
+  df_gtex fg_repro
+  df_ghex64 get df_repro_hash 0
+  df_gtex fg_bytes
+  df_gdec get df_repro_bytes 0
+  df_gtex fg_wpath
+  df_gbuf_stem
+  df_gtex fg_ppath
+  df_gbuf_stem
+  df_gtex fg_lpath
+  df_gbuf_pascal
+  df_gtex fg_cpath
+  df_gbuf_stem
+  df_gtex fg_table
+  df_gstr fg_t4
+  df_gtex fg_checks
+  df_gstr fg_t5
+  df_gtex fg_tail_root
+  df_gstr fg_t6
+  df_gtex fg_tail_lean
+  df_gstr fg_t7
+  df_gtex fg_end
+  df_gstr fg_tend
+end
+
 fn df_generate_publish_om to bool
   df_gen_reset
   df_gstr fg_pub_1
   df_gbuf_id
   df_gstr fg_pub_2
-  df_gbuf_tex_title
-  df_gstr fg_pub_3
-  df_gbuf_utc_date
-  df_gstr fg_pub_4
-  df_gbuf_id
-  df_gstr fg_pub_5
-  df_gbuf_pillar
-  df_gstr fg_pub_6
-  df_gbuf_tex_claim
-  df_gstr fg_pub_7
-  df_gbuf_tex_repo
-  df_gstr fg_pub_8
-  df_gbuf_tex_commit
-  df_gstr fg_pub_9
-  df_ghex64 get df_ev_hash ulong 0
-  df_gstr fg_pub_10
-  df_gdec get df_ev_bytes ulong 0
-  df_gstr fg_pub_11
-  df_ghex64 get df_repro_hash ulong 0
-  df_gstr fg_pub_12
-  df_gdec get df_repro_bytes ulong 0
-  df_gstr fg_pub_13
-  df_gbuf_tex_stem
-  df_gstr fg_pub_14
-  df_gbuf_tex_stem
-  df_gstr fg_pub_15
-  df_gbuf_pascal
-  df_gstr fg_pub_16
-  df_gbuf_tex_stem
-  df_gstr fg_pub_17
+  df_generate_article
   df_gstr fg_pub_z1
   df_gbuf_json_title
   df_gstr fg_pub_z2

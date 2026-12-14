@@ -13,6 +13,7 @@ const DF_GATE_FAIL     int 50
 const DF_PUB_FAIL      int 55
 const DF_PUB_UNCONF    int 56
 const DF_LEAN_AUDIT    int 64
+const DF_LAYOUT        int 79
 
 const DF_O_RDONLY      int 524288
 const DF_O_WTRUNC      int 524865
@@ -290,20 +291,6 @@ fn df_gput_tex_in_om c uchar prev uchar nxt uchar to void
     ret
   end
   df_gput c
-end
-
-fn df_gbuf_tex_stem to void
-  n = get df_stem_len ulong 0
-  for i ulong n bound 96
-    c = get df_stem i
-    if eq c uchar 95
-      df_gput uchar 92
-      df_gput uchar 92
-      df_gput uchar 95
-    else
-      df_gput c
-    end
-  end
 end
 
 fn df_gbuf_tex_claim to void

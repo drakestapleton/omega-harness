@@ -84,6 +84,21 @@ text df_g_g3       "gate3_witness_dual_omc"
 text df_g_g4       "gate4_capsule_verify_and_nc"
 text df_g_g5       "gate5_s9_publish_and_nc"
 text df_g_g6       "gate6_lean4_kernel_hygiene"
+text df_g_layout   "gate7_article_layout"
+text df_art_doc    "\\begin{document}"
+text df_art_title  "\\title{\\textbf{"
+text df_art_version "\\quad (Version "
+text df_art_single "\\onecolumn"
+text df_art_geometry "\\geometry{"
+text df_art_running "\\pagestyle{fancy}"
+text df_art_color  "\\titleformat{\\section}"
+text df_art_error  "Gate 7 expected the Principia two-column template. Compare the emitted TeX with Paper 591.\n"
+text df_art_restore "\\newgeometry{"
+text df_art_page   "\\thispagestyle{fancy}"
+text df_art_wide   "\\twocolumn["
+text df_art_close  "\\end{abstract}"
+text df_art_end    "\\end{document}"
+text df_layout_io  "Could not read the supplied TeX file.\n"
 text df_g_g7       "gate7_tectonic_pdf_overfull"
 text df_g_g8       "gate8_paper_lint_and_nc"
 text df_g_g9       "gate9_publish_bundle_dryrun"
@@ -129,7 +144,7 @@ text df_t_okax2    "Classical.choice"
 text df_t_okax3    "Quot.sound"
 text df_t_ovfh     "Overfull \\hbox"
 
-text df_usage      "usage: discovery-fulfill <prep_dir>\n"
+text df_usage      "usage: discovery-fulfill <prep_dir> | --check-layout <article.tex>\n"
 text df_out_pre    "FULFILL_RESULT status="
 text df_out_g      " gate="
 text df_out_rc     " rc="
@@ -2414,6 +2429,112 @@ fn df_gate6_lean4 to bool
   ret true
 end
 
+note Gate 7 checks the emitted article, including a supplied S9 translator.
+note This is a source convention for Principia. Render and inspect the PDF as well.
+fn df_article_at pos ulong token view uchar * to bool
+  if gt add pos len token get g_file_len 0
+    ret false
+  end
+  for j ulong len token bound 4096
+    if ne get g_file_buf add pos j get token j
+      ret false
+    end
+  end
+  ret true
+end
+
+fn df_article_layout to bool
+  if not df_article_at 0 fg_article_head
+    ret false
+  end
+  n = get g_file_len 0
+  note Follow the title, byline, date with version, first-column abstract and body in order.
+  state = ulong 0
+  for i ulong n bound 1048576
+    if ne get g_file_buf i uchar 92
+      continue
+    end
+    if or df_article_at i df_art_single df_article_at i df_art_geometry
+      ret false
+    end
+    if or df_article_at i df_art_running df_article_at i df_art_color
+      ret false
+    end
+    if or df_article_at i df_art_restore df_article_at i df_art_page
+      ret false
+    end
+    if df_article_at i df_art_wide
+      ret false
+    end
+    if and eq state 3 df_article_at i df_art_version
+      state = ulong 4
+      continue
+    end
+    if eq i 0
+      continue
+    end
+    if ne get g_file_buf sub i 1 uchar 10
+      continue
+    end
+    if df_article_at i df_art_doc
+      if or ne state 4 not df_article_at i fg_first_column
+        ret false
+      end
+      state = ulong 5
+      continue
+    end
+    if df_article_at i df_art_close
+      if ne state 5
+        ret false
+      end
+      state = ulong 6
+      continue
+    end
+    if df_article_at i df_art_end
+      ret eq state 6
+    end
+    if df_article_at i df_art_title
+      if ne state 0
+        ret false
+      end
+      state = ulong 1
+      continue
+    end
+    if df_article_at i fg_byline
+      if ne state 1
+        ret false
+      end
+      state = ulong 2
+      continue
+    end
+    if df_article_at sub i 1 fg_date
+      if ne state 2
+        ret false
+      end
+      state = ulong 3
+    end
+  end
+  ret false
+end
+
+fn df_check_article to bool
+  df_path_reset
+  df_ppdir
+  df_pstr df_p_p_omp
+  df_pstem
+  df_pstr df_p_tex_suf
+  n = get df_path_len 0
+  for j ulong n bound 2048
+    put g_path_buf j get df_path j
+  end
+  put g_path_buf n uchar 0
+  put g_path_len 0 n
+  if le os_read_file_g long 0
+    ret false
+  end
+  ret df_article_layout
+end
+
 fn df_check_pdf_and_overfull to bool
   df_path_reset
   df_ppdir
@@ -2458,6 +2579,11 @@ fn df_check_pdf_and_overfull to bool
 end
 
 fn df_gate7_tectonic to bool
+  if not df_check_article
+    ign = write 2 df_art_error ulong 0 len df_art_error
+    df_set_fail_gate df_g_layout long DF_LAYOUT
+    ret false
+  end
   df_cmd_reset
   df_cq_tect_bin
   df_cstr df_c_g7_a
