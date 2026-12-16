@@ -1,9 +1,11 @@
 ---
 name: omega-harness
-description: "Operate in Omega and AIEN repositories with PIN checks, .om-first implementation, native Omega calculations, Evidentia and independent Lean checks, reproducible execution, and safe effects."
+description: "Use for seeded Omega work, Evidentia OMEV02 proofs, Tile GPU kernels, Omega Immortal lineage, reproducible checks and release boundaries."
 ---
 
 # Omega Harness: operate, encode, communicate
+
+Use seeded Omega for implementation and math, Evidentia OMEV02 for proofs, `omega-mv/gpu/tile/` for GPU kernels and `omega-immortal` for capability lineage. Do not write new Lean kernels or publish Lean proofs. Preserve required historical checks. Read `docs/OMEGA-STACK.md` in the Harness checkout before delegating or publishing. A discovery entry can trigger a live job. Hold incompatible jobs and record the reason.
 
 Merge status, 2026-10-29: omega-mv #904 and #923 are merged (x86 main
 `bf54b19fa590e8ae925c0e80815516dbf41e7326`); omega-bridge #40, including the
@@ -127,11 +129,7 @@ Implement a missing operation as a bounded pure seeded `.om` unit. Record the as
 compiler and artifact hashes, observed result and a failing control. Keep measurements and model
 predictions distinct. Leave unsupported claims open.
 
-Run the native Evidentia kernel on supported obligations and certificates. Use
-[lean-verify](../lean-verify/SKILL.md) independently for the mathematical model, including finite
-invariants. Inspect `#print axioms`, reject `sorry`, `native_decide` and nonstandard axioms and
-challenge a broken model. Document the link between the theorem and the executable. Compile, inspect
-and run the executable even when both proof checks succeed.
+Replay the exact certificate independently with `evidentia_kernel_v2 --verify-v2`. Check the theorem, dependencies and axioms, challenge a broken case and document the link to the executable. Compile, inspect and run the executable separately. Keep required legacy replay gates intact. If a tool demands new Lean, report the gap and hold that step.
 
 ## 2. Implement in the actual language
 

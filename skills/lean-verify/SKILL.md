@@ -1,11 +1,11 @@
 ---
 name: lean-verify
-description: "Prove finite-model safety invariants with Lean 4 and Mathlib via the Spark lean MCP server with zero sorry, zero native_decide, and standard axioms."
+description: "Replay an existing Lean artifact only for required historical checks or an explicit independent audit. Use Evidentia OMEV02 for new proofs."
 ---
 
 # Lean 4 verification (`lean` MCP)
 
-Lean is a verification oracle, the same class as the pinned compiler or `fsck.vfat`: it checks a claim, it does not run in the product path.
+Use [omega-native-math](../omega-native-math/SKILL.md) for new work, including papers. This guide preserves checks on existing evidence. Do not generate Lean kernels, add .lean deliverables or use replay as a substitute for Evidentia.
 
 ## Pins (checked 2026-11-06)
 
@@ -37,11 +37,10 @@ The server runs on the Spark over ssh stdio, pinned to cores 0–1 with `nice -n
 |---|---|
 | Compute a number, solve, simplify, integrate, convert units, check an identity numerically or symbolically | A verified Omega unit or `omega-math` via [omega-native-math](../omega-native-math/SKILL.md) |
 | Verify a supported native proof or certificate | Evidentia kernel |
-| "This property holds for **every** state / input / interleaving of the model" | Lean |
-| "These finite sets never overlap", "this arithmetic bound always holds", "two holders can never both own the lease", "the queue never exceeds N" | Lean |
-| A proof someone else must be able to re-check mechanically, with an explicit axiom list | Lean |
+| New invariants, bounds and replayable proofs | Evidentia OMEV02 with theorem scope, dependencies, axioms and a broken control |
+| Required historical Lean replay | Match the archived toolchain, inspect axioms and reproduce its controls |
 
-State the assumptions, numeric representation and link from the executable to the model. Check the theorem independently in Lean, inspect its axioms and run a broken control. Keep the native result and certificate with the Lean evidence. Report any unsupported step explicitly.
+State the assumptions and the model's connection to the executable. Report unsupported steps explicitly.
 
 ## Tools
 
@@ -145,11 +144,7 @@ Every Lean 4 verification receipt produced by a `/swarm` or PR MUST pass `omega-
 ssh <spark> 'cd ~/workspace/lean-verify && PATH=$HOME/.elan/bin:$PATH taskset -c 0,1 nice -n 10 lake env lean LeanVerify/CoreAssign.lean'
 ```
 
-Put new proofs under `LeanVerify/` and import them from `LeanVerify.lean` so `lake build` checks them all.
-
-When a proof supports a deliverable in another repository, commit a self-contained copy of the `.lean` file and
-its model-to-system note inside that repository (for example `docs/proofs/`) so a fresh-clone reviewer can run
-`lean` directly on it without depending on an external workspace.
+Keep the original artifact, its imports and toolchain pinned for historical replay. Preserve the original receipt and report discrepancies separately.
 
 ## Fast External-Repo Bridges & Lean 4.32 / Mathlib Pitfalls
 

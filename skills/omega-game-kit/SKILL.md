@@ -1,6 +1,6 @@
 ---
 name: omega-game-kit
-description: "Build proof-carrying 3D video games and graphics in pure seeded Omega with Q32.32 physics, native checks, Lean 4, WattCBF, OMEGA-MEMO replay, WebGPU/WebGL2 + 16x16 tile PBR, 22-joint IK, and OLLMCK03 droids."
+description: "Build seeded Omega games with fixed-point physics, Evidentia checks, WattCBF, replay and WebGPU or WebGL2 rendering."
 ---
 
 # Omega Game & Graphics Kit (`omega-game-kit`)
@@ -13,30 +13,20 @@ Conventional engines (Unreal, Unity, Godot, PhysX, Havok) run unverified `f32` a
 | Layer | Conventional Engine | Omega Game Kit (`OM-2`) | Canonical Source |
 | --- | --- | --- | --- |
 | **Collision & Rigid Bodies** | `f32` discrete checks (tunneling, NaNs, CPU drift) | **Exact `Q32.32` / `Q16.16` swept CCD + disjoint XPBD islands**, bit-exact across macOS ARM64, DGX Spark, Pi 5, and Wasm | `omega-verdant/om/world/verdant_world.om` |
-| **Formal Safety & Units** | None (runtime crashes / energy explosions) | **Native Omega symbolic check, supported Evidentia proof and independent Lean 4 theorem (`0 sorry`, `0 native_decide` + broken-model negative controls)** enforcing `WattCBF > @err > @deadline` | `omega-verdant/docs/proofs/VerdantWorldSafety.lean`, `omega-mv/seed/helix/proofs/PhysicsDispatch.lean` |
+| **Formal Safety & Units** | None (runtime crashes / energy explosions) | **Native Omega symbolic check, supported Evidentia OMEV02 proof and broken-model controls** enforcing `WattCBF > @err > @deadline` | `omega-verdant/docs/proofs/VerdantWorldSafety.lean`, `omega-mv/seed/helix/proofs/PhysicsDispatch.lean` |
 | **Netcode & Time-Travel** | Fragile float state snapshots | **`OMEGA-MEMO` counterfactual forking (`98%` hit)** + **`STCH2` 4-of-8 Cauchy RS + `OMTN01`** keyed auth & replay guard | `omega-verdant/om/cartridge/verdant_cartridge.om`, `om/mesh/verdant_mesh.om` |
 | **Graphics & Shaders** | Multi-GB C++ engine runtime | **WebGPU / WebGL2 HD + Pure-OM `16x16` tile PBR + Pure-OM Wasm `v128` SIMD (`416 B`)**, material-class encoded PBR (`0/1/2/3`) | `omega-verdant/om/uhd/verdant_uhd_pbr.om`, `om/wasm/irwasm_v128.om` |
 | **World NPCs & Droids** | Serial `k=1` cloud LLM API calls | **4-worker parallel `OLLMCK03` Looped-Core + `MTP-4` (`K >= 4`)** local Omegese droids (zero `k=1`, zero TinyStories) | `omega-verdant/om/llm/verdant_llm_worker.om`, `om/studio_backend/` |
 
-## 2. 1-Command Game Scaffold (Effortless Start)
-Generate a complete, compilable Pure-Omega game project (OM-2 `Q32.32` physics kernel + Lean 4 safety proof template + playable 3D WebGL2/WebGPU browser stage + locked `omc` build script) in one command:
+## 2. Project setup
 
-```sh
-sh ~/.gemini/config/skills/omega-game-kit/scripts/new-omega-game.sh my-game /tmp/my-game
-cd /tmp/my-game && sh build.sh
-```
-
-What gets scaffolded:
-- `om/physics_kernel.om` — Pure seeded `OM-2` deterministic `Q32.32` swept CCD + symplectic step + `WattCBF` guard (`status 81`) + bit-exact FNV-64 self-test. Compiles to native macOS ARM64 Mach-O AND static zero-libc Linux AArch64 ELF.
-- `proofs/GameSafety.lean` — Starter Lean 4 proof (solid non-tunneling + energy/watt bound + broken-model negative control) ready for `lean-verify`.
-- `web/index.html` + `web/game.mjs` — Zero-dependency playable 3D browser viewport with right-handed WASD controls, mouse orbit, and material-class PBR lighting.
-- `build.sh` — Verifies `omc` compiler lock, compiles native binary, and runs the physics self-test gate.
+Start from the seeded physics kernel and web assets. Skip the legacy scaffold that generates `GameSafety.lean`. Keep physics checks and the browser build separate. Record the exact fixed-point model and verify it with Evidentia.
 
 ## 3. Mandatory Physics-First Workflow (Collider-Rooted)
 Never invent ad-hoc `f32` gameplay physics in JavaScript or C. Always build physics through the 4-stage Omega math/collider loop:
 
 1. Use [omega-native-math](../omega-native-math/SKILL.md) to check equations of motion, collision TOI (time of impact), symplectic energy drift bounds, orbital/buoyancy constants, and unit dimensions (`kg`, `m`, `s`, `N`, `J`, `W`).
-2. **Prove in Lean 4 (`lean-verify`):** Prove the discrete fixed-point invariant (`0 sorry`, `0 native_decide`, standard axioms `[propext, Classical.choice, Quot.sound]`) AND include at least one broken-model negative control (`neg_ctrl_*`) showing that disabling the guard violates safety.
+2. Verify the discrete fixed-point invariant with Evidentia OMEV02. Run a broken-model control that disables the guard and demonstrate the safety violation.
 3. **Implement in Pure Seeded `OM-2` (`writing-omega` / `omega-encoding`):**
    - Use signed `long` `Q16.16` (`65536 = 1.0 m`) or `Q32.32` (`4294967296 = 1.0 m`) fixed-point arithmetic—never `f32` for authoritative simulation state.
    - Always use `div ... long 65536` (OM-2 has no `ashr`) and `bitcast ulong` before masking signed `long` bits (never `ulong <negative>`, which triggers Trap 5).

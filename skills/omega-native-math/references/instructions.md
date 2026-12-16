@@ -6,6 +6,6 @@ Start with the omega-native-math skill and a verified Omega unit or omega-math. 
 
 Compile the actual unit with the pinned compiler. Compare the compiler SHA-256 with PIN, run omega-inspector, execute the intended inputs and check stdout and exit status. Run a deliberately broken case and confirm it fails for the expected reason. Keep source and artifact hashes, target, commands, inputs and observed outputs.
 
-Verify supported proof obligations and certificates with the native Evidentia kernel. Use Lean 4 independently to check the model, inspect theorem axioms and test a broken model. Reject sorry, native_decide and nonstandard axioms. Explain how the model relates to the executable.
+Verify supported proof obligations and certificates with the native Evidentia kernel. Independently replay the OMEV02 proof with evidentia_kernel_v2, inspect the statement, dependencies and axioms, and require a broken control to fail. Explain how the model relates to the executable. Do not write new Lean kernels or paper proofs.
 
 Distinguish measured results, derived values, bounded tests, proved statements and checks that did not run. Keep the evidence needed for another person to reproduce each result.

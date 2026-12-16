@@ -34,7 +34,11 @@ No receipt, README table, or swarm handoff may claim cryptographic security unle
   Compute values in native Omega using [omega-native-math](../omega-native-math/SKILL.md). Record exact inputs and conservative rounding. The linter cross-checks reported bits against `(fri_queries, blowup_factor, pow_grinding_bits, challenge_field)` and hard-rejects inflated claims.
 - **100-bit floor:** Any configuration with `< 100` bits (conjectured or proven Johnson) MUST be tagged strictly **`PROTOTYPE_ONLY`** with `claims_crypto_security: false`.
 
-### Lean 4 Proofs
+### Proof receipts
+
+New proofs use Evidentia OMEV02. Keep native replay evidence and rejection controls. If a linter classifies a generic proof as Lean, report that mismatch. Do not fabricate Lean fields, change the claim to evade the linter or generate a Lean file.
+
+### Existing Lean 4 proof receipts
 - **`0 sorry`:** `sorry_count: 0`, no `sorryAx` in `#print axioms`, never `trust: "incomplete"`. (`lean_run_code` returning `success: true` with a `sorry` warning is NOT a proof.)
 - **`0 native_decide`:** `native_decide_count: 0`, no `Lean.ofReduceBool`, `Lean.trustCompiler`, or `*._native.native_decide.ax*`.
 - **Standard core axioms only:** `#print axioms` MUST be a subset of `[propext, Classical.choice, Quot.sound]` (empty `[]` preferred). No custom `axiom`, `unsafe`, `@[implemented_by]`, or `@[extern]`.

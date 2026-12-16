@@ -1,5 +1,7 @@
 # Omega Harness
 
+**Start with [the Omega stack guide](docs/OMEGA-STACK.md).** Use seeded Omega for implementation and math, Evidentia OMEV02 for proofs, `omega-mv/gpu/tile/` for GPU kernels and `omega-immortal` for capability lineage. Do not write new Lean kernels or publish Lean proofs. Preserve required historical checks.
+
 Agent skills for working in Omega, the language of intelligence (`.om`) powering AienOS, and in the AIEN repositories. An agent that loads these skills finds the actual source before acting, writes `.om` code that the seeded compiler accepts, runs what it builds, and reports its status without overstating it.
 
 Skills can't make agents flawless. What these do is turn the mistakes agents keep repeating into checks they must run before they claim anything: stale syntax, guessed compiler limits, compiling without running, labeling host-only runs as qualified, and choosing the wrong repository.
@@ -15,24 +17,24 @@ Skills can't make agents flawless. What these do is turn the mistakes agents kee
 | `skills/audit-receipt-linter/SKILL.md` | Enforce 2026-11-28 audit floors (RLWE HES, ZK-STARK, Lean 4), GPU scope labels, XID telemetry, and HTTP 200 URL checks via omega-receipt-lint. |
 | `skills/cortex/SKILL.md` | Query and store notes in Spark Cortex (Pure Seeded OM-2 on 127.0.0.1:18080 with live :18081 semantic encoder, incremental FTS, supersedes filtering, Company Brain, and Musical Score) for aien-sources, aien-lessons, and omega-conductor-score. |
 | `skills/interplane-web-deploy/SKILL.md` | Build, verify, and deploy static and dynamic forge, galaxy, and research pages for interplane.io. Use when editing or shipping interplane.io. |
-| `skills/lean-verify/SKILL.md` | Prove finite-model safety invariants with Lean 4 and Mathlib via the Spark lean MCP server with zero sorry, zero native_decide, and standard axioms. |
+| `skills/lean-verify/SKILL.md` | Replay an existing Lean artifact only for required historical checks or an explicit independent audit. Use Evidentia OMEV02 for new proofs. |
 | `skills/nvidia-gb10/SKILL.md` | Load before touching the Spark GB10 GPU: chip lock, spark-window timing, shared model service, memory guards, and bare-metal/VFIO safety. |
 | `skills/omega-c-to-om-migration/SKILL.md` | Migrate legacy C modules, tools, and tests in omega-mv to pure seeded OM-2 using Spark AArch64 omc, qualifying .om replacements before retiring C. |
 | `skills/omega-communication/SKILL.md` | Format Omega status claims, receipts, PR attributions, handoffs, and corrections precisely using narrow evidence labels and negative controls. |
 | `skills/omega-droids/SKILL.md` | Build and run pure seeded OM-2 droids, encode and replay Helix OMG rules, and verify OLLMSP02 strand sampling, crystallization, and Spark safe drafts. |
 | `skills/omega-encoding/SKILL.md` | Write, review, and explain seeded Omega (.om) syntax, types, traps, bounds, host I/O, wire layouts, and compiler errors at the current PIN. |
-| `skills/omega-game-kit/SKILL.md` | Build proof-carrying 3D video games and graphics in pure seeded Omega with Q32.32 physics, native checks, Lean 4, WattCBF, OMEGA-MEMO replay, WebGPU/WebGL2 + 16x16 tile PBR, 22-joint IK, and OLLMCK03 droids. |
-| `skills/omega-gpu-om/SKILL.md` | Write or migrate Blackwell GB10 GPU planners, QMD packers, and SM121 SASS codegen in pure seeded OM-2, never proposing legacy C shims. |
+| `skills/omega-game-kit/SKILL.md` | Build seeded Omega games with fixed-point physics, Evidentia checks, WattCBF, replay and WebGPU or WebGL2 rendering. |
+| `skills/omega-gpu-om/SKILL.md` | Start GPU kernel work in omega-mv/gpu/tile. Use for Tile IR, target emission, host controls and Blackwell GB10 integration in seeded Omega. |
 | `skills/omega-handbook/SKILL.md` | Complete formal human-readable Omega handbook covering architecture, 4-strand seed bootstrap, OM-1/OM-2/OM-3, omc/ng/ΩIR, memory/effects, Zero-CUDA GPU, Helix/Hive Shield, SI stack, and gates. |
-| `skills/omega-harness/SKILL.md` | Operate in Omega and AIEN repositories with PIN checks, .om-first implementation, native Omega calculations, Evidentia and independent Lean checks, reproducible execution, and safe effects. |
+| `skills/omega-harness/SKILL.md` | Use for seeded Omega work, Evidentia OMEV02 proofs, Tile GPU kernels, Omega Immortal lineage, reproducible checks and release boundaries. |
 | `skills/omega-helix-dev/SKILL.md` | Build, verify, benchmark, and release the pure-Omega omega-helix repository across macOS ARM64, DGX Spark GB10, Linux x86_64, and CI. |
 | `skills/omega-helix-rlvr/SKILL.md` | Run and extend the pure seeded-Omega Proof-Carrying Evolutionary Helix and closed-loop RLVR + OLLMSP01 specialist training factory on GB10. |
 | `skills/omega-inspector/SKILL.md` | Run pure seeded OM-2 causal trace auditing, minimax poset bisection, static .om hazard scanning, 672-byte OMSC01 capsule verification, and local HUD inspection via omega-inspector. |
 | `skills/omega-macos-macho/SKILL.md` | Cross-compile pure Omega (.om) programs to native Apple Silicon ARM64 Mach-O binaries using Omega NG, AppKit/Foundation, and ad-hoc codesign. |
 | `skills/omega-multi-target-ir/SKILL.md` | Build and verify table-driven pure OM-2 multi-target IR compilers targeting Apple Silicon, Linux ELF, WebAssembly, Vulkan SPIR-V, Xe, and SM121. |
-| `skills/omega-native-math/SKILL.md` | Use native Omega for calculations, constants, units, statistics, symbolic checks and counterexamples. Verify supported obligations with Evidentia and check the model independently with Lean 4. |
+| `skills/omega-native-math/SKILL.md` | Use native Omega for calculations and counterexamples. Replay OMEV02 proofs with Evidentia and check theorem scope, dependencies and negative controls. |
 | `skills/omega-ng-simd-parallel/SKILL.md` | Compile and benchmark parallel pure-Omega compute kernels using Omega NG 128-bit AArch64 NEON SIMD and 20-core Grace workers on DGX Spark. |
-| `skills/omega-principia-collider/SKILL.md` | Use for new discoveries and for writing, revising or publishing Principia papers with the Antigravity template, Collider, Zenodo and Owl Library. |
+| `skills/omega-principia-collider/SKILL.md` | Prepare Principia papers with the Antigravity layout, claim-specific Evidentia OMEV02 proofs and release checks. Hold incompatible publication routes. |
 | `skills/omega-si2-stack/SKILL.md` | Build and verify the pure OM-2 Sovereign Intelligence 2.0 stack: ΩIR v2 purity contracts, OMEGA-MEMO, counterfactual replay, physics, and mesh. |
 | `skills/omega-turing-swarm/SKILL.md` | Run Turing gain (MDL held-out compression) scoring and matched Active vs Random Experiment Selection protocols in discovery, hypothesis-testing, or measurement-invention /swarm runs using pure seeded OM-2 turing_score.om. |
 | `skills/omega-verdant-dev/SKILL.md` | Build, verify, serve, and audit the pure seeded-OM-2 omega-verdant stack across vTensor, AQM, Studio HTTP/SSE, macOS HUD, WASM SIMD, and GB10. |
@@ -43,7 +45,7 @@ Skills can't make agents flawless. What these do is turn the mistakes agents kee
 | `skills/spark-model-serving/SKILL.md` | Operate and troubleshoot the pure OM-2 multi-model serving router, 35B/CPU servers, Open WebUI, and MacBook SSH tunnels on DGX Spark. |
 | `skills/spark-q38-stress/SKILL.md` | Replay the physical Spark GB10 Qwen four-layer, eight-stream stress test and paged-attention suite and compare metrics against prior runs. |
 | `skills/writing-omega/SKILL.md` | Portable quick guide to valid .om syntax, generated word/trap/error tables, common mistakes, and tested examples at the pinned compiler. |
-| `skills/yang-mills-gb10-lean/SKILL.md` | Run and extend the pure OM-2 Zero-CUDA GB10 lattice gauge suite, interval verifiers, and Mathlib-linked Lean 4 mass-gap proofs. |
+| `skills/yang-mills-gb10-lean/SKILL.md` | Run the GB10 lattice suite and interval checks. Consult the archived Yang Mathlib bridge for required replay only. New claims use Evidentia OMEV02. |
 <!-- /gen:skills -->
 
 The skills use the Agent Skills layout (`skills/<name>/SKILL.md` with `name` and `description` frontmatter), so any agent that reads that layout picks them up.

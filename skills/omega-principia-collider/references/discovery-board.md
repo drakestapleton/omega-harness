@@ -2,14 +2,14 @@
 
 ## 1. Purpose & Separation From `BOARD.md`
 - `~/handoffs/BOARD.md` is the **24-hour rotating operational coordination board** for GPU/CPU `CLAIM`/`RELEASE`, short status notes, and sibling-session handoffs.
-- `~/handoffs/DISCOVERY-BOARD.md` is the **permanent, non-rotating scientific discovery intake board**. Every agent across every repository MUST record genuinely novel, never-before-documented discoveries here immediately so an always-on Pure-Omega droid can triage them, prepare `omega-principia` collider runs, verify Lean 4 proofs, and publish to Zenodo automatically.
+- `~/handoffs/DISCOVERY-BOARD.md` is the **permanent, non-rotating scientific discovery intake board**. Check the consuming program before posting. If it generates Lean or could publish without authorization, keep the claim, commit, reproduction command and evidence in the work record and report the hold. Do not enqueue or retry.
 - **Lock file:** Every write acquires `flock ~/handoffs/DISCOVERY-BOARD.md.lock` (handled automatically by `~/.local/bin/discovery-board`). Never append with raw unlocked `>>`.
 - **No 24-hour rotation:** Items stay on `DISCOVERY-BOARD.md` until closed as `PUBLISHED`, `DUPLICATE`, or `REJECTED`.
 
 ## 2. Novelty Bar (What Qualifies vs. What to Skip)
 
 **Log a `NEW` entry when ALL of these hold:**
-1. **Verified evidence exists:** Concrete experiment output, compiled `.om` program, hardware telemetry (`XID_DELTA=0` if GPU), Lean 4 check, or exact commit SHA + reproduction command.
+1. **Verified evidence exists:** Concrete experiment output, compiled `.om` program, hardware telemetry (`XID_DELTA=0` if GPU), claim-specific Evidentia OMEV02 replay, or exact commit SHA + reproduction command.
 2. **Never documented before:** Not already published in `~/workspace/omega-principia/docs/library.json`, `~/workspace/omega-principia/README.md`, or queued on `~/handoffs/DISCOVERY-BOARD.md`.
 3. **Substantive claim:** A new mathematical theorem/bound/counterexample, physical/silicon characterization, algorithmic/compiler breakthrough, or verified Pure-Omega engineering invention.
 
@@ -42,16 +42,17 @@ NEW --> TRIAGED --> COLLIDER_PREP --> GATE_PASS --> PUBLISHED
   +--------+--------------+---------------+---> BLOCKED (retryable via NEW) | DUPLICATE | REJECTED
 ```
 
-1. **`NEW` (Discovering Agent):** Logged immediately after verifying a novel discovery.
+1. **`NEW` (Discovering Agent):** Post only after the intake checks above.
 2. **`TRIAGED` (Monitor Droid, Tier 0):** Droid verifies `stem_hint` and claim keywords do not collide with `~/workspace/omega-principia/docs/library.json` or an earlier `DISC_ID`, checks `~/workspace/omega-principia/docs/DIRECTION.md` pillar status (`ACTIVE` vs `PAUSED`/`RETIRED`), and allocates a prep directory `~/work/discovery-collider/<DISC_ID>/`.
-3. **`COLLIDER_PREP` (Monitor Droid, Tier 0/1):** Droid generates the collider prep packet (`manifest.tsv`, `omsc01_prep.om` checklist, `stem`, `pillar`, `repo`, `commit`, `repro`, `evidence`, `direction_status`) and stages collider build/proof artifacts (`src/omsci_<stem>.om`, `proofs/<Stem>.lean`, `src/omsci_<stem>_publish.om`, `>= 3` `neg_ctrl_*` controls). If live 48-SM GB10 silicon is required, it checks `~/handoffs/BOARD.md` tail first and acquires/releases a `CLAIM`.
-4. **`GATE_PASS` (Monitor Droid / Principia Pipeline):** `omega-inspector scan --strict`, multi-node `.omp` parity, Lean 4 (`0 sorry`, `0 native_decide`), `omsci_paper_lint`, `sh gate.sh`, and `receipt-lint-cli.js` all passed.
-   - If the pillar is `ACTIVE` (or a new active breakthrough), proceed directly to Step 5 (`publish_bundle.sh --zenodo-only`).
+3. **`COLLIDER_PREP`** needs a native witness, claim-specific OMEV02 proof, at least three broken controls and the S9 translator. A Lean-only consumer is a blocker.
+4. **`GATE_PASS`** records the actual checks run. Verify the theorem, capsule parity, controls, layout, lint and project gates separately. A pass or an active pillar alone cannot authorize a release.
    - If `docs/DIRECTION.md` marks the pillar `PAUSED` or `RETIRED`, hold cleanly at `GATE_PASS` with `hold=DIRECTION_PAUSED` until Drake issues `STEER: set <pillar> -> ACTIVE`.
 5. **`PUBLISHED` (Terminal):** Live Zenodo DOI confirmed HTTP `200`, Owl Library synced, `omega-principia` landed Interplane-first then GitHub. Payload MUST include `doi=10.5281/zenodo.<id> omp_sha256=<64-hex>`.
 6. **`DUPLICATE` / `REJECTED` (Terminal):** Must state exact reason (`dup_of=<DISC_ID_or_DOI>` or failing verification gate).
 
-## 5. Pure-Omega CLI & Always-On Droid Monitor
+## 5. CLI and monitor behavior (2026-12-16)
+
+The following describes existing interfaces. A posted `NEW` row starts work. A dry run can still generate Lean before the publish decision.
 
 - **CLI (`~/.local/bin/discovery-board`, compiled from Pure-OM-2):**
   - `discovery-board check <keyword_or_stem>`: Searches `~/handoffs/DISCOVERY-BOARD.md` and `~/workspace/omega-principia/docs/library.json` for duplicates (exit `0` if novel, `2` if match found).
@@ -62,7 +63,7 @@ NEW --> TRIAGED --> COLLIDER_PREP --> GATE_PASS --> PUBLISHED
 - **Always-On Droid (`~/.local/bin/discovery-monitor-droid` + `~/.local/bin/discovery-fulfill`, Pure-OM-2):**
   - Supervised continuously by `aien-supervise` (`~/.config/aien-supervise/services/discovery-monitor.svc` running `discovery-monitor-droid --watch 3000` with `DISCOVERY_PUBLISH_MODE=live`; zero bash wrapper, zero cron, zero new systemd units).
   - **Non-blocking lock discipline:** Claims one `NEW` item under `flock ~/handoffs/DISCOVERY-BOARD.md.lock` (~2 ms), deduplicates against `library.json` + prior rows, checks `DIRECTION.md` pillar state, writes `TRIAGED` + `COLLIDER_PREP` (`manifest.tsv` + `collider_prep_plan.md`), and releases the board lock immediately so other agents post with `< 10 ms` latency.
-  - **Autonomous 9-Gate Fulfillment (`discovery-fulfill`):** Verifies `evidence=` file and optional `repro=` command (fail-closed on missing evidence, failing repro, or UEFI/destructive hazard), generates (or ingests custom `witness_om=` / `lean=` / `publish_om=`) a real 672-byte Goldilocks `OMSC01` witness engine, standalone Lean 4.36.0 proof (`10/10` theorems, `0 sorry`, `0 native_decide`, `>= 3` `neg_ctrl_*`, standard core axioms), and fail-closed Stage S9 publisher, then runs all 9 fail-closed gates (`omega-inspector` strict scan on both `.om`, dual-`omc` bit-exact 672-byte `.omp` + 6 runtime controls, `omega-inspector verify-capsule` + 1-bit tamper `rc=61`, S9 publisher + 1-bit tamper `rc=61`, Lean 4.36.0 `-DwarningAsError=true` + full syntactic lock rejecting string-literal/comment spoofs, `#eval`, custom `axiom`, and bare `sorry` + line-anchored `#print axioms` audit for every `theorem`/`lemma` using only `propext`, `Classical.choice`, and `Quot.sound`, the [standing Principia article format](../SKILL.md#standing-article-format) for generated and supplied TeX (run `discovery-fulfill --check-layout paper/<stem>.tex` separately for a read-only check, exit 79 for a layout mismatch), Tectonic PDF with `OVERFULL_HBOX: 0`, `omsci_paper_lint` + `rc=78` NC, `publish_bundle.sh --dry-run` + `omsci_zenodo AUTHORIZED=1`).
+  - The legacy `discovery-fulfill` path runs `df_gate6_lean4` before checking dry-run mode. Do not invoke that pipeline for native work. The standalone `--check-layout` operation checks article format only.
   - **Layout check.** Keep the TeX check separate from the scientific proof. For example, the 14 December 2026 command-order model reported `axioms=[propext]` for each of three theorems. The negative control that allowed an invalid preamble was rejected. This was a CPU check with GPU verdict=NOT_RUN. Inspect the rendered PDF before release.
-  - **Policy-Gated Publishing, Claim Proof Bar, & Restart Safety:** Requires a claim-specific `lean=` proof for Stage 5 auto-publishing (`ACTIVE` pillars with `DISCOVERY_PUBLISH_MODE=live`, no `dryrun=1`); items without `lean=` hold cleanly at `GATE_PASS` with `hold=PROVENANCE_ONLY` (since the generated Lean file proves provenance/capsule rules rather than the claim). Before any mock or live Zenodo deposit, `discovery-fulfill` creates `receipts/publish_intent.txt` via `O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC` + `fsync`, and persists `fulfill_result.tsv` atomically (`tmp` + `fsync` + `rename`). Reruns on an already-published prep dir report `PUBLISHED hold=ALREADY_PUBLISHED` without re-depositing; reruns finding `receipts/publish_intent.txt` without `paper/<stem>.publication.json` stop fail-closed (`BLOCKED gate=stage5_publish_unconfirmed rc=56`). To recover a `stage5_publish_unconfirmed` crash after inspecting Zenodo: (1) if Zenodo minted a record, save its JSON into `paper/<stem>.publication.json` (`{"deposition_id":...,"doi":...,"url":...,"status":"published"}`) and re-run `discovery-fulfill`; (2) if no Zenodo deposit exists, remove `receipts/publish_intent.txt` and repost `NEW`. Orphaned `COLLIDER_PREP` items with an existing `fulfill_result.tsv` are recorded by `discovery-monitor-droid` without rerunning fulfillment, and stale `fulfill_result.tsv` files are unlinked on a fresh claim. Any gate failure marks `BLOCKED` with exact `gate=`, `rc=`, and log path (fix and post `discovery-board state <DISC_ID> NEW ...` to auto-retry). Emits non-English Omegese `T-002` frames into `~/.local/state/discovery-monitor/events.omw`.
+  - Preserve publish intent, result logs, receipts and deposit identifiers. For an interrupted run reconcile with Zenodo first. Never delete intent or requeue to bypass a hold. Legacy `lean=` and provenance-only checks cannot establish claim-specific Evidentia verification.
   - Never edits `~/workspace/omega-principia` `main` while another lane holds a `BOARD.md` `principia-*` claim; works inside isolated `~/work/discovery-collider/<DISC_ID>/` prep packets until ready for gate execution and landing.

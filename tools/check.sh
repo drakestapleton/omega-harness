@@ -76,6 +76,15 @@ expect "rules render is deterministic" 0 $?
     "$tmp/rules" stub HEAD > "$tmp/compact.rules"
     grep -q 'omega-native-math' "$tmp/compact.rules"
     grep -q 'Evidentia' "$tmp/compact.rules"
+    test -s docs/OMEGA-STACK.md
+    "$tmp/rules" stub "$(printf '%0128d' 1)" > "$tmp/long.rules"
+    for route in "$tmp/"*.rules; do
+        grep -Fq 'Evidentia OMEV02' "$route"
+        grep -Fq 'Do not generate Lean kernels' "$route"
+        grep -Fq 'omega-mv/gpu/tile/' "$route"
+        grep -Fq 'omega-immortal' "$route"
+    done
+    if grep -Eiq 'Use Lean 4 independently|Lean 4 independently|OSC1IR -> Lean 4|Write .proofs/.*[.]lean|Formal Lean 4[.]36|Prove in Lean 4' "$tmp/"*.rules skills/*/SKILL.md; then exit 1; else test "$?" = 1; fi
     if grep -iq 'wolfram' "$tmp/"*.rules skills/*/SKILL.md cli/src/receipt-linter.ts; then exit 1; else test "$?" = 1; fi
     ex=skills/omega-native-math/examples/margin
     "$omc" < "$ex.om" > "$tmp/margin"

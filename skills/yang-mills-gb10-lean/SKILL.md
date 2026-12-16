@@ -1,6 +1,6 @@
 ---
 name: yang-mills-gb10-lean
-description: "Run and extend the pure OM-2 Zero-CUDA GB10 lattice gauge suite, interval verifiers, and Mathlib-linked Lean 4 mass-gap proofs."
+description: "Run the GB10 lattice suite and interval checks. Consult the archived Yang Mathlib bridge for required replay only. New claims use Evidentia OMEV02."
 ---
 
 # Yang–Mills GB10 Pure-OM-2 & Lean 4 Bridge Runbook (`workspace/yang`)
@@ -20,7 +20,9 @@ Apply these six checks before trusting any finite-box boundary-sensitivity or RG
 - **Avoid `omc` traps:** Never use `rb` as a local name (collides with `bw_enc_sm121.om` → `error 7`), write `neg 20.0f64` instead of unary `-20.0f64`, never reuse a `for` loop variable name in the same function, and factor functions with >8 live `f64` values or deep nested loops (`error 12` register pool).
 - **Zero-MC interval certificates (`src/ufbi_interval_rg_cert.om`):** Use explicit outward rounding inflation (`rel=1e-12, abs=1e-15`) over monotone subintervals (`2048` $\theta$-boxes $\times$ `32` $r$-boxes covering all $r \in [0, 6\beta]$) so upper bounds are strictly deterministic with zero quadrature or field-sampling gaps.
 
-## 3. Lean 4 Bridge & `OpenAI-YM-20261028` Scope Discipline
+New results require claim-specific Evidentia OMEV02 replay. Preserve open obligations and existing checks. Do not create Lean kernels or paper proofs.
+
+## 3. Historical Lean 4 Bridge & `OpenAI-YM-20261028` Scope Discipline
 - **Spark Lean workspace:** `spark:~/workspace/yang-lean-bridge` (`leanprover/lean4:v4.32.0`, cached Mathlib `81a5d257c8e4...`, Mathlib-only public closure `PublicTheory.lean`, `PublicWilson.lean`, `ChallengeSpec.lean`). Incremental builds: `lake build OpenAiYmBridge DobrushinShlosman WilsonPolymerBridge` (~6–7 s).
 - **Required standards:** Prove the full Lorentz-invariant mass hyperboloid (`minkowskiSquare p < Δ²`), not just an energy strip (`0 < time p < Δ`); verify zero `sorryAx` and strictly `[propext, Classical.choice, Quot.sound]` on every theorem.
 - **Honest scope separation:** `OpenAI-YM-20261028`'s `History.Selected` stops at an existentially large perturbative `Calendar.bar` (`EventuallyPaid`/`DelayLe` in `YM/R2I/Campaign/Clock.lean`), leaving a finite unbridged canyon $[\beta_{\text{DS}}, \bar{\beta}]$ across the crossover. Always separate unconditional Lean theorems, conditional bridges, live GB10 statistical evidence, zero-MC interval ceilings, and the open Part II Clay Millennium crossover bound.

@@ -1,14 +1,18 @@
 ---
 name: omega-gpu-om
-description: "Write or migrate Blackwell GB10 GPU planners, QMD packers, and SM121 SASS codegen in pure seeded OM-2, never proposing legacy C shims."
+description: "Start GPU kernel work in omega-mv/gpu/tile. Use for Tile IR, target emission, host controls and Blackwell GB10 integration in seeded Omega."
 ---
 
 # Pure OM-2 Blackwell GPU Migration & Verification
 
 > **Standing Rule (Drake 2026-12-11) — Pure Omega for Rapid Prototyping, Zero Scaffolding:** Use pure seeded `.om` (`omc`) for rapid prototyping AND production—never waste time on Python or throwaway scaffolding for GPU kernels, benchmarks, harnesses, or launch wrappers. If a needed primitive or ABI piece seems missing, engineer it directly in Omega. When an external competition harness strictly mandates a `.py` entry point, keep Python a minimal thin FFI doorway calling compiled native Pure-OM-2 machine code (zero per-call Python `ctypes` packing or dispatch on the hot path).
 
-## Placement & Binding
-1. Put new pure OM-2 GPU units in `om/gpu/` (do **not** edit pinned `gpu/nvidia/om/*`, which `gpu/runtime/INVENTORY.tsv` hashes against CUDApp).
+## Start with Tile
+
+Read `omega-mv/gpu/tile/README.md`. Find the recipe in `ir.om`, its schedule in `synth.om`, resource checks in `budget.om` and the target emitter. For GB10 use `emit_sm121.om`. Extend the shared recipe or emitter when necessary. Use `tilec.om`, the independent `oracle.om` and `gate.om`. Keep the numerical and certificate rejection controls. A host-only check or emitted image leaves hardware `NOT_RUN`. Follow [nvidia-gb10](../nvidia-gb10/SKILL.md) before any GPU access.
+
+## Existing bridge consumers only
+1. Keep legacy binding units in `om/gpu/` (do **not** edit pinned `gpu/nvidia/om/*`, which `gpu/runtime/INVENTORY.tsv` hashes against CUDApp).
 2. Add each new unit to `UNITS` in `om/units.sh`; add to `FS_UNITS` **only** if a consumer is in `GPU_FS_SRCS` (`mk/omega-gpu-engine.mk`).
 3. `src/omega_om_units.c` emits Linux ELF AArch64 inline asm and cannot compile on macOS. Always run `om/units.sh`, `om/units.sh --check`, and host/simulator tests on Spark (`aarch64` Linux).
 4. Monitor `src/omega_om_units.c` size as units grow (`omega-bridge` `native.om` has 4 MiB input / 16 MiB output pool caps).

@@ -1,0 +1,42 @@
+# Omega stack for agents and authors
+
+Use this guide when starting work, passing it to another agent, or preparing a paper. Read [Core Beliefs](../rules/CORE_BELIEFS.md) and the owning repository's gates at the revision you will use. The [standing rules](../rules/rules.txt) carry the same decisions into generated agent files. An old template, example, installed tool or prior deposit cannot set the current workflow.
+
+| Work | Start here | Evidence to keep |
+| --- | --- | --- |
+| Implement or calculate | Seeded Omega, [writing-omega](../skills/writing-omega/SKILL.md), [omega-encoding](../skills/omega-encoding/SKILL.md), [native math](../skills/omega-native-math/SKILL.md) | Assembled source, compiler checked against [PIN](../PIN), target, inputs, units, precision, strict Inspector scan, output, exit status and a failing control |
+| Prove a claim | `omega-evidentia`, `src/evidentia_kernel_v2.om` | Exact OMEV02 bytes, theorem and dependencies, assumptions and actual axiom use, independent replay and rejected controls |
+| Build a GPU kernel | `omega-mv/gpu/tile/`, [GPU guide](../skills/omega-gpu-om/SKILL.md) | Recipe, target, emitted bytes, certificate checks, oracle comparison and separate hardware receipt |
+| Change a capability | Omega Immortal (`omega-immortal`) | Frozen parent, candidate, protected cases, refusal or promotion record and verified rollback |
+| Prepare a paper | [Principia](../skills/omega-principia-collider/SKILL.md) | Claim-to-proof mapping, native replay package, witness, controls, reviewed article and release authority |
+
+## Evidentia is the proof checker
+
+Write new proofs for native replay. Do not create a new Lean kernel, generate a parallel Lean proof, or attach Lean to a new release. This includes external-facing papers. Retain old source, receipts and mandatory replay checks. Label imported evidence with its origin. An imported theorem that replays successfully establishes only the statement and assumptions actually checked.
+
+1. Write down the claim and its connection to the executable. Identify the input domain, assumptions, root declaration and dependency closure. Reject missing dependencies, unexpected axioms and mismatched digests.
+2. With the verified checker on PATH run `evidentia_kernel_v2 --verify-v2 claim.omev2`. Keep the checker and file hashes, command, output and status. Independently replay the same bytes. The [native math pilot](../skills/omega-native-math/SKILL.md#native-replay) checks installation.
+3. Require rejection of a tampered copy. Also test a false statement or weakened premise. A corrupt file tests integrity alone. Compile and exercise the real program separately.
+4. If the native path lacks an operation or cannot encode the theorem, name the gap and leave the claim open. Preserve all required gates. Extend the native path before claiming coverage. Report unexecuted checks as `NOT_RUN`.
+
+## Tile owns GPU kernel generation
+
+Start with `gpu/tile/README.md` and `tilec.om` in `omega-mv`. Check the recipe in `ir.om`, scheduling in `synth.om`, and resource limits in `budget.om`. Select the actual backend. For example, GB10 uses `emit_sm121.om`. Compare against `oracle.om`, run the applicable `gate.om` controls and retain certificate failures. Extend a missing recipe in Tile before creating another generator.
+
+Separate host emission, physical microkernel execution and full-workload results. Join the shared queue and follow [GB10 admission](../skills/nvidia-gb10/SKILL.md) before opening the device. Record the exact hardware, driver, inputs, kernel hashes and fault telemetry. Never transfer a result between chips or promote a host check to a silicon measurement.
+
+## Omega Immortal owns capability history
+
+Read the `omega-immortal` README and the applicable stage receipt. Identify the capability contract (`OMUM01`), interference record (`OMIA01`), pattern evidence (`OMPT01`) and promotion chain (`OMGN01`) as applicable. Preserve the immutable parent and original checkpoints. Work on a separate candidate. Compare against the same protected cases, retain sealed results and refusals, and demonstrate rollback. A lost protected case blocks promotion even when the aggregate improves. Immortal's frozen kernel and lineage checks have their own scope. They cannot certify a paper or a GPU run.
+
+## Before a discovery enters a queue
+
+Check for an existing discovery, DOI, version or interrupted upload. Preserve the claim, repository revision, reproduction command and evidence locally. Check what consumes a `NEW` row before posting it. Recording a discovery and approving a live deposit are separate decisions.
+
+**Compatibility check, 2026-12-16.** [Discovery fulfillment](../om/discovery/discovery_fulfill.om) calls `df_gate6_lean4` before the dry-run decision. The [monitor](../om/discovery/discovery_monitor_droid.om) can launch that workflow. The Principia publisher also names a `<lean_file>` argument. If the active route would generate Lean, require a Lean attachment, or publish outside the authorized scope, hold the job before enqueueing. Report the exact incompatible step. Do not rename an artifact, submit a placeholder, skip a gate or requeue to force a release.
+
+For an authorized native release, verify the claim-specific proofs, run all project checks and inspect the rendered article. A valid OMSC01 capsule establishes witness integrity. It cannot prove an unrelated scientific conclusion. Verify the downloaded proof and replication archive, DOI and library links separately. Record what actually shipped.
+
+## Check a fresh session
+
+Compare the installed guidance with the landed Harness revision. Check the active overrides and skill links as well as the generated files. A fresh agent should route a paper to Evidentia, a GB10 operation to Tile and a capability revision to Immortal. Challenge it with a Lean-only publisher and a protected-case regression. Both must stop the affected action and preserve evidence.

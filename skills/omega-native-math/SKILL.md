@@ -1,6 +1,6 @@
 ---
 name: omega-native-math
-description: "Use native Omega for calculations, constants, units, statistics, symbolic checks and counterexamples. Verify supported obligations with Evidentia and check the model independently with Lean 4."
+description: "Use native Omega for calculations and counterexamples. Replay OMEV02 proofs with Evidentia and check theorem scope, dependencies and negative controls."
 ---
 
 # Native Omega mathematics
@@ -19,7 +19,7 @@ description: "Use native Omega for calculations, constants, units, statistics, s
 
 Carry the rules to every worker. Key each return by attempt, candidate, input and dependency digests. The conductor verifies the actual artifact independently and preserves per-case outcomes. Do not accept a proof from one candidate with a test from another. An aggregate score can hide a lost protected case.
 
-Use the native Evidentia kernel on supported proofs and certificates. Verify the exact proof bytes and inspect the theorem list, assumptions, dependencies and axiom use. State unsupported obligations explicitly. Use [lean-verify](../lean-verify/SKILL.md) independently on the model and inspect `#print axioms`. Reject `sorry`, `native_decide` and nonstandard axioms. Run a deliberately broken model. Describe the correspondence between code and theorem, including gaps in that correspondence.
+Use the native Evidentia kernel on supported proofs and certificates. Verify the exact proof bytes and inspect the theorem list, assumptions, dependencies and axiom use. State unsupported obligations explicitly. Replay OMEV02 with `evidentia_kernel_v2 --verify-v2`. Require rejection of a deliberately broken claim. Do not generate a Lean proof or kernel. Describe the correspondence between code and theorem, including gaps in that correspondence.
 
 ## Quick installation check
 
@@ -59,15 +59,19 @@ Compare the digests before compilation. In a standalone install read PIN from th
 | `952` | `N` and exit 73 | The two intervals touch at 7. A strict claim would be false. |
 | `9x0`, `95`, `1234` | Empty stdout and exit 76 | Nondigit or invalid length. |
 
-The [Evidentia specification](examples/margin.espec) proves the implication from the guard to strict improvement. With `EV` set to the native Evidentia build directory, verify the proof under a reduced PATH.
+## Native replay
+
+In a verified `omega-evidentia` checkout, set `EV` to the directory containing the verified kernel. Record both hashes and check the checker output and status.
 
 ```sh
-env PATH=/usr/bin:/bin timeout -k 10 120 "$EV/evidentia_frontend" emit examples/margin.espec build/margin.omev build/generated.lean
-env PATH=/usr/bin:/bin timeout -k 10 120 "$EV/evidentia_kernel" --verify build/margin.omev --emit-manifest build/margin.tsv
+sha256sum "$EV/evidentia_kernel_v2" data/pilots/nat_add_comm_v4331.omev2
+timeout 60 "$EV/evidentia_kernel_v2" --verify-v2 data/pilots/nat_add_comm_v4331.omev2
 ```
 
-Check for theorem `separated`, `used_axioms=NONE` and a matching proof digest. For a negative control, copy the specification, drop the final `+ 1` from the gap assumption only, emit to new paths and verify. The kernel refused this weaker premise with exit 76 on 2026-12-13.
+Use the tampered-copy control in `scripts/gate_all.sh` (`m1c_neg_tampered_pilot`). Never alter the original. The pilot tests replay only. It does not prove the margin guard above. For a new claim, supply its own proof, inspect the root statement and dependencies, replay independently and challenge its assumptions.
 
-Check [margin.lean](examples/margin.lean) separately through the Lean MCP. It models integer endpoints and the threshold bound. Replace the negated boundary assertion with the positive strict inequality to check that `decide` fails. These theorems cover the arithmetic. Input framing, the compiler and machine behavior still require the executable checks above.
+## Historical margin evidence (2026-12-13)
+
+The [older specification](examples/margin.espec) covers the implication from the guard to strict improvement. The earlier kernel refused the weaker premise without the final `+ 1` with exit 76. [The archived model](examples/margin.lean) covers integer endpoints and the threshold bound. Neither covers input framing, the compiler or machine behavior.
 
 The independent Lean 4 check on 2026-12-13 passed all four statements with `sorry_count=0`, `native_decide_count=0` and union `axioms=[propext, Classical.choice, Quot.sound]`. The broken model asserting `5 + 2 < 9 - 2` over integers was rejected by `decide`.
