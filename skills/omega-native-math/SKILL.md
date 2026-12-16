@@ -59,6 +59,10 @@ Compare the digests before compilation. In a standalone install read PIN from th
 | `952` | `N` and exit 73 | The two intervals touch at 7. A strict claim would be false. |
 | `9x0`, `95`, `1234` | Empty stdout and exit 76 | Nondigit or invalid length. |
 
+## Native proof authoring
+
+Read `omega-evidentia/docs/NATIVE.md`. Write native `.evp` source. From that checkout, start with `make prove SOURCE=specs/native/core.evp` and `make check-native` on Linux AArch64 or the `prove-macos` and `check-native-macos` targets on Apple Silicon. Match the compiler pin. Substitute your own source for the fixture. Preserve source and emitted `proof.omev2`. The store encodes unchecked terms. Require kernel acceptance, zero axioms by default and an explicit audit of any required base.
+
 ## Native replay
 
 In a verified `omega-evidentia` checkout, set `EV` to the directory containing the verified kernel. Record both hashes and check the checker output and status.

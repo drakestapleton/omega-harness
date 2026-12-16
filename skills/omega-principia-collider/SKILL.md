@@ -38,7 +38,7 @@ Work inside the active `omega-principia` checkout or an isolated worktree. Check
    - Write `src/omsci_<stem>.om` in pure seeded `OM-2` sealing a 672-byte `OMSC01` capsule `paper/<stem>.omp` with Goldilocks $\mathbb{F}_p$ `omh08_x0` + 10-stage digest chain and runtime negative controls (`rc=61..66`).
    - Verify bit-identical `.omp` SHA-256 across **5 independent physical nodes (`ARM64` + `x86_64`)** via `sh verify_node.sh`: Apple Silicon MacBook (`a64macos`), DGX Spark Grace (`aarch64`), Raspberry Pi 5 `hub` (`aarch64`), GitHub Actions `ubuntu-latest` (`x86linux`), and GitLab CI `x86_64` (`x86linux`).
 3. **Claim-specific native proof**
-   - Attach the exact OMEV02 bytes and replay command. Use `evidentia_kernel_v2 --verify-v2`. Record checker and artifact hashes, statement, dependencies, assumptions, actual axioms and observed output. Require at least three broken-model controls. Preserve the reason and output for each rejection.
+   - Attach the native `.evp` source, exact OMEV02 bytes and replay command. Use `evidentia_kernel_v2 --verify-v2`. Record checker and artifact hashes, statement, dependencies, assumptions, actual axioms and observed output. Require at least three broken-model controls. Preserve the reason and output for each rejection.
    - Link each theorem to the source and claim it covers. A capsule checksum or provenance proof alone cannot establish the scientific claim. Leave unsupported steps open.
 4. **Fail-Closed Outer Translator (`S9 PUBLISH`), Claim-to-Proof Honesty & Prose Hygiene Gate:**
    - Write `src/omsci_<stem>_publish.om` emitting `paper/<stem>.tex`, `paper/<stem>.zenodo.json`, and `paper/<stem>.cff` **only** after verifying the 672-byte `.omp` capsule (`rc=61` on 1-bit tamper).

@@ -14,8 +14,17 @@ Use this guide when starting work, passing it to another agent, or preparing a p
 
 Write new proofs for native replay. Do not create a new Lean kernel, generate a parallel Lean proof, or attach Lean to a new release. This includes external-facing papers. Retain old source, receipts and mandatory replay checks. Label imported evidence with its origin. An imported theorem that replays successfully establishes only the statement and assumptions actually checked.
 
+Start in `omega-evidentia`. Read `docs/NATIVE.md` and match the compiler against the recorded pin. Write the statement and proof in a native `.evp` file. These commands exercise the included example on Linux AArch64 with a verified compiler at the indicated path.
+
+```sh
+make prove OMC="$HOME/.local/bin/omc" SOURCE=specs/native/core.evp
+make check-native OMC="$HOME/.local/bin/omc"
+```
+
+On Apple Silicon the corresponding targets are `prove-macos` and `check-native-macos`. For your own claim, replace the example path with your source. Keep the source and the printed `proof.omev2` artifact together. Start without `BASE` for a fresh graph and zero axiom permissions. For a required base, record its digest, dependency closure and explicit axiom policy. The store can emit `OMEV02_ENCODED_UNCHECKED` for an invalid term. Only the kernel can admit it.
+
 1. Write down the claim and its connection to the executable. Identify the input domain, assumptions, root declaration and dependency closure. Reject missing dependencies, unexpected axioms and mismatched digests.
-2. With the verified checker on PATH run `evidentia_kernel_v2 --verify-v2 claim.omev2`. Keep the checker and file hashes, command, output and status. Independently replay the same bytes. The [native math pilot](../skills/omega-native-math/SKILL.md#native-replay) checks installation.
+2. For an axiom-free claim with the verified checker on PATH run `evidentia_kernel_v2 --verify-v2 claim.omev2 --no-axioms`. Keep the checker and file hashes, command, output and status. Independently replay the same bytes. The [native math pilot](../skills/omega-native-math/SKILL.md#native-replay) checks installation.
 3. Require rejection of a tampered copy. Also test a false statement or weakened premise. A corrupt file tests integrity alone. Compile and exercise the real program separately.
 4. If the native path lacks an operation or cannot encode the theorem, name the gap and leave the claim open. Preserve all required gates. Extend the native path before claiming coverage. Report unexecuted checks as `NOT_RUN`.
 
