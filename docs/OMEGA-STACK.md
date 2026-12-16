@@ -12,7 +12,7 @@ Use this guide when starting work, passing it to another agent, or preparing a p
 
 ## Evidentia is the proof checker
 
-Write new proofs for native replay. Do not create a new Lean kernel, generate a parallel Lean proof, or attach Lean to a new release. This includes external-facing papers. Retain old source, receipts and mandatory replay checks. Label imported evidence with its origin. An imported theorem that replays successfully establishes only the statement and assumptions actually checked.
+Write new proofs for native replay using **OM-3** (`seed/ng/om3/om3c.om`, `OM3C01`), **OM-4** (`seed/ng/om4/cap_check.om`, `cap_exec.om`, `.om4cap`, `128 B` `OM4C01`, and a fail-closed pure-`OM-2` SHA-256 binder), and **Evidentia OMEV02** (`evidentia_kernel_v2 --no-axioms`). Do not create a new Lean kernel, generate a parallel Lean proof, or attach Lean to a new release. This includes external-facing papers. Retain old source, receipts and mandatory replay checks. Label imported evidence with its origin. An imported theorem that replays successfully establishes only the statement and assumptions actually checked.
 
 Start in `omega-evidentia`. Read `docs/NATIVE.md` and match the compiler against the recorded pin. Write the statement and proof in a native `.evp` file. These commands exercise the included example on Linux AArch64 with a verified compiler at the indicated path.
 
@@ -40,7 +40,7 @@ Read the `omega-immortal` README and the applicable stage receipt. Identify the 
 
 ## Before a discovery enters a queue
 
-Check for an existing discovery, DOI, version or interrupted upload. Preserve the claim, repository revision, reproduction command and evidence locally. Check what consumes a `NEW` row before posting it. Recording a discovery and approving a live deposit are separate decisions.
+Check for an existing discovery, DOI, version or interrupted upload, and run an external literature novelty check before framing any identity as new mathematics. Preserve the claim, repository revision, reproduction command and evidence locally. Check what consumes a `NEW` row before posting it. Recording a discovery and approving a live deposit are separate decisions.
 
 **Compatibility check, 2026-12-16.** [Discovery fulfillment](../om/discovery/discovery_fulfill.om) calls `df_gate6_lean4` before the dry-run decision. The [monitor](../om/discovery/discovery_monitor_droid.om) can launch that workflow. The Principia publisher also names a `<lean_file>` argument. If the active route would generate Lean, require a Lean attachment, or publish outside the authorized scope, hold the job before enqueueing. Report the exact incompatible step. Do not rename an artifact, submit a placeholder, skip a gate or requeue to force a release.
 

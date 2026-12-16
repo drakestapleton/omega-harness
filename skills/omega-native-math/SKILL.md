@@ -63,6 +63,24 @@ Compare the digests before compilation. In a standalone install read PIN from th
 
 Read `omega-evidentia/docs/NATIVE.md`. Write native `.evp` source. From that checkout, start with `make prove SOURCE=specs/native/core.evp` and `make check-native` on Linux AArch64 or the `prove-macos` and `check-native-macos` targets on Apple Silicon. Match the compiler pin. Substitute your own source for the fixture. Preserve source and emitted `proof.omev2`. The store encodes unchecked terms. Require kernel acceptance, zero axioms by default and an explicit audit of any required base.
 
+## OM-3, OM-4, and Evidentia v2 Authoring Rules (Zero Lean 4)
+
+Use **Evidentia v2** for formal proofs, **OM-3** (`seed/ng/om3/om3c.om`) for static observer/domain checks, and **OM-4** (`seed/ng/om4/cap_check.om`, `cap_exec.om`, `.om4cap`, `128 B` `OM4C01`, plus a pure-`OM-2` fail-closed SHA-256 binder) for capability scope and artifact integrity.
+
+- **Verified binary paths (61ed15d, bit-exact `.omev2` across hosts):**
+  - DGX Spark (`a64linux`): `~/.local/bin/evidentia_store` and `~/.local/bin/evidentia_kernel_v2` (do **not** use stale `~/workspace/omega-evidentia/build/evidentia_store`, which lacks `author`/`goals`).
+  - Apple Silicon (`a64macos`): `~/workspace/omega-evidentia/build/macos/evidentia_store` and `evidentia_kernel_v2`.
+- **Evidentia `.evp` authoring traps:**
+  - Always `rm -f "$OUT"` before running `evidentia_store author SRC "$OUT" [BASE]`; writing onto an existing output file fails with `rc=86` (`ST_ERR_INTERNAL`).
+  - Use dot-notation declaration names (`Mod.name`), never underscores (`_` is reserved for universe params like `u_1`).
+  - Do not run unary Peano `by rfl` on large products (e.g. `94 * 4096` hits `rc=80` capacity); prove universally quantified laws via `Count.addTimes` / `Count.timesComm` or `poly` over abstract variables (`m`, `u`) rather than concrete `Nat.succ` + numerals, and use finite `Bit`/`Switch` inductives with `by cases` (`<= 32` ctors, depth `<= 8`).
+  - Expected kernel rejection exit codes for negative controls (`--no-axioms`): `rc=76` for false/ill-typed proofs, `rc=75` for circular `reprove` self-reference.
+- **OM-3 & OM-4 contract checks and negative controls:**
+  - `om3c --selftest`: expects `PASS 6/6` (`tamper_rc=61`, `obs_rc=76`, `dom_rc=75`).
+  - `cap_check --check <file.om4cap>`: rejects epistemic promotion (`evidence_tier=1, claim_tier=2 -> rc=73`), domain overflow (`claimed_domain_hi > tested_domain_hi -> rc=74`), and self-certification (`self_cert=1 -> rc=76`). Note: a conservative downgrade (`evidence_tier=2, claim_tier=1`) passes `cap_check` (`rc=0`) and must be caught by the fail-closed SHA-256 binder (`rc=61`).
+  - `cap_exec --emit-om4c` / `--verify-om4c`: seals `128 B` `OM4C01` (`rc=61` on 1-bit tamper).
+  - Pure-`OM-2` fail-closed binder (`*_bind.om`, must pass `omega-inspector scan --strict --json`): pins SHA-256 + byte lengths of `.om4cap`, `.om4c`, `.omev2`, `.goals.txt`, and `.evp` (`rc=61` on tamper/claim change, `rc=60` on extra or missing bytes).
+
 ## Native replay
 
 In a verified `omega-evidentia` checkout, set `EV` to the directory containing the verified kernel. Record both hashes and check the checker output and status.
