@@ -1671,28 +1671,28 @@ fn pr_gate_set_tex_cap dir_p view uchar 16 ext_tex view uchar 8 ext_omp view uch
   put g_pr_cap_len ulong 0 cn
 end
 
-fn pr_gate_set_lean_def dir_pr view uchar 16 ext_lean view uchar 8 to void
-  lean_cap = new uchar 4096 0
-  if ne get g_pr_lean_len ulong 0 ulong 0
+fn pr_gate_set_evp_def dir_pr view uchar 16 ext_evp view uchar 8 to void
+  evp_cap = new uchar 4096 0
+  if ne get g_pr_evp_len ulong 0 ulong 0
     ret
   end
-  l1 = pr_build_pdir_sub part dir_pr 0 8 part ext_lean 0 5 true
+  l1 = pr_build_pdir_sub part dir_pr 0 8 part ext_evp 0 4 true
   for i ulong l1 bound 4096
-    put lean_cap i get g_work_path i
+    put evp_cap i get g_work_path i
   end
-  if eq os_stat_kind part lean_cap 0 l1 STAT_KIND_REG
+  if eq os_stat_kind part evp_cap 0 l1 STAT_KIND_REG
     for k ulong l1 bound 4096
-      put g_pr_lean k get lean_cap k
+      put g_pr_evp k get evp_cap k
     end
-    put g_pr_lean l1 uchar 0
-    put g_pr_lean_len ulong 0 l1
+    put g_pr_evp l1 uchar 0
+    put g_pr_evp_len ulong 0 l1
   else
-    l2 = pr_build_pdir_sub part dir_pr 0 8 part ext_lean 0 5 false
+    l2 = pr_build_pdir_sub part dir_pr 0 8 part ext_evp 0 4 false
     for j ulong l2 bound 4096
-      put g_pr_lean j get g_work_path j
+      put g_pr_evp j get g_work_path j
     end
-    put g_pr_lean l2 uchar 0
-    put g_pr_lean_len ulong 0 l2
+    put g_pr_evp l2 uchar 0
+    put g_pr_evp_len ulong 0 l2
   end
 end
 
@@ -1701,7 +1701,7 @@ fn pr_gate_resolve_defaults to bool
   dir_pr = new uchar 16 0
   ext_tex = new uchar 8 0
   ext_omp = new uchar 8 0
-  ext_lean = new uchar 8 0
+  ext_evp = new uchar 8 0
   put dir_p ulong 0 uchar 47
   put dir_p ulong 1 uchar 112
   put dir_p ulong 2 uchar 97
@@ -1725,13 +1725,12 @@ fn pr_gate_resolve_defaults to bool
   put ext_omp ulong 1 uchar 111
   put ext_omp ulong 2 uchar 109
   put ext_omp ulong 3 uchar 112
-  put ext_lean ulong 0 uchar 46
-  put ext_lean ulong 1 uchar 108
-  put ext_lean ulong 2 uchar 101
-  put ext_lean ulong 3 uchar 97
-  put ext_lean ulong 4 uchar 110
+  put ext_evp ulong 0 uchar 46
+  put ext_evp ulong 1 uchar 101
+  put ext_evp ulong 2 uchar 118
+  put ext_evp ulong 3 uchar 112
   pr_gate_set_tex_cap dir_p ext_tex ext_omp
-  pr_gate_set_lean_def dir_pr ext_lean
+  pr_gate_set_evp_def dir_pr ext_evp
   ret true
 end
 
@@ -1779,13 +1778,30 @@ fn pr_gate_check_cap to bool
   ret principia_verify_capsule cap_cp cn
 end
 
-fn pr_gate_check_lean to bool
-  lean_cp = new uchar 4096 0
-  ln = get g_pr_lean_len ulong 0
+fn pr_gate_check_evp to bool
+  evp_cp = new uchar 4096 0
+  ln = get g_pr_evp_len ulong 0
   for j ulong ln bound 4096
-    put lean_cp j get g_pr_lean j
+    put evp_cp j get g_pr_evp j
   end
-  ret principia_lean_verify lean_cp ln false
+  if not tool_resolve_path evp_cp ln
+    ret false
+  end
+  t_cmd_reset ulong 0
+  t_cmd_byte uchar 115
+  t_cmd_byte uchar 104
+  t_cmd_byte uchar 32
+  pr_cmd_append_pdir_rel t_rel_pubsh
+  t_cmd_text t_verify_pair
+  t_cmd_sh_quote_path ulong 0
+  if t_cmd_overflowed
+    ret false
+  end
+  sn = os_run_shell_g get g_cmd_len 0 OS_SHELL_CAP ulong 90000
+  if or le sn long 0 ne get g_shell_exit 0 long 0
+    ret false
+  end
+  ret eq pr_contains_shell t_native_pass ulong sn long 0
 end
 
 fn principia_gate to bool
@@ -1799,11 +1815,11 @@ fn principia_gate to bool
   tex_ok = pr_gate_check_tex tex_rc ovf_cnt vc_cnt
   cap_ok = pr_gate_check_cap
   cap_rc = get g_shell_exit ulong 0
-  lean_ok = pr_gate_check_lean
+  proof_ok = pr_gate_check_evp
   lint_rc = pr_gate_run_lint
   all_ok = false
   if and tex_ok cap_ok
-    if and lean_ok eq lint_rc long 0
+    if and proof_ok eq lint_rc long 0
       all_ok = true
     end
   end
@@ -1814,6 +1830,8 @@ fn principia_gate to bool
   end
   t_res_text t_j_ok_open
   t_res_bool all_ok
+  t_res_text t_native_ok
+  t_res_bool proof_ok
   t_res_text t_j_ovf
   t_res_ulong get ovf_cnt ulong 0
   t_res_text t_j_voice
@@ -1917,18 +1935,18 @@ fn pr_pub_append_flags dry_run bool to void
 end
 
 fn principia_publish want_live bool to bool
-  lean_cp = new uchar 4096 0
+  evp_cp = new uchar 4096 0
   if not pr_stem_is_safe
     ret t_res_set_err t_msg_bad_args
   end
-  ln = get g_pr_lean_len ulong 0
+  ln = get g_pr_evp_len ulong 0
   if eq ln ulong 0
     ret t_res_set_err t_msg_missing_arg
   end
   for i ulong ln bound 4096
-    put lean_cp i get g_pr_lean i
+    put evp_cp i get g_pr_evp i
   end
-  if not tool_resolve_path lean_cp ln
+  if not tool_resolve_path evp_cp ln
     ret false
   end
   dry_run = true
@@ -2019,16 +2037,16 @@ fn pr_copy_val_to_pr_tex to ulong
   ret n
 end
 
-fn pr_copy_val_to_pr_lean to ulong
+fn pr_copy_val_to_pr_evp to ulong
   n = get g_json_val_len ulong 0
   if gt n ulong 4095
     n = ulong 4095
   end
   for i ulong n bound 4096
-    put g_pr_lean i get g_json_val i
+    put g_pr_evp i get g_json_val i
   end
-  put g_pr_lean n uchar 0
-  put g_pr_lean_len ulong 0 n
+  put g_pr_evp n uchar 0
+  put g_pr_evp_len ulong 0 n
   ret n
 end
 
@@ -2127,17 +2145,17 @@ fn pr_dispatch_pgate lim ulong to bool
   end
   sn = pr_copy_val_to_pr_stem
   put g_pr_tex_len ulong 0 ulong 0
-  put g_pr_lean_len ulong 0 ulong 0
+  put g_pr_evp_len ulong 0 ulong 0
   tp = json_find_key ulong 0 lim t_ak_tex
   if ge tp long 0
     if ge json_extract_str bitcast ulong tp lim long 0
       tn = pr_copy_val_to_pr_tex
     end
   end
-  lp = json_find_key ulong 0 lim t_ak_lean
+  lp = json_find_key ulong 0 lim t_ak_evp
   if ge lp long 0
     if ge json_extract_str bitcast ulong lp lim long 0
-      ln = pr_copy_val_to_pr_lean
+      ln = pr_copy_val_to_pr_evp
     end
   end
   ret principia_gate
@@ -2145,7 +2163,7 @@ end
 
 fn pr_dispatch_ppub lim ulong to bool
   sp = json_find_key ulong 0 lim t_ak_stem
-  lp = json_find_key ulong 0 lim t_ak_lean
+  lp = json_find_key ulong 0 lim t_ak_evp
   if or lt sp long 0 lt lp long 0
     ret t_res_set_err t_msg_missing_arg
   end
@@ -2156,7 +2174,7 @@ fn pr_dispatch_ppub lim ulong to bool
   if le json_extract_str bitcast ulong lp lim long 0
     ret t_res_set_err t_msg_bad_path
   end
-  ln = pr_copy_val_to_pr_lean
+  ln = pr_copy_val_to_pr_evp
   want_live = false
   pp = json_find_key ulong 0 lim t_ak_publive
   if ge pp long 0

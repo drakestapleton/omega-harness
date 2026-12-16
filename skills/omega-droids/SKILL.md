@@ -77,7 +77,7 @@ Record the Helix revision, executable digest, checkpoint and strand digests when
   - Actions: `POST /api/v1/droids/patrol`, `POST /api/v1/droids/mail-triage`, `POST /api/v1/droids/crystallize`.
 - **Loopback `:18098` vs LAN `:18098`:** `omega-router` and `fleetd` probe `127.0.0.1:18098` for CPU `omega-llm-15.8m-om2.ck` (`cpu_up: 0` until a loopback CPU server binds there; `open-humanity`'s `beacon` binds `192.168.1.108:18098` only).
 - **Mac `launchd`:** `~/Library/LaunchAgents/dev.aien.omega-droid-patrol.plist` -> `~/.local/bin/omega-droid-patrol`.
-- **Principia Discovery Monitor Droid.** Check the [intake and release rules](../omega-principia-collider/references/discovery-board.md) before enqueueing. The legacy monitor can generate Lean even in dry runs. Hold such jobs and record the evidence locally. New proofs use Evidentia OMEV02.
+- **Principia Discovery Monitor Droid.** Check the [intake and release rules](../omega-principia-collider/references/discovery-board.md) before enqueueing. Supply the reviewed Evidentia OMEV02 source and root using `evp=` and `proof_root=`. Keep previews and incompatible jobs off the queue.
 - **Gates:**
   - `omega-resir`: `sh verify_spark.sh` (`SPARK_RESIR_GATE PASS`), `./bin/resir_bot selftest`, `shasum -a 256 -c receipts/SHA256SUMS.txt`.
   - `omega-fleet`: `make spark-test && make bridges-test && make spark-bench && make mac-test`.

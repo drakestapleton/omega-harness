@@ -3436,10 +3436,10 @@ fn c_repl_cmd_pr_publish rest_s ulong rlen ulong to void
     ln = ulong 4095
   end
   for j ulong ln bound 4096
-    put g_pr_lean j get g_repl_line add s2_s j
+    put g_pr_evp j get g_repl_line add s2_s j
   end
-  put g_pr_lean ln uchar 0
-  put g_pr_lean_len ulong 0 ln
+  put g_pr_evp ln uchar 0
+  put g_pr_evp_len ulong 0 ln
   s3_s = c_repl_skip_ws s2_e lim
   s3_e = c_repl_word_end s3_s lim
   live = c_repl_tok_eq s3_s s3_e t_fl_live
@@ -3464,7 +3464,7 @@ fn c_repl_cmd_principia rest_s ulong rlen ulong to void
   put g_pr_stem sn uchar 0
   put g_pr_stem_len ulong 0 sn
   put g_pr_tex_len ulong 0 ulong 0
-  put g_pr_lean_len ulong 0 ulong 0
+  put g_pr_evp_len ulong 0 ulong 0
   s2_s = c_repl_skip_ws s1_e lim
   s2_e = c_repl_word_end s2_s lim
   if gt s2_e s2_s
@@ -3485,10 +3485,10 @@ fn c_repl_cmd_principia rest_s ulong rlen ulong to void
         ln = ulong 4095
       end
       for k ulong ln bound 4096
-        put g_pr_lean k get g_repl_line add s3_s k
+        put g_pr_evp k get g_repl_line add s3_s k
       end
-      put g_pr_lean ln uchar 0
-      put g_pr_lean_len ulong 0 ln
+      put g_pr_evp ln uchar 0
+      put g_pr_evp_len ulong 0 ln
     end
   end
   okv = principia_gate

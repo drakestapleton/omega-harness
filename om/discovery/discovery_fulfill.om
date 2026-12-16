@@ -81,13 +81,6 @@ fn main to int
   df_parse_payload_kv
   df_build_pascal_from_stem
   df_hash_stem
-  df_mkdir_sub df_s_src
-  df_mkdir_sub df_s_prf
-  df_mkdir_sub df_s_pap
-  df_mkdir_sub df_s_bld
-  df_mkdir_sub df_s_log
-  df_mkdir_sub df_s_rcp
-
   note Never publish the same discovery twice: a restart reports the earlier record instead.
   prior = df_prior_publication_state
   if eq prior ulong 1
@@ -101,6 +94,26 @@ fn main to int
     df_emit_summary df_st_blk
     ret DF_PUB_FAIL
   end
+
+  note Fail before repro, provisioning, proof encoding or any mock or live request.
+  if or ne get df_dryrun 0 ulong 0 not df_pub_mode_is_live
+    df_set_fail_gate df_g_dry long DF_GATE_FAIL
+    df_write_result df_st_blk ulong 0 df_h_dry
+    df_emit_summary df_st_blk
+    ret DF_GATE_FAIL
+  end
+  if not df_native_request
+    df_set_fail_gate df_g_input long DF_PROOF_AUDIT
+    df_write_result df_st_blk ulong 0 df_h_none
+    df_emit_summary df_st_blk
+    ret DF_GATE_FAIL
+  end
+  df_mkdir_sub df_s_src
+  df_mkdir_sub df_s_prf
+  df_mkdir_sub df_s_pap
+  df_mkdir_sub df_s_bld
+  df_mkdir_sub df_s_log
+  df_mkdir_sub df_s_rcp
 
   r_ev = df_verify_evidence_and_repro
   if ne r_ev DF_OK
@@ -140,7 +153,7 @@ fn main to int
     df_emit_summary df_st_blk
     ret DF_GATE_FAIL
   end
-  if not df_gate6_lean4
+  if not df_gate6_evidentia
     df_write_result df_st_blk ulong 5 df_h_none
     df_emit_summary df_st_blk
     ret DF_GATE_FAIL
@@ -167,13 +180,6 @@ fn main to int
     df_emit_summary df_st_gp
     ret DF_OK
   end
-  note Without a claim-specific Lean proof (lean=), the generated proof pack only checks provenance
-  note and the capsule state machine, not the claim. Hold it; never publish it as a verified discovery.
-  if eq get df_cust_ln_len ulong 0 ulong 0
-    df_write_result df_st_gp ulong 9 df_h_prov
-    df_emit_summary df_st_gp
-    ret DF_OK
-  end
   if gt get df_mock_url_len ulong 0 ulong 0
     if not df_write_publish_intent false
       df_set_fail_gate df_g_intent long DF_PUB_UNCONF
@@ -188,11 +194,6 @@ fn main to int
     end
     df_write_result df_st_pub ulong 9 df_h_none
     df_emit_summary df_st_pub
-    ret DF_OK
-  end
-  if or ne get df_dryrun ulong 0 ulong 0 not df_pub_mode_is_live
-    df_write_result df_st_gp ulong 9 df_h_dry
-    df_emit_summary df_st_gp
     ret DF_OK
   end
   if not df_write_publish_intent true

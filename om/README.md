@@ -19,7 +19,7 @@ There are zero `.py`, `.js`, `.ts`, `.c`, or `.h` source files under `om/`.
 | `om/src/tools.om` | Core file, search, shell, git, and async background task tools; atomic multi-hunk `edit_file`; zero-silent-truncation spill-to-disk (>16 KiB); `--sandbox` realpath containment. |
 | `om/src/omega_loop.om` | Compiler-in-the-loop diagnostics (`OMC_DIAGNOSTICS=2`, line/snippet extraction, error codes 1..30, runtime trap 101..106 decoding), `--omega-verify` / `--omega-only`, and speculative parallel `verify_candidates` with vacuous-test mutant detection. |
 | `om/src/subagent.om` | Isolated parallel `q36-chat --subagent` execution (`spawn_subagent`, `spawn_parallel_subagents`), depth-2 recursion guard, read-only enforcement, and detached `git worktree` diff capture with automatic cleanup. |
-| `om/src/principia.om` | `omega-inspector`, Lean 4 (`lean_verify` with `sorry`/`axiom`/`native_decide`/`unsafe`/`implemented_by` rejection), Collider, and dry-run-by-default Principia publish tools. |
+| `om/src/principia.om` | `omega-inspector`, Evidentia proof replay, historical verification, Collider and dry-run Principia publishing. |
 | `om/src/parallel.om` | Read-only tool batch classifier and concurrent multi-process fan-out preserving deterministic result ordering. |
 | `om/src/context.om` | 64-bit FNV-1a KV-prefix hash tracking, two-stage zero-drop rolling compaction (stale tool output pruning + summary folding), structured step tracker, lazy `SKILL.md` auto-discovery, and resumable JSON sessions. |
 | `om/src/cli.om` | Entrypoint, CLI parser, agent loop with duplicate tool-call loop guard, streaming renderer, and interactive REPL. |
@@ -61,15 +61,15 @@ There are zero `.py`, `.js`, `.ts`, `.c`, or `.h` source files under `om/`.
 21. `list_skills` — Auto-discover workspace and harness `SKILL.md` frontmatter without bloating the system prompt.
 22. `load_skill` — Paginated `SKILL.md` loader with traversal rejection.
 
-### Principia, Omega Inspector & Lean 4 Verification (8)
+### Principia, Omega Inspector & Evidentia Verification (8)
 23. `omega_inspector_scan` — Static hazard scan on `.om` (`--strict`).
 24. `omega_inspector_inspect` — Artifact/capsule inspection.
 25. `omega_inspector_bisect` — Trace bisection with OMSC01 capsule emission.
 26. `omega_inspector_verify_capsule` — Cryptographic OMSC01 capsule verification.
-27. `lean_verify` — Lean 4 checker refusing `sorry`, `axiom`, `native_decide`, `unsafe`, and `@[implemented_by]`.
+27. `lean_verify` — Historical replay only. The checker refuses `sorry`, `axiom`, `native_decide`, `unsafe`, and `@[implemented_by]`.
 28. `collider_run` — Bounded Principia Collider execution with strict argument sanitization.
-29. `principia_gate` — Principia verification gate runner.
-30. `principia_publish` — Dry-run by default; refuses live Zenodo minting unless CLI `--publish-live` is explicitly set.
+29. `principia_gate` — Checks the paper and calls `publish_bundle.sh --verify-proof` with `evp_path`. The publisher compares and independently replays the sibling `.omev2`.
+30. `principia_publish` — Defaults to dry run. Supply `stem` and `evp_path`. Live publication requires explicit authorization.
 
 ## CLI Flags & REPL Commands
 
@@ -81,7 +81,7 @@ Options:
   --principia-dir <dir>   Omega Principia root (default ~/workspace/omega-principia)
   -p, --prompt <text>     Single-shot non-interactive prompt
   --think / --no-think    Toggle enable_thinking (default off)
-  --math                  Enable Omega Principia math & Lean verification mode
+  --math                  Enable Omega Principia math & Evidentia verification mode
   --tools <scope>         all | code | math | off (default all)
   --no-tools              Disable tool schemas
   -y, --yolo              Approve all tool executions automatically
@@ -114,8 +114,8 @@ REPL Commands:
   /math [on|off] /mode [prompt|auto-edit|yolo] /verify [on|off] /max <N> /compact /save [name]
   /resume [name] /steps /clear /history /quit /exit /skills /skill <name> /pin /compile <file.om>
   /run <file.om> /inspect-scan <file.om> /inspect <file> /bisect <file> /verify-capsule <file.omp>
-  /lean <file.lean> /pnp <cmd> /collide [args] /principia <stem> [tex] [lean]
-  /publish <stem> <lean> [--live]
+  /lean <file.lean> /pnp <cmd> /collide [args] /principia <stem> [tex] [proof.evp]
+  /publish <stem> <proof.evp> [--live]
 ```
 
 ## Build, Install, Test & Benchmark

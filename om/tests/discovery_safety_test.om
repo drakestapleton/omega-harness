@@ -7,29 +7,21 @@ const DST_O_CREATE int 524865
 text dst_msg_u_ok   "PASS unit_"
 text dst_msg_e_ok   "PASS e2e_"
 text dst_msg_fail   "FAIL "
-text dst_msg_done   "DISCOVERY_SAFETY_PASS (22/22: 14 in-process unit + 8 process E2E)\n"
+text dst_msg_done   "DISCOVERY_SAFETY_PASS (24/24: 14 in-process unit + 10 process E2E)\n"
 text dst_nl         "\n"
 text dst_sp         " "
 
-text dst_u1_name    "lean_univ_poly"
-text dst_u2_name    "lean_string_literal"
-text dst_u3_name    "lean_reject_eval"
-text dst_u4_name    "lean_reject_custom_axiom"
-text dst_u5_name    "lean_reject_bare_sorry"
-text dst_u6_name    "lean_line_anchor_spoof"
-text dst_u7_name    "lean_missing_axiom_report"
-text dst_u8_name    "lean_disallowed_axiom"
 text dst_u9_name    "publish_intent_oexcl_and_prior_state"
 text dst_u10_name   "atomic_write_result"
 text dst_u11_name   "unquoted_multiword_claim"
 text dst_u11_pay_a  "repo=demo evidence=/tmp/e.md claim=I verified x0=0x1 and rc=61 across nodes"
 text dst_u11_exp_a  "I verified x0=0x1 and rc=61 across nodes"
-text dst_u11_pay_b  "claim=provenance multi word evidence=/tmp/e.md lean=/tmp/a.lean"
+text dst_u11_pay_b  "claim=provenance multi word evidence=/tmp/e.md evp=/tmp/a.evp"
 text dst_u11_exp_b  "provenance multi word"
 text dst_u11_exp_ev "/tmp/e.md"
-text dst_u11_exp_ln "/tmp/a.lean"
+text dst_u11_exp_ln "/tmp/a.evp"
 text dst_u13_name   "unquoted_digest_and_field_boundaries"
-text dst_u13_pay    "title=Digest 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef claim=Checked (0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef), rc=61 dryrun=1 evidence=/tmp/e.md lean=/tmp/a.lean"
+text dst_u13_pay    "title=Digest 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef claim=Checked (0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef), rc=61 dryrun=1 evidence=/tmp/e.md evp=/tmp/a.evp"
 text dst_u13_title  "Digest 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 text dst_u13_claim  "Checked (0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef), rc=61"
 text dst_u13_quote  "claim=\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef evidence=literal\" evidence=/tmp/e.md dryrun="
@@ -37,12 +29,6 @@ text dst_u13_exact  "0123456789abcdef0123456789abcdef0123456789abcdef0123456789a
 text dst_u14_name   "payload_span_and_separator_runs"
 text dst_u14_start  "claim="
 text dst_u14_end    "evidence=/tmp/e.md"
-text dst_u12_name   "lean_private_theorem_skip"
-text dst_lean_u12a  "namespace P\nprivate theorem helper_a : True := trivial\n@[simp] private lemma helper_b : True := trivial\ntheorem pub_main : True := helper_a\ntheorem neg_ctrl_1 : False -> False := id\ntheorem neg_ctrl_2 : False -> False := id\ntheorem neg_ctrl_3 : False -> False := id\nend P\n"
-text dst_sh_u12a    "'P.pub_main' does not depend on any axioms\n'P.neg_ctrl_1' depends on axioms: [propext]\n'P.neg_ctrl_2' does not depend on any axioms\n'P.neg_ctrl_3' does not depend on any axioms\n"
-text dst_lean_u12b  "private theorem bad_priv : False := sorry\ntheorem pub_ok : True := trivial\ntheorem neg_ctrl_1 : True := trivial\ntheorem neg_ctrl_2 : True := trivial\ntheorem neg_ctrl_3 : True := trivial\n"
-text dst_lean_u12c  "private theorem only_priv : True := trivial\n"
-text dst_lean_u12d  "def notprivate : Nat := 1\ntheorem after_ident : True := trivial\n"
 
 text dst_e8_name    "principia_article_and_layout_refusals"
 text dst_article    "/prep/DISC-20261212-901/paper/prov_only_stem.tex"
@@ -69,27 +55,15 @@ text dst_layout_ok  "PRINCIPIA_LAYOUT_PASS"
 text dst_old_tex    "/single-column.tex"
 text dst_old_head   "\\documentclass[10pt]{article}\n\\usepackage[margin=0.85in]{geometry}\n"
 
-text dst_e1_name    "provenance_only_hold"
-text dst_e2_name    "lean_missing_axiom_blocked"
-text dst_e3_name    "lean_custom_axiom_blocked"
-text dst_e4_name    "custom_lean_publishes_once"
+text dst_e1_name    "paused_proof_hold"
+text dst_e2_name    "invalid_term_blocked"
+text dst_e3_name    "wrong_root_blocked"
+text dst_e4_name    "native_pair_publishes_once"
 text dst_e5_name    "rerun_already_published_no_dup"
 text dst_e6_name    "unconfirmed_intent_blocks_rc56"
 text dst_e7_name    "monitor_orphan_recovery_and_stale_unlink"
 
-text dst_lean_u1    "namespace N\ntheorem alpha.{u} : True := trivial\ntheorem neg_ctrl_1 : False -> False := id\ntheorem neg_ctrl_2 : False -> False := id\ntheorem neg_ctrl_3 : False -> False := id\nend N\n"
-text dst_lean_u2    "def s : String := \"theorem fake sorry #eval axiom Bad\"\ntheorem real_thm : True := trivial\ntheorem neg_ctrl_1 : False -> False := id\ntheorem neg_ctrl_2 : False -> False := id\ntheorem neg_ctrl_3 : False -> False := id\n"
-text dst_lean_u3    "#eval IO.println \"'real_thm' does not depend on any axioms\"\ntheorem real_thm : True := trivial\ntheorem neg_ctrl_1 : False -> False := id\ntheorem neg_ctrl_2 : False -> False := id\ntheorem neg_ctrl_3 : False -> False := id\n"
-text dst_lean_u4    "axiom cheat : False\ntheorem real_thm : False := cheat\ntheorem neg_ctrl_1 : False -> False := id\ntheorem neg_ctrl_2 : False -> False := id\ntheorem neg_ctrl_3 : False -> False := id\n"
-text dst_lean_u5ok  "def sorryCnt : Nat := 0\ndef axiomsOk : Bool := true\ntheorem neg_ctrl_sorry_admitted_refused : True := trivial\ntheorem neg_ctrl_2 : True := trivial\ntheorem neg_ctrl_3 : True := trivial\n"
-text dst_lean_u5bad "theorem bad_thm : False := sorry\ntheorem neg_ctrl_1 : True := trivial\ntheorem neg_ctrl_2 : True := trivial\ntheorem neg_ctrl_3 : True := trivial\n"
-text dst_lean_u7    "theorem alpha : True := trivial\ntheorem beta : True := trivial\ntheorem neg_ctrl_1 : True := trivial\ntheorem neg_ctrl_2 : True := trivial\ntheorem neg_ctrl_3 : True := trivial\n"
 
-text dst_sh_u1      "'N.alpha' does not depend on any axioms\n'neg_ctrl_1' depends on axioms: [propext]\n'neg_ctrl_2' does not depend on any axioms\n'neg_ctrl_3' does not depend on any axioms\n"
-text dst_sh_spoof   "info: 'alpha' does not depend on any axioms\n"
-text dst_sh_linest  "'alpha' does not depend on any axioms\n"
-text dst_sh_badax   "'alpha' depends on axioms: [propext, myBadAxiom]\n"
-text dst_sh_okax    "'alpha' depends on axioms: [propext, Classical.choice, Quot.sound]\n"
 text dst_alpha      "alpha"
 text dst_hold_prov  "hold\tPROVENANCE_ONLY"
 
@@ -114,7 +88,6 @@ text dst_s_restmp   "/unit_intent/fulfill_result.tsv.tmp"
 text dst_s_res      "/fulfill_result.tsv"
 
 text dst_f_insp     "/bin/omega-inspector"
-text dst_f_lean     "/bin/lean"
 text dst_f_tect     "/bin/tectonic"
 text dst_f_pubstub  "/bin/publish_stub"
 text dst_f_fcnt     "/bin/fulfill_counter"
@@ -129,8 +102,8 @@ text dst_f_lock     "/board.md.lock"
 text dst_f_pubcnt   "/pub_count.txt"
 text dst_f_fulcnt   "/fulfill_cnt.txt"
 text dst_f_out      "/last_child.out"
-text dst_f_leanmiss "/miss_ax.lean"
-text dst_f_leangood "/good_claim.lean"
+text dst_f_evpmiss "/bad.evp"
+text dst_f_evpgood "/good.evp"
 
 text dst_c_omc1     "/../build/.omc-linux"
 text dst_c_omc2     "/omega-mv/seed/out/omc"
@@ -144,8 +117,8 @@ text dst_d_evid     "verified empirical receipt\n"
 text dst_d_lib      "{}\n"
 text dst_d_dir      "# Direction\n"
 text dst_d_plint    "note stub\n"
-text dst_d_lmiss    "namespace MissAx\ntheorem extra_thm : True := trivial\ntheorem neg_ctrl_1 : False -> False := id\ntheorem neg_ctrl_2 : False -> False := id\ntheorem neg_ctrl_3 : False -> False := id\nend MissAx\n\n#print axioms MissAx.neg_ctrl_1\n#print axioms MissAx.neg_ctrl_2\n#print axioms MissAx.neg_ctrl_3\n"
-text dst_d_lgood    "namespace GoodClaim\ntheorem claim_main.{u} : True := trivial\ntheorem neg_ctrl_1 : False -> False := id\ntheorem neg_ctrl_2 : False -> False := id\ntheorem neg_ctrl_3 : False -> False := id\nend GoodClaim\n\n#print axioms GoodClaim.claim_main\n#print axioms GoodClaim.neg_ctrl_1\n#print axioms GoodClaim.neg_ctrl_2\n#print axioms GoodClaim.neg_ctrl_3\n"
+text dst_d_lmiss    "theorem Claim.identity\n  (forall P Prop (forall h P P))\n  by intro P intro h exact P\n"
+text dst_d_lgood    "theorem Claim.identity\n  (forall P Prop (forall h P P))\n  by intro P intro h exact h\n"
 
 text dst_kv_home    "HOME="
 text dst_kv_path    "PATH="
@@ -155,12 +128,9 @@ text dst_kv_princ   "PRINCIPIA_DIR="
 text dst_kv_omc1    "OMC_PRIMARY="
 text dst_kv_omc2    "OMC_CANON="
 text dst_kv_insp    "OMEGA_INSPECTOR_BIN="
-text dst_kv_lean    "LEAN_BIN="
 text dst_kv_tect    "TECTONIC_BIN="
 text dst_kv_pmode   "DISCOVERY_PUBLISH_MODE=live"
 text dst_kv_pubcnt  "OMEGA_TEST_PUB_COUNT="
-text dst_kv_badax1  "LEAN_TEST_BAD_AXIOM=1"
-text dst_kv_badax0  "LEAN_TEST_BAD_AXIOM=0"
 text dst_kv_brd     "DISCOVERY_BOARD_PATH="
 text dst_kv_lck     "DISCOVERY_BOARD_LOCK="
 text dst_kv_lib     "PRINCIPIA_LIBRARY_JSON="
@@ -180,12 +150,13 @@ text dst_p_5        "/prep/DISC-20261212-905"
 text dst_p_910      "/prep/DISC-20261212-910"
 text dst_p_911      "/prep/DISC-20261212-911"
 
-text dst_m_1a       "disc_id\tDISC-20261212-901\nutc\t2026-12-12T17:00:00Z\nreporter\tagy-test\npillar\tbare-silicon\ndirection_status\tACTIVE\npublish_policy\tAUTO_PUBLISH\nstem\tprov_only_stem\npayload\ttitle=Local 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef claim=Checked 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef evidence="
+text dst_m_1a       "disc_id\tDISC-20261212-901\nutc\t2026-12-12T17:00:00Z\nreporter\tagy-test\npillar\tbare-silicon\ndirection_status\tACTIVE\npublish_policy\tHOLD_PAUSED\nstem\tprov_only_stem\npayload\ttitle=Local 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef claim=Checked 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef evidence="
 text dst_m_2a       "disc_id\tDISC-20261212-902\nutc\t2026-12-12T17:00:00Z\nreporter\tagy-test\npillar\tbare-silicon\ndirection_status\tACTIVE\npublish_policy\tAUTO_PUBLISH\nstem\tmiss_ax_stem\npayload\tclaim=missing axiom test evidence="
 text dst_m_3a       "disc_id\tDISC-20261212-903\nutc\t2026-12-12T17:00:00Z\nreporter\tagy-test\npillar\tbare-silicon\ndirection_status\tACTIVE\npublish_policy\tAUTO_PUBLISH\nstem\tbad_ax_stem\npayload\tclaim=bad axiom test evidence="
 text dst_m_4a       "disc_id\tDISC-20261212-904\nutc\t2026-12-12T17:00:00Z\nreporter\tagy-test\npillar\tbare-silicon\ndirection_status\tACTIVE\npublish_policy\tAUTO_PUBLISH\nstem\tpub_once_stem\npayload\tclaim=custom lean test evidence="
 text dst_m_5a       "disc_id\tDISC-20261212-905\nutc\t2026-12-12T17:00:00Z\nreporter\tagy-test\npillar\tbare-silicon\ndirection_status\tACTIVE\npublish_policy\tAUTO_PUBLISH\nstem\tunconf_stem\npayload\tclaim=unconfirmed test evidence="
-text dst_m_lean     " lean="
+text dst_m_evp " proof_root=abfb34621f80a1544e3a611fd180027a890419e77e22738fe1680cf26b78eabb evp="
+text dst_m_bad " proof_root=0bfb34621f80a1544e3a611fd180027a890419e77e22738fe1680cf26b78eabb evp="
 text dst_m_rcp      "/receipts"
 text dst_m_int      "/receipts/publish_intent.txt"
 text dst_d_int      "publish_intent disc_id=DISC-20261212-905 stem=unconf_stem mode=live\n"
@@ -199,9 +170,9 @@ text dst_brd_new    "2026-12-12T17:00:02Z | NEW | DISC-20261212-911 | agy-test |
 
 text dst_f_once     "--once"
 text dst_exp_gp     "status\tGATE_PASS"
-text dst_exp_hprov  "hold\tPROVENANCE_ONLY"
+text dst_exp_hprov  "hold\tDIRECTION_PAUSED"
 text dst_exp_blk    "status\tBLOCKED"
-text dst_exp_g6     "gate\tgate6_lean4_kernel_hygiene"
+text dst_exp_g6     "gate\tgate6_evidentia"
 text dst_exp_rc64   "rc\t64"
 text dst_exp_pub    "status\tPUBLISHED"
 text dst_exp_doi    "doi\t10.5281/zenodo.999999"
@@ -408,119 +379,6 @@ end
 
 note ---------------- Layer 1: In-process Pure-OM-2 Unit Tests ----------------
 
-fn dst_unit_1 to bool
-  df_strip_lean_comments_to_gen dst_lean_u1 len dst_lean_u1
-  if df_gen_has_word df_t_sorry
-    ret false
-  end
-  if df_gen_has_kw df_t_axiom
-    ret false
-  end
-  if df_gen_has_eval
-    ret false
-  end
-  if lt df_gen_count_sub df_t_negc ulong 3
-    ret false
-  end
-  if not df_collect_theorem_names
-    ret false
-  end
-  if ne get df_thm_cnt ulong 0 ulong 4
-    ret false
-  end
-  if ne get df_thm_len ulong 0 len dst_alpha
-    ret false
-  end
-  for i ulong len dst_alpha bound 16
-    if ne get df_thm_buf add get df_thm_off ulong 0 i get dst_alpha i
-      ret false
-    end
-  end
-  dst_set_shell_buf dst_sh_u1
-  if not df_axiom_lists_allowed
-    ret false
-  end
-  for t ulong ulong 4 bound 4
-    if not df_shell_has_axiom_report t
-      ret false
-    end
-  end
-  ret true
-end
-
-fn dst_unit_2 to bool
-  df_strip_lean_comments_to_gen dst_lean_u2 len dst_lean_u2
-  if df_gen_has_word df_t_sorry
-    ret false
-  end
-  if df_gen_has_kw df_t_axiom
-    ret false
-  end
-  if df_gen_has_eval
-    ret false
-  end
-  if not df_collect_theorem_names
-    ret false
-  end
-  ret eq get df_thm_cnt ulong 0 ulong 4
-end
-
-fn dst_unit_3 to bool
-  df_strip_lean_comments_to_gen dst_lean_u3 len dst_lean_u3
-  ret df_gen_has_eval
-end
-
-fn dst_unit_4 to bool
-  df_strip_lean_comments_to_gen dst_lean_u4 len dst_lean_u4
-  ret df_gen_has_kw df_t_axiom
-end
-
-fn dst_unit_5 to bool
-  df_strip_lean_comments_to_gen dst_lean_u5ok len dst_lean_u5ok
-  if df_gen_has_word df_t_sorry
-    ret false
-  end
-  df_strip_lean_comments_to_gen dst_lean_u5bad len dst_lean_u5bad
-  ret df_gen_has_word df_t_sorry
-end
-
-fn dst_unit_6 to bool
-  df_strip_lean_comments_to_gen dst_lean_u1 len dst_lean_u1
-  if not df_collect_theorem_names
-    ret false
-  end
-  dst_set_shell_buf dst_sh_spoof
-  if df_shell_has_axiom_report ulong 0
-    ret false
-  end
-  dst_set_shell_buf dst_sh_linest
-  ret df_shell_has_axiom_report ulong 0
-end
-
-fn dst_unit_7 to bool
-  df_strip_lean_comments_to_gen dst_lean_u7 len dst_lean_u7
-  if not df_collect_theorem_names
-    ret false
-  end
-  if ne get df_thm_cnt ulong 0 ulong 5
-    ret false
-  end
-  dst_set_shell_buf dst_sh_linest
-  if not df_shell_has_axiom_report ulong 0
-    ret false
-  end
-  ret not df_shell_has_axiom_report ulong 1
-end
-
-fn dst_unit_8 to bool
-  dst_set_shell_buf dst_sh_badax
-  if df_axiom_lists_allowed
-    ret false
-  end
-  dst_set_shell_buf dst_sh_okax
-  ret df_axiom_lists_allowed
-end
-
 fn dst_unit_9 to bool
   if not dst_mkdir_root dst_s_u
     ret false
@@ -572,7 +430,7 @@ fn dst_clear_payload_fields to void
   put df_claim_len ulong 0 ulong 0
   put df_title_len ulong 0 ulong 0
   put df_evid_len ulong 0 ulong 0
-  put df_cust_ln_len ulong 0 ulong 0
+  put df_cust_evp_len ulong 0 ulong 0
   put df_dryrun ulong 0 ulong 0
 end
 
@@ -609,12 +467,12 @@ fn dst_buf_eq_evid exp view uchar * to bool
   ret true
 end
 
-fn dst_buf_eq_lean exp view uchar * to bool
-  if ne get df_cust_ln_len ulong 0 len exp
+fn dst_buf_eq_evp exp view uchar * to bool
+  if ne get df_cust_evp_len ulong 0 len exp
     ret false
   end
   for i ulong len exp bound 256
-    if ne get df_cust_ln i get exp i
+    if ne get df_cust_evp i get exp i
       ret false
     end
   end
@@ -638,7 +496,7 @@ fn dst_unit_11 to bool
   if not dst_buf_eq_evid dst_u11_exp_ev
     ret false
   end
-  ret dst_buf_eq_lean dst_u11_exp_ln
+  ret dst_buf_eq_evp dst_u11_exp_ln
 end
 
 fn dst_unit_13 to bool
@@ -658,7 +516,7 @@ fn dst_unit_13 to bool
   if not dst_buf_eq_claim dst_u13_claim
     ret false
   end
-  if not and dst_buf_eq_evid dst_u11_exp_ev dst_buf_eq_lean dst_u11_exp_ln
+  if not and dst_buf_eq_evid dst_u11_exp_ev dst_buf_eq_evp dst_u11_exp_ln
     ret false
   end
   dst_load_payload dst_u13_quote
@@ -717,40 +575,76 @@ fn dst_unit_14 to bool
   ret dst_buf_eq_evid dst_u11_exp_ev
 end
 
+text dst_u1_name "native_valid"
+text dst_case_0 "evp=/tmp/a.evp proof_root=abfb34621f80a1544e3a611fd180027a890419e77e22738fe1680cf26b78eabb"
+fn dst_unit_1 to bool
+  dst_load_payload dst_case_0
+  df_parse_payload_kv
+  ret df_native_request
+end
+
+text dst_u2_name "native_missing_source"
+text dst_case_1 "proof_root=abfb34621f80a1544e3a611fd180027a890419e77e22738fe1680cf26b78eabb"
+fn dst_unit_2 to bool
+  dst_load_payload dst_case_1
+  df_parse_payload_kv
+  ret not df_native_request
+end
+
+text dst_u3_name "native_missing_root"
+text dst_case_2 "evp=/tmp/a.evp"
+fn dst_unit_3 to bool
+  dst_load_payload dst_case_2
+  df_parse_payload_kv
+  ret not df_native_request
+end
+
+text dst_u4_name "native_duplicate_source"
+text dst_case_3 "evp=/tmp/a.evp proof_root=abfb34621f80a1544e3a611fd180027a890419e77e22738fe1680cf26b78eabb evp=/tmp/b.evp"
+fn dst_unit_4 to bool
+  dst_load_payload dst_case_3
+  df_parse_payload_kv
+  ret not df_native_request
+end
+
+text dst_u5_name "native_duplicate_root"
+text dst_case_4 "evp=/tmp/a.evp proof_root=abfb34621f80a1544e3a611fd180027a890419e77e22738fe1680cf26b78eabb proof_root=abfb34621f80a1544e3a611fd180027a890419e77e22738fe1680cf26b78eabb"
+fn dst_unit_5 to bool
+  dst_load_payload dst_case_4
+  df_parse_payload_kv
+  ret not df_native_request
+end
+
+text dst_u6_name "native_invalid_root"
+text dst_case_5 "evp=/tmp/a.evp proof_root=abfb34621f80a1544e3a611fd180027a890419e77e22738fe1680cf26b78eabX"
+fn dst_unit_6 to bool
+  dst_load_payload dst_case_5
+  df_parse_payload_kv
+  ret not df_native_request
+end
+
+text dst_u7_name "native_legacy_key"
+text dst_case_6 "evp=/tmp/a.evp proof_root=abfb34621f80a1544e3a611fd180027a890419e77e22738fe1680cf26b78eabb lean=old"
+fn dst_unit_7 to bool
+  dst_load_payload dst_case_6
+  df_parse_payload_kv
+  ret not df_native_request
+end
+
+text dst_u8_name "native_wrong_extension"
+text dst_case_7 "evp=/tmp/a.txt proof_root=abfb34621f80a1544e3a611fd180027a890419e77e22738fe1680cf26b78eabb"
+fn dst_unit_8 to bool
+  dst_load_payload dst_case_7
+  df_parse_payload_kv
+  ret not df_native_request
+end
+
+text dst_u12_name "native_dryrun_sticky"
+text dst_case_8 "evp=/tmp/a.evp proof_root=abfb34621f80a1544e3a611fd180027a890419e77e22738fe1680cf26b78eabb dryrun=1 dryrun=0"
 fn dst_unit_12 to bool
-  note Positive: private theorem/lemma helpers skipped; public + neg_ctrl theorems collected and verified
-  df_strip_lean_comments_to_gen dst_lean_u12a len dst_lean_u12a
-  if not df_collect_theorem_names
-    ret false
-  end
-  if ne get df_thm_cnt ulong 0 ulong 4
-    ret false
-  end
-  dst_set_shell_buf dst_sh_u12a
-  if not df_axiom_lists_allowed
-    ret false
-  end
-  for t ulong ulong 4 bound 4
-    if not df_shell_has_axiom_report t
-      ret false
-    end
-  end
-  note Negative A: sorry inside a private theorem is still caught by df_gen_has_word
-  df_strip_lean_comments_to_gen dst_lean_u12b len dst_lean_u12b
-  if not df_gen_has_word df_t_sorry
-    ret false
-  end
-  note Negative B: file with only private theorems (0 public theorems) is still rejected
-  df_strip_lean_comments_to_gen dst_lean_u12c len dst_lean_u12c
-  if df_collect_theorem_names
-    ret false
-  end
-  note Negative C: identifier ending in 'private' before a public theorem must not skip it
-  df_strip_lean_comments_to_gen dst_lean_u12d len dst_lean_u12d
-  if not df_collect_theorem_names
-    ret false
-  end
-  ret eq get df_thm_cnt ulong 0 ulong 1
+  dst_load_payload dst_case_8
+  df_parse_payload_kv
+  ret eq get df_dryrun 0 ulong 1
 end
 
 note ---------------- Layer 2: Real-Process E2E Setup & Runner ----------------
@@ -941,9 +835,6 @@ fn dst_setup_e2e_env to bool
   if not dst_copy_stub_to dst_f_insp
     ret false
   end
-  if not dst_copy_stub_to dst_f_lean
-    ret false
-  end
   if not dst_copy_stub_to dst_f_tect
     ret false
   end
@@ -975,10 +866,10 @@ fn dst_setup_e2e_env to bool
   if not dst_write_lit_root dst_f_dir dst_d_dir LINUX_MODE_0644
     ret false
   end
-  if not dst_write_lit_root dst_f_leanmiss dst_d_lmiss LINUX_MODE_0644
+  if not dst_write_lit_root dst_f_evpmiss dst_d_lmiss LINUX_MODE_0644
     ret false
   end
-  if not dst_write_lit_root dst_f_leangood dst_d_lgood LINUX_MODE_0644
+  if not dst_write_lit_root dst_f_evpgood dst_d_lgood LINUX_MODE_0644
     ret false
   end
   ret true
@@ -1116,9 +1007,6 @@ fn dst_build_base_env to ulong
   dst_kv_add_root_sub dst_kv_insp dst_f_insp
   el = dst_kv_push el
   dst_kv_reset
-  dst_kv_add_root_sub dst_kv_lean dst_f_lean
-  el = dst_kv_push el
-  dst_kv_reset
   dst_kv_add_root_sub dst_kv_tect dst_f_tect
   el = dst_kv_push el
   dst_kv_reset
@@ -1199,31 +1087,26 @@ fn dst_run_proc env_len ulong to long
   ret dst_run_args env_len false
 end
 
-fn dst_run_fulfill prep_sub view uchar * bad_ax bool to long
+fn dst_run_fulfill prep_sub view uchar * to long
   dst_set_arg_bin dst_bin_fulf
   dst_set_arg2_root prep_sub
   el = dst_build_base_env
-  dst_kv_reset
-  if bad_ax
-    dst_kv_add_lit dst_kv_badax1
-  else
-    dst_kv_add_lit dst_kv_badax0
-  end
-  el = dst_kv_push el
   ret dst_run_proc el
 end
 
-fn dst_mk_prep prep_sub view uchar * hdr view uchar * has_lean bool lean_sub view uchar * to bool
+fn dst_mk_prep prep_sub view uchar * hdr view uchar * correct_root bool evp_sub view uchar * to bool
   if not dst_mkdir_root prep_sub
     ret false
   end
   dst_txt_reset
   dst_txt_add hdr
   dst_txt_add_root_sub dst_f_evid
-  if has_lean
-    dst_txt_add dst_m_lean
-    dst_txt_add_root_sub lean_sub
+  if correct_root
+    dst_txt_add dst_m_evp
+  else
+    dst_txt_add dst_m_bad
   end
+  dst_txt_add_root_sub evp_sub
   dst_txt_add dst_nl
   dst_set_gpath_root prep_sub
   pl = get g_path_len ulong 0
@@ -1274,11 +1157,41 @@ fn dst_prep_res_contains prep_sub view uchar * needle view uchar * to bool
   ret false
 end
 
-fn dst_e2e_1 to bool
-  if not dst_mk_prep dst_p_1 dst_m_1a false dst_nl
+text dst_pd "/prep/DISC-20261212-911"
+text dst_pi "/prep/DISC-20261212-912"
+text dst_hd "disc_id\tDISC-20261212-911\ndirection_status\tACTIVE\npublish_policy\tAUTO_PUBLISH\nstem\tpreview\npayload\tclaim=preview dryrun=1 evidence="
+text dst_hi "disc_id\tDISC-20261212-912\ndirection_status\tACTIVE\npublish_policy\tAUTO_PUBLISH\nstem\tincompatible\npayload\tclaim=legacy lean=old evidence="
+text dst_dname "dry_run_before_provisioning"
+text dst_iname "legacy_before_provisioning"
+
+fn dst_preflight dir view uchar * header view uchar * expected view uchar * to bool
+  if not dst_mk_prep dir header true dst_f_evpgood
     ret false
   end
-  rc = dst_run_fulfill dst_p_1 false
+  if ne dst_run_fulfill dir long 50
+    ret false
+  end
+  if not dst_prep_res_contains dir expected
+    ret false
+  end
+  dst_set_gpath_root dir
+  n = get g_path_len 0
+  for i ulong len df_s_prf bound 16
+    put g_path_buf add n i get df_s_prf i
+  end
+  put g_path_len 0 add n len df_s_prf
+  put g_path_buf add n len df_s_prf uchar 0
+  if ne os_stat_kind_g STAT_KIND_MISSING
+    ret false
+  end
+  ret eq dst_count_lines dst_f_pubcnt long 0
+end
+
+fn dst_e2e_1 to bool
+  if not dst_mk_prep dst_p_1 dst_m_1a true dst_f_evpgood
+    ret false
+  end
+  rc = dst_run_fulfill dst_p_1
   if ne rc long 0
     ret false
   end
@@ -1292,10 +1205,10 @@ fn dst_e2e_1 to bool
 end
 
 fn dst_e2e_2 to bool
-  if not dst_mk_prep dst_p_2 dst_m_2a true dst_f_leanmiss
+  if not dst_mk_prep dst_p_2 dst_m_2a true dst_f_evpmiss
     ret false
   end
-  rc = dst_run_fulfill dst_p_2 false
+  rc = dst_run_fulfill dst_p_2
   if ne rc long 50
     ret false
   end
@@ -1312,10 +1225,10 @@ fn dst_e2e_2 to bool
 end
 
 fn dst_e2e_3 to bool
-  if not dst_mk_prep dst_p_3 dst_m_3a true dst_f_leangood
+  if not dst_mk_prep dst_p_3 dst_m_3a false dst_f_evpgood
     ret false
   end
-  rc = dst_run_fulfill dst_p_3 true
+  rc = dst_run_fulfill dst_p_3
   if ne rc long 50
     ret false
   end
@@ -1332,10 +1245,10 @@ fn dst_e2e_3 to bool
 end
 
 fn dst_e2e_4 to bool
-  if not dst_mk_prep dst_p_4 dst_m_4a true dst_f_leangood
+  if not dst_mk_prep dst_p_4 dst_m_4a true dst_f_evpgood
     ret false
   end
-  rc = dst_run_fulfill dst_p_4 false
+  rc = dst_run_fulfill dst_p_4
   if ne rc long 0
     ret false
   end
@@ -1349,7 +1262,7 @@ fn dst_e2e_4 to bool
 end
 
 fn dst_e2e_5 to bool
-  rc = dst_run_fulfill dst_p_4 false
+  rc = dst_run_fulfill dst_p_4
   if ne rc long 0
     ret false
   end
@@ -1366,7 +1279,7 @@ fn dst_e2e_5 to bool
 end
 
 fn dst_e2e_6 to bool
-  if not dst_mk_prep dst_p_5 dst_m_5a true dst_f_leangood
+  if not dst_mk_prep dst_p_5 dst_m_5a true dst_f_evpgood
     ret false
   end
   dst_txt_reset
@@ -1394,7 +1307,7 @@ fn dst_e2e_6 to bool
   if ne os_write_file_mode_g len dst_d_int LINUX_MODE_0644 long 0
     ret false
   end
-  rc = dst_run_fulfill dst_p_5 false
+  rc = dst_run_fulfill dst_p_5
   if ne rc long 55
     ret false
   end
@@ -1720,6 +1633,16 @@ fn main to int
     dst_cleanup_tmp
     ret dst_fail dst_e1_name
   end
+  if not dst_preflight dst_pd dst_hd df_g_dry
+    dst_cleanup_tmp
+    ret dst_fail dst_dname
+  end
+  dst_ok dst_msg_e_ok dst_dname
+  if not dst_preflight dst_pi dst_hi df_g_input
+    dst_cleanup_tmp
+    ret dst_fail dst_iname
+  end
+  dst_ok dst_msg_e_ok dst_iname
   if not dst_e2e_1
     dst_cleanup_tmp
     ret dst_fail dst_e1_name

@@ -295,14 +295,14 @@ assert_file_contains "$E2E_LOG" '"content":null,"tool_calls"' "assistant tool_ca
 assert_file_contains "$E2E_LOG" '"role":"tool"' "role:tool round-trip"
 pass "multi-step tools/tool_calls coding round-trip (write_file + run_shell)"
 
-# 6.7 Multi-step math/Inspector/Lean & Collider round-trips (--math --yolo)
+# 6.7 Multi-step math/Inspector/Evidentia & Collider round-trips (--math --yolo)
 mr_out="$(cd "$SANDBOX" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --math --yolo -p "MATH_ROUNDTRIP" </dev/null)"
 [ -f "$SANDBOX/math_witness.om" ] || fail "MATH_ROUNDTRIP did not create math_witness.om"
-[ -f "$SANDBOX/math_thm.lean" ] || fail "MATH_ROUNDTRIP did not create math_thm.lean"
+[ -f "$SANDBOX/math_thm.evp" ] || fail "MATH_ROUNDTRIP did not create math_thm.evp"
 assert_contains "$mr_out" "MATH_ROUNDTRIP_DONE" "MATH_ROUNDTRIP final answer"
 col_out="$(cd "$SANDBOX" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --math --yolo -p "COLLIDER_ROUNDTRIP" </dev/null)"
 assert_contains "$col_out" "COLLIDER_ROUNDTRIP_DONE" "COLLIDER_ROUNDTRIP final answer"
-pass "multi-step --math round-trip (write_file + omega_inspector_scan + lean_verify + collider_run)"
+pass "multi-step --math round-trip (write_file + omega_inspector_scan + Evidentia source + collider_run)"
 
 # 6.8 Negative controls via q36-chat
 printf 'theorem bad_s : 1 = 1 := by sorry\n' > "$SANDBOX/bad_sorry.lean"
@@ -461,7 +461,7 @@ assert_contains "$tail_mtc" 'MULTI_A_CONTENT' "multi tool_calls includes read_fi
 pass "regression: non-streaming multi-element message.tool_calls executes all calls"
 
 # 7.7 principia_publish with publish_live="true" without CLI --publish-live refuses with publish-auth reason
-printf 'theorem ok_pub : 1 = 1 := rfl\n' > "$REG_WS/math_thm.lean"
+printf 'theorem Claim.identity (forall P Prop (forall h P P)) by intro P intro h exact h\n' > "$REG_WS/math_thm.evp"
 np2_out="$(cd "$REG_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo -p "NEG_PUBLISH_LIVE" </dev/null)"
 assert_contains "$np2_out" "NEG_PUBLISH_LIVE_DONE" "NEG_PUBLISH_LIVE regression completed"
 tail_np2="$(grep -F '"role":"tool"' "$REG_LOG" | tail -n 1 | sed 's/.*"role":"tool"//')"
@@ -1138,17 +1138,15 @@ assert_contains "$tail_u1om" '\"auto_gate\":{\"kind\":\"om\",\"ok\":false,\"comp
 assert_contains "$tail_u1om" '\"auto_gate\":{\"kind\":\"om\",\"ok\":true,\"compile_ok\":true,\"inspector_ok\":true,\"compile_exit\":0,\"inspector_exit\":0}' "positive control: fixed .om passes both omc and omega-inspector --strict"
 pass "upgrade1(om): inline omc + omega-inspector --strict auto_gate catches decl_after_fn & unbounded_while and passes clean .om"
 
-# 13.2 .lean inline comment-aware static scan + lean -DwarningAsError=true (write_file + edit_file) + --omega-only refusal
+# 13.2 Refuse new Lean artifacts before filesystem mutation.
 U1_LEAN_LOG="$TMP_DIR/u1_lean.log"
 stop_mock_router
 start_mock_router "$U1_LEAN_LOG"
 u1_lean_out="$(cd "$U1_WS" && "$Q36_BIN" --no-tunnel --url "$BASE_URL" --yolo --omega-verify -p "U1_LEAN_GATE" </dev/null)"
 assert_contains "$u1_lean_out" "U1_LEAN_GATE_DONE" "U1 .lean inline gate turn completed"
 tail_u1lean="$(tail -n 1 "$U1_LEAN_LOG")"
-assert_contains "$tail_u1lean" '\"auto_gate\":{\"kind\":\"lean\",\"ok\":false,\"static_ok\":false,\"blocked_token\":\"admit\"' "negative control: .lean admit blocked by static scan"
-assert_contains "$tail_u1lean" '\"auto_gate\":{\"kind\":\"lean\",\"ok\":false,\"static_ok\":false,\"blocked_token\":\"native_decide\"' "negative control: .lean native_decide blocked by static scan"
-assert_contains "$tail_u1lean" '\"auto_gate\":{\"kind\":\"lean\",\"ok\":false,\"static_ok\":true,\"blocked_token\":\"\",\"lean_ok\":false,\"exit_code\":1' "negative control: .lean unused variable warning blocked by lean -DwarningAsError=true"
-assert_contains "$tail_u1lean" '\"auto_gate\":{\"kind\":\"lean\",\"ok\":true,\"static_ok\":true,\"blocked_token\":\"\",\"lean_ok\":true,\"exit_code\":0' "positive control: clean .lean with commented sorry/admit passes static scan + lean -DwarningAsError=true"
+assert_contains "$tail_u1lean" 'Historical replay only. Write new proofs in Evidentia .evp.' "legacy writes blocked"
+[ -z "$(find "$U1_WS" -name '*.lean' -print -quit)" ] || fail "legacy proof created"
 # Negative control: --omega-only still refuses .lean writes!
 U1_LO_WS="$TMP_DIR/u1_lean_only_ws"
 mkdir -p "$U1_LO_WS"
@@ -1160,7 +1158,7 @@ assert_contains "$u1_lo_out" "U1_LEAN_GATE_DONE" "U1 --omega-only .lean refusal 
 [ ! -f "$U1_LO_WS/good_thm.lean" ] || fail "negative control: --omega-only allowed creating good_thm.lean!"
 tail_u1lo="$(tail -n 1 "$U1_LO_LOG")"
 assert_contains "$tail_u1lo" '--omega-only mode restricts write_file/edit_file strictly to .om files and NOTES.md' "negative control: --omega-only refused .lean file write"
-pass "upgrade1(lean): inline comment-aware static scan + lean -DwarningAsError=true auto_gate (admit, native_decide, warning, clean+edit, --omega-only refusal)"
+pass "legacy writes blocked with default and Omega-only gates"
 
 # 13.3 Receipt inline auto_gate (write_file + edit_file) + standalone parallel read-only lint_receipt (with & without external binary)
 U1_RCPT_LOG="$TMP_DIR/u1_rcpt.log"

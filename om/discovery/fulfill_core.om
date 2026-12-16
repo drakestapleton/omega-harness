@@ -6,7 +6,6 @@ text df_e_princ    "PRINCIPIA_DIR"
 text df_e_omc1     "OMC_PRIMARY"
 text df_e_omc2     "OMC_CANON"
 text df_e_insp     "OMEGA_INSPECTOR_BIN"
-text df_e_lean     "LEAN_BIN"
 text df_e_tect     "TECTONIC_BIN"
 text df_e_pmode    "DISCOVERY_PUBLISH_MODE"
 text df_e_mock     "DISCOVERY_ZENODO_MOCK_URL"
@@ -15,7 +14,6 @@ text df_d_princ    "/workspace/omega-principia"
 text df_d_omc1     "/omega-mv/seed/out/omc"
 text df_d_omc2     "/canon/omega-mv/seed/out/omc"
 text df_d_insp     "/.local/bin/omega-inspector"
-text df_d_lean     "/.elan/bin/lean"
 text df_d_tect     "/.local/bin/tectonic"
 text df_d_pmode    "dry-run"
 text df_d_repo     "unknown"
@@ -37,6 +35,13 @@ text df_pk_commit  "commit"
 text df_pk_repro   "repro"
 text df_pk_evid    "evidence"
 text df_pk_wit     "witness_om"
+text df_pk_evp     "evp"
+text df_pk_root    "proof_root"
+text df_g_input    "native_proof_required"
+text df_g_dry      "dry_run_preflight"
+text df_g_hold     "publication_policy"
+text df_p_auto     "AUTO_PUBLISH"
+text df_p_active   "ACTIVE"
 text df_pk_lean    "lean"
 text df_pk_pub     "publish_om"
 text df_pk_dry     "dryrun"
@@ -45,6 +50,7 @@ text df_pr_rcpt    "receipt:"
 text df_pr_evid    "evidence:"
 text df_pr_repr    "repro:"
 
+text df_hz_lake    "lake"
 text df_hz_1       "efibootmgr"
 text df_hz_2       "efivars"
 text df_hz_3       "/boot/efi"
@@ -83,7 +89,7 @@ text df_g_g2       "gate2_inspector_publish"
 text df_g_g3       "gate3_witness_dual_omc"
 text df_g_g4       "gate4_capsule_verify_and_nc"
 text df_g_g5       "gate5_s9_publish_and_nc"
-text df_g_g6       "gate6_lean4_kernel_hygiene"
+text df_g_g6       "gate6_evidentia"
 text df_g_layout   "gate7_article_layout"
 text df_art_doc    "\\begin{document}"
 text df_art_title  "\\title{\\textbf{"
@@ -116,7 +122,6 @@ text df_h_dry      "DRY_RUN"
 text df_h_prov     "PROVENANCE_ONLY"
 text df_h_again    "ALREADY_PUBLISHED"
 text df_p_live     "live"
-text df_p_hold     "HOLD_PAUSED"
 
 text df_t_title_p  "Verified Discovery Report: "
 text df_t_clean    "\"verdict\":\"CLEAN\""
@@ -124,24 +129,8 @@ text df_t_pass     "\"verdict\":\"PASS\""
 text df_t_dryok    "PUBLISH_BUNDLE_DRY_RUN: PASS"
 text df_t_authok   "AUTHORIZED=1"
 text df_t_lintok   "PAPER_LINT: PASS"
-text df_t_sorry    "sorry"
-text df_t_natdec   "native_decide"
-text df_t_negc     "theorem neg_ctrl_"
-text df_t_ax1      "depends on axioms:"
-text df_t_ax2      "does not depend on any axioms"
-text df_t_badax1   "sorryAx"
-text df_t_badax2   "ofReduceBool"
-text df_t_badax3   "trustCompiler"
-text df_t_thm      "theorem"
-text df_t_lemma    "lemma"
-text df_t_priv     "private"
-text df_t_axiom    "axiom"
-text df_t_eval     "#eval"
-text df_t_depsfx   "' depends on axioms:"
-text df_t_nodepsfx "' does not depend on any axioms"
-text df_t_okax1    "propext"
-text df_t_okax2    "Classical.choice"
-text df_t_okax3    "Quot.sound"
+text df_t_verified "OMEV02_KERNEL_V2_PASS "
+text df_t_noax     "declared_axioms=NONE"
 text df_t_ovfh     "Overfull \\hbox"
 
 text df_usage      "usage: discovery-fulfill <prep_dir> | --check-layout <article.tex>\n"
@@ -173,7 +162,7 @@ text df_l_g2       "gate2_insp_pub"
 text df_l_g3       "gate3_dual_omc"
 text df_l_g4       "gate4_cap_nc"
 text df_l_g5       "gate5_s9_nc"
-text df_l_g6       "gate6_lean4"
+text df_l_g6       "gate6_evidentia"
 text df_l_g7       "gate7_tectonic"
 text df_l_g8       "gate8_lint"
 text df_l_g9       "gate9_dryrun"
@@ -211,7 +200,9 @@ text df_c_g5_h     " && { printf 'CFF1'; cat "
 text df_c_g5_i     " && jq -e '.metadata.title and .metadata.creators[0].orcid' "
 text df_c_g5_j     " >/dev/null"
 
-text df_c_g6_a     " -DwarningAsError=true "
+text df_c_g6_a     "evidentia_store author "
+text df_c_g6_b     " && evidentia_kernel_v2 --verify-v2 "
+text df_c_g6_c     " --no-axioms --require-root "
 text df_c_g7_a     " --keep-logs --outdir "
 text df_c_g8_a     "set -eu; B="
 text df_c_g8_b     "; if [ ! -x \"$B\" ]; then "
@@ -352,15 +343,6 @@ fn df_cq_insp to void
   df_cput uchar 39
 end
 
-fn df_cq_lean_bin to void
-  df_cput uchar 39
-  n = get df_lean_bin_len ulong 0
-  for i ulong n bound 1024
-    df_cquote_byte get df_lean_bin i
-  end
-  df_cput uchar 39
-end
-
 fn df_cq_tect_bin to void
   df_cput uchar 39
   n = get df_tect_bin_len ulong 0
@@ -455,19 +437,19 @@ fn df_cq_src_pub to void
   df_cput uchar 39
 end
 
-fn df_cq_proof_lean to void
+fn df_cq_proof ext view uchar * to void
   df_cput uchar 39
   for i ulong get df_pdir_len ulong 0 bound 2048
     df_cquote_byte get df_pdir i
   end
-  for j ulong len fg_p_ln_pre bound 32
-    df_cquote_byte get fg_p_ln_pre j
+  for j ulong len fg_p_evp_pre bound 32
+    df_cquote_byte get fg_p_evp_pre j
   end
   for k ulong get df_pascal_len ulong 0 bound 128
     df_cquote_byte get df_pascal k
   end
-  for m ulong len fg_p_ln_suf bound 16
-    df_cquote_byte get fg_p_ln_suf m
+  for m ulong len ext bound 16
+    df_cquote_byte get ext m
   end
   df_cput uchar 39
 end
@@ -513,6 +495,9 @@ fn df_save_shell_log lname view uchar * to void
 end
 
 fn df_run_logged lname view uchar * tms ulong to long
+  if ne get g_cmd_ovf 0 ulong 0
+    ret long 125
+  end
   cl = get g_cmd_len ulong 0
   tot = os_run_shell_g cl OS_SHELL_CAP tms
   df_save_shell_log lname
@@ -621,12 +606,6 @@ fn df_init_bin_paths to void
     put df_insp i get df_path i
   end
   put df_insp_len ulong 0 n
-
-  n = df_set_env_or_home df_e_lean df_d_lean
-  for i ulong n bound 1024
-    put df_lean_bin i get df_path i
-  end
-  put df_lean_bin_len ulong 0 n
 
   n = df_set_env_or_home df_e_tect df_d_tect
   for i ulong n bound 1024
@@ -863,13 +842,40 @@ fn df_store_pay_b klo ulong khi ulong vlo ulong vhi ulong to void
     ret
   end
   if df_pay_key_eq klo khi df_pk_lean
-    if gt vn ulong 1000
-      vn = ulong 1000
+    put df_bad_proof 0 1
+    ret
+  end
+  if df_pay_key_eq klo khi df_pk_root
+    if or ne vn ulong 64 ne get df_root_len 0 ulong 0
+      put df_bad_proof 0 1
+      ret
+    end
+    for i ulong 64
+      c = get df_payload add vlo i
+      if not or and ge c uchar 48 le c uchar 57 and ge c uchar 97 le c uchar 102
+        put df_bad_proof 0 1
+        ret
+      end
+      put df_proof_root i c
+    end
+    put df_root_len 0 64
+    ret
+  end
+  if df_pay_key_eq klo khi df_pk_evp
+    if or or gt vn ulong 1000 le vn ulong 4 ne get df_cust_evp_len 0 ulong 0
+      put df_bad_proof 0 1
+      ret
+    end
+    for i ulong len fg_p_evp_suf bound 16
+      if ne get df_payload add sub vhi len fg_p_evp_suf i get fg_p_evp_suf i
+        put df_bad_proof 0 1
+        ret
+      end
     end
     for i ulong vn bound 1024
-      put df_cust_ln i get df_payload add vlo i
+      put df_cust_evp i get df_payload add vlo i
     end
-    put df_cust_ln_len ulong 0 vn
+    put df_cust_evp_len ulong 0 vn
     ret
   end
   if df_pay_key_eq klo khi df_pk_pub
@@ -883,9 +889,15 @@ fn df_store_pay_b klo ulong khi ulong vlo ulong vhi ulong to void
     ret
   end
   if df_pay_key_eq klo khi df_pk_dry
-    if eq vn ulong 1
-      if eq get df_payload vlo uchar 49
-        put df_dryrun ulong 0 ulong 1
+    if ne vn ulong 1
+      put df_bad_proof 0 1
+      ret
+    end
+    if eq get df_payload vlo uchar 49
+      put df_dryrun 0 1
+    else
+      if ne get df_payload vlo uchar 48
+        put df_bad_proof 0 1
       end
     end
   end
@@ -1204,6 +1216,9 @@ fn df_pay_is_known_key klo ulong khi ulong to bool
   if or df_pay_key_eq klo khi df_pk_repro df_pay_key_eq klo khi df_pk_evid
     ret true
   end
+  if or df_pay_key_eq klo khi df_pk_evp df_pay_key_eq klo khi df_pk_root
+    ret true
+  end
   if or df_pay_key_eq klo khi df_pk_wit df_pay_key_eq klo khi df_pk_lean
     ret true
   end
@@ -1255,6 +1270,10 @@ fn df_pay_read_unquoted_multi pos ulong pl ulong to ulong
 end
 
 fn df_parse_payload_kv to void
+  put df_root_len 0 0
+  put df_bad_proof 0 0
+  put df_cust_evp_len 0 0
+  put df_dryrun 0 0
   df_init_payload_defaults
   pl = get df_payload_len ulong 0
   pos = ulong 0
@@ -1476,6 +1495,9 @@ fn df_emit_summary st view uchar * to void
 end
 
 fn df_repro_is_safe to bool
+  if or df_buf_contains_repro df_pk_lean df_buf_contains_repro df_hz_lake
+    ret false
+  end
   if df_buf_contains_repro df_hz_1
     ret false
   end
@@ -1584,7 +1606,11 @@ fn df_copy_custom_file src_buf view uchar * slen ulong dst_kind ulong to bool
   buf = new uchar 4096 0
   while true bound 256
     k = read int fd buf ulong 0 ulong 4096
-    if le k long 0
+    if or lt k long 0 ge add get df_gen_len 0 ulong k ulong 262130
+      ignored = fclose int fd
+      ret false
+    end
+    if eq k long 0
       break
     end
     for j ulong ulong k bound 4096
@@ -1603,9 +1629,9 @@ fn df_copy_custom_file src_buf view uchar * slen ulong dst_kind ulong to bool
     df_pstr fg_p_om_suf
   else
     if eq dst_kind ulong 2
-      df_pstr fg_p_ln_pre
+      df_pstr fg_p_evp_pre
       df_ppascal
-      df_pstr fg_p_ln_suf
+      df_pstr fg_p_evp_suf
     else
       df_pstr fg_p_src_pre
       df_pstem
@@ -1633,20 +1659,18 @@ fn df_provision_artifacts to int
     end
   end
 
-  ll = get df_cust_ln_len ulong 0
+  ll = get df_cust_evp_len ulong 0
   if gt ll ulong 0
     for i ulong ll bound 1024
-      put tmp i get df_cust_ln i
+      put tmp i get df_cust_evp i
     end
     if not df_copy_custom_file tmp ll ulong 2
       df_set_fail_gate df_g_cust long DF_CUSTOM_MISS
       ret DF_CUSTOM_MISS
     end
   else
-    if not df_generate_lean_proof
-      df_set_fail_gate df_g_gen long DF_IO
-      ret DF_IO
-    end
+    df_set_fail_gate df_g_input long DF_PROOF_AUDIT
+    ret DF_GATE_FAIL
   end
 
   pl = get df_cust_pub_len ulong 0
@@ -1912,524 +1936,31 @@ fn df_gen_count_sub needle view uchar * to ulong
   ret cnt
 end
 
-fn df_strip_lean_comments_to_gen src view uchar * slen ulong to void
-  df_gen_reset
-  i = ulong 0
-  blk = ulong 0
-  ln = false
-  in_str = false
-  str_esc = false
-  while lt i slen bound 262144
-    c = get src i
-    nx = uchar 0
-    if lt add i ulong 1 slen
-      nx = get src add i ulong 1
-    end
-    if ln
-      if eq c uchar 10
-        ln = false
-        df_gput c
-      end
-      i = add i ulong 1
-    else
-      if gt blk ulong 0
-        if and eq c uchar 45 eq nx uchar 47
-          blk = sub blk ulong 1
-          i = add i ulong 2
-        else
-          if and eq c uchar 47 eq nx uchar 45
-            blk = add blk ulong 1
-            i = add i ulong 2
-          else
-            i = add i ulong 1
-          end
-        end
-      else
-        if in_str
-          if str_esc
-            str_esc = false
-            if eq c uchar 10
-              df_gput c
-            else
-              df_gput uchar 32
-            end
-            i = add i ulong 1
-          else
-            if eq c uchar 92
-              str_esc = true
-              df_gput uchar 32
-              i = add i ulong 1
-            else
-              if eq c uchar 34
-                in_str = false
-                df_gput uchar 32
-                i = add i ulong 1
-              else
-                if eq c uchar 10
-                  df_gput c
-                else
-                  df_gput uchar 32
-                end
-                i = add i ulong 1
-              end
-            end
-          end
-        else
-          if and eq c uchar 47 eq nx uchar 45
-            blk = add blk ulong 1
-            i = add i ulong 2
-          else
-            if and eq c uchar 45 eq nx uchar 45
-              ln = true
-              i = add i ulong 2
-            else
-              if eq c uchar 34
-                in_str = true
-                str_esc = false
-                df_gput uchar 32
-                i = add i ulong 1
-              else
-                df_gput c
-                i = add i ulong 1
-              end
-            end
-          end
-        end
-      end
-    end
+note The supplied commitment identifies the previously reviewed declaration graph.
+note Only the checker admits a proof. The store just encodes untrusted terms.
+fn df_native_request to bool
+  if ne get df_bad_proof 0 ulong 0
+    ret false
   end
+  ret and eq get df_root_len 0 ulong 64 gt get df_cust_evp_len 0 ulong 4
 end
 
-fn df_is_lean_ws c uchar to bool
-  ret or or eq c uchar 32 eq c uchar 9 or eq c uchar 10 eq c uchar 13
-end
-
-fn df_is_lean_ident_char c uchar to bool
-  if and ge c uchar 97 le c uchar 122
-    ret true
-  end
-  if and ge c uchar 65 le c uchar 90
-    ret true
-  end
-  if and ge c uchar 48 le c uchar 57
-    ret true
-  end
-  if or eq c uchar 95 eq c uchar 39
-    ret true
-  end
-  ret ge c uchar 128
-end
-
-fn df_is_lean_name_end c uchar to bool
-  if df_is_lean_ws c
-    ret true
-  end
-  ret or or eq c uchar 40 eq c uchar 58 or or eq c uchar 123 eq c uchar 91 eq c uchar 44
-end
-
-note True when keyword kw starts at df_gen[i] as a whole word (after start, whitespace or an attribute's ']').
-fn df_gen_kw_at i ulong kw view uchar * to bool
-  gl = get df_gen_len ulong 0
-  kl = len kw
-  if gt add i kl gl
-    ret false
-  end
-  if gt i ulong 0
-    pc = get df_gen sub i ulong 1
-    if and not df_is_lean_ws pc ne pc uchar 93
-      ret false
-    end
-  end
-  for j ulong kl bound 16
-    if ne get df_gen add i j get kw j
-      ret false
-    end
-  end
-  if ge add i kl gl
-    ret false
-  end
-  ret df_is_lean_ws get df_gen add i kl
-end
-
-fn df_gen_has_kw kw view uchar * to bool
-  gl = get df_gen_len ulong 0
-  for i ulong gl bound 262144
-    if df_gen_kw_at i kw
-      ret true
-    end
-  end
-  ret false
-end
-
-fn df_gen_has_word w view uchar * to bool
-  gl = get df_gen_len ulong 0
-  wl = len w
-  if or eq wl ulong 0 gt wl gl
-    ret false
-  end
-  lim = add sub gl wl ulong 1
-  for i ulong lim bound 262144
-    if gt i ulong 0
-      if df_is_lean_ident_char get df_gen sub i ulong 1
-        continue
-      end
-    end
-    if lt add i wl gl
-      if df_is_lean_ident_char get df_gen add i wl
-        continue
-      end
-    end
-    ok = true
-    for j ulong wl bound 64
-      if ne get df_gen add i j get w j
-        ok = false
-        break
-      end
-    end
-    if ok
-      ret true
-    end
-  end
-  ret false
-end
-
-fn df_gen_has_eval to bool
-  gl = get df_gen_len ulong 0
-  kl = len df_t_eval
-  if gt kl gl
-    ret false
-  end
-  lim = add sub gl kl ulong 1
-  for i ulong lim bound 262144
-    if gt i ulong 0
-      if not df_is_lean_ws get df_gen sub i ulong 1
-        continue
-      end
-    end
-    ok = true
-    for j ulong kl bound 16
-      if ne get df_gen add i j get df_t_eval j
-        ok = false
-        break
-      end
-    end
-    if not ok
-      continue
-    end
-    if lt add i kl gl
-      nc = get df_gen add i kl
-      if and not df_is_lean_ws nc ne nc uchar 33
-        continue
-      end
-    end
-    ret true
-  end
-  ret false
-end
-
-note True when the token immediately preceding df_gen[i] (skipping whitespace) is the keyword 'private'.
-fn df_gen_preceded_by_private i ulong to bool
-  b = i
-  while gt b ulong 0 bound 4096
-    if not df_is_lean_ws get df_gen sub b ulong 1
-      break
-    end
-    b = sub b ulong 1
-  end
-  pl = len df_t_priv
-  if lt b pl
-    ret false
-  end
-  ret df_gen_kw_at sub b pl df_t_priv
-end
-
-note Record every non-private theorem/lemma name declared in the comment/string-stripped source held in df_gen.
-note Private helper theorems remain fully scanned by df_audit_lean_source (sorry/native_decide/axiom/#eval)
-note and their transitive axioms are checked whenever any public theorem prints '#print axioms'.
-fn df_collect_theorem_names to bool
-  put df_thm_cnt ulong 0 ulong 0
-  put df_thm_buf_len ulong 0 ulong 0
-  gl = get df_gen_len ulong 0
-  i = ulong 0
-  while lt i gl bound 262144
-    kw = ulong 0
-    if df_gen_kw_at i df_t_thm
-      kw = len df_t_thm
-    else
-      if df_gen_kw_at i df_t_lemma
-        kw = len df_t_lemma
-      end
-    end
-    if eq kw ulong 0
-      i = add i ulong 1
-      continue
-    end
-    if df_gen_preceded_by_private i
-      i = add i kw
-      continue
-    end
-    p = add i kw
-    while lt p gl bound 4096
-      if not df_is_lean_ws get df_gen p
-        break
-      end
-      p = add p ulong 1
-    end
-    st = p
-    while lt p gl bound 512
-      if df_is_lean_name_end get df_gen p
-        break
-      end
-      p = add p ulong 1
-    end
-    note Strip trailing '.' before universe parameter list '.{u}'
-    if and gt p st lt p gl
-      if and eq get df_gen p uchar 123 eq get df_gen sub p ulong 1 uchar 46
-        p = sub p ulong 1
-      end
-    end
-    n = sub p st
-    if or eq n ulong 0 gt n ulong 200
-      ret false
-    end
-    cnt = get df_thm_cnt ulong 0
-    bl = get df_thm_buf_len ulong 0
-    if or ge cnt ulong 512 gt add bl n ulong 16384
-      ret false
-    end
-    for k ulong n bound 256
-      put df_thm_buf add bl k get df_gen add st k
-    end
-    put df_thm_off cnt bl
-    put df_thm_len cnt n
-    put df_thm_cnt ulong 0 add cnt ulong 1
-    put df_thm_buf_len ulong 0 add bl n
-    i = p
-  end
-  ret gt get df_thm_cnt ulong 0 ulong 0
-end
-
-fn df_shell_suffix_at pos ulong sfx view uchar * to bool
-  sl = get g_shell_len ulong 0
-  nl = len sfx
-  if gt add pos nl sl
-    ret false
-  end
-  for j ulong nl bound 64
-    if ne get g_shell_buf add pos j get sfx j
-      ret false
-    end
-  end
-  ret true
-end
-
-note True when Lean printed a line-anchored axiom report for declared theorem idx (as 'Name' or 'Ns.Name').
-fn df_shell_has_axiom_report idx ulong to bool
-  off = get df_thm_off idx
-  n = get df_thm_len idx
-  sl = get g_shell_len ulong 0
-  if or eq n ulong 0 gt n sl
-    ret false
-  end
-  pos = ulong 0
-  while lt pos sl bound 262144
-    if eq get g_shell_buf pos uchar 39
-      qlo = add pos ulong 1
-      qhi = qlo
-      valid = true
-      while lt qhi sl bound 512
-        c = get g_shell_buf qhi
-        if eq c uchar 39
-          break
-        end
-        if or df_is_lean_ws c eq c uchar 0
-          valid = false
-          break
-        end
-        qhi = add qhi ulong 1
-      end
-      if and valid and lt qhi sl eq get g_shell_buf qhi uchar 39
-        qlen = sub qhi qlo
-        nmatch = false
-        if eq qlen n
-          nmatch = true
-        else
-          if gt qlen n
-            if eq get g_shell_buf sub qhi add n ulong 1 uchar 46
-              nmatch = true
-            end
-          end
-        end
-        if nmatch
-          cmp_st = sub qhi n
-          ok = true
-          for j ulong n bound 256
-            if ne get g_shell_buf add cmp_st j get df_thm_buf add off j
-              ok = false
-              break
-            end
-          end
-          if ok
-            if or df_shell_suffix_at qhi df_t_depsfx df_shell_suffix_at qhi df_t_nodepsfx
-              ret true
-            end
-          end
-        end
-      end
-    end
-    while lt pos sl bound 65536
-      c = get g_shell_buf pos
-      pos = add pos ulong 1
-      if eq c uchar 10
-        break
-      end
-    end
-  end
-  ret false
-end
-
-fn df_shell_tok_eq lo ulong n ulong s view uchar * to bool
-  if ne n len s
-    ret false
-  end
-  for j ulong n bound 64
-    if ne get g_shell_buf add lo j get s j
-      ret false
-    end
-  end
-  ret true
-end
-
-note Every "depends on axioms: [..]" list in the Lean output may name only the three standard core axioms.
-fn df_axiom_lists_allowed to bool
-  sl = get g_shell_len ulong 0
-  nl = len df_t_ax1
-  if lt sl nl
-    ret true
-  end
-  lim = add sub sl nl ulong 1
-  i = ulong 0
-  while lt i lim bound 262144
-    if not df_shell_suffix_at i df_t_ax1
-      i = add i ulong 1
-      continue
-    end
-    p = add i nl
-    while lt p sl bound 4096
-      if not df_is_lean_ws get g_shell_buf p
-        break
-      end
-      p = add p ulong 1
-    end
-    if ge p sl
-      ret false
-    end
-    if ne get g_shell_buf p uchar 91
-      ret false
-    end
-    p = add p ulong 1
-    closed = false
-    while lt p sl bound 65536
-      c = get g_shell_buf p
-      if or df_is_lean_ws c eq c uchar 44
-        p = add p ulong 1
-        continue
-      end
-      if eq c uchar 93
-        closed = true
-        break
-      end
-      st = p
-      while lt p sl bound 4096
-        d = get g_shell_buf p
-        if or or df_is_lean_ws d eq d uchar 44 eq d uchar 93
-          break
-        end
-        p = add p ulong 1
-      end
-      tn = sub p st
-      if not or or df_shell_tok_eq st tn df_t_okax1 df_shell_tok_eq st tn df_t_okax2 df_shell_tok_eq st tn df_t_okax3
-        ret false
-      end
-    end
-    if not closed
-      ret false
-    end
-    i = add p ulong 1
-  end
-  ret true
-end
-
-fn df_audit_lean_source to bool
-  df_path_reset
-  df_ppdir
-  df_pstr fg_p_ln_pre
-  df_ppascal
-  df_pstr fg_p_ln_suf
-  fd = fopen df_path ulong 0 get df_path_len ulong 0 DF_O_RDONLY int 0
-  if lt fd long 0
-    ret false
-  end
-  raw = new uchar 65536 0
-  tot = ulong 0
-  while lt tot ulong 65530 bound 64
-    k = read int fd raw tot sub ulong 65530 tot
-    if le k long 0
-      break
-    end
-    tot = add tot ulong k
-  end
-  ign = fclose int fd
-  if eq tot ulong 0
-    ret false
-  end
-  df_strip_lean_comments_to_gen raw tot
-  if gt df_gen_count_sub df_t_natdec ulong 0
-    ret false
-  end
-  if df_gen_has_word df_t_sorry
-    ret false
-  end
-  if df_gen_has_kw df_t_axiom
-    ret false
-  end
-  if df_gen_has_eval
-    ret false
-  end
-  if lt df_gen_count_sub df_t_negc ulong 3
-    ret false
-  end
-  ret df_collect_theorem_names
-end
-
-fn df_gate6_lean4 to bool
-  if not df_audit_lean_source
-    df_set_fail_gate df_g_g6 long DF_LEAN_AUDIT
-    ret false
-  end
+fn df_gate6_evidentia to bool
   df_cmd_reset
-  df_cq_lean_bin
   df_cstr df_c_g6_a
-  df_cq_proof_lean
-  rc = df_run_logged df_l_g6 ulong 120000
-  if ne rc long 0
-    df_set_fail_gate df_g_g6 rc
-    ret false
+  df_cq_proof fg_p_evp_suf
+  df_cstr df_c_sp
+  df_cq_proof fg_p_cert_suf
+  df_cstr df_c_g6_b
+  df_cq_proof fg_p_cert_suf
+  df_cstr df_c_g6_c
+  for i ulong 64
+    df_cput get df_proof_root i
   end
-  if or df_shell_contains df_t_badax1 or df_shell_contains df_t_badax2 df_shell_contains df_t_badax3
-    df_set_fail_gate df_g_g6 long DF_LEAN_AUDIT
+  rc = df_run_logged df_l_g6 ulong 90000
+  if or ne rc long 0 not and df_shell_contains df_t_verified df_shell_contains df_t_noax
+    df_set_fail_gate df_g_g6 long DF_PROOF_AUDIT
     ret false
-  end
-  if not df_axiom_lists_allowed
-    df_set_fail_gate df_g_g6 long DF_LEAN_AUDIT
-    ret false
-  end
-  tc = get df_thm_cnt ulong 0
-  for t ulong tc bound 512
-    if not df_shell_has_axiom_report t
-      df_set_fail_gate df_g_g6 long DF_LEAN_AUDIT
-      ret false
-    end
   end
   ret true
 end
@@ -2653,7 +2184,7 @@ fn df_append_pub_bundle_args is_live bool to void
   df_cstr df_c_sp
   df_cq_stem
   df_cstr df_c_sp
-  df_cq_proof_lean
+  df_cq_proof fg_p_evp_suf
 end
 
 fn df_gate9_publish_dryrun to bool
@@ -2685,7 +2216,14 @@ fn df_policy_is_hold to bool
   for i ulong n bound 64
     put tb i get df_policy i
   end
-  ret df_eq_buf_text tb n df_p_hold
+  if not df_eq_buf_text tb n df_p_auto
+    ret true
+  end
+  n = get df_dstat_len 0
+  for i ulong n bound 32
+    put tb i get df_dstat i
+  end
+  ret not df_eq_buf_text tb n df_p_active
 end
 
 fn df_pub_mode_is_live to bool
@@ -2839,7 +2377,9 @@ fn df_run_mock_publish to bool
   df_cstr df_c_sp
   df_cq_paper_ext df_p_omp_suf
   df_cstr df_c_sp
-  df_cq_proof_lean
+  df_cq_proof fg_p_evp_suf
+  df_cstr df_c_sp
+  df_cq_proof fg_p_cert_suf
   df_cstr df_c_sp
   df_cq_src_wit
   df_cstr df_c_sp
@@ -2859,7 +2399,9 @@ fn df_run_mock_publish to bool
   df_cstr df_c_sp
   df_cq_paper_ext df_p_omp_suf
   df_cstr df_c_sp
-  df_cq_proof_lean
+  df_cq_proof fg_p_evp_suf
+  df_cstr df_c_sp
+  df_cq_proof fg_p_cert_suf
   df_cstr df_c_sp
   df_cq_src_wit
   df_cstr df_c_sp

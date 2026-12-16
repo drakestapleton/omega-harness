@@ -6,7 +6,7 @@ note   1. Locks DISCOVERY-BOARD.md briefly (~2ms), deduplicates against library.
 note      checks DIRECTION.md pillar status, stages ~/work/discovery-collider/<DISC_ID>/,
 note      writes TRIAGED + COLLIDER_PREP (or DUPLICATE), and releases the board lock.
 note   2. Invokes ~/.local/bin/discovery-fulfill <prep_dir> unlocked (zero board contention)
-note      to verify evidence/repro, execute all 9 OMSC01/Lean4/Tectonic/lint/dry-run gates,
+note      to verify evidence/repro, execute all 9 OMSC01/Evidentia/Tectonic/lint/dry-run gates,
 note      and publish to Zenodo when ACTIVE + live.
 note   3. Re-locks board briefly to record GATE_PASS, PUBLISHED (with DOI/URL/SHA256), or BLOCKED,
 note      and emits non-English Omegese T-002 telemetry frames.
@@ -58,7 +58,6 @@ text t_ep_disc       "DISCOVERY_"
 text t_ep_prin       "PRINCIPIA_"
 text t_ep_omc        "OMC"
 text t_ep_omg        "OMEGA_"
-text t_ep_lean       "LEAN"
 text t_ep_elan       "ELAN_"
 text t_ep_tect       "TECTONIC_"
 text t_ep_zen        "ZENODO_"
@@ -182,11 +181,11 @@ text t_man_k6        "publish_policy\t"
 text t_man_k7        "stem\t"
 text t_man_k8        "target_witness_om\tsrc/omsci_"
 text t_man_k9        "target_publish_om\tsrc/omsci_"
-text t_man_k10       "target_lean\tproofs/"
+text t_man_k10       "target_evp\tproofs/"
 text t_man_k11       "payload\t"
 text t_ext_om        ".om\n"
 text t_ext_pub       "_publish.om\n"
-text t_ext_lean      ".lean\n"
+text t_ext_evp      ".evp\n"
 
 text t_pl_1          "# Collider Prep Packet: "
 text t_pl_2          "\n\n- **Stem:** `"
@@ -195,7 +194,7 @@ text t_pl_4          "` (Direction status: `"
 text t_pl_5          "`, Policy: `"
 text t_pl_6          "`)\n- **Reporter:** `"
 text t_pl_7          "`\n- **Claim & Evidence:** "
-text t_pl_8          "\n\n## Automated Fulfillment Engine\nExecuted by `~/.local/bin/discovery-fulfill` (9 fail-closed OMSC01 / Lean 4.36.0 / Tectonic / paper-lint / dry-run gates + Zenodo publish).\n"
+text t_pl_8          "\n\n## Automated Fulfillment Engine\nExecuted by `~/.local/bin/discovery-fulfill` (9 fail-closed OMSC01 / Evidentia OMEV02 / Tectonic / paper-lint / dry-run gates + Zenodo publish).\n"
 
 global g_home        uchar 1024
 global g_home_len    ulong 1
@@ -1367,7 +1366,7 @@ fn write_manifest idx ulong dcode ulong to bool
   out_text t_ext_pub
   out_text t_man_k10
   out_board get g_row_sm_off idx get g_row_sm_len idx
-  out_text t_ext_lean
+  out_text t_ext_evp
   out_text t_man_k11
   out_board get g_row_py_off idx get g_row_py_len idx
   out_text t_nl
@@ -1522,7 +1521,7 @@ fn env_want_entry_b rl ulong to bool
   if or env_has_pfx rl t_ep_prin env_has_pfx rl t_ep_omc
     ret true
   end
-  if or env_has_pfx rl t_ep_omg env_has_pfx rl t_ep_lean
+  if env_has_pfx rl t_ep_omg
     ret true
   end
   if or env_has_pfx rl t_ep_elan env_has_pfx rl t_ep_tect

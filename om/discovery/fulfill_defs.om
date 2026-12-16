@@ -12,7 +12,7 @@ const DF_CUSTOM_MISS   int 45
 const DF_GATE_FAIL     int 50
 const DF_PUB_FAIL      int 55
 const DF_PUB_UNCONF    int 56
-const DF_LEAN_AUDIT    int 64
+const DF_PROOF_AUDIT    int 64
 const DF_LAYOUT        int 79
 
 const DF_O_RDONLY      int 524288
@@ -59,8 +59,8 @@ global df_evid         uchar 1024
 global df_evid_len     ulong 1
 global df_cust_wit     uchar 1024
 global df_cust_wit_len ulong 1
-global df_cust_ln      uchar 1024
-global df_cust_ln_len  ulong 1
+global df_cust_evp      uchar 1024
+global df_cust_evp_len  ulong 1
 global df_cust_pub     uchar 1024
 global df_cust_pub_len ulong 1
 global df_dryrun       ulong 1
@@ -76,8 +76,6 @@ global df_omc2         uchar 1024
 global df_omc2_len     ulong 1
 global df_insp         uchar 1024
 global df_insp_len     ulong 1
-global df_lean_bin     uchar 1024
-global df_lean_bin_len ulong 1
 global df_tect_bin     uchar 1024
 global df_tect_bin_len ulong 1
 global df_pub_mode     uchar 32
@@ -104,12 +102,9 @@ global df_fail_gate    uchar 64
 global df_fail_gate_l  ulong 1
 global df_fail_rc      long 1
 
-note Theorem names declared in the Lean source (comment/string-stripped), each audited by gate 6
-global df_thm_buf      uchar 16384
-global df_thm_buf_len  ulong 1
-global df_thm_off      ulong 512
-global df_thm_len      ulong 512
-global df_thm_cnt      ulong 1
+global df_bad_proof ulong 1
+global df_proof_root uchar 64
+global df_root_len ulong 1
 
 note Scratch generation and path buffers
 global df_gen          uchar 262144

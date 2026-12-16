@@ -1535,6 +1535,9 @@ fn tool_write_file raw view uchar * rlen ulong to bool
   if not oml_omega_only_allowed
     ret oml_emit_omonly_refusal
   end
+  if gk_path_is_lean_g
+    ret t_res_set_err t_no_lean_write
+  end
   if not t_mkdir_parent_of_path
     ret t_res_set_err t_msg_bad_path
   end
@@ -1551,7 +1554,7 @@ fn tool_write_file raw view uchar * rlen ulong to bool
     ret t_res_set_err t_msg_bad_path
   end
   if ne get g_cfg_omega_verify ulong 0 ulong 0
-    if or oml_path_is_om or gk_path_is_lean_g gk_path_is_receipt_g
+    if or oml_path_is_om gk_path_is_receipt_g
       t_res_reset ulong 1
       t_res_text t_j_ok_open
       t_res_bool true
@@ -1925,6 +1928,9 @@ fn tool_edit_file_single raw view uchar * rlen ulong replace_all bool to bool
   end
   if not oml_omega_only_allowed
     ret oml_emit_omonly_refusal
+  end
+  if gk_path_is_lean_g
+    ret t_res_set_err t_no_lean_write
   end
   if ne os_stat_kind_g STAT_KIND_REG
     ret t_res_set_err t_msg_not_found
@@ -4892,6 +4898,9 @@ fn t_dispatch_edit_multi p_cp view uchar 4096 pn ulong ep ulong lim ulong to boo
   end
   if not oml_omega_only_allowed
     ret oml_emit_omonly_refusal
+  end
+  if gk_path_is_lean_g
+    ret t_res_set_err t_no_lean_write
   end
   if ne os_stat_kind_g STAT_KIND_REG
     ret t_res_set_err t_msg_not_found

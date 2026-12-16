@@ -8,7 +8,6 @@ const TS_MODE_644 int 420
 
 text ts_self_name   "discovery-test-stub"
 text ts_m_insp      "omega-inspector"
-text ts_m_lean      "lean"
 text ts_m_tect      "tectonic"
 text ts_m_lint      "omsci_paper_lint"
 text ts_m_pub       "publish_stub"
@@ -24,10 +23,8 @@ text ts_a_pubrec    "--pub-record"
 text ts_s_tex       ".tex"
 text ts_s_pdf       ".pdf"
 text ts_s_log       ".log"
-text ts_s_pax       "#print axioms"
 text ts_s_dash3     "---"
 
-text ts_e_badax     "LEAN_TEST_BAD_AXIOM"
 text ts_e_pubcnt    "OMEGA_TEST_PUB_COUNT"
 text ts_e_pubcrsh   "OMEGA_TEST_PUB_CRASH"
 text ts_e_fulcnt    "OMEGA_TEST_FULFILL_COUNT"
@@ -40,9 +37,6 @@ text ts_out_pub     "PUBLISHED doi=10.5281/zenodo.999999\n"
 text ts_out_pdfhdr  "%PDF-1.4\n% Pure-OM-2 test stub PDF\n"
 text ts_out_tectlog "This is Tectonic test stub\n"
 text ts_out_pubjson "{\"deposition_id\":\"999999\",\"doi\":\"10.5281/zenodo.999999\",\"url\":\"https://zenodo.org/records/999999\",\"status\":\"published\"}\n"
-text ts_out_ax_pre  "'"
-text ts_out_ax_ok   "' depends on axioms: [propext, Classical.choice, Quot.sound]\n"
-text ts_out_ax_bad  "' depends on axioms: [propext, myUncheckedAxiom]\n"
 text ts_one_nl      "1\n"
 
 global ts_mode      uchar 256
@@ -185,97 +179,6 @@ fn ts_do_inspector to int
     ret 0
   end
   ret 2
-end
-
-fn ts_do_lean to int
-  ac = os_argc
-  st = get ts_arg_start ulong 0
-  if ge st ac
-    ret 2
-  end
-  r_last = os_argv sub ac ulong 1
-  if le r_last long 0
-    ret 2
-  end
-  al = get g_arg_len ulong 0
-  if or eq al ulong 0 ge al OS_PATH_CAP
-    ret 2
-  end
-  for i ulong al bound 4096
-    put g_path_buf i get g_arg_buf i
-  end
-  put g_path_buf al uchar 0
-  put g_path_len ulong 0 al
-  fl = os_read_file_g
-  if lt fl long 0
-    ret 2
-  end
-  bad_ax = false
-  eb = os_getenv ts_e_badax
-  if and gt eb long 0 eq get g_env_buf ulong 0 uchar 49
-    bad_ax = true
-  end
-  tot = get g_file_len ulong 0
-  pos = ulong 0
-  pnl = len ts_s_pax
-  while lt pos tot bound 65536
-    ls = pos
-    while lt pos tot bound 65536
-      if eq get g_file_buf pos uchar 10
-        break
-      end
-      pos = add pos ulong 1
-    end
-    le_end = pos
-    if lt pos tot
-      pos = add pos ulong 1
-    end
-    p = ls
-    while lt p le_end bound 256
-      c = get g_file_buf p
-      if and ne c uchar 32 ne c uchar 9
-        break
-      end
-      p = add p ulong 1
-    end
-    if le add p pnl le_end
-      ok = true
-      for j ulong pnl bound 32
-        if ne get g_file_buf add p j get ts_s_pax j
-          ok = false
-          break
-        end
-      end
-      if ok
-        p = add p pnl
-        while lt p le_end bound 256
-          c = get g_file_buf p
-          if and ne c uchar 32 ne c uchar 9
-            break
-          end
-          p = add p ulong 1
-        end
-        ns = p
-        while lt p le_end bound 512
-          c = get g_file_buf p
-          if or eq c uchar 32 or eq c uchar 9 eq c uchar 13
-            break
-          end
-          p = add p ulong 1
-        end
-        if gt p ns
-          ign1 = write 1 ts_out_ax_pre ulong 0 len ts_out_ax_pre
-          ign2 = write 1 g_file_buf ns sub p ns
-          if bad_ax
-            ign3 = write 1 ts_out_ax_bad ulong 0 len ts_out_ax_bad
-          else
-            ign3 = write 1 ts_out_ax_ok ulong 0 len ts_out_ax_ok
-          end
-        end
-      end
-    end
-  end
-  ret 0
 end
 
 fn ts_set_stem_from_arg to void
@@ -453,9 +356,6 @@ fn main to int
   ml = get ts_mode_l ulong 0
   if ts_eq_buf ts_mode ml ts_m_insp
     ret ts_do_inspector
-  end
-  if ts_eq_buf ts_mode ml ts_m_lean
-    ret ts_do_lean
   end
   if ts_eq_buf ts_mode ml ts_m_tect
     ret ts_do_tectonic

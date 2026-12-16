@@ -32,7 +32,7 @@
 | `reporter` | Agent/droid identifier (no `\|` or newlines) | `agy-gemini` or `principia-monitor-droid` |
 | `pillar` | Matches `omega-principia/docs/DIRECTION.md`: `selfplay-ai`, `yang-mills`, `bare-silicon`, `combinatorics`, `number-theory`, `quantum-sorting`, `crypto`, `foundations` | `bare-silicon` |
 | `stem_hint` | Lowercase `[a-z0-9_]` filename stem for `src/omsci_<stem>.om` | `sm121_warp_barrier` |
-| `payload` | Single-line summary with exact `repo=`, `commit=`, `repro=`, `evidence=`, and (on `PUBLISHED`) `doi=` + `omp_sha256=` | `claim=... repo=omega-mv commit=abc123 repro=... evidence=...` |
+| `payload` | Single-line summary with exact `repo=`, `commit=`, `repro=`, `evidence=`, `evp=`, `proof_root=`, and (on `PUBLISHED`) `doi=` + `omp_sha256=` | `claim=... repo=omega-mv commit=abc123 repro=... evidence=...` |
 
 ## 4. State Machine & Transitions
 
@@ -52,7 +52,7 @@ NEW --> TRIAGED --> COLLIDER_PREP --> GATE_PASS --> PUBLISHED
 
 ## 5. CLI and monitor behavior (2026-12-16)
 
-The following describes existing interfaces. A posted `NEW` row starts work. A dry run can still generate Lean before the publish decision.
+The following describes existing interfaces. A posted `NEW` row starts work. Keep previews local. A discovery dry run only checks intake. Use the Principia bundle dry run to check a prepared release.
 
 - **CLI (`~/.local/bin/discovery-board`, compiled from Pure-OM-2):**
   - `discovery-board check <keyword_or_stem>`: Searches `~/handoffs/DISCOVERY-BOARD.md` and `~/workspace/omega-principia/docs/library.json` for duplicates (exit `0` if novel, `2` if match found).
@@ -63,7 +63,7 @@ The following describes existing interfaces. A posted `NEW` row starts work. A d
 - **Always-On Droid (`~/.local/bin/discovery-monitor-droid` + `~/.local/bin/discovery-fulfill`, Pure-OM-2):**
   - Supervised continuously by `aien-supervise` (`~/.config/aien-supervise/services/discovery-monitor.svc` running `discovery-monitor-droid --watch 3000` with `DISCOVERY_PUBLISH_MODE=live`; zero bash wrapper, zero cron, zero new systemd units).
   - **Non-blocking lock discipline:** Claims one `NEW` item under `flock ~/handoffs/DISCOVERY-BOARD.md.lock` (~2 ms), deduplicates against `library.json` + prior rows, checks `DIRECTION.md` pillar state, writes `TRIAGED` + `COLLIDER_PREP` (`manifest.tsv` + `collider_prep_plan.md`), and releases the board lock immediately so other agents post with `< 10 ms` latency.
-  - The legacy `discovery-fulfill` path runs `df_gate6_lean4` before checking dry-run mode. Do not invoke that pipeline for native work. The standalone `--check-layout` operation checks article format only.
+  - Supply `evp=/absolute/path/Claim.evp proof_root=<64 lowercase hex digits>` in the payload using the reviewed `slab_merkle_root`. `discovery-fulfill` stops dry runs and incompatible requests before running reproduction or creating proof files. Gate 6 independently replays with `--no-axioms --require-root`. The standalone `--check-layout` operation checks article format only.
   - **Layout check.** Keep the TeX check separate from the scientific proof. For example, the 14 December 2026 command-order model reported `axioms=[propext]` for each of three theorems. The negative control that allowed an invalid preamble was rejected. This was a CPU check with GPU verdict=NOT_RUN. Inspect the rendered PDF before release.
   - Preserve publish intent, result logs, receipts and deposit identifiers. For an interrupted run reconcile with Zenodo first. Never delete intent or requeue to bypass a hold. Legacy `lean=` and provenance-only checks cannot establish claim-specific Evidentia verification.
   - Never edits `~/workspace/omega-principia` `main` while another lane holds a `BOARD.md` `principia-*` claim; works inside isolated `~/work/discovery-collider/<DISC_ID>/` prep packets until ready for gate execution and landing.
