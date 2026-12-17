@@ -32,14 +32,18 @@ generated replay lock. Never copy a compiler hash from a guide into a configurat
    command, exact source and artifact hashes, inputs, outputs and statuses. Record
    the Mac-native compiler separately. Keep old releases for their original receipts.
 
-For an upgrade, qualify the compiler from omega-mv in omega-mcp. In a clean Harness
-candidate run `tools/regen.sh OMC [OMEGA_MCP]` using that build. It reads MCP main
-or the exact commit in `OMEGA_MCP_REV`. Run both Harness gates, then install from
-the qualified MCP checkout with `tools/install.sh PREFIX NAME HARNESS_CHECKOUT`.
-Set `OMEGA_MCP_PREFIX` to that prefix when installing Harness copies. With the
-prefix set, `tools/regen.sh` without arguments follows the active release. On other
-hosts use the maintained Harness checkout matching the release and verify the
-remote compiler before relying on it. Never replace a running release in place.
+Publishing a changed `seed/out/omc` on omega-mv main triggers the Spark follower
+on its next five-minute check. It qualifies MCP and Harness together and records
+the exact hashes under `PREFIX/receipts/` before promotion. Busy windows defer
+qualification. A failed gate leaves the previous release active and retries later.
+
+On the Mac, the [sync job](../REPIN) checks Spark every five minutes and on login.
+It verifies the release manifest and advances a clean maintained checkout on main
+to the published Harness commit. Dirty, divergent or working branches are left alone.
+Installed skill links follow that checkout. Reconnect existing MCP sessions after a
+switch. For a manual candidate use `tools/regen.sh OMC [OMEGA_MCP]` in a clean clone.
+Set `OMEGA_MCP_REV` for staging. With `OMEGA_MCP_PREFIX` set, running the generator
+without arguments reproduces the active release.
 
 ## Evidentia is the proof checker
 

@@ -1,7 +1,47 @@
-note Follow MCP after its compiler and reference pass qualification. Regen imports both together.
-note The Harness PIN is a replay lock, never a second compiler selector.
-follows https://interplane.io/projects/omega-mcp/repo.git
-regen sh tools/regen.sh "$OMC"
-gate examples bash examples/gate.sh "$OMC"
-gate check sh tools/check.sh "$OMC"
-install mkdir -p "$HOME/.local/state/omega-harness" && flock "$HOME/.local/state/omega-harness/install.lock" sh tools/install.sh --omc auto --rev "$PF_HEAD"
+# Mac host sync. Use GNU make 4 and a dedicated maintained checkout.
+SHELL := /bin/bash
+.SHELLFLAGS := -eu -o pipefail -c
+.ONESHELL:
+.PHONY: follow
+SPARK ?= spark
+CHECKOUT ?= $(HOME)/workspace/omega-harness-installed
+STATE ?= $(HOME)/.local/state/omega-compiler
+export GIT_TERMINAL_PROMPT := 0
+
+follow:
+	@umask 077
+	cd '$(CHECKOUT)'
+	test "$$(git symbolic-ref --short HEAD)" = main
+	test -z "$$(git status --porcelain)"
+	dir=$$(mktemp -d)
+	trap 'rm -rf -- "$$dir"' EXIT
+	ssh -o BatchMode=yes -o ConnectTimeout=8 -o ServerAliveInterval=10 -o ServerAliveCountMax=2 '$(SPARK)' \
+	  'cd "$$HOME/.local/lib/omega-mcp-codex/current" && sha256sum --strict --quiet -c SHA256SUMS.txt && cat SOURCE PIN' > "$$dir/release"
+	m=$$(sed -n 's/^omega-mcp //p' "$$dir/release")
+	h=$$(sed -n 's/^omega-harness //p' "$$dir/release")
+	[[ $$m =~ ^[a-f0-9]{40}$$ && $$h =~ ^[a-f0-9]{40}$$ ]]
+	tail -n 2 "$$dir/release" > "$$dir/PIN"
+	old=$$(git rev-parse HEAD)
+	if [[ $$old == "$$h" ]]; then
+	  cmp PIN "$$dir/PIN"
+	  test "$$(cut -d' ' -f3 data/SOURCE)" = "$$m"
+	  exit 0
+	fi
+	git fetch -q origin main
+	git merge-base --is-ancestor "$$h" refs/remotes/origin/main
+	git show "$$h:PIN" | cmp - "$$dir/PIN"
+	test "$$(git show "$$h:data/SOURCE" | cut -d' ' -f3)" = "$$m"
+	# Never rewind a newer checkout or switch a working branch.
+	if git merge-base --is-ancestor "$$h" HEAD; then
+	  cmp PIN "$$dir/PIN"
+	  test "$$(cut -d' ' -f3 data/SOURCE)" = "$$m"
+	  exit 0
+	fi
+	git merge-base --is-ancestor "$$old" "$$h"
+	test "$$(git symbolic-ref --short HEAD)" = main
+	test "$$(git rev-parse HEAD)" = "$$old"
+	test -z "$$(git status --porcelain)"
+	git merge --ff-only "$$h"
+	cmp PIN "$$dir/PIN"
+	mkdir -p '$(STATE)'
+	{ date -u; cat "$$dir/release"; shasum -a 256 PIN data/SOURCE data/reference.tsv skills/*/SKILL.md; } > '$(STATE)'/"$$h.txt"

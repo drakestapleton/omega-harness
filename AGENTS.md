@@ -117,7 +117,8 @@ When `omega-encoding` sections 2-11 change, rebuild the pack with `coder/build-c
 ## Omega pins
 
 `PIN` holds the pinned omega-mv commit and the sha256 of its `seed/out/omc`; nothing else in the
-repository may type either (`tools/check.sh` fails the gate). To update, qualify MCP first and run
+repository may type either (`tools/check.sh` fails the gate). The Spark follower qualifies compiler changes automatically.
+For a manual candidate, qualify MCP first and run
 `tools/regen.sh OMC [OMEGA_MCP]`. This imports the MCP lock and matching reference, then regenerates
 every block. Then rerun the examples with the new compiler, rewrite any prose the new compiler made
 untrue, and record what you observed with its date. Older measurements stay as dated history.
