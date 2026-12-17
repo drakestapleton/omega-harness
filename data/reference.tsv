@@ -2,7 +2,7 @@
 /pin/omc_sha256	df7fc6588cb997b19993179271e9563af0fbc75ca4e87d600138fd0c57a0e26b
 /tools/0/name	compile
 /tools/0/title	Compile Omega source
-/tools/0/description	Compile Omega (.om) source with the pinned seeded compiler omc (omega-mv@f5a2f96e). Returns ok, the binary's size and sha256, or the compile error {line, code, meaning, fix}.
+/tools/0/description	Compile Omega (.om) source with the selected seeded compiler omc. Returns compiler_sha256 and ok, the binary's size and sha256, or the compile error {line, code, meaning, fix}.
 /tools/0/inputSchema/type	object
 /tools/0/inputSchema/properties/source/type	string
 /tools/0/inputSchema/properties/source/description	Omega (.om) source text of one unit
@@ -33,7 +33,7 @@
 /tools/2/inputSchema/additionalProperties	false
 /tools/3/name	lookup
 /tools/3/title	Look up an Omega word or topic
-/tools/3/description	Look up any Omega keyword (all 203 entries of the compiler's keyword table) or a topic (requires, ensures, invariant, result, om2, exit_status, packed_list, paths, host_words, compile_errors, traps, loops, contracts): form, arity, types, result, example and citations. A query that is not an exact keyword or topic searches names and summaries (at most 20 results).
+/tools/3/description	Look up any Omega keyword or a topic (requires, ensures, invariant, result, om2, exit_status, packed_list, paths, host_words, compile_errors, traps, loops, contracts): form, arity, types, result, example and citations. A query that is not an exact keyword or topic searches names and summaries (at most 20 results).
 /tools/3/inputSchema/type	object
 /tools/3/inputSchema/properties/query/type	string
 /tools/3/inputSchema/properties/query/minLength	1
