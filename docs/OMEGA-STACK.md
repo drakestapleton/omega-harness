@@ -4,12 +4,15 @@ Use this guide when starting work, passing it to another agent, or preparing a p
 
 | Work | Start here | Evidence to keep |
 | --- | --- | --- |
+| Review terms, handle uploads or design a product that stores personal data | [We the Users](../skills/we-the-users/SKILL.md) | Applicable policy links, consent scope and export or deletion checks using synthetic data. Keep personal records out of receipts. |
 | Implement or calculate | Seeded Omega, [writing-omega](../skills/writing-omega/SKILL.md), [omega-encoding](../skills/omega-encoding/SKILL.md), [native math](../skills/omega-native-math/SKILL.md) | Assembled source, compiler checked against [PIN](../PIN), target, inputs, units, precision, strict Inspector scan, output, exit status and a failing control |
 | Prove a claim | `omega-evidentia`, `src/evidentia_kernel_v2.om` | Exact OMEV02 bytes, theorem and dependencies, assumptions and actual axiom use, independent replay and rejected controls |
 | Build a GPU kernel | `omega-mv/gpu/tile/`, [GPU guide](../skills/omega-gpu-om/SKILL.md) | Recipe, target, emitted bytes, certificate checks, oracle comparison and separate hardware receipt |
 | Change a capability | Omega Immortal (`omega-immortal`) | Frozen parent, candidate, protected cases, refusal or promotion record and verified rollback |
 | Physical optimization or self-optimization | `omega-mv/core/physis/`, [omega-physis](../skills/omega-physis/SKILL.md) | 7-base/affine units, orthogonal `(W4_passive, W4_active)` Witness, 32B `SEMANTIC_ID` + `OMEV02` root, `N_breakeven` / `DO_NOT_OPTIMIZE`, out-of-process `OMPS01` breaker verdict, `hw_writes=0` |
 | Prepare a paper | [Principia](../skills/omega-principia-collider/SKILL.md) | Claim-to-proof mapping, native replay package, witness, controls, reviewed article and release authority |
+
+For signups or transfers, review terms and minimize disclosure before acting. Offer a portable copy and confirm its destination. A publication approval does not cover other people's private data.
 
 ## Evidentia is the proof checker
 

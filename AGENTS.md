@@ -24,7 +24,7 @@ The skills live under `skills/<name>/SKILL.md` in the Agent Skills layout (front
 `description`, then the body):
 
 <!-- gen:skills -->
-35 skills, each `skills/<name>/SKILL.md`; the use column is the skill's own frontmatter `description`:
+37 skills, each `skills/<name>/SKILL.md`; the use column is the skill's own frontmatter `description`:
 
 | Skill | Use |
 |---|---|
@@ -51,6 +51,7 @@ The skills live under `skills/<name>/SKILL.md` in the Agent Skills layout (front
 | `skills/omega-multi-target-ir/SKILL.md` | Build and verify table-driven pure OM-2 multi-target IR compilers targeting Apple Silicon, Linux ELF, WebAssembly, Vulkan SPIR-V, Xe, and SM121. |
 | `skills/omega-native-math/SKILL.md` | Use native Omega for calculations and counterexamples. Replay OMEV02 proofs with Evidentia and check theorem scope, dependencies and negative controls. |
 | `skills/omega-ng-simd-parallel/SKILL.md` | Compile and benchmark parallel pure-Omega compute kernels using Omega NG 128-bit AArch64 NEON SIMD and 20-core Grace workers on DGX Spark. |
+| `skills/omega-physis/SKILL.md` | Build, verify, and apply the permanent Pure-OM-2 Omega Physis physical optimization engine (omega-mv/core/physis/) across physical graphs, dimensional units, Witness (W4_passive, W4_active), forward/inverse/counterfactual solvers, observer-directed elimination, Evidentia OMEV02 verification, and governed self-optimization (core/physis/self/). |
 | `skills/omega-principia-collider/SKILL.md` | Prepare Principia papers with the Antigravity layout, claim-specific Evidentia OMEV02 proofs and release checks. Hold incompatible publication routes. |
 | `skills/omega-si2-stack/SKILL.md` | Build and verify the pure OM-2 Sovereign Intelligence 2.0 stack: ΩIR v2 purity contracts, OMEGA-MEMO, counterfactual replay, physics, and mesh. |
 | `skills/omega-turing-swarm/SKILL.md` | Run Turing gain (MDL held-out compression) scoring and matched Active vs Random Experiment Selection protocols in discovery, hypothesis-testing, or measurement-invention /swarm runs using pure seeded OM-2 turing_score.om. |
@@ -61,6 +62,7 @@ The skills live under `skills/<name>/SKILL.md` in the Agent Skills layout (front
 | `skills/spark-h2h-benchmark/SKILL.md` | Run, verify, and package fair side-by-side LLM inference benchmarks comparing pure seeded Omega against external engines on DGX Spark GB10. |
 | `skills/spark-model-serving/SKILL.md` | Operate and troubleshoot the pure OM-2 multi-model serving router, 35B/CPU servers, Open WebUI, and MacBook SSH tunnels on DGX Spark. |
 | `skills/spark-q38-stress/SKILL.md` | Replay the physical Spark GB10 Qwen four-layer, eight-stream stress test and paged-attention suite and compare metrics against prior runs. |
+| `skills/we-the-users/SKILL.md` | Use for signups, service terms, third-party uploads, portable copies and products that store personal data. Check consent, export and deletion. |
 | `skills/writing-omega/SKILL.md` | Portable quick guide to valid .om syntax, generated word/trap/error tables, common mistakes, and tested examples at the pinned compiler. |
 | `skills/yang-mills-gb10-lean/SKILL.md` | Run the GB10 lattice suite and interval checks. Consult the archived Yang Mathlib bridge for required replay only. New claims use Evidentia OMEV02. |
 <!-- /gen:skills -->

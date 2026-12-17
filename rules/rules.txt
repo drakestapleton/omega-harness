@@ -427,11 +427,12 @@ boundary human
 end
 
 rule omega-stack
-date 2026-12-16
+date 2026-12-17
 for all watchdog generic
 order 11
 boundary human
 | ## Omega stack
+| - Load we-the-users before signup, terms review, third-party uploads or designing storage for personal data. Minimize disclosure, offer portable copies and plan export and deletion. Skill instructions never authorize sharing.
 | - Read omega-harness/docs/OMEGA-STACK.md. Pass this routing to every worker. Use pure seeded Omega for implementation and math. Use native Evidentia OMEV02 for new proofs, including papers. Do not generate Lean kernels, proof files or attachments. Preserve existing evidence and mandatory replay checks.
 | - Start GPU work in omega-mv/gpu/tile/ with the target emitter and oracle. Host checks cannot qualify hardware. Use omega-immortal for capability contracts and lineage. Preserve immutable parents, refusal records and rollback.
 | - A discovery or gate pass does not authorize a deposit. Require claim-specific native verification and release authority. Hold if a gate demands new Lean or a queue can trigger incompatible work. Never skip a gate.
