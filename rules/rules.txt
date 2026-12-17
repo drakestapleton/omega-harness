@@ -199,7 +199,7 @@ law-id 8
 | ## New code is written in the latest Omega build (Drake, 2026-11-13)
 | Drake: "new code, needs to be written in the latest omega build".
 | - Use one active compiler release for seeded Omega, MCP and the language skills. Qualify the newest omega-mv compiler in MCP first. Generate the Harness lock and skill tables from that same MCP revision. Do not select a compiler from a copied hash or an old cache.
-| - Verify the actual compiler SHA-256 and the live MCP compiler_sha256 against the release lock before accepting results. If they differ, reconnect and recheck. Keep full source revisions, compiler, reference, source and output hashes in each receipt. Record native Mac results separately. Replay historical work with its original lock.
+| - Verify the actual compiler SHA-256 and the live MCP compiler_sha256 against the release lock before accepting results. Managed sessions follow release switches between requests. If hashes differ, resolve the release again and recheck before qualification. Keep full source revisions, compiler, reference, source and output hashes in each receipt. Record native Mac results separately. Replay historical work with its original lock.
 | - If the newest build cannot express what the work needs, say what is missing and build the next compiler version that can.
 end
 

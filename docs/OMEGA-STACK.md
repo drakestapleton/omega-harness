@@ -23,8 +23,9 @@ generated replay lock. Never copy a compiler hash from a guide into a configurat
 1. In the resolved directory, run `sha256sum -c SHA256SUMS.txt`. Compare the full
    compiler digest with `PIN` and the MCP response's `compiler_sha256`. Check
    [data/SOURCE](../data/SOURCE) against the MCP revision and reference digest.
-   A server already running retains its original release. Reconnect on a mismatch,
-   repeat the checks and hold qualification if they still disagree.
+   Managed sessions follow the active release between requests. If a change
+   overlaps a call, resolve the release again and repeat the probe. Hold
+   qualification if the hashes still disagree.
 2. Run [the slot probe](../examples/om2_param_slots.om) directly and through MCP.
    Compare executable hashes and require exit 0. Require error 9 for
    [the broken case](../examples/mistake_om2_param_slots.om).
@@ -40,8 +41,10 @@ qualification. A failed gate leaves the previous release active and retries late
 On the Mac, the [sync job](../REPIN) checks Spark every five minutes and on login.
 It verifies the release manifest and advances a clean maintained checkout on main
 to the published Harness commit. Dirty, divergent or working branches are left alone.
-Installed skill links follow that checkout. Reconnect existing MCP sessions after a
-switch. For a manual candidate use `tools/regen.sh OMC [OMEGA_MCP]` in a clean clone.
+Installed skill links follow that checkout. Launch MCP through the absolute
+`PREFIX/current/omega-mcp` path without overrides. It drains buffered requests
+before switching. A session started before live switching was installed needs
+one reconnect. Use a release-specific executable for fixed historical replay. For a manual candidate use `tools/regen.sh OMC [OMEGA_MCP]` in a clean clone.
 Set `OMEGA_MCP_REV` for staging. With `OMEGA_MCP_PREFIX` set, running the generator
 without arguments reproduces the active release.
 

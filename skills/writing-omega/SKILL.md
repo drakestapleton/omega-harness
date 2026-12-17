@@ -31,8 +31,8 @@ at the pin decides; this guide records the known disagreements. `execenv` needs 
 Linux AArch64 only; omc writes a static AArch64 Linux ELF.
 
 Resolve the active release before writing. Compare its Linux compiler SHA-256 with the
-Harness `PIN` and a live MCP `compile` result's `compiler_sha256`. If any differ, stop using
-that session for qualification and reconnect to the matching release. Run the slot example
+Harness `PIN` and a live MCP `compile` result's `compiler_sha256`. Managed sessions follow switches between requests. If any hashes
+differ, resolve the release again, repeat the probe and hold qualification until they agree. Run the slot example
 and reject its nine-slot control. Keep exact hashes in the receipt. See the
 [stack guide](../../docs/OMEGA-STACK.md#active-compiler).
 

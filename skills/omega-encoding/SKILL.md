@@ -20,8 +20,8 @@ cannot express, and before encoding bytes, integers or host I/O in Omega.
 
 Use the active release's compiler and reference together. Compare the measured Linux
 `omc` SHA-256 and MCP `compiler_sha256` against the release's `PIN`. Check that the
-Harness lock matches before using these tables. If they differ, reconnect to the active
-release and repeat the probe. Keep the full identities in the receipt.
+Harness lock matches before using these tables. If they differ, resolve the active
+release again and repeat the probe after the switch. Hold qualification on a mismatch. Keep the full identities in the receipt.
 
 For historical pins, x86/a64efi bringup notes, historical reruns, and `qty`/`check`/`next` notes, see [references/pin-history.md](references/pin-history.md).
 
