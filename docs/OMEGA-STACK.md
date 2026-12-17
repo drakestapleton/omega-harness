@@ -8,6 +8,7 @@ Use this guide when starting work, passing it to another agent, or preparing a p
 | Prove a claim | `omega-evidentia`, `src/evidentia_kernel_v2.om` | Exact OMEV02 bytes, theorem and dependencies, assumptions and actual axiom use, independent replay and rejected controls |
 | Build a GPU kernel | `omega-mv/gpu/tile/`, [GPU guide](../skills/omega-gpu-om/SKILL.md) | Recipe, target, emitted bytes, certificate checks, oracle comparison and separate hardware receipt |
 | Change a capability | Omega Immortal (`omega-immortal`) | Frozen parent, candidate, protected cases, refusal or promotion record and verified rollback |
+| Physical optimization or self-optimization | `omega-mv/core/physis/`, [omega-physis](../skills/omega-physis/SKILL.md) | 7-base/affine units, orthogonal `(W4_passive, W4_active)` Witness, 32B `SEMANTIC_ID` + `OMEV02` root, `N_breakeven` / `DO_NOT_OPTIMIZE`, out-of-process `OMPS01` breaker verdict, `hw_writes=0` |
 | Prepare a paper | [Principia](../skills/omega-principia-collider/SKILL.md) | Claim-to-proof mapping, native replay package, witness, controls, reviewed article and release authority |
 
 ## Evidentia is the proof checker
@@ -37,6 +38,10 @@ Separate host emission, physical microkernel execution and full-workload results
 ## Omega Immortal owns capability history
 
 Read the `omega-immortal` README and the applicable stage receipt. Identify the capability contract (`OMUM01`), interference record (`OMIA01`), pattern evidence (`OMPT01`) and promotion chain (`OMGN01`) as applicable. Preserve the immutable parent and original checkpoints. Work on a separate candidate. Compare against the same protected cases, retain sealed results and refusals, and demonstrate rollback. A lost protected case blocks promotion even when the aggregate improves. Immortal's frozen kernel and lineage checks have their own scope. They cannot certify a paper or a GPU run.
+
+## Omega Physis owns physical optimization and self-optimization
+
+Route physical modeling, dimensional unit algebra, orthogonal `(W4_passive, W4_active)` Witness accounting, bidirectional/counterfactual control, observer-directed physical dead-work elimination, and governed solver self-optimization through `omega-mv/core/physis/` (`core/physis/self/` for M13--M16) and the [omega-physis](../skills/omega-physis/SKILL.md) skill. Keep device and plant constants strictly in domain adapters (never in `core/physis/`), preserve frozen `watt_cbf.om` and `phys_solver.om`, require full 32-byte `SEMANTIC_ID` + `OMEV02` proof roots, refuse unprofitable specialization below `N_breakeven` (`DO_NOT_OPTIMIZE`), and enforce out-of-process `OMPS01` breaker verification (`hw_writes=0` on host CPU gates).
 
 ## Before a discovery enters a queue
 
