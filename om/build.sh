@@ -56,12 +56,19 @@ case "$HOST_OS" in
     ;;
 esac
 
-ensure_omc_host() {
-  if [ -n "${OMC:-}" ] && [ -x "$OMC" ]; then
+OMC_VERIFIED_PATH=
+choose_omc_host() {
+  if [ -n "${OMC:-}" ]; then
+    [ -x "$OMC" ] || { echo "ERROR: OMC is not executable: $OMC" >&2; exit 2; }
     OMC_BIN="$OMC"
     return 0
   fi
   if [ "$HOST_OS" = "Linux" ]; then
+    prefix=${OMEGA_MCP_PREFIX:-$HOME/.local/lib/omega-mcp-codex}
+    if [ -n "${OMEGA_MCP_PREFIX:-}" ] || [ -d "$prefix/current/harness" ]; then
+      OMC_BIN="$prefix/current/omc"
+      return 0
+    fi
     if [ -x "$BUILD_DIR/.omc-linux" ]; then
       OMC_BIN="$BUILD_DIR/.omc-linux"
       return 0
@@ -72,7 +79,10 @@ ensure_omc_host() {
     fi
     mv_git="${OMEGA_MV_GIT:-$HOME/git/omega-mv.git}"
     if [ -d "$mv_git" ]; then
-      git -C "$mv_git" show main:seed/out/omc > "$BUILD_DIR/.omc-linux.tmp"
+      rev=$(sed -n 's/^omega-mv //p' "$OM_ROOT/../PIN")
+      git -C "$mv_git" show "$rev:seed/out/omc" > "$BUILD_DIR/.omc-linux.tmp"
+      [ "$(sha256_file "$BUILD_DIR/.omc-linux.tmp" | cut -d' ' -f1)" = "$(sed -n 's/^omc-sha256 //p' "$OM_ROOT/../PIN")" ] ||
+        { echo "ERROR: extracted compiler differs from Harness lock" >&2; exit 2; }
       chmod +x "$BUILD_DIR/.omc-linux.tmp"
       mv -f "$BUILD_DIR/.omc-linux.tmp" "$BUILD_DIR/.omc-linux"
       OMC_BIN="$BUILD_DIR/.omc-linux"
@@ -98,6 +108,20 @@ ensure_omc_host() {
     echo "ERROR: Darwin omc not found (set OMC or install ~/.local/bin/omc)" >&2
     exit 1
   fi
+}
+
+ensure_omc_host() {
+  [ -z "${OMC_VERIFIED_PATH:-}" ] || { OMC_BIN=$OMC_VERIFIED_PATH; return 0; }
+  choose_omc_host
+  if [ "$NATIVE_TARGET" = a64linux ]; then
+    OMC_BIN=$(readlink -f "$OMC_BIN")
+    want=$(sed -n 's/^omc-sha256 //p' "$OM_ROOT/../PIN")
+    got=$(sha256_file "$OMC_BIN" | cut -d' ' -f1)
+    [ -n "$want" ] && [ "$got" = "$want" ] ||
+      { echo "ERROR: compiler sha256 $got differs from Harness lock $want" >&2; exit 2; }
+    echo "compiler_sha256=$got"
+  fi
+  OMC_VERIFIED_PATH=$OMC_BIN
 }
 
 compile_omc_target() {

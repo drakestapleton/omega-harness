@@ -14,6 +14,33 @@ Use this guide when starting work, passing it to another agent, or preparing a p
 
 For signups or transfers, review terms and minimize disclosure before acting. Offer a portable copy and confirm its destination. A publication approval does not cover other people's private data.
 
+## Active compiler
+
+Use one qualified Linux release. Resolve `PREFIX/current` once for the run. Use its
+`omc`, `omega-mcp` and `harness/skills` together. The Harness [PIN](../PIN) is a
+generated replay lock. Never copy a compiler hash from a guide into a configuration.
+
+1. In the resolved directory, run `sha256sum -c SHA256SUMS.txt`. Compare the full
+   compiler digest with `PIN` and the MCP response's `compiler_sha256`. Check
+   [data/SOURCE](../data/SOURCE) against the MCP revision and reference digest.
+   A server already running retains its original release. Reconnect on a mismatch,
+   repeat the checks and hold qualification if they still disagree.
+2. Run [the slot probe](../examples/om2_param_slots.om) directly and through MCP.
+   Compare executable hashes and require exit 0. Require error 9 for
+   [the broken case](../examples/mistake_om2_param_slots.om).
+3. Retain the release's `PIN`, `SOURCE` and `SHA256SUMS.txt` alongside the target,
+   command, exact source and artifact hashes, inputs, outputs and statuses. Record
+   the Mac-native compiler separately. Keep old releases for their original receipts.
+
+For an upgrade, qualify the compiler from omega-mv in omega-mcp. In a clean Harness
+candidate run `tools/regen.sh OMC [OMEGA_MCP]` using that build. It reads MCP main
+or the exact commit in `OMEGA_MCP_REV`. Run both Harness gates, then install from
+the qualified MCP checkout with `tools/install.sh PREFIX NAME HARNESS_CHECKOUT`.
+Set `OMEGA_MCP_PREFIX` to that prefix when installing Harness copies. With the
+prefix set, `tools/regen.sh` without arguments follows the active release. On other
+hosts use the maintained Harness checkout matching the release and verify the
+remote compiler before relying on it. Never replace a running release in place.
+
 ## Evidentia is the proof checker
 
 Write new proofs for native replay using **OM-3** (`seed/ng/om3/om3c.om`, `OM3C01`), **OM-4** (`seed/ng/om4/cap_check.om`, `cap_exec.om`, `.om4cap`, `128 B` `OM4C01`, and a fail-closed pure-`OM-2` SHA-256 binder), and **Evidentia OMEV02** (`evidentia_kernel_v2 --no-axioms`). Do not create a new Lean kernel, generate a parallel Lean proof, or attach Lean to a new release. This includes external-facing papers. Retain old source, receipts and mandatory replay checks. Label imported evidence with its origin. An imported theorem that replays successfully establishes only the statement and assumptions actually checked.

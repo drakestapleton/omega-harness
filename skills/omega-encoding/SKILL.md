@@ -11,16 +11,17 @@ cannot express, and before encoding bytes, integers or host I/O in Omega.
 ## 0. Pin and how to re-check it
 
 <!-- gen:pin -->
-| Pin (`PIN`) | Value |
+| Compiler identity | Read from the selected release |
 |---|---|
-| omega-mv commit | `67a26bb1be47f8f3af0eb03d22da56092f8408cf` |
-| `seed/out/omc` sha256 | `6ac2b1e7bd9b37f8800a0199960f9cb8170707d9fc58f51f3f00125a2d070173` |
-| reference data | `data/reference.tsv`: omega-mcp's `data/reference.json` for this pin, with 203 keyword-table entries (82 host words), 30 compiler error codes, 14 traps and 13 topics |
+| omega-mv commit and compiler SHA-256 | `PIN` |
+| MCP revision and reference SHA-256 | `data/SOURCE` |
+| Reference data | `data/reference.tsv` contains 203 keyword-table entries (82 host words), 30 compiler error codes, 14 traps and 13 topics |
 <!-- /gen:pin -->
 
-The pin is written once, in this repository's `PIN` file; the table above is generated from it and from
-the reference data for it (`omega-harness` section 6). `examples/gate.sh` refuses any other compiler. The
-rest of this section is dated history: how earlier pinned compilers were established, and those pins.
+Use the active release's compiler and reference together. Compare the measured Linux
+`omc` SHA-256 and MCP `compiler_sha256` against the release's `PIN`. Check that the
+Harness lock matches before using these tables. If they differ, reconnect to the active
+release and repeat the probe. Keep the full identities in the receipt.
 
 For historical pins, x86/a64efi bringup notes, historical reruns, and `qty`/`check`/`next` notes, see [references/pin-history.md](references/pin-history.md).
 
@@ -124,13 +125,12 @@ end
 - One statement per line; words separated by spaces or tabs; no commas, semicolons, braces or
   indentation. `note` is the only comment form; the rest of its line is not read
   ([omc.om#L4873](https://github.com/aien-dev/omega-mv/blob/55f9b0af47de70a3d06357985cf99ae3e45c016f/seed/omc/omc.om#L4873)).
-- `fn NAME (PARAM TYPE)* to TYPE|void` ... `end`. At most 6 parameters (error 9). `main` takes none.
-  In an OM-2 unit the limit is 6 parameter *slots*: an unsized array (`view T *`, `edit T *`) takes 2,
-  so a 7th slot is error 9 on the `fn` line (observed with omc `befb8199`, 2026-10-26, building
-  omega-mv `om/tls`). Pack small fixed inputs into one array. A scalar or a sized array
-  (`view uchar 8`) takes one slot: `fn f a view uchar * b view uchar * c ulong d ulong to ulong`
-  (6 slots) compiles, adding `e ulong` is `line 2: error 9`, and two `view uchar 8` plus three `ulong`
-  (5 slots) compiles in both OM-2 and OM-1. `part B OFF LEN` (OM-2) is an argument form only:
+- `fn NAME (PARAM TYPE)* to TYPE|void` ... `end`. `main` takes no parameters.
+  OM-2 program mode accepts eight parameter slots. OM-1 and function mode accept six.
+  An unsized view or edit takes two slots. A scalar or sized array takes one.
+  [Seven and eight slots](../../examples/om2_param_slots.om) run in OM-2 program mode.
+  [Nine slots](../../examples/mistake_om2_param_slots.om) fail with error 9.
+  `part B OFF LEN` (OM-2) is an argument form only:
   binding it to a local (`r = part b 0 4`) is error 9; pass `part` directly in the call (exit 4 for a
   4-byte part). In an OM-1 unit the same call is `error 3` (unknown name). First probed on omc `2c82480596bb…`
   (omega-mv `audit/tls-integration` 9472e9615); all rechecked 2026-10-31 with main omc

@@ -117,6 +117,16 @@ do_skills() {
     echo "INSTALLED $d $mark"
 }
 
+# Check a managed installation before changing even a skills-only destination.
+if [ -n "${OMEGA_MCP_PREFIX:-}" ]; then
+    active=$(cd "$OMEGA_MCP_PREFIX/current" && pwd -P) || exit 2
+    cmp -s "$active/PIN" "$tmp/h/PIN" &&
+        [ "$(cat "$active/REVISION")" = "$(cut -d' ' -f3 "$tmp/h/data/SOURCE")" ] &&
+        [ "$(sha256sum "$active/data/reference.json" | cut -d' ' -f1)" = "$(cut -d' ' -f6 "$tmp/h/data/SOURCE")" ] &&
+        (cd "$active" && sha256sum --strict --quiet -c SHA256SUMS.txt) ||
+        { echo "install: active MCP differs from this Harness" >&2; exit 2; }
+    [ "$omc" != auto ] || omc=$active/omc
+fi
 if [ -z "$omc" ]; then
     do_skills "$sdir"
     exit $rc

@@ -158,9 +158,7 @@ text t_mid " | "
 text t_end " |\n"
 text t_sep ", "
 text t_none "none"
-text t_pinh "| Pin (`PIN`) | Value |\n|---|---|\n| omega-mv commit | `"
-text t_pin2 "` |\n| `seed/out/omc` sha256 | `"
-text t_pin3 "` |\n| reference data | `data/reference.tsv`: omega-mcp's `data/reference.json` for this pin, with "
+text t_pinh "| Compiler identity | Read from the selected release |\n|---|---|\n| omega-mv commit and compiler SHA-256 | `PIN` |\n| MCP revision and reference SHA-256 | `data/SOURCE` |\n| Reference data | `data/reference.tsv` contains "
 text t_pin4 " keyword-table entries ("
 text t_pin5 " host words), "
 text t_pin6 " compiler error codes, "
@@ -180,7 +178,7 @@ text t_ex3 " in `examples/` and "
 text t_ex4 " in `skills/*/examples/`.\n"
 text t_gt1 "```text\nGATE PASS examples="
 text t_gt2 " pass="
-text t_gt3 " fail=0 omc="
+text t_gt3 " fail=0 omc=<measured SHA-256>"
 text t_gt4 "\n```\n"
 text t_sk1 " skills, each `skills/<name>/SKILL.md`; the use column is the skill's own frontmatter `description`:\n\n| Skill | Use |\n|---|---|\n"
 text t_nodesc "(no `description` in the frontmatter)"
@@ -341,12 +339,6 @@ i = a
 while lt i b bound 4096
 o get fl i
 i = add i 1
-end
-end
-
-fn opin a ulong n ulong to void
-for i ulong n bound 64
-o get pin add a i
 end
 end
 
@@ -937,10 +929,6 @@ note ---------------------------------------------------------------- block rend
 
 fn rpin to void
 ot t_pinh
-opin 9 40
-ot t_pin2
-opin 61 64
-ot t_pin3
 onum dcount k_wd k_cat
 ot t_pin4
 onum hostn
@@ -1170,7 +1158,6 @@ onum n
 ot t_gt2
 onum n
 ot t_gt3
-opin 61 64
 ot t_gt4
 end
 

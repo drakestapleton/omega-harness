@@ -191,15 +191,15 @@ boundary human
 end
 
 rule latest-omega-build
-date 2026-11-13
+date 2026-12-17
 said Can you also include a call, new code, needs to be written in the latest omega build
 for all
 order 28
 law-id 8
 | ## New code is written in the latest Omega build (Drake, 2026-11-13)
 | Drake: "new code, needs to be written in the latest omega build".
-| - New code is Omega (`.om`), written for and built with the newest Omega compiler build: the one at the head of omega-mv `main`. Read which build that is from the pin follower's own record of the newest build it has landed, and from the board when there is no such record. Find that build before you write (the head and the sha256 of its `seed/out/omc`); do not take an older build from memory or from another lane's copy. Where an older line says "the pinned omc", it means this build.
-| - A repository's pin is moved to the newest build by the pin follower, a program, when omega-mv moves; nobody retypes a pin. A repository whose pin is behind the newest build shows a defect in that automation or a gate that fails on the new build: fix that in the same piece of work, and say so only after the attempt. New code is not written to suit an old build. (That a pin behind the newest build is a defect to fix is this rule's reading of his words; he did not say it separately.)
+| - Use one active compiler release for seeded Omega, MCP and the language skills. Qualify the newest omega-mv compiler in MCP first. Generate the Harness lock and skill tables from that same MCP revision. Do not select a compiler from a copied hash or an old cache.
+| - Verify the actual compiler SHA-256 and the live MCP compiler_sha256 against the release lock before accepting results. If they differ, reconnect and recheck. Keep full source revisions, compiler, reference, source and output hashes in each receipt. Record native Mac results separately. Replay historical work with its original lock.
 | - If the newest build cannot express what the work needs, say what is missing and build the next compiler version that can.
 end
 

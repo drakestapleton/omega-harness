@@ -9,18 +9,18 @@ This guide is for any agent or person writing **Omega** (`.om`), the language of
 omega-mv (`git clone https://interplane.io/projects/omega-mv/repo.git`; browse it at
 https://interplane.io/drakestapleton/omega-mv) and of this repository. The worked
 examples are rerun by [`examples/gate.sh`](../../examples/gate.sh), which accepts only the pinned
-compiler below. For compiler internals, register rules, wire formats and the reasons behind each rule,
+compiler described by the release lock. For compiler internals, register rules, wire formats and the reasons behind each rule,
 read [`skills/omega-encoding/SKILL.md`](../omega-encoding/SKILL.md).
 
 <!-- gen:pin -->
-| Pin (`PIN`) | Value |
+| Compiler identity | Read from the selected release |
 |---|---|
-| omega-mv commit | `67a26bb1be47f8f3af0eb03d22da56092f8408cf` |
-| `seed/out/omc` sha256 | `6ac2b1e7bd9b37f8800a0199960f9cb8170707d9fc58f51f3f00125a2d070173` |
-| reference data | `data/reference.tsv`: omega-mcp's `data/reference.json` for this pin, with 203 keyword-table entries (82 host words), 30 compiler error codes, 14 traps and 13 topics |
+| omega-mv commit and compiler SHA-256 | `PIN` |
+| MCP revision and reference SHA-256 | `data/SOURCE` |
+| Reference data | `data/reference.tsv` contains 203 keyword-table entries (82 host words), 30 compiler error codes, 14 traps and 13 topics |
 <!-- /gen:pin -->
 
-The pin is written once, in this repository's `PIN` file. The table above, the word, trap and error
+The Harness imports its replay lock from the same MCP revision as the reference. The table above, the word, trap and error
 tables and the example counts are generated from `PIN`, its reference data and this repository
 (`omega-harness` section 6); do not edit them by hand. The language reference is
 `docs/one_layer/OMEGESE.md` in omega-mv and it is normative. Rules that no example in `examples/`
@@ -30,10 +30,11 @@ at the pin decides; this guide records the known disagreements. `execenv` needs 
 (the older `3ad9f10f…` refuses it); its contract is `seed/host/execenv/README.md` in omega-mv. Host:
 Linux AArch64 only; omc writes a static AArch64 Linux ELF.
 
-The omega MCP server your agent runs may not be on the pinned compiler. Before trusting an MCP result,
-run a trivial `compile` and compare its `compiler_sha256` with the `omc-sha256` line of `PIN`; when they
-differ, that server's compiler sets the limits, not this guide. New first-party code is compiled with the
-pinned omc of the repository that owns it (Drake's pure-Omega directive, 2026-11-07).
+Resolve the active release before writing. Compare its Linux compiler SHA-256 with the
+Harness `PIN` and a live MCP `compile` result's `compiler_sha256`. If any differ, stop using
+that session for qualification and reconnect to the matching release. Run the slot example
+and reject its nine-slot control. Keep exact hashes in the receipt. See the
+[stack guide](../../docs/OMEGA-STACK.md#active-compiler).
 
 Two older compilers that omega MCP servers have run, observed on 2026-11-11: with omc `2c824805…`
 (omega-mv `e5b32567`) a 9-byte name is error 13 (8 bytes is the limit), `for ... bound` is error 5,

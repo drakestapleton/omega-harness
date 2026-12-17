@@ -358,7 +358,7 @@ makes it untrue (Drake, 2026-11-11: nothing in the stack is maintained by hand).
 
 | Fact | Source | Where it appears |
 |---|---|---|
-| The pinned omega-mv commit and omc sha256 | `PIN`, the one place they are written | `pin` blocks; `examples/gate.sh` reads `PIN` |
+| The pinned omega-mv commit and omc sha256 | the selected MCP release, imported into `PIN` for replay | `pin` blocks; `examples/gate.sh` reads `PIN` |
 | Keyword-table words and their forms, host words, compiler errors, traps | `data/reference.tsv`: omega-mcp's `data/reference.json` for the pin, flattened by `tools/jflat.om` | `words`, `hostwords`, `errors` and `traps` blocks |
 | Example counts, and the example named for each error and trap | the tracked files under `examples/` and `skills/*/examples/` | `examples`, `gateline`, `errors` and `traps` blocks |
 | The skill list and each skill's use | the frontmatter of `skills/*/SKILL.md` | `skills` blocks |
@@ -374,9 +374,9 @@ Commands, in the repository root on a Linux AArch64 host with the omc that `PIN`
   a derived count is typed outside a block (`git ls-files | build/guides check`), or when
   `rules/rules.txt` is malformed or holds something private (`rules lint`); it also runs each check's
   negative control.
-- `tools/regen.sh OMC [OMEGA_MCP]` is the repin: after `PIN` changes, it takes omega-mcp's reference
-  data for the new pin, flattens it into `data/reference.tsv` and rewrites every block
-  (`git ls-files | build/guides gen`).
+- `tools/regen.sh OMC [OMEGA_MCP]` imports the lock and reference from one MCP revision.
+  Use `OMEGA_MCP_REV` for an exact candidate or replay. Keep these identities in receipts.
+  Follow [active compiler selection](../../docs/OMEGA-STACK.md#active-compiler).
 - `tools/install.sh` installs the skills, and on a machine with an overlay the instruction files, from
   Radicle main at a recorded head; `--check` reports an installation that is behind or edited. The
   landing tools' `desk-publish.sh` runs, after its OK line, the records step and then `land-hooks.sh`:
@@ -457,4 +457,4 @@ How to do it:
 - OM-2 contract (normative, on main since #801): https://interplane.io/drakestapleton/omega-mv/blob/19f014f2178ca9cd3473728fe00a475a2398c409/spec/omegese-om2.md
 - Omega 1.0 roadmap and its acceptance gates (a plan, not a status claim; tracking issues #790..#800 are frozen GitHub history): https://interplane.io/drakestapleton/omega-mv/blob/19f014f2178ca9cd3473728fe00a475a2398c409/docs/ROADMAP-1.0.md
 
-When the compiler changes, edit `PIN` and run `tools/regen.sh` (section 6), then rerun the examples. Older measured evidence stays as dated history: correct the guidance rather than rewriting receipts.
+When the compiler changes, qualify MCP and run `tools/regen.sh` (section 6), then rerun the examples. Older measured evidence stays as dated history: correct the guidance rather than rewriting receipts.

@@ -76,7 +76,7 @@ more. `examples/gate.sh OMC` checks the compiler hash against `PIN` and reruns e
 `examples/gate.sh` reruns 133 programs: 127 in `examples/` and 6 in `skills/*/examples/`.
 <!-- /gen:examples -->
 
-`PIN` is the one place the compiler pin is written. `data/reference.tsv` is omega-mcp's reference data
+`PIN` is a generated replay lock imported from the selected MCP revision. `data/reference.tsv` is omega-mcp's reference data
 for that pin; `tools/` holds the Omega programs that generate the guides' pin, word, error and trap
 tables, example counts and skill lists (`guides.om`, `jflat.om`), the agents' instruction files from
 `rules/rules.txt` (`rules.om`), the guide gate `check.sh`, the repin `regen.sh` and the installer
@@ -90,7 +90,7 @@ When `omega-encoding` sections 2-11 change, rebuild the pack with `coder/build-c
 ## Before you edit a skill
 
 1. Read the skill you intend to change, and `skills/omega-harness/SKILL.md` section 6: which facts are
-   generated (never edit inside a `<!-- gen:NAME -->` block; the pin lives only in `PIN`) and which
+   generated (never edit inside a `<!-- gen:NAME -->` block; the compiler identity comes from MCP) and which
    skill absorbs a kind of prose change.
 2. Check the claim against the source it cites, at the commit it names. A skill body is never its own
    authority. Follow any instruction file in the repository you are reading; `.crumb` files are
@@ -117,8 +117,8 @@ When `omega-encoding` sections 2-11 change, rebuild the pack with `coder/build-c
 ## Omega pins
 
 `PIN` holds the pinned omega-mv commit and the sha256 of its `seed/out/omc`; nothing else in the
-repository may type either (`tools/check.sh` fails the gate). To repin, edit `PIN` and run
-`tools/regen.sh OMC [OMEGA_MCP]`: it takes omega-mcp's reference data for the new pin and regenerates
+repository may type either (`tools/check.sh` fails the gate). To update, qualify MCP first and run
+`tools/regen.sh OMC [OMEGA_MCP]`. This imports the MCP lock and matching reference, then regenerates
 every block. Then rerun the examples with the new compiler, rewrite any prose the new compiler made
 untrue, and record what you observed with its date. Older measurements stay as dated history.
 

@@ -43,7 +43,9 @@ if [ "$#" -ge 6 ]; then
         mcp=https://interplane.io/projects/omega-mcp/repo.git
     fi
     if git clone -q --bare "$mcp" "$tmp/mcp" 2>/dev/null && git --git-dir "$tmp/mcp" show "$3:$4" > "$tmp/ref.json" 2>/dev/null; then
-        [ "$(sha256sum "$tmp/ref.json" | cut -d' ' -f1)" = "$6" ] && "$tmp/jflat" < "$tmp/ref.json" | cmp -s - data/reference.tsv
+        git --git-dir "$tmp/mcp" show "$3:PIN" > "$tmp/mcp.lock" && cmp -s PIN "$tmp/mcp.lock"
+        expect "compiler lock matches the recorded MCP revision" 0 $?
+        [ "$(sha256sum "$tmp/ref.json" | cut -d' ' -f1)" = "$6" ] && "$tmp/jflat" < "$tmp/ref.json" > "$tmp/flat" && cmp -s "$tmp/flat" data/reference.tsv
         expect "data: data/reference.tsv is jflat of omega-mcp $3 $4" 0 $?
     else
         no "data: cannot read omega-mcp $3 from $mcp"

@@ -184,11 +184,11 @@ in [`PIN`](PIN), then compiles and runs every program here and in `skills/*/exam
 <!-- /gen:examples -->
 
 <!-- gen:pin -->
-| Pin (`PIN`) | Value |
+| Compiler identity | Read from the selected release |
 |---|---|
-| omega-mv commit | `67a26bb1be47f8f3af0eb03d22da56092f8408cf` |
-| `seed/out/omc` sha256 | `6ac2b1e7bd9b37f8800a0199960f9cb8170707d9fc58f51f3f00125a2d070173` |
-| reference data | `data/reference.tsv`: omega-mcp's `data/reference.json` for this pin, with 203 keyword-table entries (82 host words), 30 compiler error codes, 14 traps and 13 topics |
+| omega-mv commit and compiler SHA-256 | `PIN` |
+| MCP revision and reference SHA-256 | `data/SOURCE` |
+| Reference data | `data/reference.tsv` contains 203 keyword-table entries (82 host words), 30 compiler error codes, 14 traps and 13 topics |
 <!-- /gen:pin -->
 
 ```sh
@@ -204,7 +204,7 @@ It prints `PASS name` or `FAIL name: reason` per program and ends with a line li
 
 <!-- gen:gateline -->
 ```text
-GATE PASS examples=133 pass=133 fail=0 omc=6ac2b1e7bd9b37f8800a0199960f9cb8170707d9fc58f51f3f00125a2d070173
+GATE PASS examples=133 pass=133 fail=0 omc=<measured SHA-256>
 ```
 <!-- /gen:gateline -->
 
@@ -214,11 +214,11 @@ is retained as dated evidence. Use the native math workflow above for new checks
 
 ## Keeping it current
 
-**Nothing here is maintained by hand that can be generated.** The compiler pin is written once, in
-`PIN`; the pin tables, the word, error and trap tables, the example counts and the skill lists are
+**Nothing here is maintained by hand that can be generated.** The compiler lock comes from MCP.
+Harness keeps a generated `PIN` for replay. The pin tables, the word, error and trap tables, the example counts and the skill lists are
 generated from it, from omega-mcp's reference data for that pin and from this repository, by
 `tools/guides.om`, and `tools/check.sh` fails the landing when one of them is stale or typed by hand.
-Repinning is editing `PIN` and running `tools/regen.sh`. The agents' standing rules are one source,
+Run `tools/regen.sh` against the [selected MCP release](docs/OMEGA-STACK.md#active-compiler). The agents' standing rules are one source,
 `rules/rules.txt`, rendered into each agent program's instruction file by `tools/rules.om`. What people
 and agents still write is prose: explanations, method, rules and dated observations with their
 evidence. When your change makes that prose untrue, rewrite it in the same piece of work and land it on
