@@ -11,6 +11,7 @@ if [ ! -x "$OMEGA_BIN" ] && [ -x "$OM_ROOT/bin/omega" ]; then
   OMEGA_BIN="$OM_ROOT/bin/omega"
 fi
 BASE_URL="${OMEGA_ROUTER_URL:-${Q36_URL:-http://127.0.0.1:18090}}"
+REALIZER_URL="${OMEGA_REALIZER_URL:-http://127.0.0.1:18080}"
 SPARK_HOST="${OMEGA_SPARK_HOST:-spark}"
 
 PASS_CNT=0
@@ -58,7 +59,7 @@ spark_ssh() {
 cleanup() {
   rc=$?
   if [ "$NEG_CLAIMED" -eq 1 ] && [ -n "$SPARK_TARGET" ]; then
-    spark_ssh "echo \"\$(date -u +%FT%TZ) | RELEASE | omega-live-e2e-negctrl | Released BOARD.md 503 negative-control claim (rc=$rc)\" >> ~/handoffs/BOARD.md" >/dev/null 2>&1 || true
+    spark_ssh "curl -fsS -X POST -H 'Content-Type: application/json' -d '{\"holder\":\"omega-live-e2e-negctrl\",\"lane_job\":\"board-503-negctrl\",\"reason\":\"Released BOARD.md 503 negative-control claim (rc=$rc)\"}' '$REALIZER_URL/api/realizer/lease/release'" >/dev/null 2>&1 || true
     NEG_CLAIMED=0
   fi
   rm -rf "$TMP_DIR"
@@ -142,17 +143,19 @@ assert_contains "$CODE_OUT" "[tool] run_shell" "coding turn run_shell"
 assert_contains "$CODE_OUT" "CODE_E2E_OK" "coding turn final confirmation"
 pass "native Qwen4 tool_calls coding round-trip under -c contract autonomy"
 
-echo "=== 5. BOARD.md Active CLAIM -> HTTP 503 Negative Control & Recovery ==="
+echo "=== 5. Realizer Lease CLAIM (BOARD.md mirror) -> HTTP 503 Negative Control & Recovery ==="
 YIELD_OUT="$(curl -s -X POST "$BASE_URL/v1/gpu/yield")"
 assert_contains "$YIELD_OUT" '"yielded":true' "POST /v1/gpu/yield idle"
 
-spark_ssh "echo \"\$(date -u +%FT%TZ) | CLAIM | omega-live-e2e-negctrl | Temporary negative-control CLAIM verifying omega-router HTTP 503 refusal\" >> ~/handoffs/BOARD.md"
+CLAIM_CODE="$(spark_ssh "curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{\"holder\":\"omega-live-e2e-negctrl\",\"lane_job\":\"board-503-negctrl\",\"mode\":\"exclusive\",\"ttl_sec\":60,\"pid\":0,\"reason\":\"Temporary negative-control CLAIM verifying omega-router HTTP 503 refusal\"}' '$REALIZER_URL/api/realizer/lease/claim'")"
+[ "$CLAIM_CODE" = "200" ] || [ "$CLAIM_CODE" = "201" ] || fail "expected HTTP 200/201 from POST $REALIZER_URL/api/realizer/lease/claim, got $CLAIM_CODE"
 NEG_CLAIMED=1
 
 NEG_CODE="$(curl -s -o "$TMP_DIR/neg503.json" -w '%{http_code}' -H 'Content-Type: application/json' -d '{"model":"qwen4-35b-a3b-nvfp4","messages":[{"role":"user","content":"ping"}],"max_tokens":4}' "$BASE_URL/v1/chat/completions")"
 [ "$NEG_CODE" = "503" ] || fail "expected HTTP 503 while BOARD.md CLAIM active, got $NEG_CODE ($(cat "$TMP_DIR/neg503.json"))"
 
-spark_ssh "echo \"\$(date -u +%FT%TZ) | RELEASE | omega-live-e2e-negctrl | Released negative-control CLAIM after verifying HTTP 503\" >> ~/handoffs/BOARD.md"
+REL_CODE="$(spark_ssh "curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{\"holder\":\"omega-live-e2e-negctrl\",\"lane_job\":\"board-503-negctrl\",\"reason\":\"Released negative-control CLAIM after verifying HTTP 503\"}' '$REALIZER_URL/api/realizer/lease/release'")"
+[ "$REL_CODE" = "200" ] || fail "expected HTTP 200 from POST $REALIZER_URL/api/realizer/lease/release, got $REL_CODE"
 NEG_CLAIMED=0
 
 REC_OUT="$("$OMEGA_BIN" --no-session --url "$BASE_URL" --no-think -p "Reply with exactly: OMEGA_RECOVERED_OK")"

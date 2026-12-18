@@ -73,8 +73,9 @@ If a record and this file disagree, the record wins. Section 11 lists what the r
 1. Look: `spark-window status`, `nvidia-smi --query-compute-apps=pid,name,used_memory --format=csv`,
    `ps`, and the last 40 lines of `~/handoffs/BOARD.md` (lowercase `handoffs`, ~3 MB: always `tail` it or `grep ... | cut -c1-600`). [RULES "Play well together"]
 2. If a current CLAIM, START or RESERVED line names the chip or MODEL_PORT, wait or settle it on the board.
-3. Post one board line before you start (what, how long, how to reach or pause you) and a RELEASE or DONE line
-   after: `echo "$(date -u +%FT%H:%MZ) CLAIM <lane> to all: ..." >> HANDOFFS/BOARD.md`. [RULES "Team board"]
+3. Post a GPU lease claim before you start (what, how long, how to reach or pause you) and release it after via
+   `omega-realizer lease claim` / `omega-realizer lease release` (HTTP `POST http://127.0.0.1:18080/api/realizer/lease/{claim,release}`).
+   `~/handoffs/BOARD.md` is a read-only mirror (`chmod 444`); never append to it directly. [RULES "Team board"]
 4. The chip lock is the file `/tmp/aien-gb10.lock` (flock). Take it through `spark-window`, not by hand, when
    timing. `spark-window locks gb10` shows holders and queue. [`BIN/spark-window` header]
 5. Check memory before any load (section 5).
@@ -227,7 +228,7 @@ Automatic actors you will meet:
 - Changing GPU clocks or power limits. [BOARD 2026-11-09T00:28:25Z]
 - Touching UEFI NVRAM/SPI flash or the signed boot chain (always forbidden for agents; console-only for Drake).
 - Re-enabling any model service at boot. [`HANDOFFS/RULE-spark-no-idle-models.md`]
-- **Not Drake (autonomous when idle):** Using an idle chip, stopping an idle shared model under a board `CLAIM`, binding/unbinding `vfio-pci`, or performing a clean 1x `grub-reboot` VFIO recovery when `~/handoffs/BOARD.md` shows nobody else actively holds the GPU (Drake, 2026-11-30). Always post `CLAIM`/`RELEASE` on `BOARD.md` and never `pkill` a running VFIO process or trigger sysfs PCIe FLR `reset`.
+- **Not Drake (autonomous when idle):** Using an idle chip, stopping an idle shared model under a board `CLAIM`, binding/unbinding `vfio-pci`, or performing a clean 1x `grub-reboot` VFIO recovery when `~/handoffs/BOARD.md` shows nobody else actively holds the GPU (Drake, 2026-11-30). Always acquire/release leases via `omega-realizer lease claim/release` (`BOARD.md` read-only mirror) and never `pkill` a running VFIO process or trigger sysfs PCIe FLR `reset`.
 
 
 ## 11–14. Reference inventories & boot checklists
