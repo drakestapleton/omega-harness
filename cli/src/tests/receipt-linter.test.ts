@@ -628,3 +628,31 @@ test('Agent tool omega_inspect is read-only and wired into omega inspect CLI', a
     assert.match(st.output, /OMEGA_INSPECTOR_SELFTEST: PASS \(8\/8\)/);
   }
 });
+
+test('Receipt linter flags generic model labels and contradicted zero-regression claims', () => {
+  const generic = lintReceiptText(
+    '| Gemini 4 (via Antigravity) | Built compiler milestone |',
+    { file: 'CONTRIBUTORS.md' }
+  );
+  assert.ok(generic.findings.some((f) => f.code === 'GENERIC_MODEL_LABEL' && f.severity === 'WARN'));
+
+  const exact = lintReceiptText(
+    '| `gemini-4-neon-high` (via Antigravity, conv `bcc064a5`) | Built compiler milestone |',
+    { file: 'CONTRIBUTORS.md' }
+  );
+  assert.ok(!exact.findings.some((f) => f.code === 'GENERIC_MODEL_LABEL'));
+
+  const badReg = lintReceiptText(
+    'Result: zero regressions across suite. w7_adler 2.01 -> 2.60 ms, sieve 200.79 -> 246.13 ms.',
+    { file: 'RECEIPT.md' }
+  );
+  assert.equal(badReg.ok, false);
+  assert.ok(badReg.findings.some((f) => f.code === 'ZERO_REGRESSION_CONTRADICTED' && f.severity === 'ERROR'));
+
+  const errataOk = lintReceiptText(
+    '- **Errata:** H4 claimed "zero regressions", while w7_adler went 2.01 -> 2.60 ms.',
+    { file: 'RECEIPT.md' }
+  );
+  assert.equal(errataOk.ok, true);
+  assert.ok(!errataOk.findings.some((f) => f.code === 'ZERO_REGRESSION_CONTRADICTED'));
+});
