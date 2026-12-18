@@ -1,6 +1,8 @@
 om2
 note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-note discovery_board.om -- Pure Seeded OM-2 atomic Discovery Board CLI (discovery-board).
+note discovery_board.om -- Pure Seeded OM-2 Discovery Board CLI (discovery-board).
+note Reads ~/handoffs/DISCOVERY-BOARD.md as a read-only (chmod 444) mirror and submits
+note intake/transitions to omega-realizer op 14 (POST /api/realizer/discovery/intake).
 note Commands:
 note   discovery-board check <keyword_or_stem>
 note   discovery-board post <reporter> <pillar> <stem_hint> <payload>
@@ -18,24 +20,68 @@ const DB_BAD_STATE   int 12
 const DB_BAD_FIELD   int 13
 const DB_BAD_ID      int 14
 const DB_UNKNOWN_ID  int 15
+const DB_NO_TOKEN    int 16
+const DB_NO_PROOF    int 17
 const DB_DUP_STEM    int 21
 const DB_ALARM_MEM   int 91
 
 const DB_O_RDONLY_CE int 524288
-const DB_O_LOCK      int 524354
-const DB_O_APPEND    int 525377
-const DB_MODE_644    int 420
-const DB_LOCK_EX     int 2
-const DB_LOCK_UN     int 8
+const DB_AF_INET     int 2
+const DB_SOCK_STREAM int 1
+const DB_SOCK_CLOEXC int 524288
+const DB_POLLIN      int 1
+const DB_POLLOUT     int 4
+const DB_HTTP_WAITNS long 5000000000
 
 text t_env_home      "HOME"
 text t_env_board     "DISCOVERY_BOARD_PATH"
-text t_env_lock      "DISCOVERY_BOARD_LOCK"
 text t_env_lib       "PRINCIPIA_LIBRARY_JSON"
+text t_env_token     "CORTEX_TOKEN"
+text t_env_rhost     "OMEGA_REALIZER_HOST"
+text t_env_rport     "OMEGA_REALIZER_PORT"
+text t_env_rurl      "OMEGA_REALIZER_URL"
 
 text t_def_board     "/handoffs/DISCOVERY-BOARD.md"
-text t_def_lock      "/handoffs/DISCOVERY-BOARD.md.lock"
 text t_def_lib       "/workspace/omega-principia/docs/library.json"
+text t_def_rhost     "127.0.0.1"
+text t_http_pfx      "http://"
+text t_post_line     "POST /api/realizer/discovery/intake HTTP/1.1"
+text t_hdr_host      "Host: "
+text t_hdr_ct        "Content-Type: application/json"
+text t_hdr_auth      "Authorization: Bearer "
+text t_hdr_cl        "Content-Length: "
+text t_hdr_conn      "Connection: close"
+
+text t_k_claim1      "claim_id="
+text t_k_claim2      "claimId="
+text t_k_repo        "repo="
+text t_k_com1        "commit_sha="
+text t_k_com2        "commit="
+text t_k_com3        "commitSha="
+text t_k_evp1        "evp_path="
+text t_k_evp2        "evp="
+text t_k_evp3        "evpPath="
+text t_k_pr1         "proof_root="
+text t_k_pr2         "proofRoot="
+text t_k_repro1      "repro_cmd="
+text t_k_repro2      "repro="
+text t_k_repro3      "reproCmd="
+text t_k_status      "status="
+
+text t_j_open        "{\"claim_id\":"
+text t_j_repo        ",\"repo\":"
+text t_j_com         ",\"commit_sha\":"
+text t_j_evp         ",\"evp_path\":"
+text t_j_pr          ",\"proof_root\":"
+text t_j_repro       ",\"repro_cmd\":"
+text t_j_cat         ",\"created_at\":"
+text t_j_st          ",\"status\":"
+text t_j_close       "}"
+
+text t_op14_prev     "PREVIEW"
+text t_op14_ver      "VERIFIED"
+text t_op14_pub      "PUBLISHED"
+text t_op14_retr     "RETRACTED"
 
 text t_cmd_check     "check"
 text t_cmd_post      "post"
@@ -79,17 +125,34 @@ text t_err_field     "ERR_BAD_FIELD: empty field or forbidden pipe/newline\n"
 text t_err_id        "ERR_BAD_ID: DISC_ID must start with DISC- and be 14..32 safe chars\n"
 text t_err_unk       "ERR_UNKNOWN_ID: DISC_ID not found on board\n"
 text t_err_dup       "ERR_DUP_STEM: active stem_hint already queued on board\n"
-text t_err_io        "ERR_IO: cannot open or write board/lock file\n"
+text t_err_io        "ERR_IO: cannot read mirror or reach omega-realizer discovery intake\n"
+text t_err_notok     "ERR_NO_TOKEN: CORTEX_TOKEN env required for op 14 discovery intake\n"
+text t_err_noproof   "ERR_NO_PROOF: op 14 rejected discovery (evp_path and non-zero proof_root required)\n"
+text t_err_http      "ERR_HTTP: op 14 discovery intake returned status="
 text t_err_mem       "ALARM_MEM: growable buffer enlarge refused by host\n"
 
 global g_home        uchar 1024
 global g_home_len    ulong 1
 global g_bpath       uchar 1024
 global g_bpath_len   ulong 1
-global g_lpath       uchar 1024
-global g_lpath_len   ulong 1
 global g_libpath     uchar 1024
 global g_libpath_len ulong 1
+global g_tok         uchar 512
+global g_tok_len     ulong 1
+global g_rhost       uchar 64
+global g_rhost_len   ulong 1
+global g_rport       ulong 1
+global g_rip4        uchar 4
+global g_sa          uchar 16
+global g_req_hdr     uchar 2048
+global g_req_hdr_l   ulong 1
+global g_req_body    uchar 16384
+global g_req_body_l  ulong 1
+global g_resp        uchar 8192
+global g_resp_l      ulong 1
+global g_tmp_val     uchar 2048
+global g_tmp_val_l   ulong 1
+global g_nbuf        uchar 32
 
 global g_env         uchar 2048
 global g_env_len     ulong 1
@@ -223,30 +286,6 @@ fn init_paths to void
       end
     end
     put g_bpath_len ulong 0 pos
-  end
-
-  ll = get_env_val t_env_lock
-  if gt ll ulong 0
-    if gt ll ulong 1020
-      ll = ulong 1020
-    end
-    for i ulong ll bound 1024
-      put g_lpath i get g_env i
-    end
-    put g_lpath_len ulong 0 ll
-  else
-    pos = ulong 0
-    for i ulong hl bound 1024
-      put g_lpath pos get g_home i
-      pos = add pos ulong 1
-    end
-    for j ulong len t_def_lock bound 128
-      if lt pos ulong 1020
-        put g_lpath pos get t_def_lock j
-        pos = add pos ulong 1
-      end
-    end
-    put g_lpath_len ulong 0 pos
   end
 
   jl = get_env_val t_env_lib
@@ -1159,43 +1198,563 @@ fn line_push_pay to void
   put g_line_len ulong 0 pos
 end
 
-fn append_line_locked to int
-  pl = get g_bpath_len ulong 0
-  fd = fopen g_bpath ulong 0 pl DB_O_APPEND DB_MODE_644
-  if lt fd long 0
-    ret DB_IO
+fn w_u64_err val ulong to void
+  if eq val ulong 0
+    put g_nbuf ulong 0 uchar 48
+    ign = write 2 g_nbuf ulong 0 ulong 1
+    ret
   end
-  tot = get g_line_len ulong 0
+  tmp = new uchar 24 0
+  n = ulong 0
+  v = val
+  while gt v ulong 0 bound 24
+    put tmp n uchar add ulong 48 rem v ulong 10
+    v = div v ulong 10
+    n = add n ulong 1
+  end
+  for i ulong n bound 24
+    put g_nbuf i get tmp sub sub n ulong 1 i
+  end
+  ign = write 2 g_nbuf ulong 0 n
+end
+
+fn parse_u64_slice buf view uchar * off ulong sl ulong defv ulong to ulong
+  if eq sl ulong 0
+    ret defv
+  end
+  acc = ulong 0
+  for i ulong sl bound 20
+    c = get buf add off i
+    if or lt c uchar 48 gt c uchar 57
+      ret defv
+    end
+    acc = add mul acc ulong 10 ulong sub c uchar 48
+  end
+  ret acc
+end
+
+fn parse_ipv4_rhost to bool
+  hl = get g_rhost_len ulong 0
+  if eq hl ulong 0
+    ret false
+  end
+  oct = ulong 0
+  val = ulong 0
+  digs = ulong 0
+  for i ulong hl bound 64
+    c = get g_rhost i
+    if eq c uchar 46
+      if or eq digs ulong 0 gt val ulong 255
+        ret false
+      end
+      if ge oct ulong 3
+        ret false
+      end
+      put g_rip4 oct uchar val
+      oct = add oct ulong 1
+      val = ulong 0
+      digs = ulong 0
+    else
+      if or lt c uchar 48 gt c uchar 57
+        ret false
+      end
+      val = add mul val ulong 10 ulong sub c uchar 48
+      if gt val ulong 255
+        ret false
+      end
+      digs = add digs ulong 1
+    end
+  end
+  if or ne oct ulong 3 eq digs ulong 0
+    ret false
+  end
+  put g_rip4 ulong 3 uchar val
+  ret true
+end
+
+fn set_default_rhost to void
+  for i ulong len t_def_rhost bound 16
+    put g_rhost i get t_def_rhost i
+  end
+  put g_rhost_len ulong 0 len t_def_rhost
+end
+
+fn parse_rurl_env ul ulong to void
+  pl = len t_http_pfx
+  if le ul pl
+    ret
+  end
+  for i ulong pl bound 16
+    if ne get g_env i get t_http_pfx i
+      ret
+    end
+  end
+  p = pl
+  hs = p
+  while lt p ul bound 128
+    c = get g_env p
+    if or eq c uchar 58 eq c uchar 47
+      break
+    end
+    p = add p ulong 1
+  end
+  hlen = sub p hs
+  if and gt hlen ulong 0 lt hlen ulong 63
+    for j ulong hlen bound 64
+      put g_rhost j get g_env add hs j
+    end
+    put g_rhost_len ulong 0 hlen
+  end
+  if lt p ul
+    if eq get g_env p uchar 58
+      p = add p ulong 1
+      ps = p
+      while lt p ul bound 16
+        c2 = get g_env p
+        if or lt c2 uchar 48 gt c2 uchar 57
+          break
+        end
+        p = add p ulong 1
+      end
+      pv = parse_u64_slice g_env ps sub p ps ulong 0
+      if and gt pv ulong 0 le pv ulong 65535
+        put g_rport ulong 0 pv
+      end
+    end
+  end
+end
+
+fn init_realizer_cfg to void
+  set_default_rhost
+  put g_rport ulong 0 ulong 18080
+  ul = get_env_val t_env_rurl
+  if gt ul ulong 0
+    parse_rurl_env ul
+  end
+  hl = get_env_val t_env_rhost
+  if and gt hl ulong 0 lt hl ulong 63
+    for i ulong hl bound 64
+      put g_rhost i get g_env i
+    end
+    put g_rhost_len ulong 0 hl
+  end
+  pl = get_env_val t_env_rport
+  if gt pl ulong 0
+    pv = parse_u64_slice g_env ulong 0 pl ulong 0
+    if and gt pv ulong 0 le pv ulong 65535
+      put g_rport ulong 0 pv
+    end
+  end
+  if not parse_ipv4_rhost
+    set_default_rhost
+    ign = parse_ipv4_rhost
+  end
+  tl = get_env_val t_env_token
+  if gt tl ulong 510
+    tl = ulong 510
+  end
+  for i ulong tl bound 512
+    put g_tok i get g_env i
+  end
+  put g_tok_len ulong 0 tl
+end
+
+fn match_kv_key pos ulong key view uchar * to bool
+  kn = len key
+  pn = get g_pay_len ulong 0
+  if gt add pos kn pn
+    ret false
+  end
+  if gt pos ulong 0
+    prev = get g_pay sub pos ulong 1
+    if and ne prev uchar 32 ne prev uchar 9
+      if and ne prev uchar 10 ne prev uchar 124
+        ret false
+      end
+    end
+  end
+  for i ulong kn bound 32
+    if ne get g_pay add pos i get key i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn extract_pay_kv key view uchar * to ulong
+  pn = get g_pay_len ulong 0
+  kn = len key
+  put g_tmp_val_l ulong 0 ulong 0
+  if or eq pn ulong 0 gt kn pn
+    ret ulong 0
+  end
+  lim = add sub pn kn ulong 1
+  for i ulong lim bound 8192
+    if match_kv_key i key
+      vs = add i kn
+      ve = vs
+      while lt ve pn bound 2048
+        c = get g_pay ve
+        if or eq c uchar 32 eq c uchar 9
+          break
+        end
+        if or eq c uchar 10 eq c uchar 124
+          break
+        end
+        ve = add ve ulong 1
+      end
+      vl = sub ve vs
+      if gt vl ulong 2040
+        vl = ulong 2040
+      end
+      for j ulong vl bound 2048
+        put g_tmp_val j get g_pay add vs j
+      end
+      put g_tmp_val_l ulong 0 vl
+      ret vl
+    end
+  end
+  ret ulong 0
+end
+
+fn jb_c c uchar to void
+  pos = get g_req_body_l ulong 0
+  if lt pos ulong 16380
+    put g_req_body pos c
+    put g_req_body_l ulong 0 add pos ulong 1
+  end
+end
+
+fn jb_t s view uchar * to void
+  for i ulong len s bound 128
+    jb_c get s i
+  end
+end
+
+fn jb_jstr buf view uchar * off ulong sl ulong to void
+  jb_c uchar 34
+  for i ulong sl bound 4096
+    c = get buf add off i
+    if eq c uchar 34
+      jb_c uchar 92
+      jb_c uchar 34
+    else
+      if eq c uchar 92
+        jb_c uchar 92
+        jb_c uchar 92
+      else
+        if lt c uchar 32
+          jb_c uchar 32
+        else
+          jb_c c
+        end
+      end
+    end
+  end
+  jb_c uchar 34
+end
+
+fn jb_jstr_t s view uchar * to void
+  jb_c uchar 34
+  for i ulong len s bound 64
+    jb_c get s i
+  end
+  jb_c uchar 34
+end
+
+fn hdr_c c uchar to void
+  pos = get g_req_hdr_l ulong 0
+  if lt pos ulong 2044
+    put g_req_hdr pos c
+    put g_req_hdr_l ulong 0 add pos ulong 1
+  end
+end
+
+fn hdr_t s view uchar * to void
+  for i ulong len s bound 128
+    hdr_c get s i
+  end
+end
+
+fn hdr_crlf to void
+  hdr_c uchar 13
+  hdr_c uchar 10
+end
+
+fn hdr_u64 val ulong to void
+  if eq val ulong 0
+    hdr_c uchar 48
+    ret
+  end
+  tmp = new uchar 24 0
+  n = ulong 0
+  v = val
+  while gt v ulong 0 bound 24
+    put tmp n uchar add ulong 48 rem v ulong 10
+    v = div v ulong 10
+    n = add n ulong 1
+  end
+  for i ulong n bound 24
+    hdr_c get tmp sub sub n ulong 1 i
+  end
+end
+
+fn eq_tmp_val_t s view uchar * to bool
+  n = get g_tmp_val_l ulong 0
+  if ne n len s
+    ret false
+  end
+  for i ulong n bound 64
+    if ne get g_tmp_val i get s i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn map_board_state_op14 to ulong
+  if eq_g2 t_st_pub
+    ret ulong 3
+  end
+  if eq_g2 t_st_gate
+    ret ulong 2
+  end
+  if or eq_g2 t_st_dup eq_g2 t_st_rej
+    ret ulong 4
+  end
+  ret ulong 1
+end
+
+fn jb_op14_status st_code ulong to void
+  if eq st_code ulong 3
+    jb_jstr_t t_op14_pub
+    ret
+  end
+  if eq st_code ulong 2
+    jb_jstr_t t_op14_ver
+    ret
+  end
+  if eq st_code ulong 4
+    jb_jstr_t t_op14_retr
+    ret
+  end
+  jb_jstr_t t_op14_prev
+end
+
+fn build_op14_body use_g1_id bool st_code ulong to void
+  put g_req_body_l ulong 0 ulong 0
+  jb_t t_j_open
+  if use_g1_id
+    jb_jstr g_arg1 ulong 0 get g_arg1_len ulong 0
+  else
+    cl = extract_pay_kv t_k_claim1
+    if eq cl ulong 0
+      cl = extract_pay_kv t_k_claim2
+    end
+    if gt cl ulong 0
+      jb_jstr g_tmp_val ulong 0 cl
+    else
+      jb_jstr g_id_out ulong 0 get g_id_out_len ulong 0
+    end
+  end
+  jb_t t_j_repo
+  rl = extract_pay_kv t_k_repo
+  jb_jstr g_tmp_val ulong 0 rl
+  jb_t t_j_com
+  ml = extract_pay_kv t_k_com1
+  if eq ml ulong 0
+    ml = extract_pay_kv t_k_com2
+  end
+  if eq ml ulong 0
+    ml = extract_pay_kv t_k_com3
+  end
+  jb_jstr g_tmp_val ulong 0 ml
+  jb_t t_j_evp
+  el = extract_pay_kv t_k_evp1
+  if eq el ulong 0
+    el = extract_pay_kv t_k_evp2
+  end
+  if eq el ulong 0
+    el = extract_pay_kv t_k_evp3
+  end
+  jb_jstr g_tmp_val ulong 0 el
+  jb_t t_j_pr
+  pl = extract_pay_kv t_k_pr1
+  if eq pl ulong 0
+    pl = extract_pay_kv t_k_pr2
+  end
+  jb_jstr g_tmp_val ulong 0 pl
+  jb_t t_j_repro
+  xl = extract_pay_kv t_k_repro1
+  if eq xl ulong 0
+    xl = extract_pay_kv t_k_repro2
+  end
+  if eq xl ulong 0
+    xl = extract_pay_kv t_k_repro3
+  end
+  jb_jstr g_tmp_val ulong 0 xl
+  jb_t t_j_cat
+  jb_jstr g_ts ulong 0 ulong 20
+  jb_t t_j_st
+  jb_op14_status st_code
+  jb_t t_j_close
+end
+
+fn send_all_nosig fd int buf view uchar * tot ulong to bool
   sent = ulong 0
   while lt sent tot bound 1024
-    k = write int fd g_line sent sub tot sent
-    if le k long 0
-      ign = fclose int fd
-      ret DB_IO
+    wr = waitio fd DB_POLLOUT DB_HTTP_WAITNS
+    if le wr long 0
+      ret false
     end
-    sent = add sent ulong k
+    w = send fd buf sent sub tot sent 0
+    if le w long 0
+      ret false
+    end
+    sent = add sent ulong w
   end
-  ign = fsync int fd
-  ign2 = fclose int fd
-  ret DB_OK
+  ret true
 end
 
-fn open_lock to long
-  pl = get g_lpath_len ulong 0
-  lfd = fopen g_lpath ulong 0 pl DB_O_LOCK DB_MODE_644
-  if lt lfd long 0
-    ret long -1
+fn parse_http_code to ulong
+  rl = get g_resp_l ulong 0
+  if lt rl ulong 12
+    ret ulong 0
   end
-  if lt flock int lfd DB_LOCK_EX long 0
-    ign = fclose int lfd
-    ret long -1
+  sp = ulong 0
+  for i ulong rl bound 32
+    if eq get g_resp i uchar 32
+      sp = add i ulong 1
+      break
+    end
   end
-  ret lfd
+  if or eq sp ulong 0 gt add sp ulong 3 rl
+    ret ulong 0
+  end
+  ret parse_u64_slice g_resp sp ulong 3 ulong 0
 end
 
-fn close_lock lfd long to void
-  ign1 = flock int lfd DB_LOCK_UN
-  ign2 = fclose int lfd
+fn post_op14_http to ulong
+  port = get g_rport ulong 0
+  put g_sa ulong 0 uchar 2
+  put g_sa ulong 1 uchar 0
+  put g_sa ulong 2 uchar and shr port ulong 8 ulong 255
+  put g_sa ulong 3 uchar and port ulong 255
+  for i ulong ulong 4 bound 4
+    put g_sa add ulong 4 i get g_rip4 i
+  end
+  for j ulong ulong 8 bound 8
+    put g_sa add ulong 8 j uchar 0
+  end
+  put g_req_hdr_l ulong 0 ulong 0
+  hdr_t t_post_line
+  hdr_crlf
+  hdr_t t_hdr_host
+  for k ulong get g_rhost_len ulong 0 bound 64
+    hdr_c get g_rhost k
+  end
+  hdr_c uchar 58
+  hdr_u64 port
+  hdr_crlf
+  hdr_t t_hdr_ct
+  hdr_crlf
+  hdr_t t_hdr_auth
+  for t ulong get g_tok_len ulong 0 bound 512
+    hdr_c get g_tok t
+  end
+  hdr_crlf
+  hdr_t t_hdr_cl
+  hdr_u64 get g_req_body_l ulong 0
+  hdr_crlf
+  hdr_t t_hdr_conn
+  hdr_crlf
+  hdr_crlf
+  fd = socknew DB_AF_INET or DB_SOCK_STREAM DB_SOCK_CLOEXC int 0
+  if lt fd long 0
+    ret ulong 0
+  end
+  cr = connect int fd g_sa ulong 0 ulong 16
+  if lt cr long 0
+    fc0 = fclose int fd
+    ret ulong 0
+  end
+  if not send_all_nosig int fd g_req_hdr get g_req_hdr_l ulong 0
+    fc1 = fclose int fd
+    ret ulong 0
+  end
+  if not send_all_nosig int fd g_req_body get g_req_body_l ulong 0
+    fc2 = fclose int fd
+    ret ulong 0
+  end
+  tot = ulong 0
+  while lt tot ulong 8190 bound 64
+    wr = waitio int fd DB_POLLIN DB_HTTP_WAITNS
+    if le wr long 0
+      break
+    end
+    r = recv int fd g_resp tot sub ulong 8190 tot int 0
+    if le r long 0
+      break
+    end
+    tot = add tot ulong r
+  end
+  fc3 = fclose int fd
+  put g_resp_l ulong 0 tot
+  ret parse_http_code
+end
+
+fn print_resp_body fd int to void
+  rl = get g_resp_l ulong 0
+  bs = ulong 0
+  if ge rl ulong 4
+    lim = sub rl ulong 3
+    for i ulong lim bound 8192
+      if and eq get g_resp i uchar 13 eq get g_resp add i ulong 1 uchar 10
+        if and eq get g_resp add i ulong 2 uchar 13 eq get g_resp add i ulong 3 uchar 10
+          bs = add i ulong 4
+          break
+        end
+      end
+    end
+  end
+  if and gt bs ulong 0 lt bs rl
+    ign = write fd g_resp bs sub rl bs
+  end
+end
+
+fn submit_op14_checked use_g1_id bool st_code ulong to int
+  if eq get g_tok_len ulong 0 ulong 0
+    w_err t_err_notok
+    ret DB_NO_TOKEN
+  end
+  fill_utc_now
+  build_op14_body use_g1_id st_code
+  code = post_op14_http
+  if or eq code ulong 200 eq code ulong 201
+    print_resp_body int 1
+    w_out t_nl
+    ret DB_OK
+  end
+  if eq code ulong 409
+    w_err t_err_dup
+    ret DB_DUP_STEM
+  end
+  if eq code ulong 422
+    w_err t_err_noproof
+    ret DB_NO_PROOF
+  end
+  if eq code ulong 401
+    w_err t_err_notok
+    ret DB_NO_TOKEN
+  end
+  if eq code ulong 400
+    w_err t_err_field
+    ret DB_BAD_FIELD
+  end
+  w_err t_err_http
+  w_u64_err code
+  w_err t_nl
+  ret DB_IO
 end
 
 fn match_board_ci_at pos ulong qlen ulong to bool
@@ -1313,54 +1872,34 @@ fn do_post ac ulong to int
     w_err t_err_field
     ret DB_BAD_FIELD
   end
-  lfd = open_lock
-  if lt lfd long 0
-    w_err t_err_io
-    ret DB_IO
-  end
   r1 = load_board_file
-  if ne r1 DB_OK
-    close_lock lfd
-    w_err t_err_io
-    ret r1
-  end
-  r2 = parse_board_rows
-  if ne r2 DB_OK
-    close_lock lfd
-    w_err t_err_mem
-    ret r2
-  end
-  if has_active_dup_stem_g3
-    close_lock lfd
-    w_err t_err_dup
-    ret DB_DUP_STEM
+  if eq r1 DB_OK
+    r2 = parse_board_rows
+    if eq r2 DB_OK
+      if has_active_dup_stem_g3
+        w_err t_err_dup
+        ret DB_DUP_STEM
+      end
+    end
   end
   fill_utc_now
   build_next_disc_id
-  put g_line_len ulong 0 ulong 0
-  line_push_ts
-  line_push_text t_sep
-  line_push_text t_st_new
-  line_push_text t_sep
-  line_push_id_out
-  line_push_text t_sep
-  line_push_g1
-  line_push_text t_sep
-  line_push_g2
-  line_push_text t_sep
-  line_push_g3
-  line_push_text t_sep
-  line_push_pay
-  line_push_text t_nl
-  r3 = append_line_locked
-  close_lock lfd
-  if ne r3 DB_OK
-    w_err t_err_io
-    ret r3
+  sl = extract_pay_kv t_k_status
+  st_code = ulong 1
+  if gt sl ulong 0
+    if eq_tmp_val_t t_op14_pub
+      st_code = ulong 3
+    else
+      if eq_tmp_val_t t_op14_ver
+        st_code = ulong 2
+      else
+        if eq_tmp_val_t t_op14_retr
+          st_code = ulong 4
+        end
+      end
+    end
   end
-  ign = write 1 g_id_out ulong 0 get g_id_out_len ulong 0
-  w_out t_nl
-  ret DB_OK
+  ret submit_op14_checked false st_code
 end
 
 fn do_state ac ulong to int
@@ -1393,56 +1932,8 @@ fn do_state ac ulong to int
     w_err t_err_field
     ret DB_BAD_FIELD
   end
-  lfd = open_lock
-  if lt lfd long 0
-    w_err t_err_io
-    ret DB_IO
-  end
-  r1 = load_board_file
-  if ne r1 DB_OK
-    close_lock lfd
-    w_err t_err_io
-    ret r1
-  end
-  r2 = parse_board_rows
-  if ne r2 DB_OK
-    close_lock lfd
-    w_err t_err_mem
-    ret r2
-  end
-  if not id_exists_g1
-    close_lock lfd
-    w_err t_err_unk
-    ret DB_UNKNOWN_ID
-  end
-  fill_utc_now
-  put g_line_len ulong 0 ulong 0
-  line_push_ts
-  line_push_text t_sep
-  line_push_g2
-  line_push_text t_sep
-  line_push_g1
-  line_push_text t_sep
-  line_push_g3
-  line_push_text t_sep
-  line_push_g4
-  line_push_text t_sep
-  line_push_g5
-  line_push_text t_sep
-  line_push_pay
-  line_push_text t_nl
-  r3 = append_line_locked
-  close_lock lfd
-  if ne r3 DB_OK
-    w_err t_err_io
-    ret r3
-  end
-  w_out t_ok_pfx
-  ign1 = write 1 g_arg1 ulong 0 get g_arg1_len ulong 0
-  w_out t_sp
-  ign2 = write 1 g_arg2 ulong 0 get g_arg2_len ulong 0
-  w_out t_nl
-  ret DB_OK
+  st_code = map_board_state_op14
+  ret submit_op14_checked true st_code
 end
 
 fn emit_board_row idx ulong to void
@@ -1536,6 +2027,7 @@ end
 
 fn main to int
   init_paths
+  init_realizer_cfg
   ac = load_args
   if lt ac ulong 2
     w_err t_err_usage

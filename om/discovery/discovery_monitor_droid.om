@@ -1,15 +1,16 @@
 om2
 note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 note discovery_monitor_droid.om -- Continuous Pure Seeded OM-2 Principia Discovery Monitor Droid.
-note Watches ~/handoffs/DISCOVERY-BOARD.md (Tier 0, zero cron, zero new systemd units):
-note   1. Locks DISCOVERY-BOARD.md briefly (~2ms), deduplicates against library.json and prior rows,
-note      checks DIRECTION.md pillar status, stages ~/work/discovery-collider/<DISC_ID>/,
-note      writes TRIAGED + COLLIDER_PREP (or DUPLICATE), and releases the board lock.
-note   2. Invokes ~/.local/bin/discovery-fulfill <prep_dir> unlocked (zero board contention)
+note Watches ~/handoffs/DISCOVERY-BOARD.md as a read-only (chmod 444) mirror (zero cron, zero new systemd units):
+note   1. Locks local ~/.local/state/discovery-monitor/monitor.lock (never ~/handoffs/), deduplicates
+note      against library.json and mirror rows, checks DIRECTION.md pillar status, stages
+note      ~/work/discovery-collider/<DISC_ID>/, and submits transitions to omega-realizer op 14
+note      (POST http://127.0.0.1:18080/api/realizer/discovery/intake with CORTEX_TOKEN Bearer auth).
+note   2. Invokes ~/.local/bin/discovery-fulfill <prep_dir> unlocked (zero lock contention)
 note      to verify evidence/repro, execute all 9 OMSC01/Evidentia/Tectonic/lint/dry-run gates,
 note      and publish to Zenodo when ACTIVE + live.
-note   3. Re-locks board briefly to record GATE_PASS, PUBLISHED (with DOI/URL/SHA256), or BLOCKED,
-note      and emits non-English Omegese T-002 telemetry frames.
+note   3. Submits GATE_PASS/PUBLISHED/BLOCKED status via op 14 HTTP intake and emits non-English
+note      Omegese T-002 telemetry frames under ~/.local/state/discovery-monitor/events.omw.
 note Usage:
 note   discovery-monitor-droid --once
 note   discovery-monitor-droid --watch [POLL_MS]
@@ -28,24 +29,73 @@ const DM_MODE_755    int 493
 const DM_LOCK_EX     int 2
 const DM_LOCK_UN     int 8
 
+const DM_AF_INET     int 2
+const DM_SOCK_STREAM int 1
+const DM_SOCK_CLOEXC int 524288
+const DM_POLLIN      int 1
+const DM_POLLOUT     int 4
+const DM_HTTP_WAITNS long 5000000000
+
 text t_env_home      "HOME"
 text t_env_board     "DISCOVERY_BOARD_PATH"
-text t_env_lock      "DISCOVERY_BOARD_LOCK"
 text t_env_lib       "PRINCIPIA_LIBRARY_JSON"
 text t_env_dir       "PRINCIPIA_DIRECTION_MD"
 text t_env_prep      "DISCOVERY_PREP_ROOT"
 text t_env_state     "DISCOVERY_STATE_DIR"
 text t_env_fulf      "DISCOVERY_FULFILL_BIN"
 text t_env_skip      "DISCOVERY_SKIP_FULFILL"
+text t_env_token     "CORTEX_TOKEN"
+text t_env_rhost     "OMEGA_REALIZER_HOST"
+text t_env_rport     "OMEGA_REALIZER_PORT"
+text t_env_rurl      "OMEGA_REALIZER_URL"
 
 text t_def_board     "/handoffs/DISCOVERY-BOARD.md"
-text t_def_lock      "/handoffs/DISCOVERY-BOARD.md.lock"
+text t_def_lock_rel  "/monitor.lock"
 text t_def_lib       "/workspace/omega-principia/docs/library.json"
 text t_def_dir       "/workspace/omega-principia/docs/DIRECTION.md"
 text t_def_prep      "/work/discovery-collider"
 text t_def_state     "/.local/state/discovery-monitor"
 text t_def_fulf      "/.local/bin/discovery-fulfill"
 text t_devnull       "/dev/null"
+text t_def_rhost     "127.0.0.1"
+text t_http_pfx      "http://"
+text t_post_line     "POST /api/realizer/discovery/intake HTTP/1.1"
+text t_hdr_host      "Host: "
+text t_hdr_ct        "Content-Type: application/json"
+text t_hdr_auth      "Authorization: Bearer "
+text t_hdr_cl        "Content-Length: "
+text t_hdr_conn      "Connection: close"
+
+text t_k_repo        "repo="
+text t_k_com1        "commit_sha="
+text t_k_com2        "commit="
+text t_k_com3        "commitSha="
+text t_k_evp1        "evp_path="
+text t_k_evp2        "evp="
+text t_k_evp3        "evpPath="
+text t_k_pr1         "proof_root="
+text t_k_pr2         "proofRoot="
+text t_k_repro1      "repro_cmd="
+text t_k_repro2      "repro="
+text t_k_repro3      "reproCmd="
+
+text t_j_open        "{\"claim_id\":"
+text t_j_repo        ",\"repo\":"
+text t_j_com         ",\"commit_sha\":"
+text t_j_evp         ",\"evp_path\":"
+text t_j_pr          ",\"proof_root\":"
+text t_j_repro       ",\"repro_cmd\":"
+text t_j_cat         ",\"created_at\":"
+text t_j_st          ",\"status\":"
+text t_j_close       "}"
+
+text t_op14_prev     "PREVIEW"
+text t_op14_ver      "VERIFIED"
+text t_op14_pub      "PUBLISHED"
+text t_op14_retr     "RETRACTED"
+
+text t_err_notok     "ERR_NO_TOKEN: CORTEX_TOKEN unset; skipping op 14 intake\n"
+text t_err_op14      "WARN_OP14: intake http_status="
 
 text t_ep_home       "HOME="
 text t_ep_user       "USER="
@@ -250,6 +300,25 @@ global g_cl_pl_len   ulong 1
 global g_cl_sm       uchar 96
 global g_cl_sm_len   ulong 1
 global g_cl_dcode    ulong 1
+global g_cl_pay      uchar 4096
+global g_cl_pay_len  ulong 1
+
+note Op 14 HTTP intake client buffers
+global g_tok         uchar 512
+global g_tok_len     ulong 1
+global g_rhost       uchar 64
+global g_rhost_len   ulong 1
+global g_rport       ulong 1
+global g_rip4        uchar 4
+global g_sa          uchar 16
+global g_req_hdr     uchar 2048
+global g_req_hdr_l   ulong 1
+global g_req_body    uchar 16384
+global g_req_body_l  ulong 1
+global g_resp        uchar 8192
+global g_resp_l      ulong 1
+global g_tmp_val     uchar 2048
+global g_tmp_val_l   ulong 1
 
 note Exec packet buffers for fork + execenv
 global g_epkt        uchar 4096
@@ -436,6 +505,147 @@ fn init_paths_part2 to void
   end
 end
 
+fn dm_parse_u64_slice buf view uchar * off ulong sl ulong defv ulong to ulong
+  if eq sl ulong 0
+    ret defv
+  end
+  acc = ulong 0
+  for i ulong sl bound 20
+    c = get buf add off i
+    if or lt c uchar 48 gt c uchar 57
+      ret defv
+    end
+    acc = add mul acc ulong 10 ulong sub c uchar 48
+  end
+  ret acc
+end
+
+fn dm_set_default_rhost to void
+  for i ulong len t_def_rhost bound 16
+    put g_rhost i get t_def_rhost i
+  end
+  put g_rhost_len ulong 0 len t_def_rhost
+end
+
+fn dm_parse_ipv4_rhost to bool
+  hl = get g_rhost_len ulong 0
+  if eq hl ulong 0
+    ret false
+  end
+  oct = ulong 0
+  val = ulong 0
+  digs = ulong 0
+  for i ulong hl bound 64
+    c = get g_rhost i
+    if eq c uchar 46
+      if or eq digs ulong 0 gt val ulong 255
+        ret false
+      end
+      if ge oct ulong 3
+        ret false
+      end
+      put g_rip4 oct uchar val
+      oct = add oct ulong 1
+      val = ulong 0
+      digs = ulong 0
+    else
+      if or lt c uchar 48 gt c uchar 57
+        ret false
+      end
+      val = add mul val ulong 10 ulong sub c uchar 48
+      if gt val ulong 255
+        ret false
+      end
+      digs = add digs ulong 1
+    end
+  end
+  if or ne oct ulong 3 eq digs ulong 0
+    ret false
+  end
+  put g_rip4 ulong 3 uchar val
+  ret true
+end
+
+fn dm_parse_rurl_env ul ulong to void
+  pl = len t_http_pfx
+  if le ul pl
+    ret
+  end
+  for i ulong pl bound 16
+    if ne get g_env i get t_http_pfx i
+      ret
+    end
+  end
+  p = pl
+  hs = p
+  while lt p ul bound 128
+    c = get g_env p
+    if or eq c uchar 58 eq c uchar 47
+      break
+    end
+    p = add p ulong 1
+  end
+  hlen = sub p hs
+  if and gt hlen ulong 0 lt hlen ulong 63
+    for j ulong hlen bound 64
+      put g_rhost j get g_env add hs j
+    end
+    put g_rhost_len ulong 0 hlen
+  end
+  if lt p ul
+    if eq get g_env p uchar 58
+      p = add p ulong 1
+      ps = p
+      while lt p ul bound 16
+        c2 = get g_env p
+        if or lt c2 uchar 48 gt c2 uchar 57
+          break
+        end
+        p = add p ulong 1
+      end
+      pv = dm_parse_u64_slice g_env ps sub p ps ulong 0
+      if and gt pv ulong 0 le pv ulong 65535
+        put g_rport ulong 0 pv
+      end
+    end
+  end
+end
+
+fn dm_init_realizer_cfg to void
+  dm_set_default_rhost
+  put g_rport ulong 0 ulong 18080
+  ul = get_env_val t_env_rurl
+  if gt ul ulong 0
+    dm_parse_rurl_env ul
+  end
+  hl = get_env_val t_env_rhost
+  if and gt hl ulong 0 lt hl ulong 63
+    for i ulong hl bound 64
+      put g_rhost i get g_env i
+    end
+    put g_rhost_len ulong 0 hl
+  end
+  pl = get_env_val t_env_rport
+  if gt pl ulong 0
+    pv = dm_parse_u64_slice g_env ulong 0 pl ulong 0
+    if and gt pv ulong 0 le pv ulong 65535
+      put g_rport ulong 0 pv
+    end
+  end
+  if not dm_parse_ipv4_rhost
+    dm_set_default_rhost
+    ign = dm_parse_ipv4_rhost
+  end
+  tl = get_env_val t_env_token
+  if gt tl ulong 510
+    tl = ulong 510
+  end
+  for i ulong tl bound 512
+    put g_tok i get g_env i
+  end
+  put g_tok_len ulong 0 tl
+end
+
 fn init_paths to void
   hl = get_env_val t_env_home
   if gt hl ulong 1020
@@ -452,12 +662,6 @@ fn init_paths to void
   end
   put g_bpath_len ulong 0 n
 
-  n = set_path_home_or_env t_env_lock t_def_lock
-  for i ulong n bound 1024
-    put g_lpath i get g_path_tmp i
-  end
-  put g_lpath_len ulong 0 n
-
   n = set_path_home_or_env t_env_lib t_def_lib
   for i ulong n bound 1024
     put g_libpath i get g_path_tmp i
@@ -465,6 +669,22 @@ fn init_paths to void
   put g_libpath_len ulong 0 n
 
   init_paths_part2
+
+  pos = ulong 0
+  sn = get g_sdir_len ulong 0
+  for i ulong sn bound 1000
+    put g_lpath pos get g_sdir i
+    pos = add pos ulong 1
+  end
+  for j ulong len t_def_lock_rel bound 32
+    if lt pos ulong 1020
+      put g_lpath pos get t_def_lock_rel j
+      pos = add pos ulong 1
+    end
+  end
+  put g_lpath_len ulong 0 pos
+
+  dm_init_realizer_cfg
 end
 
 fn eq_g0 s view uchar * to bool
@@ -1217,16 +1437,334 @@ fn write_out_to_tmp_path flags int to bool
   ret ok
 end
 
-fn append_out_to_board to bool
-  pl = get g_bpath_len ulong 0
-  fd = fopen g_bpath ulong 0 pl DM_O_APPEND DM_MODE_644
-  if lt fd long 0
+fn dm_match_kv_key pos ulong key view uchar * to bool
+  kn = len key
+  pn = get g_cl_pay_len ulong 0
+  if gt add pos kn pn
     ret false
   end
-  ok = flush_out_to_fd int fd
-  ign1 = fsync int fd
-  ign2 = fclose int fd
-  ret ok
+  if gt pos ulong 0
+    prev = get g_cl_pay sub pos ulong 1
+    if and ne prev uchar 32 ne prev uchar 9
+      if and ne prev uchar 10 ne prev uchar 124
+        ret false
+      end
+    end
+  end
+  for i ulong kn bound 32
+    if ne get g_cl_pay add pos i get key i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn dm_extract_pay_kv key view uchar * to ulong
+  pn = get g_cl_pay_len ulong 0
+  kn = len key
+  put g_tmp_val_l ulong 0 ulong 0
+  if or eq pn ulong 0 gt kn pn
+    ret ulong 0
+  end
+  lim = add sub pn kn ulong 1
+  for i ulong lim bound 4096
+    if dm_match_kv_key i key
+      vs = add i kn
+      ve = vs
+      while lt ve pn bound 2048
+        c = get g_cl_pay ve
+        if or eq c uchar 32 eq c uchar 9
+          break
+        end
+        if or eq c uchar 10 eq c uchar 124
+          break
+        end
+        ve = add ve ulong 1
+      end
+      vl = sub ve vs
+      if gt vl ulong 2040
+        vl = ulong 2040
+      end
+      for j ulong vl bound 2048
+        put g_tmp_val j get g_cl_pay add vs j
+      end
+      put g_tmp_val_l ulong 0 vl
+      ret vl
+    end
+  end
+  ret ulong 0
+end
+
+fn dm_jb_c c uchar to void
+  pos = get g_req_body_l ulong 0
+  if lt pos ulong 16380
+    put g_req_body pos c
+    put g_req_body_l ulong 0 add pos ulong 1
+  end
+end
+
+fn dm_jb_t s view uchar * to void
+  for i ulong len s bound 128
+    dm_jb_c get s i
+  end
+end
+
+fn dm_jb_jstr buf view uchar * off ulong sl ulong to void
+  dm_jb_c uchar 34
+  for i ulong sl bound 4096
+    c = get buf add off i
+    if eq c uchar 34
+      dm_jb_c uchar 92
+      dm_jb_c uchar 34
+    else
+      if eq c uchar 92
+        dm_jb_c uchar 92
+        dm_jb_c uchar 92
+      else
+        if lt c uchar 32
+          dm_jb_c uchar 32
+        else
+          dm_jb_c c
+        end
+      end
+    end
+  end
+  dm_jb_c uchar 34
+end
+
+fn dm_jb_jstr_t s view uchar * to void
+  dm_jb_c uchar 34
+  for i ulong len s bound 64
+    dm_jb_c get s i
+  end
+  dm_jb_c uchar 34
+end
+
+fn dm_hdr_c c uchar to void
+  pos = get g_req_hdr_l ulong 0
+  if lt pos ulong 2044
+    put g_req_hdr pos c
+    put g_req_hdr_l ulong 0 add pos ulong 1
+  end
+end
+
+fn dm_hdr_t s view uchar * to void
+  for i ulong len s bound 128
+    dm_hdr_c get s i
+  end
+end
+
+fn dm_hdr_crlf to void
+  dm_hdr_c uchar 13
+  dm_hdr_c uchar 10
+end
+
+fn dm_hdr_u64 val ulong to void
+  if eq val ulong 0
+    dm_hdr_c uchar 48
+    ret
+  end
+  tmp = new uchar 24 0
+  n = ulong 0
+  v = val
+  while gt v ulong 0 bound 24
+    put tmp n uchar add ulong 48 rem v ulong 10
+    v = div v ulong 10
+    n = add n ulong 1
+  end
+  for i ulong n bound 24
+    dm_hdr_c get tmp sub sub n ulong 1 i
+  end
+end
+
+fn dm_send_all_nosig fd int buf view uchar * tot ulong to bool
+  sent = ulong 0
+  while lt sent tot bound 1024
+    wr = waitio fd DM_POLLOUT DM_HTTP_WAITNS
+    if le wr long 0
+      ret false
+    end
+    w = send fd buf sent sub tot sent 0
+    if le w long 0
+      ret false
+    end
+    sent = add sent ulong w
+  end
+  ret true
+end
+
+fn dm_parse_http_code to ulong
+  rl = get g_resp_l ulong 0
+  if lt rl ulong 12
+    ret ulong 0
+  end
+  sp = ulong 0
+  for i ulong rl bound 32
+    if eq get g_resp i uchar 32
+      sp = add i ulong 1
+      break
+    end
+  end
+  if or eq sp ulong 0 gt add sp ulong 3 rl
+    ret ulong 0
+  end
+  ret dm_parse_u64_slice g_resp sp ulong 3 ulong 0
+end
+
+fn dm_jb_status st_code ulong to void
+  if eq st_code ulong 3
+    dm_jb_jstr_t t_op14_pub
+    ret
+  end
+  if eq st_code ulong 2
+    dm_jb_jstr_t t_op14_ver
+    ret
+  end
+  if eq st_code ulong 4
+    dm_jb_jstr_t t_op14_retr
+    ret
+  end
+  dm_jb_jstr_t t_op14_prev
+end
+
+fn dm_submit_op14 st_code ulong to bool
+  if eq get g_tok_len ulong 0 ulong 0
+    w_err t_err_notok
+    ret false
+  end
+  put g_req_body_l ulong 0 ulong 0
+  dm_jb_t t_j_open
+  dm_jb_jstr g_cl_id ulong 0 get g_cl_id_len ulong 0
+  dm_jb_t t_j_repo
+  rl = dm_extract_pay_kv t_k_repo
+  dm_jb_jstr g_tmp_val ulong 0 rl
+  dm_jb_t t_j_com
+  ml = dm_extract_pay_kv t_k_com1
+  if eq ml ulong 0
+    ml = dm_extract_pay_kv t_k_com2
+  end
+  if eq ml ulong 0
+    ml = dm_extract_pay_kv t_k_com3
+  end
+  dm_jb_jstr g_tmp_val ulong 0 ml
+  dm_jb_t t_j_evp
+  el = dm_extract_pay_kv t_k_evp1
+  if eq el ulong 0
+    el = dm_extract_pay_kv t_k_evp2
+  end
+  if eq el ulong 0
+    el = dm_extract_pay_kv t_k_evp3
+  end
+  dm_jb_jstr g_tmp_val ulong 0 el
+  dm_jb_t t_j_pr
+  pl = dm_extract_pay_kv t_k_pr1
+  if eq pl ulong 0
+    pl = dm_extract_pay_kv t_k_pr2
+  end
+  dm_jb_jstr g_tmp_val ulong 0 pl
+  dm_jb_t t_j_repro
+  xl = dm_extract_pay_kv t_k_repro1
+  if eq xl ulong 0
+    xl = dm_extract_pay_kv t_k_repro2
+  end
+  if eq xl ulong 0
+    xl = dm_extract_pay_kv t_k_repro3
+  end
+  dm_jb_jstr g_tmp_val ulong 0 xl
+  dm_jb_t t_j_cat
+  dm_jb_jstr g_ts ulong 0 ulong 20
+  dm_jb_t t_j_st
+  dm_jb_status st_code
+  dm_jb_t t_j_close
+
+  port = get g_rport ulong 0
+  put g_sa ulong 0 uchar 2
+  put g_sa ulong 1 uchar 0
+  put g_sa ulong 2 uchar and shr port ulong 8 ulong 255
+  put g_sa ulong 3 uchar and port ulong 255
+  for i ulong ulong 4 bound 4
+    put g_sa add ulong 4 i get g_rip4 i
+  end
+  for j ulong ulong 8 bound 8
+    put g_sa add ulong 8 j uchar 0
+  end
+  put g_req_hdr_l ulong 0 ulong 0
+  dm_hdr_t t_post_line
+  dm_hdr_crlf
+  dm_hdr_t t_hdr_host
+  for k ulong get g_rhost_len ulong 0 bound 64
+    dm_hdr_c get g_rhost k
+  end
+  dm_hdr_c uchar 58
+  dm_hdr_u64 port
+  dm_hdr_crlf
+  dm_hdr_t t_hdr_ct
+  dm_hdr_crlf
+  dm_hdr_t t_hdr_auth
+  for t ulong get g_tok_len ulong 0 bound 512
+    dm_hdr_c get g_tok t
+  end
+  dm_hdr_crlf
+  dm_hdr_t t_hdr_cl
+  dm_hdr_u64 get g_req_body_l ulong 0
+  dm_hdr_crlf
+  dm_hdr_t t_hdr_conn
+  dm_hdr_crlf
+  dm_hdr_crlf
+  fd = socknew DM_AF_INET or DM_SOCK_STREAM DM_SOCK_CLOEXC int 0
+  if lt fd long 0
+    w_err t_err_op14
+    w_u64 int 2 ulong 0
+    w_err t_nl
+    ret false
+  end
+  cr = connect int fd g_sa ulong 0 ulong 16
+  if lt cr long 0
+    fc0 = fclose int fd
+    w_err t_err_op14
+    w_u64 int 2 ulong 0
+    w_err t_nl
+    ret false
+  end
+  if not dm_send_all_nosig int fd g_req_hdr get g_req_hdr_l ulong 0
+    fc1 = fclose int fd
+    w_err t_err_op14
+    w_u64 int 2 ulong 0
+    w_err t_nl
+    ret false
+  end
+  if not dm_send_all_nosig int fd g_req_body get g_req_body_l ulong 0
+    fc2 = fclose int fd
+    w_err t_err_op14
+    w_u64 int 2 ulong 0
+    w_err t_nl
+    ret false
+  end
+  tot = ulong 0
+  while lt tot ulong 8190 bound 64
+    wr = waitio int fd DM_POLLIN DM_HTTP_WAITNS
+    if le wr long 0
+      break
+    end
+    r = recv int fd g_resp tot sub ulong 8190 tot int 0
+    if le r long 0
+      break
+    end
+    tot = add tot ulong r
+  end
+  fc3 = fclose int fd
+  put g_resp_l ulong 0 tot
+  code = dm_parse_http_code
+  if or eq code ulong 200 eq code ulong 201
+    ret true
+  end
+  if eq code ulong 409
+    ret true
+  end
+  w_err t_err_op14
+  w_u64 int 2 code
+  w_err t_nl
+  ret false
 end
 
 fn set_wdir_for_row idx ulong to void
@@ -1332,6 +1870,16 @@ fn snapshot_claimed_row idx ulong dcode ulong to void
   end
   put g_cl_sm_len ulong 0 sl
   put g_cl_dcode ulong 0 dcode
+
+  yo = get g_row_py_off idx
+  yl = get g_row_py_len idx
+  if gt yl ulong 4090
+    yl = ulong 4090
+  end
+  for m ulong yl bound 4096
+    put g_cl_pay m get g_board add yo m
+  end
+  put g_cl_pay_len ulong 0 yl
 end
 
 fn write_manifest idx ulong dcode ulong to bool
@@ -1398,15 +1946,7 @@ end
 fn claim_dup_locked idx ulong is_lib bool to bool
   snapshot_claimed_row idx ulong 1
   fill_utc_now
-  out_reset
-  out_cl_hdr t_st_dup
-  if is_lib
-    out_text t_dup_lib
-  else
-    out_text t_dup_board
-  end
-  out_text t_nl
-  ok = append_out_to_board
+  ok = dm_submit_op14 ulong 4
   emit_omw_cl t_omw_dup t_omw_duptag
   ret ok
 end
@@ -1429,26 +1969,7 @@ fn claim_novel_locked idx ulong to bool
   if not write_prep_plan idx dcode
     ret false
   end
-  out_reset
-  out_cl_hdr t_st_triaged
-  out_text t_tri_pre
-  out_dir_status dcode
-  out_text t_tri_mid
-  out_wdir
-  out_text t_nl
-  if not append_out_to_board
-    ret false
-  end
-  out_reset
-  out_cl_hdr t_st_prep
-  out_text t_prep_pre
-  out_wdir
-  out_text t_prep_pol
-  out_policy dcode
-  out_text t_nl
-  if not append_out_to_board
-    ret false
-  end
+  ign_op = dm_submit_op14 ulong 1
   if eq dcode ulong 1
     emit_omw_cl t_omw_prep t_ds_act
   else
@@ -1919,56 +2440,19 @@ fn out_rf_rc to void
 end
 
 fn post_gate_pass_row to void
-  out_reset
-  out_cl_hdr t_st_gp
-  out_text t_gp_1
-  out_rf_gp
-  out_text t_gp_2
-  out_rf_x0
-  out_text t_gp_3
-  out_rf_root
-  out_text t_gp_4
-  out_rf_sha
-  out_text t_gp_5
-  out_rf_pdf
-  out_text t_gp_6
-  out_rf_hold
-  out_text t_nl
-  ok = append_out_to_board
+  ign = dm_submit_op14 ulong 2
 end
 
 fn post_published_row to void
-  out_reset
-  out_cl_hdr t_st_pub
-  out_text t_pub_1
-  out_rf_doi
-  out_text t_pub_2
-  out_rf_url
-  out_text t_pub_3
-  out_rf_sha
-  out_text t_pub_4
-  out_wdir
-  out_text t_nl
-  ok = append_out_to_board
+  ign = dm_submit_op14 ulong 3
 end
 
 fn post_blocked_row to void
-  out_reset
-  out_cl_hdr t_st_blk
-  out_text t_blk_1
-  out_rf_gate
-  out_text t_blk_2
-  out_rf_rc
-  out_text t_blk_3
-  out_rf_gp
-  out_text t_blk_4
-  out_wdir
-  out_text t_f_logs
-  out_text t_nl
-  ok = append_out_to_board
+  ign = dm_submit_op14 ulong 1
 end
 
 fn open_lock to long
+  ign_md = makedir g_sdir ulong 0 get g_sdir_len ulong 0 DM_MODE_755
   pl = get g_lpath_len ulong 0
   lfd = fopen g_lpath ulong 0 pl DM_O_LOCK DM_MODE_644
   if lt lfd long 0
