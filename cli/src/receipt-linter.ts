@@ -1311,6 +1311,53 @@ export function lintReceiptText(
     }
   }
 
+  // Generic model-attribution check: flag family-only labels lacking exact tier/model ID
+  const hasGenericModel =
+    /\|\s*Gemini\s+4\s*(?:\(|$|\|)/.test(text) ||
+    /\|\s*Gemini\s+Helium\s*(?:\(|$|\|)/.test(text);
+  if (hasGenericModel) {
+    findings.push({
+      code: 'GENERIC_MODEL_LABEL',
+      severity: 'WARN',
+      category: 'generic',
+      file,
+      message:
+        'Generic model label ("Gemini 4" or "Gemini Helium") omits the exact transcript model ID / tier.',
+      remediation:
+        'Record the exact JSONL "model" string (for example gemini-4-neon-high or gemini-helium-high) and conversation ID.',
+    });
+  }
+
+  // Zero-regression claim check: flag unquoted "zero regressions" / "no regressions" when
+  // inline latency pairs (a -> b ms) in the same document show >5% slowdown (b > a * 1.05).
+  const claimsZeroReg = text
+    .split('\n')
+    .some((ln) => {
+      if (/\b(?:errata|claimed|previously|incorrectly|false)\b/i.test(ln)) return false;
+      return /\b(?:zero|no)\s+regressions\b/i.test(ln);
+    });
+  if (claimsZeroReg) {
+    const slowdowns: string[] = [];
+    for (const m of text.matchAll(/(\d+(?:\.\d+)?)\s*(?:ms)?\s*(?:->|→)\s*(\d+(?:\.\d+)?)\s*ms\b/gi)) {
+      const a = Number(m[1]);
+      const b = Number(m[2]);
+      if (Number.isFinite(a) && Number.isFinite(b) && a > 0 && b > a * 1.05) {
+        slowdowns.push(`${a}->${b}ms`);
+      }
+    }
+    if (slowdowns.length > 0) {
+      findings.push({
+        code: 'ZERO_REGRESSION_CONTRADICTED',
+        severity: 'ERROR',
+        category: 'generic',
+        file,
+        message: `Receipt claims zero/no regressions, but inline latency pairs show >5% slowdown: ${slowdowns.slice(0, 6).join(', ')}.`,
+        remediation:
+          'Remove the "zero regressions" claim and list every regressed workload honestly against the baseline TSV.',
+      });
+    }
+  }
+
   if (categories.size === 0) categories.add('generic');
   return buildReport(findings, Array.from(categories), file);
 }
