@@ -15,7 +15,7 @@ cannot express, and before encoding bytes, integers or host I/O in Omega.
 |---|---|
 | omega-mv commit and compiler SHA-256 | `PIN` |
 | MCP revision and reference SHA-256 | `data/SOURCE` |
-| Reference data | `data/reference.tsv` contains 203 keyword-table entries (82 host words), 30 compiler error codes, 14 traps and 13 topics |
+| Reference data | `data/reference.tsv` contains 224 keyword-table entries (82 host words), 30 compiler error codes, 14 traps and 13 topics |
 <!-- /gen:pin -->
 
 Use the active release's compiler and reference together. Compare the measured Linux

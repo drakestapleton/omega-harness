@@ -188,7 +188,7 @@ in [`PIN`](PIN), then compiles and runs every program here and in `skills/*/exam
 |---|---|
 | omega-mv commit and compiler SHA-256 | `PIN` |
 | MCP revision and reference SHA-256 | `data/SOURCE` |
-| Reference data | `data/reference.tsv` contains 203 keyword-table entries (82 host words), 30 compiler error codes, 14 traps and 13 topics |
+| Reference data | `data/reference.tsv` contains 224 keyword-table entries (82 host words), 30 compiler error codes, 14 traps and 13 topics |
 <!-- /gen:pin -->
 
 ```sh

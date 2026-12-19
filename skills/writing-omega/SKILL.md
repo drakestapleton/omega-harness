@@ -17,7 +17,7 @@ read [`skills/omega-encoding/SKILL.md`](../omega-encoding/SKILL.md).
 |---|---|
 | omega-mv commit and compiler SHA-256 | `PIN` |
 | MCP revision and reference SHA-256 | `data/SOURCE` |
-| Reference data | `data/reference.tsv` contains 203 keyword-table entries (82 host words), 30 compiler error codes, 14 traps and 13 topics |
+| Reference data | `data/reference.tsv` contains 224 keyword-table entries (82 host words), 30 compiler error codes, 14 traps and 13 topics |
 <!-- /gen:pin -->
 
 The Harness imports its replay lock from the same MCP revision as the reference. The table above, the word, trap and error
@@ -172,7 +172,7 @@ Every declaration and statement form at the pin (OMEGESE sections 9 to 12 are th
 ## 4. Words
 
 <!-- gen:words -->
-The keyword table at the pin has 203 entries; the 82 host words are in the host-word table. The rest, by kind:
+The keyword table at the pin has 224 entries; the 82 host words are in the host-word table. The rest, by kind:
 
 | Kind | Words |
 |---|---|
@@ -184,7 +184,7 @@ The keyword table at the pin has 203 entries; the 82 host words are in the host-
 | statement | `global NAME T N \| global NAME T *`, `r = enlarge NAME n`, `text NAME "bytes"`, `put A i v \| put P field [i] v`, `free  (refused)`, `own  (refused)`, `exit v`, `note ...`, `NAME = new T N v \| NAME = new STRUCT v1 .. vn`, `break`, `trap N`, `continue`, `const NAME TYPE LITERAL` |
 | struct | `struct Name field type [len] ... end`, `sizeof T \| sizeof STRUCT`, `offsetof STRUCT field` |
 | float | `f32 VALUE \| 1.5f32`, `f64 VALUE \| 1.5f64`, `bitcast T VALUE`, `fsqrt X`, `fabs X`, `fmin A B`, `fmax A B`, `fma A B C` |
-| OM-2 | `rotr X N`, `rotl X N`, `for i T K unroll`, `fn NAME ... to T inline`, `NAME edit T N fresh`, `abstract NAME T [ops W ...]`, `seal NAME v`, `open v`, `holds NAME dup32`, `abstract NAME T ops W ...`, `layout NAME SIZE / field ... / end`, `field F T [COUNT] at OFF little\|big`, `field F T at OFF ...`, `field ... at OFF little`, `field ... at OFF big`, `part A o k`, `NAME out T N`, `export fn NAME ...` |
+| OM-2 | `rotr X N`, `rotl X N`, `for i T K unroll`, `fn NAME ... to T inline`, `NAME edit T N fresh`, `abstract NAME T [ops W ...]`, `seal NAME v`, `open v`, `holds NAME dup32`, `abstract NAME T ops W ...`, `layout NAME SIZE / field ... / end`, `field F T [COUNT] at OFF little\|big`, `field F T at OFF ...`, `field ... at OFF little`, `field ... at OFF big`, `part A o k`, `NAME out T N`, `export fn NAME ...`, `clz X`, `ctz X`, `v16u8`, `v8u16`, `v4u32`, `v4f32`, `v2f64`, `vload V A I`, `vstore A I X`, `vsplat V S`, `vext X K`, `vadd X Y`, `vsub X Y`, `vmul X Y`, `vfma X Y Z`, `vaddlp X`, `vadalp W X`, `vaddwl W X`, `vaddwh W X`, `vdot8 W X Y`, `vaddv X` |
 <!-- /gen:words -->
 
 Bit words `rotr rotl` and hex literals are OM-2 only (section 9); the host words are in section 10.
