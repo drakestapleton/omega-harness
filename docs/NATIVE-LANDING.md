@@ -1,5 +1,7 @@
 # Routine Interplane landing
 
+Keep verified work in isolated `codex/*` or `droid/*` branches. Retain required human and project review. Do not open or push a routine PR, send a staging ref, copy refs to the owner store or run paid agent polling. AEGIS-4 performs read-only Tier 0 preflight on supported Spark inputs. It reads unmerged candidate branches in local workspace repositories, open Forge patches and projected candidate branches. A Mac-only branch or detached commit is invisible. Confirm the exact head in the corresponding patrol snapshot before claiming pickup. No preflight result authorizes publication.
+
 These checks apply per project. A grant in another project gives no authority here.
 
 1. Read the exact project ID and main from `ipl-v2 verify ROOT NAME`. Check the protected repository’s main, the pinned Bazinga genesis and `zinga verify LEDGER`. Require an active engine grant covering main and a configured native receiver. Hold on disagreement, missing capsules, pending repair or missing enrollment. Keep an isolated candidate and immutable evidence. A staging push to a legacy remote can also trigger catalog sync.

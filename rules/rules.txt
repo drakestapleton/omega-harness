@@ -14,6 +14,7 @@ order 12
 law-id 1
 | ## Interplane Native Store (Canonical Forge, Zero Radicle)
 | - Interplane (interplane.io) is the canonical forge and store. Radicle is retired history; never extend or publish through it.
+| - Keep isolated codex/* or droid/* candidates for required review. No routine PRs, staging pushes, direct main pushes or paid polling. AEGIS-4 preflight cannot approve a change.
 | - For routine first-party landings use the enrolled engine grant, exact-head gates, OMIN01, OMRC01, Zinga admission and signed interplane-land 2 before projecting main. Verify native replay, public HTTP 200 and the exact public main before any authorized mirror. Never fall back to a direct ref update, owner signing request, repair or copied catalog row.
 | - On a stale parent reconcile disjoint changes in isolation and issue fresh proofs after rerunning gates. Preserve both sides of semantic conflicts. If authority or replay fails, keep the candidate isolated and report the precise blocker once.
 end

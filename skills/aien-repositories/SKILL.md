@@ -11,7 +11,7 @@ Use this guide when choosing an AIEN repository, verifying where a capability li
 
 ## Distribution, Language, and Canonical Forge Policy
 
-- **Interplane is canonical.** For routine first-party changes follow [native landing](../../docs/NATIVE-LANDING.md). The bare Git head and HTTP 200 alone cannot establish a signed landing. Mirror only after verified publication where authorized. Radicle is retired.
+- **Interplane is canonical.** For routine first-party changes follow [native landing](../../docs/NATIVE-LANDING.md). The bare Git head and HTTP 200 alone cannot establish a signed landing. Mirror only after verified publication where authorized. Radicle is retired. Keep changes on isolated `codex/*` or `droid/*` candidates. Do not open or push routine PRs or use paid polling.
 - **Pure Seeded Omega (OM-2) first-party standard:** Both rapid prototyping and production code in first-party repositories are written in Pure Seeded Omega (`.om`) compiled with the pinned AArch64 compiler (`omega-mv/seed/out/omc`) and audited clean with `omega-inspector scan --strict`. C/gcc, Python rapid prototyping, and Node/shell hot-path scaffolding are retired in first-party repos. CUDA++ is retired; GPU paths use pure `.om` Zero-CUDA drivers and kernels.
 - Read `rules/CORE_BELIEFS.md` and `docs/OMEGA-STACK.md` at the checked-out Harness revision. Compare the live stamp before trusting installed guidance.
 - **Bare-only canonical repositories:** Not every canonical repository has a checked-out working tree in the workspace directory. For example, `omega-verdant` (**Omega Studio**) is maintained canonically in bare store `git/omega-verdant.git` and served on Interplane. Always inspect bare git stores via `omega-live-pulse --raw` before assuming a repo does not exist.

@@ -32,8 +32,8 @@ description: "Build, verify, and deploy static and dynamic forge, galaxy, and re
    ./target/site verify dist dist-hop
    sh scripts/tests/check-claims.sh --hop content/hop.release.txt dist dist-hop
    ```
-- **Always rebase dirty `feat/*` edits onto `spark/main` first:** Before committing to `main`, run `git fetch spark && git log --oneline HEAD..spark/main` so parallel landings (e.g., `/omega/security/`, pioneer portraits) are never overwritten. Fast-forward `main` to `spark/main`, cherry-pick only the needed changes (strictly excluding untracked `.claude/`), visually inspect any new self-hosted images via `read_file`, and re-run `build-native.sh`, `site build/verify`, `check-claims.sh`, and `check-site.sh` on the rebased tree before pushing `spark main`.
-3. Commit and push `main` to `spark:git/interplane.io.git`.
+- Keep dirty edits isolated. Compare with verified signed main, reconcile disjoint updates without overwriting parallel work and exclude untracked `.claude/` files. Inspect new self-hosted images and repeat `build-native.sh`, `site build/verify`, `check-claims.sh` and `check-site.sh` on the final candidate.
+3. Follow [native landing](../../docs/NATIVE-LANDING.md). Hold deployment until the signed head, ledger, public page and public origin main agree.
 4. Export the committed tree on Spark (`git archive`), build & verify, sync to
    `hub:/var/www/interplane.io/` (`--exclude=.well-known`, preferring `rsync -rc` checksum mode over `-rt` so edited pages with matching timestamps or sizes are never skipped), and **run the Spark
    edge mirror** (without this, live `https://interplane.io` keeps serving the
@@ -82,8 +82,8 @@ Confirm `RESULT PASS` and `PUBLISH OK release=...` (all 9 gates including Omega 
 1. Work from a clean clone of `spark:~/git/interplane-forge.git` (`main`) so
    local WIP branches are untouched.
 2. Edit templates (`server/pages.om`, `galaxy/page.om`, `research/build.om`,
-   `research/route.om`, `research/agent.om`, `chain/chain.om`), commit, and push
-   `main` to `~/git/interplane-forge.git`.
+   `research/route.om`, `research/agent.om`, `chain/chain.om`) in an isolated candidate and complete
+   [native landing](../../docs/NATIVE-LANDING.md) for `interplane-forge` before rollout.
 3. Per `infra/DEPLOY.md`, always build the live `forged` binary from a clean
    committed `git archive` (never a dirty working tree) using the pinned `omc`
    in `run.sh`:
