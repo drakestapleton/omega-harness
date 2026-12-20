@@ -8,13 +8,14 @@
 
 
 rule interplane-native-store
-date 2026-12-10
+date 2026-12-20
 for all watchdog generic
 order 12
 law-id 1
 | ## Interplane Native Store (Canonical Forge, Zero Radicle)
 | - Interplane (interplane.io) is the canonical forge and store. Radicle is retired history; never extend or publish through it.
-| - Land and verify commits on Interplane first via `ipl-v2` (`interplane-land 2` with verified `OMRC01` proof capsule) or the store route, verify live HTTP 200 read-back, then mirror where configured.
+| - For routine first-party landings use the enrolled engine grant, exact-head gates, OMIN01, OMRC01, Zinga admission and signed interplane-land 2 before projecting main. Verify native replay, public HTTP 200 and the exact public main before any authorized mirror. Never fall back to a direct ref update, owner signing request, repair or copied catalog row.
+| - On a stale parent reconcile disjoint changes in isolation and issue fresh proofs after rerunning gates. Preserve both sides of semantic conflicts. If authority or replay fails, keep the candidate isolated and report the precise blocker once.
 end
 
 rule binary-proof-landing
