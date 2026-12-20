@@ -2,6 +2,12 @@
 
 Keep verified work in isolated `codex/*` or `droid/*` branches. Retain required human and project review. Do not open or push a routine PR, send a staging ref, copy refs to the owner store or run paid agent polling. AEGIS-4 performs read-only Tier 0 preflight on supported Spark inputs. It reads unmerged candidate branches in local workspace repositories, open Forge patches and projected candidate branches. A Mac-only branch or detached commit is invisible. Confirm the exact head in the corresponding patrol snapshot before claiming pickup. No preflight result authorizes publication.
 
+## Spark fleet pilot
+
+For omega-fleet only, submit finished plain Markdown directly in docs/ or LANDING.md as one local commit on Spark in codex/land-* or droid/land-*. Follow omega-droids. Keep drafts elsewhere and source edits in review. Other projects remain in preflight. Only simple file stems containing letters, digits, hyphens or underscores qualify. Never submit secrets, policy changes, binary files, source, nested evidence, deletions or mode changes through this lane. The existing patrol submits the exact observed head to a separate, scoped native receiver. A missing or expired grant blocks admission. A public page or a snapshot alone proves no publication.
+
+## Verification
+
 These checks apply per project. A grant in another project gives no authority here.
 
 1. Read the exact project ID and main from `ipl-v2 verify ROOT NAME`. Check the protected repository’s main, the pinned Bazinga genesis and `zinga verify LEDGER`. Require an active engine grant covering main and a configured native receiver. Hold on disagreement, missing capsules, pending repair or missing enrollment. Keep an isolated candidate and immutable evidence. A staging push to a legacy remote can also trigger catalog sync.

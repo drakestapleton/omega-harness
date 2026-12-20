@@ -12,6 +12,7 @@ description: "Build and run pure seeded OM-2 droids, encode and replay Helix OMG
 4. **`OMCG01` Write Policy:**
    - **Docs/checksums/hygiene:** Auto-heal with reversible `OMBTJ01` undo journal; land Interplane-first.
    - **`.om` code edits:** Stage an isolated `droid/*` candidate for required review. Do not open or push a routine PR or push main. AEGIS-4 performs read-only preflight on supported Spark inputs. Follow [native landing](../../docs/NATIVE-LANDING.md).
+   - For omega-fleet only, submit finished plain Markdown directly in docs/ or LANDING.md as one local commit on Spark in codex/land-* or droid/land-*. Follow omega-droids. Keep drafts elsewhere and source edits in review. Other projects remain in preflight.
    - **`spark-mail` (`:18092`):** Read `~/.local/share/sovereign/mail/inbox/*.json` via `fopen`/`getdnts` and write `drafts/droid-draft-*.json` with `"requires_human_send": true` only. Never write `sent/` or hit SMTP `:2525`.
    - **Hard forbidden targets:** `omega-mv` write (from downstream repos), `nntc`, `/boot/efi`, `efivars`, `.git/` raw objects, and `.c/.h/.py/.js/.ts/.html/.css` inside pure-OM-2 repos (`omega-resir`).
 
