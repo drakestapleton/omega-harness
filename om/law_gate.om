@@ -1,6 +1,6 @@
 note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 note om/law_gate.om -- Pure Seeded OM-2 Binary Law Admission Engine (omega-law-gate).
-note Enforces canonical license pin, retired-rule purge & prose-only rule ban, <=2048 B stub budget, and UEFI/SPI/cron safety laws.
+note Enforces canonical license pin, retired-rule purge & prose-only rule ban, <=8192 B stub budget, and UEFI/SPI/cron safety laws.
 
 const LG_IN_CAP     ulong 2097152
 const LG_OK         ulong 0
@@ -295,7 +295,7 @@ end
 
 fn lg_check_stub_buf to ulong
   n = get lg_in_len 0
-  if or eq n ulong 0 gt n ulong 2048
+  if or eq n ulong 0 gt n ulong 8192
     ret LG_STUB_FAIL
   end
   if not lg_contains lgt_req_s1

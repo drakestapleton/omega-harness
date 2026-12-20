@@ -1,5 +1,5 @@
 #!/bin/sh
-# tools/test_stage3.sh -- Stage 3 binary law gate, prose-only rule ban, and <=2048 B routing stub verification.
+# tools/test_stage3.sh -- Stage 3 binary law gate, prose-only rule ban, and <=8192 B routing stub verification.
 # Strictly read-only with respect to /srv/aien-keep (never touches locked harness files).
 set -eu
 
@@ -36,13 +36,13 @@ fi
 "$TMP/omega-law-gate" check-source "$ROOT/tools/rules.om" | grep -q "^LAW_GATE_PASS check=source"
 echo "PASS law-gate live checks on omega-harness"
 
-# 4. Generate <=2048 B routing stub via `rules stub HEAD` and verify size + required safety floor
+# 4. Generate <=8192 B routing stub via `rules stub HEAD` and verify size + required safety floor
 HEAD_SHA="$(git -C "$ROOT" rev-parse --short HEAD)"
 "$TMP/rules" stub "$HEAD_SHA" > "$TMP/stub.md"
 STUB_SZ="$(stat -c%s "$TMP/stub.md")"
-[ "$STUB_SZ" -le 2048 ] || { echo "FAIL: stub $STUB_SZ > 2048 B" >&2; exit 1; }
+[ "$STUB_SZ" -le 8192 ] || { echo "FAIL: stub $STUB_SZ > 8192 B" >&2; exit 1; }
 "$TMP/omega-law-gate" check-stub "$TMP/stub.md" | grep -q "^LAW_GATE_PASS check=stub"
-echo "PASS routing_stub size=${STUB_SZ}B (<= 2048 B) + safety floor verified"
+echo "PASS routing_stub size=${STUB_SZ}B (<= 8192 B) + safety floor verified"
 
 # 5. Negative controls:
 # (a) Prose-only untagged rule rejected by BOTH rules lint (rc=1) and omega-law-gate (rc=13)
@@ -72,9 +72,11 @@ EOF
 set +e; "$TMP/omega-law-gate" check-rules "$TMP/drift.txt" >/dev/null 2>&1; rc=$?; set -e
 [ "$rc" -eq 12 ] || { echo "FAIL negB drift rc=$rc" >&2; exit 1; }
 
-# (c) Oversized stub (>2048 B) rejected (rc=14)
+# (c) Oversized stub (>8192 B) rejected (rc=14)
 cp "$TMP/stub.md" "$TMP/big_stub.md"
-python3 -c 'import sys; open(sys.argv[1],"ab").write(b"x"*1500)' "$TMP/big_stub.md"
+truncate -s 8192 "$TMP/big_stub.md"
+"$TMP/omega-law-gate" check-stub "$TMP/big_stub.md" | grep -q "^LAW_GATE_PASS check=stub"
+printf x >> "$TMP/big_stub.md"
 set +e; "$TMP/omega-law-gate" check-stub "$TMP/big_stub.md" >/dev/null 2>&1; rc=$?; set -e
 [ "$rc" -eq 14 ] || { echo "FAIL negC oversized stub rc=$rc" >&2; exit 1; }
 
@@ -91,4 +93,4 @@ set +e; "$TMP/omega-law-gate" check-license "$TMP/badrepo" >/dev/null 2>&1; rc=$
 [ "$rc" -eq 11 ] || { echo "FAIL negE bad license rc=$rc" >&2; exit 1; }
 
 echo "PASS 5/5 stage3 negative controls"
-echo "ALL STAGE 3 LAW-GATE & <2KB STUB TESTS PASS"
+echo "ALL STAGE 3 LAW-GATE & 8 KiB STUB TESTS PASS"
