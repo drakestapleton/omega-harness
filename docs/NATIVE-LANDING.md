@@ -2,9 +2,17 @@
 
 Keep verified work in isolated `codex/*` or `droid/*` branches. Retain required human and project review. Do not open or push a routine PR, send a staging ref, copy refs to the owner store or run paid agent polling. AEGIS-4 performs read-only Tier 0 preflight on supported Spark inputs. It reads unmerged candidate branches in local workspace repositories, open Forge patches and projected candidate branches. A Mac-only branch or detached commit is invisible. Confirm the exact head in the corresponding patrol snapshot before claiming pickup. No preflight result authorizes publication.
 
-## Spark fleet pilot
+## Spark submission
 
-For omega-fleet only, submit finished plain Markdown directly in docs/ or LANDING.md as one local commit on Spark in codex/land-* or droid/land-*. Follow omega-droids. Keep drafts elsewhere and source edits in review. Other projects remain in preflight. Only simple file stems containing letters, digits, hyphens or underscores qualify. Never submit secrets, policy changes, binary files, source, nested evidence, deletions or mode changes through this lane. The existing patrol submits the exact observed head to a separate, scoped native receiver. A missing or expired grant blocks admission. A public page or a snapshot alone proves no publication.
+Submit finished work as codex/submit-* or droid/submit-* in the enrolled Spark workspace repository. AEGIS-4 checks the exact head locally. Keep drafts on other branches. Preserve all required verification and review. Confirm pickup in the receiver pending or verified record for that head. Mac-only commits are invisible. The omega-fleet codex/land-* and droid/land-* lane is restricted to eligible documentation.
+
+A submission authorizes processing only. The existing local patrol invokes the installed receiver each minute. A preflight snapshot, an unverified branch, candidate-provided check output or a passing diff cannot authorize landing. The target is the signed project’s enrolled default branch. Keep branches in the Spark workspace repository or one of its linked worktrees. Use a flat submission name with no additional slash. Never launch a paid agent to wait.
+
+The protected receiver records missing gates or review against the exact head. An authorized verifier can supply a native OMIN01 and signed OMRC01 bound to the reviewed gate and review digests, project, ref, base and tip. A configured local verifier can instead run its pinned checks against the reviewed tip in isolation. Preserve required human review and all holds. A missing verifier, unresolved review, changed base, absent grant or replay failure blocks publication. Do not make your own approval file. Only report a blocker again when inputs change.
+
+## Fleet documentation
+
+For omega-fleet only, submit finished plain Markdown directly in docs/ or LANDING.md as one local commit on Spark in codex/land-* or droid/land-*. Follow omega-droids. Keep drafts elsewhere and source edits in review. Only simple file stems containing letters, digits, hyphens or underscores qualify. Never submit secrets, policy changes, binary files, source, nested evidence, deletions or mode changes through this lane. The existing patrol submits the exact observed head to a separate, scoped native receiver. A missing or expired grant blocks admission. A public page or a snapshot alone proves no publication.
 
 ## Verification
 
