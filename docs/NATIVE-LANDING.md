@@ -25,3 +25,52 @@ These checks apply per project. A grant in another project gives no authority he
 5. Replay both stores. Compare the signed head with the projected default branch, the project page at HTTP 200 and the commit fetched from the public origin. Record the command, outputs, manifest digest and any unresolved mismatch. Mirror only where authorized.
 
 An installed Zinga executable, a post-update sync script or a public clone alone proves no enrollment. An isolated receiver trial cannot qualify production. Keep the full history until a signed landing, offsite restoration and independent reproduction are demonstrated.
+
+## How AEGIS-4 works (end-to-end reference)
+
+AEGIS-4 is the local native admission patrol for enrolled Spark repositories. It replaces routine pull requests, staging-ref pushes, and direct pushes to `main`.
+
+### 1. Branch submission and visibility
+
+- Submit finished, verified work on a flat `codex/submit-*` or `droid/submit-*` branch (no extra slash) in the enrolled Spark workspace repository or one of its linked worktrees.
+- Keep drafts on other branch names. Mac-only commits and detached HEADs are invisible to patrol.
+- For `omega-fleet` only, `codex/land-*` and `droid/land-*` admit single-parent plain Markdown edits directly under `docs/` or `LANDING.md` using simple file stems (no code, secrets, binary files, nested evidence, deletions, or mode changes).
+
+### 2. Route layout
+
+Each enrolled repository has a private route directory holding:
+
+- `source.git`: bare patrol snapshot observed from the enrolled Spark workspace each minute.
+- `inbox/<tip>/gates` and `inbox/<tip>/review`: exact-head gate output and review summary staged atomically for `<tip>`.
+- `pending/`: candidates awaiting acceptance or projection.
+- `acceptance`: signed `interplane-acceptance 1` verdict naming project ID digest, ref, base SHA, tip SHA, `gates` SHA-256, `review` SHA-256, and verdict (`PASS MERGE` or hold).
+- `verified/<tip>/`: archived evidence, `intent.omin`, `proof.omrc`, `SHA256SUMS.txt`, and `status`.
+- `blocked/`: held candidates (unchanged failures stay held without requeuing).
+- `runs/<tip>/<base>/`: private autogate checkout logs, patch, and `OMRV01` static review output.
+
+### 3. Isolated autogate and required capsules
+
+Where autogate is enabled, it verifies signed project identity, Bazinga ledger, ancestry, diff, `git fsck`, protected paths, `OMRV01` static review, and strict `omega-inspector` scans inside a restricted mount namespace with zero network, zero GPU access, and bounded host resources.
+
+Admission requires parent-bound `OMIN01` and signed `OMRC01` bound to the exact project ID, enrolled default branch, base SHA, and tip SHA. Direct pushes to `main`, owner-key forwarding, invented verdicts, and fallback store repairs are refused.
+
+### 4. Exact admission and projection state machine
+
+1. `pending`: patrol discovers `<tip>` in `source.git` and checks exact-head `inbox/<tip>/{gates,review}`.
+2. `PASS MERGE`: receiver writes `interplane-acceptance 1` bound to `<base>` -> `<tip>`.
+3. `ATTESTED` (`NATIVE`): scoped engine key runs `attest <proj_sha> <base> <tip> <gates_sha> <review_sha> "PASS MERGE"`, writing signed `interplane-land 2` to the owner store.
+4. `TRANSFERRED`: `network` projects the signed commit to bare and public Git refs. If a push or edge sync was interrupted at `NATIVE`, rerunning `network` resumes projection cleanly without re-signing.
+5. `PUBLISHED`: `network catalog` records final publication and updates route status.
+
+### 5. Read-back verification and downstream mirrors
+
+After `status` reads `PUBLISHED`, confirm:
+
+1. `ipl-v2 verify <store-root> <repo>` reports the exact signed head and project ID.
+2. Store, bare, public Git, and fetched `origin` default branch all equal `<tip>`.
+3. The public forge page returns HTTP 200.
+4. Only then run the authorized downstream mirror sync and verify mirror refs match `<tip>`.
+
+### 6. Canonical license
+
+First-party repositories use the Sovereign Resource Commons License 1.3 (`LicenseRef-SRCL-1.3`, root `LICENSE` SHA-256 `c1a9fc97b26324bc04c3e173048f278fbba952082f1cb9d4d73a3a8d1dde032a`). Prior revisions retain the licenses under which they were originally published. Preserve third-party and CC-BY-4.0 exclusions untouched.
