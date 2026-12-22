@@ -656,3 +656,37 @@ test('Receipt linter flags generic model labels and contradicted zero-regression
   assert.equal(errataOk.ok, true);
   assert.ok(!errataOk.findings.some((f) => f.code === 'ZERO_REGRESSION_CONTRADICTED'));
 });
+
+test('Receipt linter allows explicit zero-Lean, K_ERR_* table, and non-GPU disclaimers while rejecting real violations', () => {
+  // Positive: Evidentia zero-Lean + K_ERR_* table passes cleanly
+  const evOk = lintReceiptText(
+    [
+      'Prover: Evidentia OMEV02 (--no-axioms, zero axioms, zero Lean, zero new Lean kernels)',
+      '- `71` (`K_ERR_SORRY`): `sorryAx` detected',
+      '- `72` (`K_ERR_NATDEC`): `Lean.ofReduceBool` / `native_decide` detected',
+      '- `77` (`K_ERR_TRUST_COMP`): `Lean.trustCompiler` detected',
+      'Host runs are never physical AArch64, RISC-V, or GB10 hardware qualification.',
+      'No NVIDIA GB10, AMD MI300X, or Intel Xe GPU is attached.',
+      '| 4b | SM121 SASS emit | Native x86-64 (CPU emit) | 0 | PASS | physical GB10 execution BLOCKED_HARDWARE / NOT_RUN |',
+    ].join('\n'),
+    { file: 'SPEC.md' }
+  );
+  assert.equal(evOk.ok, true, JSON.stringify(evOk.findings));
+  assert.equal(evOk.findings.length, 0);
+
+  // Negative 1: Evidentia doc that also reports sorry_count=1 must still hard-fail
+  const evBadSorry = lintReceiptText(
+    'Prover: Evidentia OMEV02 (zero Lean)\nProof result: sorry_count=1\n',
+    { file: 'BAD_LEAN.md' }
+  );
+  assert.equal(evBadSorry.ok, false);
+  assert.ok(evBadSorry.findings.some((f) => f.code === 'LEAN_SORRY_FORBIDDEN'));
+
+  // Negative 2: Bare GB10 PASS without scope label or XID_DELTA must still hard-fail
+  const gpuBad = lintReceiptText(
+    'No other GPU attached.\nGB10 gemm run: PASS\n',
+    { file: 'BAD_GPU.md' }
+  );
+  assert.equal(gpuBad.ok, false);
+  assert.ok(gpuBad.findings.some((f) => f.code === 'GPU_SCOPE_LABEL_MISSING'));
+});

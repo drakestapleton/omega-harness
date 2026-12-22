@@ -1026,7 +1026,26 @@ export function lintReceiptText(
 
   const hasFhe = /\b(?:RLWE|BFV|BGV|CKKS|FHE|TFHE)\b/i.test(text);
   const hasStark = /\b(?:ZK-?STARK|STARK|FRI)\b/i.test(text);
-  const hasLean = /\b(?:Lean\s*4|lean_verify|#print\s+axioms|sorryAx|native_decide)\b/i.test(text) || /\.lean\b/.test(text);
+  const leanCheckText = text
+    .split(/\r?\n/)
+    .filter((ln) => {
+      // Exempt Evidentia kernel error-code table definitions (e.g. K_ERR_SORRY / K_ERR_NATDEC / K_ERR_TRUST_COMP).
+      if (/\bK_ERR_(?:SORRY|NATDEC|TRUST_COMP)\b/.test(ln) && !/\b(?:sorry_count|native_decide_count)\s*[=:]\s*[1-9]/i.test(ln)) {
+        return false;
+      }
+      // Exempt explicit forbidding/zero-Lean policy lines unless they also carry positive Lean receipt fields.
+      if (/\b(?:zero\s+new\s+Lean|zero\s+Lean|no\s+new\s+Lean|no\s+Lean|forbids\b[^\n]*\bsorry\b)/i.test(ln) &&
+          !/\b(?:lean_verify|#print\s+axioms|sorry_count|native_decide_count)\b/i.test(ln)) {
+        return false;
+      }
+      return true;
+    })
+    .join("\n")
+    .replace(/\bzero\s+\`?\.lean\`?(?:\/[^\s,)]+)*/gi, "")
+    .replace(/\bzero\s+`?[^\n`]*`?\s+new\s+Lean(?:\s+kernels?)?/gi, "");
+  const hasLean =
+    /\b(?:Lean\s*4|lean_verify|#print\s+axioms|sorryAx|native_decide|sorry_count|native_decide_count)\b/i.test(leanCheckText) ||
+    /\.lean\b/.test(leanCheckText);
   const hasGpu =
     /\b(?:MICROKERNEL_SASS_PASS|FULL_WORKLOAD_GPU_PASS|XID_DELTA|sm_?121|GB10|GB20B|SASS)\b/i.test(text);
 
@@ -1096,14 +1115,14 @@ export function lintReceiptText(
 
   if (hasLean) {
     categories.add('lean4');
-    const sorryNum = text.match(/\bsorry_count\s*[=:]\s*(\d+)\b/i) || text.match(/\b(\d+)\s+sorry\b/i);
+    const sorryNum = leanCheckText.match(/\bsorry_count\s*[=:]\s*(\d+)\b/i) || leanCheckText.match(/\b(\d+)\s+sorry\b/i);
     const nativeNum =
-      text.match(/\bnative_decide_count\s*[=:]\s*(\d+)\b/i) ||
-      text.match(/\b(\d+)\s+native_decide\b/i);
-    const hasBareSorry = /\bsorryAx\b|declaration uses 'sorry'|:\=\s*sorry\b|\bby\s+sorry\b/.test(text);
+      leanCheckText.match(/\bnative_decide_count\s*[=:]\s*(\d+)\b/i) ||
+      leanCheckText.match(/\b(\d+)\s+native_decide\b/i);
+    const hasBareSorry = /\bsorryAx\b|declaration uses 'sorry'|:\=\s*sorry\b|\bby\s+sorry\b/.test(leanCheckText);
     const hasBareNative =
       /\bLean\.ofReduceBool\b|\bLean\.trustCompiler\b|_native\.native_decide\.ax|:\=\s*by\s+native_decide\b/.test(
-        text
+        leanCheckText
       );
     const axiomsMatch = text.match(/\baxioms\s*[=:]\s*\[([^\]]*)\]/i);
     const axiomsList = axiomsMatch
@@ -1233,6 +1252,24 @@ export function lintReceiptText(
     const documentDefaults = defaultsParts.join('\n');
 
     const gpuEntries = rawBlocks.filter((b) => gpuTokenRe.test(b));
+    const isGpuDisclaimerOnly = (chunk: string): boolean => {
+      if (/\b(?:MICROKERNEL_SASS_PASS|FULL_WORKLOAD_GPU_PASS)\b/.test(chunk)) return false;
+      const xv = chunk.match(/\bXID_DELTA\s*[=:]\s*(\d+)\b/i);
+      if (xv && Number(xv[1]) > 0) return false;
+      // Only treat lines mentioning GPU tokens as disclaimers when they explicitly deny physical GPU execution/qualification.
+      const gpuLines = chunk.split(/\r?\n/).filter((ln) => gpuTokenRe.test(ln));
+      if (gpuLines.length === 0) return true;
+      return gpuLines.every((ln) => {
+        if (/\b(?:never|zero|no)\b[^\n]*\b(?:GB10|SM\s*121|sm_?121|GPU)\b/i.test(ln)) return true;
+        if (/\b(?:BLOCKED_HARDWARE|BLOCKED_OPERATOR|NOT_RUN)\b/.test(ln)) return true;
+        if (/--host-only|\bCPU\s+emit\b/i.test(ln) && !/\b(?:GB10|SM\s*121|sm_?121)\s+PASS\b/i.test(ln)) return true;
+        // Host-only compiler self-test rows referencing sm121 target emission (not GPU execution)
+        if (/\bsm121_sass\s*=|`sm121`|\bmixed_gb10_m6\b/i.test(ln) && /--host-only|target\s+x86linux|selftest|TILEC_SELFTEST|Native\s+x86-64|Rung-6\s+self-host\s+fixpoint/i.test(ln) && !/\b(?:GB10|SM\s*121|sm_?121)\s+PASS\b/i.test(ln)) return true;
+        // Pure headings, command lines, raw-emit labels, and missing-gate inventories with zero PASS claim
+        if (!/\bPASS\b/.test(ln) && (/^\s*#{1,6}\s+/.test(ln) || /omgc-x86_64|nvfp4-gemm\.sass|Raw\s+SM121\s+SASS|Missing\s+sibling\s+checkouts/i.test(ln))) return true;
+        return false;
+      });
+    };
     const hasMultipleEntries =
       gpuEntries.length > 1 &&
       (headingLedger || (rawBlocks.length >= 4 && lines.length >= 8));
@@ -1303,10 +1340,10 @@ export function lintReceiptText(
         for (const entry of scopedEntries) {
           lintGpuSilicon(extractGpuSynthetic(entry, documentDefaults || undefined), findings, file);
         }
-      } else {
+      } else if (!gpuEntries.every((e) => isGpuDisclaimerOnly(e))) {
         lintGpuSilicon(extractGpuSynthetic(text), findings, file);
       }
-    } else {
+    } else if (!gpuEntries.every((e) => isGpuDisclaimerOnly(e))) {
       lintGpuSilicon(extractGpuSynthetic(text), findings, file);
     }
   }
