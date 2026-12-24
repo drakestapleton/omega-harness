@@ -42,6 +42,19 @@ law-id 3
 | - Legacy `aien-dev` names and Radicle IDs are historical provenance only; never treat Radicle as canonical.
 end
 
+rule version-independent-harness
+date 2026-12-24
+said make it independent of any kind of version; tell the agent to go check the most recent PIN
+for all watchdog generic
+order 21
+boundary human
+| ## Version-Independent Harness: Always Check the Latest Live PIN (Drake, 2026-12-24)
+| - The harness, rules, and skills are compiler-version-independent. Never hardcode a static Omega version, commit SHA, compiler digest, or frozen keyword table inside the harness as an authority.
+| - Before writing, compiling, or verifying `.om` code, always resolve the live canonical PIN directly from canonical `omega-mv` `main`: read `si/release/CURRENT.tsv` and `seed/out/omc.sha256` from the canonical `omega-mv` repository (`https://interplane.io/drakestapleton/omega-mv`, or the local canonical bare mirror on `main`).
+| - Verify your active `omc` binary (`seed/out/omc` or installed `omc` on `PATH`) and `omega` MCP `compiler_sha256` against that live `CURRENT.tsv` digest (`omc_a64_sha256`, `omc_macos_sha256`, or `omc_x86_sha256`). If an installed CLI or MCP server lags behind `CURRENT.tsv`, invoke the verified canonical `seed/out/omc` directly and report the lag once.
+| - Read live language additions, reserved words, error codes, and drop-in prompts directly from canonical `omega-mv` `main` (`docs/one_layer/OMEGESE.md`, `si/harness/prompts/OMEGA-SYSTEM-PROMPT.md`, `docs/releases/<release_tag>.md`, `seed/omc/omc.om`). Any `PIN` or `data/reference.tsv` snapshot in `omega-harness` is historical reference only, never a lock that blocks or overrides canonical `omega-mv` `main`.
+end
+
 rule receipts-not-approvals
 date 2026-11-11
 said receipts, not approvals

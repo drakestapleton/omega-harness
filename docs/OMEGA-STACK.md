@@ -5,7 +5,7 @@ Use this guide when starting work, passing it to another agent, or preparing a p
 | Work | Start here | Evidence to keep |
 | --- | --- | --- |
 | Review terms, handle uploads or design a product that stores personal data | [We the Users](../skills/we-the-users/SKILL.md) | Applicable policy links, consent scope and export or deletion checks using synthetic data. Keep personal records out of receipts. |
-| Implement or calculate | Seeded Omega, [writing-omega](../skills/writing-omega/SKILL.md), [omega-encoding](../skills/omega-encoding/SKILL.md), [native math](../skills/omega-native-math/SKILL.md) | Assembled source, compiler checked against [PIN](../PIN), target, inputs, units, precision, strict Inspector scan, output, exit status and a failing control |
+| Implement or calculate | Seeded Omega, [writing-omega](../skills/writing-omega/SKILL.md), [omega-encoding](../skills/omega-encoding/SKILL.md), [native math](../skills/omega-native-math/SKILL.md) | Assembled source, compiler verified against live canonical `omega-mv` `main:si/release/CURRENT.tsv`, target, inputs, units, precision, strict Inspector scan, output, exit status and a failing control |
 | Prove a claim | `omega-evidentia`, `src/evidentia_kernel_v2.om` | Exact OMEV02 bytes, theorem and dependencies, assumptions and actual axiom use, independent replay and rejected controls |
 | Build a GPU kernel | `omega-mv/gpu/tile/`, [GPU guide](../skills/omega-gpu-om/SKILL.md) | Recipe, target, emitted bytes, certificate checks, oracle comparison and separate hardware receipt |
 | Change a capability | Omega Immortal (`omega-immortal`) | Frozen parent, candidate, protected cases, refusal or promotion record and verified rollback |
@@ -16,37 +16,15 @@ For signups or transfers, review terms and minimize disclosure before acting. Of
 
 ## Active compiler
 
-Use one qualified Linux release. Resolve `PREFIX/current` once for the run. Use its
-`omc`, `omega-mcp` and `harness/skills` together. The Harness [PIN](../PIN) is a
-generated replay lock. Never copy a compiler hash from a guide into a configuration.
+The Harness is **compiler-version-independent** (Drake standing rule, 2026-12-24). Never freeze a compiler version, commit SHA, or keyword table inside the Harness as an authority, and never copy a compiler hash from a guide into a configuration. Always resolve the latest live PIN directly from canonical `omega-mv` `main`:
 
-1. In the resolved directory, run `sha256sum -c SHA256SUMS.txt`. Compare the full
-   compiler digest with `PIN` and the MCP response's `compiler_sha256`. Check
-   [data/SOURCE](../data/SOURCE) against the MCP revision and reference digest.
-   Managed sessions follow the active release between requests. If a change
-   overlaps a call, resolve the release again and repeat the probe. Hold
-   qualification if the hashes still disagree.
-2. Run [the slot probe](../examples/om2_param_slots.om) directly and through MCP.
-   Compare executable hashes and require exit 0. Require error 9 for
-   [the broken case](../examples/mistake_om2_param_slots.om).
-3. Retain the release's `PIN`, `SOURCE` and `SHA256SUMS.txt` alongside the target,
-   command, exact source and artifact hashes, inputs, outputs and statuses. Record
-   the Mac-native compiler separately. Keep old releases for their original receipts.
-
-Publishing a changed `seed/out/omc` on omega-mv main triggers the Spark follower
-on its next five-minute check. It qualifies MCP and Harness together and records
-the exact hashes under `PREFIX/receipts/` before promotion. Busy windows defer
-qualification. A failed gate leaves the previous release active and retries later.
-
-On the Mac, the [sync job](../REPIN) checks Spark every five minutes and on login.
-It verifies the release manifest and advances a clean maintained checkout on main
-to the published Harness commit. Dirty, divergent or working branches are left alone.
-Installed skill links follow that checkout. Launch MCP through the absolute
-`PREFIX/current/omega-mcp` path without overrides. It drains buffered requests
-before switching. A session started before live switching was installed needs
-one reconnect. Use a release-specific executable for fixed historical replay. For a manual candidate use `tools/regen.sh OMC [OMEGA_MCP]` in a clean clone.
-Set `OMEGA_MCP_REV` for staging. With `OMEGA_MCP_PREFIX` set, running the generator
-without arguments reproduces the active release.
+1. Read live canonical release metadata from `omega-mv` `main`:
+   - Local Spark: `git --git-dir="$HOME/git/omega-mv.git" show main:si/release/CURRENT.tsv` and `main:seed/out/omc.sha256`.
+   - Remote/other hosts: `si/release/CURRENT.tsv` on `https://interplane.io/drakestapleton/omega-mv` (`main`).
+2. Compare your active `omc` binary (`seed/out/omc` or `~/.local/bin/omc`) and `omega` MCP `compiler_sha256` against the live `CURRENT.tsv` digest (`omc_a64_sha256`, `omc_macos_sha256`, or `omc_x86_sha256`).
+   - If `PREFIX/current/omega-mcp` or `~/.local/bin/omc` lags behind `CURRENT.tsv`, do not use a stale compiler or block on a frozen harness `PIN`: invoke the verified canonical `seed/out/omc` from `omega-mv` `main` directly and report the MCP/CLI lag once.
+3. Read live language additions, error codes, and drop-in prompts directly from canonical `omega-mv` `main` (`docs/one_layer/OMEGESE.md`, `si/harness/prompts/OMEGA-SYSTEM-PROMPT.md`, `docs/releases/<release_tag>.md`, `seed/omc/omc.om`).
+4. Retain the exact `CURRENT.tsv` `release_version`, `omega-mv` commit, compiler SHA-256, target, command, source/artifact hashes, inputs, outputs, and statuses in the receipt. Record the Mac-native and x86-64 compilers separately. Keep old releases only for replaying their original historical receipts.
 
 ## Evidentia is the proof checker
 

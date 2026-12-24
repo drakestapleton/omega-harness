@@ -1,6 +1,6 @@
 ---
 name: omega-encoding
-description: "Write, review, and explain seeded Omega (.om) syntax, types, traps, bounds, host I/O, wire layouts, and compiler errors at the current PIN."
+description: "Write, review, and explain seeded Omega (.om) syntax, types, traps, bounds, host I/O, wire layouts, and compiler errors, always resolving the latest live compiler PIN from omega-mv main."
 ---
 
 # Omega encoding: writing `.om` that the seeded compiler actually accepts
@@ -8,20 +8,18 @@ description: "Write, review, and explain seeded Omega (.om) syntax, types, traps
 Use this before writing, reviewing or explaining any `.om` program, before claiming what Omega can or
 cannot express, and before encoding bytes, integers or host I/O in Omega.
 
-## 0. Pin and how to re-check it
+## 0. Check the latest live PIN first (version-independent harness)
 
-<!-- gen:pin -->
-| Compiler identity | Read from the selected release |
-|---|---|
-| omega-mv commit and compiler SHA-256 | `PIN` |
-| MCP revision and reference SHA-256 | `data/SOURCE` |
-| Reference data | `data/reference.tsv` contains 224 keyword-table entries (82 host words), 30 compiler error codes, 14 traps and 13 topics |
-<!-- /gen:pin -->
+Never treat a static `omega-harness/PIN` or `data/reference.tsv` snapshot as the live compiler authority. Always resolve the latest live PIN directly from canonical `omega-mv` `main`:
 
-Use the active release's compiler and reference together. Compare the measured Linux
-`omc` SHA-256 and MCP `compiler_sha256` against the release's `PIN`. Check that the
-Harness lock matches before using these tables. If they differ, resolve the active
-release again and repeat the probe after the switch. Hold qualification on a mismatch. Keep the full identities in the receipt.
+```sh
+git --git-dir="$HOME/git/omega-mv.git" show main:si/release/CURRENT.tsv
+git --git-dir="$HOME/git/omega-mv.git" show main:seed/out/omc.sha256
+```
+
+(On hosts without local `~/git/omega-mv.git`, read `si/release/CURRENT.tsv` and `seed/out/omc.sha256` from a fresh `main` clone of `https://interplane.io/projects/omega-mv/repo.git`.)
+
+Verify that your active `omc` binary (`seed/out/omc` or `~/.local/bin/omc`) and `omega` MCP `compiler_sha256` match the live `CURRENT.tsv` digest (`omc_a64_sha256`, `omc_macos_sha256`, or `omc_x86_sha256`). If the installed MCP server or `~/.local/bin/omc` lags behind `CURRENT.tsv`, do not hold your work on a stale harness `PIN`: invoke the verified canonical `seed/out/omc` directly, read live syntax additions from canonical `omega-mv` `main` (`docs/one_layer/OMEGESE.md`, `si/harness/prompts/OMEGA-SYSTEM-PROMPT.md`, `docs/releases/<release_tag>.md`, `seed/omc/omc.om`), and report the MCP/CLI lag once. Keep full live identities in the receipt.
 
 For historical pins, x86/a64efi bringup notes, historical reruns, and `qty`/`check`/`next` notes, see [references/pin-history.md](references/pin-history.md).
 

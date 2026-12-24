@@ -1,6 +1,6 @@
 ---
 name: writing-omega
-description: "Portable quick guide to valid .om syntax, generated word/trap/error tables, common mistakes, and tested examples at the pinned compiler."
+description: "Version-independent quick guide to valid .om syntax, common mistakes, and tested examples, with live canonical PIN resolution from omega-mv main."
 ---
 
 # Writing Omega programs
@@ -12,29 +12,26 @@ examples are rerun by [`examples/gate.sh`](../../examples/gate.sh), which accept
 compiler described by the release lock. For compiler internals, register rules, wire formats and the reasons behind each rule,
 read [`skills/omega-encoding/SKILL.md`](../omega-encoding/SKILL.md).
 
-<!-- gen:pin -->
-| Compiler identity | Read from the selected release |
-|---|---|
-| omega-mv commit and compiler SHA-256 | `PIN` |
-| MCP revision and reference SHA-256 | `data/SOURCE` |
-| Reference data | `data/reference.tsv` contains 224 keyword-table entries (82 host words), 30 compiler error codes, 14 traps and 13 topics |
-<!-- /gen:pin -->
+## 0. Check the Most Recent Live PIN First (Version-Independent Harness)
 
-The Harness imports its replay lock from the same MCP revision as the reference. The table above, the word, trap and error
-tables and the example counts are generated from `PIN`, its reference data and this repository
-(`omega-harness` section 6); do not edit them by hand. The language reference is
-`docs/one_layer/OMEGESE.md` in omega-mv and it is normative. Rules that no example in `examples/`
-exercises were recorded at omega-mv `f4df8239` (omc `3ad9f10f…`, 2026-11-05) or later and carry the date
-they were checked; the examples are rerun at the pin. Where this guide and OMEGESE disagree, the compiler
-at the pin decides; this guide records the known disagreements. `execenv` needs the pinned compiler
-(the older `3ad9f10f…` refuses it); its contract is `seed/host/execenv/README.md` in omega-mv. Host:
-Linux AArch64 only; omc writes a static AArch64 Linux ELF.
+This guide is **compiler-version-independent**. Never trust a frozen `PIN`, `data/SOURCE`, or static keyword count inside `omega-harness` as the live compiler authority. Before writing, compiling, or verifying `.om` code, resolve the latest live canonical PIN directly from `omega-mv` `main`:
 
-Resolve the active release before writing. Compare its Linux compiler SHA-256 with the
-Harness `PIN` and a live MCP `compile` result's `compiler_sha256`. Managed sessions follow switches between requests. If any hashes
-differ, resolve the release again, repeat the probe and hold qualification until they agree. Run the slot example
-and reject its nine-slot control. Keep exact hashes in the receipt. See the
-[stack guide](../../docs/OMEGA-STACK.md#active-compiler).
+```sh
+# 1. Read the live canonical release pin from omega-mv main (single source of truth)
+git --git-dir="$HOME/git/omega-mv.git" show main:si/release/CURRENT.tsv
+# (Or inside an up-to-date omega-mv main checkout: cat si/release/CURRENT.tsv)
+
+# 2. Verify your active omc binary matches CURRENT.tsv (omc_a64_sha256 / omc_macos_sha256 / omc_x86_sha256)
+sha256sum seed/out/omc
+
+# 3. Read live language additions, error codes, and system prompt on canonical omega-mv main:
+#    docs/one_layer/OMEGESE.md
+#    si/harness/prompts/OMEGA-SYSTEM-PROMPT.md
+#    docs/releases/<release_tag>.md
+#    seed/omc/omc.om
+```
+
+If an installed CLI (`~/.local/bin/omc`) or `omega` MCP `compiler_sha256` lags behind `omega-mv` `main:si/release/CURRENT.tsv`, use the verified canonical `seed/out/omc` directly and report the MCP/CLI lag once. Keep the exact `CURRENT.tsv` `release_version` and `omc` SHA-256 in your receipt. Any static word/trap/error tables below are a quick reference snapshot only; canonical `omega-mv` `main` (`docs/one_layer/OMEGESE.md` and `seed/omc/omc.om`) is always authoritative. See the [stack guide](../../docs/OMEGA-STACK.md#active-compiler).
 
 Two older compilers that omega MCP servers have run, observed on 2026-11-11: with omc `2c824805…`
 (omega-mv `e5b32567`) a 9-byte name is error 13 (8 bytes is the limit), `for ... bound` is error 5,
@@ -57,10 +54,10 @@ At `e5b32567`, write `while C bound N` with N at most 999999 and no `for ... bou
 
 ```sh
 git clone https://interplane.io/projects/omega-mv/repo.git omega-mv && cd omega-mv
-git checkout "$(sed -n 's/^omega-mv //p' path/to/omega-harness/PIN)"
-sha256sum seed/out/omc      # must equal the omc-sha256 line of PIN; any other omc is refused by the gate
-sh seed/omega-from-seed.sh  # optional: rebuild omc from the 408-byte loader
-seed/out/omc < prog.om > prog; echo "compile $?"
+cat si/release/CURRENT.tsv              # live canonical release_version + omc_*_sha256
+sha256sum -c seed/out/omc.sha256        # verify seed/out/omc matches live main
+sh seed/omega-from-seed.sh              # optional: rebuild omc from the 408-byte loader
+seed/out/omc --out prog < prog.om; echo "compile $?"
 chmod +x prog && ./prog; echo "exit $?"
 ```
 
