@@ -94,10 +94,24 @@ autonomously for `PATCH`, `MINOR`, and `MAJOR` without pausing for approval:
      ```
      (or packaged release tarballs matching `SHA256SUMS.txt`).
    - Verify HTTP 200 on the GitHub release URL and uploaded assets.
+3. **Standalone MIT `omega-compiler` sync & AEGIS-4 parity (automatic + verified):**
+   - AEGIS-4 automatically syncs `drakestapleton/omega-compiler` from signed
+     `~/git/omega-mv.git` `main:si/release/CURRENT.tsv` + `refs/tags/vX.Y.Z`
+     via `~/.local/bin/aegis-omega-compiler-sync` (invoked every 300s by
+     `omega-compiler-follow` under `aien-supervise` AND enforced every 300s by
+     `aegis-gitlab-sync` under AEGIS-4 `fleetd`, which alerts on drift and
+     triggers sync if behind).
+   - To run immediately instead of waiting up to 300s, run
+     `~/.local/bin/aegis-omega-compiler-sync` and verify
+     `~/.local/bin/aegis-omega-compiler-sync --check-only --force-check`
+     reports `UP_TO_DATE vX.Y.Z` and HTTP 200 on
+     `https://github.com/drakestapleton/omega-compiler/releases/tag/vX.Y.Z`
+     and all 5 release assets.
 
 ## 5. Report
 
 Report the exact `vX.Y.Z` tag, commit SHA, all 3 compiler SHA-256 digests,
 `omc-gate-stamp` summary (including Crucible 64 MiB wall time vs baseline),
 GitLab CI job statuses, macOS status (`PASS` or unreachable note), mutant
-results, Interplane HTTP status, and GitHub release URL.
+results, Interplane HTTP status, GitHub `omega-mv` release URL, and standalone
+`drakestapleton/omega-compiler` release URL + AEGIS-4 parity status.
