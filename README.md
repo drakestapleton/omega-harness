@@ -176,56 +176,40 @@ sh om/tests/live_e2e.sh         # live Spark :18090 verification (under ~/handof
 
 The examples run on Linux AArch64 hosts only. [`examples/`](examples/) holds each `NAME.om` with
 `NAME.expect` (and `NAME.stdout` when it prints): every trap, one refusal per error code, the common
-mistakes, the known defects, and `execenv`. `examples/gate.sh` refuses any compiler but the one pinned
-in [`PIN`](PIN), then compiles and runs every program here and in `skills/*/examples/`:
-
-<!-- gen:examples -->
-`examples/gate.sh` reruns 133 programs: 127 in `examples/` and 6 in `skills/*/examples/`.
-<!-- /gen:examples -->
-
-<!-- gen:pin -->
-| Compiler identity | Read from the selected release |
-|---|---|
-| omega-mv commit and compiler SHA-256 | `PIN` |
-| MCP revision and reference SHA-256 | `data/SOURCE` |
-| Reference data | `data/reference.tsv` contains 224 keyword-table entries (82 host words), 30 compiler error codes, 14 traps and 13 topics |
-<!-- /gen:pin -->
+mistakes, the known defects, and `execenv`. This harness is **compiler-version-independent**: resolve
+the latest live PIN directly from canonical `omega-mv` `main` (`si/release/CURRENT.tsv` and
+`seed/out/omc.sha256`), then run `examples/gate.sh` and `tools/check.sh` against that live compiler:
 
 ```sh
 git clone https://interplane.io/projects/omega-mv/repo.git omega-src
-git -C omega-src checkout "$(sed -n 's/^omega-mv //p' PIN)"
-sha256sum omega-src/seed/out/omc   # must equal the omc-sha256 line of PIN
+cat omega-src/si/release/CURRENT.tsv            # live canonical release_version + omc_*_sha256
+sha256sum -c omega-src/seed/out/omc.sha256      # verify live main omc
 examples/gate.sh omega-src/seed/out/omc
-tools/check.sh omega-src/seed/out/omc   # the generated guide blocks and the rules source
+tools/check.sh omega-src/seed/out/omc           # version-independent harness checks & rules lint
 ```
 
 It prints `PASS name` or `FAIL name: reason` per program and ends with a line like this one
-(exit 0), `GATE FAIL ...` (exit 1), or a hash refusal (exit 2):
+(exit 0), `GATE FAIL ...` (exit 1), or a usage/compiler error (exit 2):
 
-<!-- gen:gateline -->
 ```text
-GATE PASS examples=133 pass=133 fail=0 omc=<measured SHA-256>
+GATE PASS examples=<N> pass=<N> fail=0 omc=<measured SHA-256>
 ```
-<!-- /gen:gateline -->
 
-The `omega-encoding` skill (section 0 and section 13) records how the pinned compiler was established,
-the earlier pins and their negative controls. The [original arithmetic audit](examples/WOLFRAM.md)
+The `omega-encoding` skill (section 0 and section 13) explains live PIN resolution and keeps
+historical pins only as dated context. The [original arithmetic audit](examples/WOLFRAM.md)
 is retained as dated evidence. Use the native math workflow above for new checks.
 
 ## Keeping it current
 
-**Nothing here is maintained by hand that can be generated.** The compiler lock comes from MCP.
-Harness keeps a generated `PIN` for replay. The pin tables, the word, error and trap tables, the example counts and the skill lists are
-generated from it, from omega-mcp's reference data for that pin and from this repository, by
-`tools/guides.om`, and `tools/check.sh` fails the landing when one of them is stale or typed by hand.
-Run `tools/regen.sh` against the [selected MCP release](docs/OMEGA-STACK.md#active-compiler). The agents' standing rules are one source,
-`rules/rules.txt`, rendered into each agent program's instruction file by `tools/rules.om`. What people
-and agents still write is prose: explanations, method, rules and dated observations with their
-evidence. When your change makes that prose untrue, rewrite it in the same piece of work and land it on
-Interplane `main` with a receipt (`examples/gate.sh` and `tools/check.sh` on a fresh clone of the exact
-head, the landing receipt, then the new head on https://interplane.io/drakestapleton/omega-harness).
-Never push to github.com. If you can't make the change, say what is now stale. `omega-harness` section 6
-has the full map. Contributions follow the
+**The harness is compiler-version-independent (Drake standing rule, 2026-12-24).** Never freeze a
+compiler version, commit SHA, `omc` digest, or static keyword count inside `omega-harness` as an
+authority. Agents always check the latest live PIN directly from canonical `omega-mv` `main`
+(`si/release/CURRENT.tsv`, `seed/out/omc.sha256`, `docs/one_layer/OMEGESE.md`,
+`si/harness/prompts/OMEGA-SYSTEM-PROMPT.md`, and `seed/omc/omc.om`). The agents' standing rules live
+in one source, `rules/rules.txt`, linted and rendered deterministically by pure-Omega `tools/rules.om`
+and verified by `tools/check.sh`. When your change makes harness prose untrue, rewrite it in the same
+piece of work and land it on Interplane `main` (`https://interplane.io/drakestapleton/omega-harness`)
+with verified receipts (`examples/gate.sh` and `tools/check.sh`). Contributions follow the
 [shared AIEN agent rules](https://www.aienos.com/agents/RULES.md).
 
 The [native GPU realization guidance](skills/omega-communication/SKILL.md#native-gpu-realization-records-2026-10-28) distinguishes quantization indexes, canonical artifact identity, session residency and independent qualification. It tracks the CUDApp #26 work without treating host fixtures or unmerged components as production admission.

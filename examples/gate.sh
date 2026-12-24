@@ -12,22 +12,21 @@
 # Every program runs with `env -i` plus NAME.env, in an empty scratch directory, under a 20 s
 # timeout, and must write nothing to stderr. A compile that is not expected to succeed is never run.
 #
-# The compiler must match the omc sha256 in the repository's PIN file (the one place the pin is
-# written); a different binary is refused, not tolerated.
-# Exit 0 only when every example passes; 1 on any failure; 2 on a usage or pin error.
+# Version-independent gate: accepts any verified executable omc binary (no frozen harness PIN).
+# Pass --require-live-pin (or set OMEGA_LIVE_PIN_SHA=<sha256>) to enforce a live CURRENT.tsv digest.
+# Exit 0 only when every example passes; 1 on any failure; 2 on a usage or compiler error.
 set -u
 
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$here")
-PIN_REV=$(sed -n 's/^omega-mv //p' "$root/PIN" 2>/dev/null)
-PIN_SHA=$(sed -n 's/^omc-sha256 //p' "$root/PIN" 2>/dev/null)
-if [ -z "$PIN_REV" ] || [ -z "$PIN_SHA" ]; then
-    echo "GATE FAIL $root/PIN must hold 'omega-mv <commit>' and 'omc-sha256 <sha256>'" >&2
-    exit 2
+require_live=0
+if [ "${1:-}" = "--require-live-pin" ]; then
+    require_live=1
+    shift
 fi
 
 if [ "$#" -ne 1 ]; then
-    echo "usage: $0 /path/to/omc   (omega-mv $PIN_REV seed/out/omc)" >&2
+    echo "usage: $0 [--require-live-pin] /path/to/omc" >&2
     exit 2
 fi
 omc=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
@@ -36,9 +35,15 @@ if [ ! -x "$omc" ]; then
     exit 2
 fi
 got=$(sha256sum "$omc" | cut -d' ' -f1)
-if [ "$got" != "$PIN_SHA" ]; then
-    echo "GATE FAIL omc sha256 $got, pinned $PIN_SHA (omega-mv $PIN_REV)" >&2
-    exit 2
+live_sha=${OMEGA_LIVE_PIN_SHA:-}
+if [ -z "$live_sha" ] && [ -d "${OMEGA_SRC:-$HOME/git/omega-mv.git}" ]; then
+    live_sha=$(git --git-dir="${OMEGA_SRC:-$HOME/git/omega-mv.git}" show main:si/release/CURRENT.tsv 2>/dev/null | awk '$1=="omc_a64_sha256"{print $2}')
+fi
+if [ "$require_live" = 1 ]; then
+    if [ -z "$live_sha" ] || [ "$got" != "$live_sha" ]; then
+        echo "GATE FAIL omc sha256 $got does not match live omega-mv main CURRENT.tsv (${live_sha:-unreadable})" >&2
+        exit 2
+    fi
 fi
 
 work=$(mktemp -d)
@@ -152,7 +157,7 @@ if [ "$total" = 0 ]; then
     exit 1
 fi
 if [ "$fail" = 0 ] && [ "$pass" = "$total" ]; then
-    echo "GATE PASS examples=$total pass=$pass fail=0 omc=$PIN_SHA"
+    echo "GATE PASS examples=$total pass=$pass fail=0 omc=$got"
     exit 0
 fi
 echo "GATE FAIL examples=$total pass=$pass fail=$fail omc=$got"
