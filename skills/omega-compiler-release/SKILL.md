@@ -59,7 +59,7 @@ All checks below must pass on the exact release commit:
   - Evidentia `OMEV02` replay (`evidentia_kernel_v2 --no-axioms`) for any proof artifacts
   - Mutation self-check on the changed behavior (record each mutant killed and restore)
 - **GitLab dual-arch CI (hard blocker):**
-  - Confirm `linux-arm64-phase1a`, zero-C `linux-x86_64-seed-verify`, and
+  - Confirm `linux-arm64-phase1a`, pure-Omega `linux-x86_64-seed-verify`, and
     `release-governance-gate` are green on the exact release commit SHA.
 - **Native Apple Silicon macOS:**
   - Whenever the Mac is reachable, run native self-rebuild fixpoint and

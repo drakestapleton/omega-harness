@@ -12,7 +12,7 @@ const LG_PROSE_FAIL ulong 13
 const LG_STUB_FAIL  ulong 14
 const LG_SAFE_FAIL  ulong 15
 
-text lgt_lic_sha    "c4cdd93ac70fe25b664c71dff5380032ad3d6b0b4474c43ad4d0edf7c7881fb2"
+text lgt_lic_sha    "c1a9fc97b26324bc04c3e173048f278fbba952082f1cb9d4d73a3a8d1dde032a"
 text lgt_lic_sfx    "/LICENSE"
 text lgt_not_sfx    "/NOTICE"
 

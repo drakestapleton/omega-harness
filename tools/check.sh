@@ -6,7 +6,7 @@
 #   live-pin   zero frozen <!-- gen:pin --> blocks in tracked Markdown files, and all core Omega
 #              docs/skills/rules direct agents to live omega-mv main:si/release/CURRENT.tsv
 #   rules      rules lint rules/rules.txt exits 0 and rendering is deterministic
-#   math       native math routing, margin example, negative controls, and zero Lean/Wolfram regressions
+#   math       native math routing, margin example, and negative controls blocking Lean/Wolfram regressions
 #   controls   frozen <!-- gen:pin --> marker refused, private path/tracker leaks refused,
 #              unterminated rule refused, per-path caps & Unicode boundaries checked, malformed JSON refused
 # Prints one line per step and ends `CHECK PASS steps=N` (exit 0) or `CHECK FAIL ...` (exit 1);
