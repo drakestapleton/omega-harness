@@ -1,10 +1,10 @@
 # Routine Interplane landing
 
-Keep verified work in isolated `codex/*` or `droid/*` branches. Retain required human and project review. Do not open or push a routine PR, send a staging ref, copy refs to the owner store or run paid agent polling. AEGIS-4 performs read-only Tier 0 preflight on supported Spark inputs. It reads unmerged candidate branches in local workspace repositories, open Forge patches and projected candidate branches. A Mac-only branch or detached commit is invisible. Confirm the exact head in the corresponding patrol snapshot before claiming pickup. No preflight result authorizes publication.
+Keep verified work in isolated `codex/*` or `droid/*` branches. Retain required human and project review. Do not open or push a routine PR, send a staging ref, copy refs to the owner store or run paid agent polling. AEGIS 5 performs read-only Tier 0 preflight on supported Spark inputs. It reads unmerged candidate branches in local workspace repositories, open Forge patches and projected candidate branches. A Mac-only branch or detached commit is invisible. Confirm the exact head in the corresponding patrol snapshot before claiming pickup. No preflight result authorizes publication.
 
 ## Spark submission
 
-Submit finished work as codex/submit-* or droid/submit-* in the enrolled Spark workspace repository. AEGIS-4 checks the exact head locally. Keep drafts on other branches. Preserve all required verification and review. Confirm pickup in the receiver pending or verified record for that head. Mac-only commits are invisible. The omega-fleet codex/land-* and droid/land-* lane is restricted to eligible documentation.
+Submit finished work as codex/submit-* or droid/submit-* in the enrolled Spark workspace repository. AEGIS 5 checks the exact head locally. Keep drafts on other branches. Preserve all required verification and review. Confirm pickup in the receiver pending or verified record for that head. Mac-only commits are invisible. The omega-fleet codex/land-* and droid/land-* lane is restricted to eligible documentation.
 
 A submission authorizes processing only. The existing local patrol invokes the installed receiver each minute. A preflight snapshot, an unverified branch, candidate-provided check output or a passing diff cannot authorize landing. The target is the signed project’s enrolled default branch. Keep branches in the Spark workspace repository or one of its linked worktrees. Use a flat submission name with no additional slash. Never launch a paid agent to wait.
 
@@ -26,9 +26,15 @@ These checks apply per project. A grant in another project gives no authority he
 
 An installed Zinga executable, a post-update sync script or a public clone alone proves no enrollment. An isolated receiver trial cannot qualify production. Keep the full history until a signed landing, offsite restoration and independent reproduction are demonstrated.
 
-## How AEGIS-4 works (end-to-end reference)
+## How AEGIS 5 works (end-to-end reference)
 
-AEGIS-4 is the local native admission patrol for enrolled Spark repositories. It replaces routine pull requests, staging-ref pushes, and direct pushes to `main`.
+AEGIS 5 is the local native admission patrol for enrolled Spark repositories. It replaces routine pull requests, staging-ref pushes, and direct pushes to `main`.
+
+### AEGIS 5 CLI, bounce-back, and recovery boundary
+
+- **Inspect health:** run `aegis verify && aegis status` (and `aegis triage` for observation counts by failure profile) on Spark.
+- **Recovery boundary:** local recovery repairs verified installation faults and records local routing advice, while the receiver owns all retries, protected reviews, and approvals. Unchanged conflicts and review holds stay held. The gate contract wire header remains `AEGIS4/1`.
+- **Submitter bounce-back trailer:** include `Agent-Conversation: <uuid>` (or `Submitter-Agent: droid:<name>` for droids) in the candidate commit trailer so rejection findings route back to the submitting session without polling.
 
 ### 1. Branch submission and visibility
 

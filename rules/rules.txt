@@ -8,14 +8,14 @@
 
 
 rule interplane-native-store
-date 2026-12-22
+date 2026-12-25
 for all watchdog generic
 order 12
 law-id 1
-| ## Interplane Native Store & AEGIS-4 (Canonical Forge, Zero Radicle)
+| ## Interplane Native Store & AEGIS 5 (Canonical Forge, Zero Radicle)
 | - Interplane (interplane.io) is the canonical forge and store. Radicle is retired history; never extend or publish through it.
 | - Submit finished work on a flat codex/submit-* or droid/submit-* branch (no extra slash) in the enrolled Spark workspace repository (omega-fleet docs lane: codex/land-* or droid/land-*). Keep drafts on other branches; Mac-only commits are invisible to patrol. No routine PRs, staging pushes, direct main pushes or paid polling. Follow omega-droids.
-| - AEGIS-4 flow: patrol observes tip in source.git -> exact-head inbox/<tip>/{gates,review} + isolated autogate (OMIN01, signed OMRC01) -> interplane-acceptance 1 (PASS MERGE) -> scoped engine attest (interplane-land 2, NATIVE) -> network (TRANSFERRED) -> network catalog (PUBLISHED). Interrupted NATIVE projections resume cleanly without re-signing.
+| - AEGIS 5 flow: patrol observes tip in source.git -> exact-head inbox/<tip>/{gates,review} + isolated autogate (OMIN01, signed OMRC01) -> interplane-acceptance 1 (PASS MERGE) -> scoped engine attest (interplane-land 2, NATIVE) -> network (TRANSFERRED) -> network catalog (PUBLISHED). Interrupted NATIVE projections resume cleanly without re-signing. Inspect with aegis verify  aegis status; local recovery never overrides receiver holds or approvals; gate wire header remains AEGIS4/1.
 | - Verify ipl-v2 replay, matching store/bare/public/origin default branch, and public HTTP 200 before syncing any authorized mirror. Never fall back to a direct ref update, owner signing request, invented verdict, grant creation, store repair or copied catalog row.
 | - On a stale parent reconcile disjoint changes in isolation and issue fresh proofs after rerunning gates. Preserve both sides of semantic conflicts. Hold blocked candidates and report once per changed input.
 end

@@ -12,7 +12,7 @@ description: "Build and run pure seeded OM-2 droids, encode and replay Helix OMG
 4. **`OMCG01` Write Policy:**
    - **Docs/checksums/hygiene:** Auto-heal with reversible `OMBTJ01` undo journal; land Interplane-first.
    - **`.om` code edits:** Stage an isolated `droid/*` candidate for required review. Do not open or push a routine PR or push main. Follow [native landing](../../docs/NATIVE-LANDING.md).
-   - Submit finished work as codex/submit-* or droid/submit-* in the enrolled Spark workspace repository. AEGIS-4 checks the exact head locally. Keep drafts on other branches. Preserve all required verification and review. Confirm pickup in the receiver pending or verified record for that head. Mac-only commits are invisible. The omega-fleet codex/land-* and droid/land-* lane is restricted to eligible documentation.
+   - Submit finished work as codex/submit-* or droid/submit-* in the enrolled Spark workspace repository. AEGIS 5 checks the exact head locally. Keep drafts on other branches. Preserve all required verification and review. Confirm pickup in the receiver pending or verified record for that head. Mac-only commits are invisible. The omega-fleet codex/land-* and droid/land-* lane is restricted to eligible documentation.
    - **`spark-mail` (`:18092`):** Read `~/.local/share/sovereign/mail/inbox/*.json` via `fopen`/`getdnts` and write `drafts/droid-draft-*.json` with `"requires_human_send": true` only. Never write `sent/` or hit SMTP `:2525`.
    - **Hard forbidden targets:** `omega-mv` write (from downstream repos), `nntc`, `/boot/efi`, `efivars`, `.git/` raw objects, and `.c/.h/.py/.js/.ts/.html/.css` inside pure-OM-2 repos (`omega-resir`).
 
