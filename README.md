@@ -1,3 +1,5 @@
+> **RETIRED (2026-12-25):** Canonical harness skills (40/40), rules, docs, examples, and gates have moved to **omega-mv** under `si/harness/` (`https://interplane.io/drakestapleton/omega-mv`). This standalone repository is kept read-only as a historical archive.
+
 # Omega Harness
 
 **Start with [the Omega stack guide](docs/OMEGA-STACK.md).** Use seeded Omega for implementation and math, Evidentia OMEV02 for proofs, `omega-mv/gpu/tile/` for GPU kernels and `omega-immortal` for capability lineage. Do not write new Lean kernels or publish Lean proofs. Preserve required historical checks.
