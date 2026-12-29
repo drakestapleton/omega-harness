@@ -5,7 +5,7 @@ description: "Operate, benchmark, and harden the pure OM-2 web, TLS 1.3, and SNI
 
 # Raspberry Pi 5 100% Pure-Omega Standalone Edge (`pi5-omega-edge`)
 
-Zero C, zero `gcc`, zero `libc`, zero OpenSSL, zero `nginx`, zero Apache, and zero Spark runtime dependency for serving `www.aienos.com`, `aienos.com`, `interplane.io`, `hopbot.org`, and raw TLS passthrough for `hs.aienos.com` Headscale on `hub` (`192.168.1.192`, `4× ARM Cortex-A76 @ 2.4 GHz`, `7.7 GiB` RAM, Ubuntu `7.0.0-1023-raspi` `aarch64`).
+Zero C, zero `gcc`, zero `libc`, zero OpenSSL, zero `nginx`, zero Apache, and zero Spark runtime dependency for serving `www.aienos.com`, `aienos.com`, `forge.example`, `hopbot.org`, and raw TLS passthrough for `hs.aienos.com` Headscale on `hub` (`192.168.1.192`, `4× ARM Cortex-A76 @ 2.4 GHz`, `7.7 GiB` RAM, Ubuntu `7.0.0-1023-raspi` `aarch64`).
 
 ## 1. Live Production Pi 5 Topology (`omega-edge.target`)
 
@@ -17,20 +17,20 @@ All **12 pure seeded-OM-2 systemd units** (`~26.8 MiB` total baseline RSS; `ngin
 | L4 TLS 1.3 SNI Router | `omega-sni` | `:443` | 4 `SO_REUSEPORT` workers, PROXY v1 to `:4446..4449`, raw TCP passthrough `hs.aienos.com -> 127.0.0.1:4443` |
 | `www.aienos.com` Edge | `omega-edge-aienos` | `127.0.0.1:4446` | 4 workers, static `/var/www/aienos.com/current`, SSE proxy `/aien/` & `/now/`, `/agora/` |
 | `aienos.com` Apex Edge | `omega-edge-apex` | `127.0.0.1:4447` | 2 workers, `301 -> https://www.aienos.com/` |
-| `interplane.io` Edge | `omega-edge-interplane` | `127.0.0.1:4448` | 4 workers, static `/var/www/interplane.io`, in-process pure-OM-2 Git Dumb-HTTP, Forge anti-bot shield |
+| `forge.example` Edge | `omega-edge-forge` | `127.0.0.1:4448` | 4 workers, static `/var/www/forge.example`, in-process pure-OM-2 Git Dumb-HTTP, Forge anti-bot shield |
 | `hopbot.org` Edge | `omega-edge-hopbot` | `127.0.0.1:4449` | 2 workers, static `/var/www/hopbot.org` |
 | `/aien/` Chat + Arena | `omega-aien-chat` | `127.0.0.1:18110` | `aien-chat` (`68 KiB`), standalone grounded mode when Spark GPU router is offline |
 | Agora Identity | `omega-agora` | `127.0.0.1:18132` | Pure-OM-2 `agora` (`190 KiB`), `/var/lib/aien-agora` |
 | `/now/` Status SSE | `omega-now` | `127.0.0.1:4748` | Pure-OM-2 `omega-now` (`13 KiB`), replaces legacy Python `aien-floor` |
-| Interplane Forge | `omega-forged` | `127.0.0.1:18480` | `forged-pi-prod` (`1.1 MiB`), backed by `/var/lib/interplane-forge` (`bind` from SD) |
+| Forge Forge | `omega-forged` | `127.0.0.1:18480` | `forged-pi-prod` (`1.1 MiB`), backed by `/var/lib/omega-forge` (`bind` from SD) |
 | Online Compiler | `omega-playground` | `127.0.0.1:18490` | `om-playground-pi` (`50 KiB`) + pinned Pi `omc` + native `execpure` (Landlock ABI-3 + seccomp-BPF) |
 | Strand Exchange | `omega-strand-hub` | `127.0.0.1:18491` | Pure-OM-2 `om-strand-hub` (`202 KiB`), `OLLMSP01` packs + `.spclip` in `/mnt/omega-sd/om-strand-hub` |
 
 ### Storage Layout (`/dev/sda2` + `/mnt/omega-sd`)
 - **Root (`/dev/sda2`, `28 GiB`):** Keep `>= 25%` free (`>= 7.1 GiB`). Safely reclaim space when needed by pruning old `/var/www/aienos.com/releases/*` snapshots (strictly keeping `current`, `previous-release`, and the 3 newest) plus `sudo journalctl --vacuum-size=100M`. Never delete `~/spark-backup` or `headscale`/`vault` data unprompted.
 - **MicroSD (`/dev/mmcblk0p1`, label `OMEGA_SD`, `117 GiB`, UUID `7201fe5b-1120-4a16-8c38-5e53bc0be503`):** Mounted persistently at `/mnt/omega-sd` (`defaults,noatime,nofail 0 2`) in `/etc/fstab` with **persistent bind mounts** (`none bind,nofail 0 0` — **never symlinks** under `O_NOFOLLOW` docroots!):
-  - `/mnt/omega-sd/interplane-git` -> `/var/www/interplane-git` (auto-mirrored from Spark on every push via `spark:~/.local/lib/bazinga-git/sync.sh` -> `flock`-serialized `nice/ionice` `sync-to-hub.sh`, which also pushes signed `cat=GIT` events to `omega-fleet-watch`)
-  - `/mnt/omega-sd/interplane-forge` -> `/var/lib/interplane-forge` (`interplane-store-owner` + `forge-data`)
+  - `/mnt/omega-sd/forge-git` -> `/var/www/forge-git` (auto-mirrored from Spark on every push via `spark:~/.local/lib/bazinga-git/sync.sh` -> `flock`-serialized `nice/ionice` `sync-to-hub.sh`, which also pushes signed `cat=GIT` events to `omega-fleet-watch`)
+  - `/mnt/omega-sd/omega-forge` -> `/var/lib/omega-forge` (`omega-store-owner` + `forge-data`)
   - `/mnt/omega-sd/om-strand-hub` (direct path in `omega-strand-hub.service`)
   - `/mnt/omega-sd/omega-fleet-watch` (`0700`, private keys + 7d/90d/1y binary rings + SHA-256 hash-chained `events.log` for `omega-fleet-watch.service` on `:18620`, UFW-restricted to `tailscale0` + `192.168.1.0/24` only, zero writes to `/dev/sda2`, bounded auto-pruner at `>= 75%` preserving `current`, `previous-release`, and 3 newest)
 - **`/dev/sda2` I/O isolation:** Never write periodic telemetry or logs to `/dev/sda2` (`28 GiB` USB root, already exposed to D-state I/O spikes from `hive-receive` and `readings-window`). Put persistent data on `/mnt/omega-sd` and ephemeral state files on `/tmp` tmpfs.
@@ -53,12 +53,12 @@ All **12 pure seeded-OM-2 systemd units** (`~26.8 MiB` total baseline RSS; `ngin
 
 ## 3. Edge Security & Live-Fire Anti-Bot Guardrails
 
-1. **Component-wise `O_NOFOLLOW` root containment:** Leaf-only `O_NOFOLLOW` fails on intermediate directory symlinks (e.g., `/symdir/hostname` leaks). Always open docroot with `O_RDONLY|O_DIRECTORY|O_CLOEXEC`, then walk every intermediate path component with `O_NOFOLLOW` + `fstat(S_IFDIR)` + `fchdir` and open the final leaf with `O_NOFOLLOW`, mapping every `-ELOOP` (`-40`) to `403`. Use bind mounts (not symlinks) for `/var/www/interplane-git`.
+1. **Component-wise `O_NOFOLLOW` root containment:** Leaf-only `O_NOFOLLOW` fails on intermediate directory symlinks (e.g., `/symdir/hostname` leaks). Always open docroot with `O_RDONLY|O_DIRECTORY|O_CLOEXEC`, then walk every intermediate path component with `O_NOFOLLOW` + `fstat(S_IFDIR)` + `fchdir` and open the final leaf with `O_NOFOLLOW`, mapping every `-ELOOP` (`-40`) to `403`. Use bind mounts (not symlinks) for `/var/www/forge-git`.
 2. **Trap-4 (`exit 104`) input bounds:** Guard every untrusted URI segment count, segment length, header count, and header length loop with explicit checks that return HTTP `400` or `403` cleanly instead of tripping Omega array/loop traps.
 3. **Pre-fork Forge bot & 40-hex lane isolation:** Never bypass rate-limiting in async proxy mode on `forged` routes! Live internet crawlers targeting `/(blob|tree|raw|commits?)/<40-hex>`, `/blame/`, and `.patch` saturate `forged`'s `listen(64)` queue and trigger `fork()` OOM storms (`MemoryMax=96M`) if admitted unconstrained:
    - Detect heavy Forge paths + crawler UAs (`bot`, `crawl`, `spider`, `slurp`, `googleother`, `bytespider`, `claudebot`, `gptbot`, `meta-external`, `semrush`, `ahrefs`, `yandex`, `baidu`, etc.) inside `omega-edge-v3-pi` **before** `fork()` and **before** connecting to `127.0.0.1:18480`.
    - Cap the bot/40-hex lane to max `1` global in-flight slot (yielding to human requests) and reject excess immediately in-worker with `HTTP/1.1 429 Too Many Requests` + `Retry-After: 10`, while preserving an isolated human Forge lane (`10 r/s` per IP, burst `20`).
-4. **Never pass `--filter=blob:none` to `interplane.io` dumb-HTTP Git:** `omega-edge-v3-pi` serves bare Git via dumb HTTP (`info/refs`, static packs), not smart `git-upload-pack` protocol v2. Partial-clone `--filter=blob:none` triggers recursive promisor `git-remote-http` retries on TLS drops and can wedge the client host; always resolve `refs/heads/main` with `git ls-remote` and use plain `git fetch` (or Spark's local `$HOME/git/<repo>.git` when on Spark).
+4. **Never pass `--filter=blob:none` to `forge.example` dumb-HTTP Git:** `omega-edge-v3-pi` serves bare Git via dumb HTTP (`info/refs`, static packs), not smart `git-upload-pack` protocol v2. Partial-clone `--filter=blob:none` triggers recursive promisor `git-remote-http` retries on TLS drops and can wedge the client host; always resolve `refs/heads/main` with `git ls-remote` and use plain `git fetch` (or Spark's local `$HOME/git/<repo>.git` when on Spark).
 
 ## 4. Pure-OM-2 High-Concurrency TLS 1.3 Perf (`Rung 0 → Rung 3`)
 
@@ -90,7 +90,7 @@ When DGX Spark runs Linux alongside Pi 5, replace Tailscale (`100.64.*`) and SSH
 ### Safe Isolated Multi-Host Soak Procedure
 1. **Never touch live `omega-edge.target`** (`:80`, `:443`, `:4446..4449`, `/usr/local/bin/omega-edge-v3-pi`) during hardening runs. Stage binaries in `hub:~/work/omega-edge-hardening/` on isolated ports (`18643`, `18448`, `18648`, `18680`, `18681`) with `--bind-any --max-conns/--max-sess --forge-port --forge-rtmo` and a temporary LAN-only UFW rule (`192.168.1.0/24` -> `18640:18655/tcp`).
 2. **Drive multi-host traffic + telemetry:** Run `omega-edge/scripts/edge_adversarial_suite.py` (Lane 1 grammar/saturation, Lane 2 resilience + `SIGKILL` chaos, 300 s soak) from MacBook + Spark while capturing 1 s `/proc` telemetry via `omega-edge/scripts/pi5_soak_monitor.py` (verify `crashes == 0`, `vm_data_delta_kb == 0`, `fd_delta_end == 0`).
-3. **Mandatory teardown:** Stop staging PIDs, delete staging `/tmp` artifacts and the temporary UFW rule (`ufw status` confirms removal), and verify live `https://interplane.io/` still returns HTTP `200`.
+3. **Mandatory teardown:** Stop staging PIDs, delete staging `/tmp` artifacts and the temporary UFW rule (`ufw status` confirms removal), and verify live `https://forge.example/` still returns HTTP `200`.
 
 ### Browser-Facing Pure-OM-2 HTTP & Ring Invariants (`omega-fleet-watch`, internal dashboards)
 - **Never write `400 Bad Request` on 0-byte idle preconnect sockets (RFC 9112 §9.8):** Real browsers open spare speculative TCP sockets while the user reads a page. A sequential `accept()` loop that times out and writes `400 Bad Request` onto a 0-byte socket poisons the browser's pool so the next link click renders `bad request`. Always use a multi-slot `pollfds` waiting pool (silently `fclose` 0-byte EOF/idle sockets with zero response; send `400` only on malformed non-empty bytes), allow `>= 8 KiB` single header lines (sibling services on the same IP share `Cookie:` headers across ports), answer `/favicon.ico` with `204 No Content`, pass `MSG_NOSIGNAL` (`16384`) to `send`, and verify with a real 3s-idle preconnect + headless Chrome click test (not `curl` alone).

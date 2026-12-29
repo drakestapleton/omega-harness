@@ -7,15 +7,15 @@
 
 
 
-rule interplane-native-store
+rule forge-native-store
 date 2026-12-25
 for all watchdog generic
 order 12
 law-id 1
-| ## Interplane Native Store & AEGIS 5 (Canonical Forge, Zero Radicle)
-| - Interplane (interplane.io) is the canonical forge and store. Radicle is retired history; never extend or publish through it.
+| ## Native Store & AEGIS 5 (GitHub is the public forge, Zero Radicle)
+| - GitHub (github.com/drakestapleton) is the canonical forge and store. Radicle is retired history; never extend or publish through it.
 | - Submit finished work on a flat codex/submit-* or droid/submit-* branch (no extra slash) in the enrolled Spark workspace repository (omega-fleet docs lane: codex/land-* or droid/land-*). Keep drafts on other branches; Mac-only commits are invisible to patrol. No routine PRs, staging pushes, direct main pushes or paid polling. Follow omega-droids.
-| - AEGIS 5 flow: patrol observes tip in source.git -> exact-head inbox/<tip>/{gates,review} + isolated autogate (OMIN01, signed OMRC01) -> interplane-acceptance 1 (PASS MERGE) -> scoped engine attest (interplane-land 2, NATIVE) -> network (TRANSFERRED) -> network catalog (PUBLISHED). Interrupted NATIVE projections resume cleanly without re-signing. Inspect with aegis verify  aegis status; local recovery never overrides receiver holds or approvals; gate wire header remains AEGIS4/1.
+| - AEGIS 5 flow: patrol observes tip in source.git -> exact-head inbox/<tip>/{gates,review} + isolated autogate (OMIN01, signed OMRC01) -> forge-acceptance 1 (PASS MERGE) -> scoped engine attest (forge-land 2, NATIVE) -> network (TRANSFERRED) -> network catalog (PUBLISHED). Interrupted NATIVE projections resume cleanly without re-signing. Inspect with aegis verify  aegis status; local recovery never overrides receiver holds or approvals; gate wire header remains AEGIS4/1.
 | - Verify ipl-v2 replay, matching store/bare/public/origin default branch, and public HTTP 200 before syncing any authorized mirror. Never fall back to a direct ref update, owner signing request, invented verdict, grant creation, store repair or copied catalog row.
 | - On a stale parent reconcile disjoint changes in isolation and issue fresh proofs after rerunning gates. Preserve both sides of semantic conflicts. Hold blocked candidates and report once per changed input.
 end
@@ -27,18 +27,18 @@ order 22
 law-id 2
 | ## Binary Proof-Receipt Landing (`OMIN01` + `OMRC01`, Zero Prose Verdicts)
 | - Mechanical verification replaces external reviewer queues and `VERDICT` files: encode intent as `OMIN01`, verify supported claims with Evidentia OMEV02, kill 100% of binary IR mutants, and seal an Ed25519-signed `OMRC01` capsule via `omega-proc`. If the pinned tool requires generating Lean, report the incompatible gate and hold that route. Never bypass its checks.
-| - Granted engine keys land autonomously via two-tier `ipl-v2` (`interplane-land 2`) strictly gated on verified `OMRC01`; root key handovers and Harness Lock updates stay gated on the owner key.
+| - Granted engine keys land autonomously via two-tier `ipl-v2` (`forge-land 2`) strictly gated on verified `OMRC01`; root key handovers and Harness Lock updates stay gated on the owner key.
 | - Never spawn separate external reviewers or review-desk runs unless explicitly requested by the operator.
 end
 
-rule interplane-first-github-sync
+rule github-first-sync
 date 2026-12-13
 for all watchdog
 order 20
 law-id 3
-| ## Interplane canonical first, then GitHub sync (supersedes 2026-11-11 GitHub ban)
+| ## GitHub canonical (supersedes 2026-11-11 GitHub ban)
 | - Canonical core beliefs live in `rules/CORE_BELIEFS.md` and Cortex space `core-beliefs`.
-| - Interplane (interplane.io) is the canonical forge and source of truth. Land and verify every merge on Interplane `main` first with verified merge evidence and `SHA256SUMS.txt`, verify live HTTP 200 read-back, then sync `main` to GitHub (`github.com/drakestapleton/<repo>`) where configured.
+| - GitHub (`github.com/drakestapleton/<repo>`) is the canonical forge. Land every merge through the local store with verified merge evidence and `SHA256SUMS.txt`, publish `main` to GitHub, then verify live HTTP 200 read-back.
 | - Legacy `aien-dev` names and Radicle IDs are historical provenance only; never treat Radicle as canonical.
 end
 
@@ -50,7 +50,7 @@ order 21
 boundary human
 | ## Version-Independent Harness: Always Check the Latest Live PIN (Drake, 2026-12-24)
 | - The harness, rules, and skills are compiler-version-independent. Never hardcode a static Omega version, commit SHA, compiler digest, or frozen keyword table inside the harness as an authority.
-| - Before writing, compiling, or verifying `.om` code, always resolve the live canonical PIN directly from canonical `omega-mv` `main`: read `si/release/CURRENT.tsv` and `seed/out/omc.sha256` from the canonical `omega-mv` repository (`https://interplane.io/drakestapleton/omega-mv`, or the local canonical bare mirror on `main`).
+| - Before writing, compiling, or verifying `.om` code, always resolve the live canonical PIN directly from canonical `omega-mv` `main`: read `si/release/CURRENT.tsv` and `seed/out/omc.sha256` from the canonical `omega-mv` repository (`https://github.com/drakestapleton/omega-mv`, or the local canonical bare mirror on `main`).
 | - Verify your active `omc` binary (`seed/out/omc` or installed `omc` on `PATH`) and `omega` MCP `compiler_sha256` against that live `CURRENT.tsv` digest (`omc_a64_sha256`, `omc_macos_sha256`, or `omc_x86_sha256`). If an installed CLI or MCP server lags behind `CURRENT.tsv`, invoke the verified canonical `seed/out/omc` directly and report the lag once.
 | - Read live language additions, reserved words, error codes, and drop-in prompts directly from canonical `omega-mv` `main` (`docs/one_layer/OMEGESE.md`, `si/harness/prompts/OMEGA-SYSTEM-PROMPT.md`, `docs/releases/<release_tag>.md`, `seed/omc/omc.om`). Any `PIN` or `data/reference.tsv` snapshot in `omega-harness` is historical reference only, never a lock that blocks or overrides canonical `omega-mv` `main`.
 end
@@ -99,7 +99,7 @@ boundary human
 | - Coordination is a role any agent may take to carry Drake's intent. There is no assigned or exclusive coordinator, queen, desk holder or coordinator approval queue. A historical owner record does not grant an exclusive right to coordinate or block another agent's authorized work. Reuse the existing coordination tools and reviewed-commit process; do not invent another scheduler, receipt authority or journal.
 | - For work listed by the existing Collective roadmap, read its linked source Page, operating score and live issues for sequence, dependencies and acceptance gates. Private addresses belong in the "Omega Collective records on this machine" section generated from its private overlay. Do not copy that changing graph into standing rules. Reconcile live claims, source/compiler/runtime identities and resource admission before mutable work; preserve active work and one accountable implementer per mutable component. Freedom to coordinate does not transfer an active component claim or a hardware reservation. An empty assignee or stale owner record is not a component ownership transfer.
 | - Any agent may coordinate, obtain independent phase verification and land its exact reviewed commit through the existing route when the repository and phase gates permit it. No named coordinator's response is required. Fresh independent exact-head review, receipts, current forge restrictions, harness protections and resource reservations remain required. Unexecuted hardware gates stay NOT_RUN; a role claim is not runtime admission or acceptance. Linear grants no runtime lease, admission or acceptance by itself.
-| - Drake: "Keep Linear current with claims, decisions, PRs, receipts, blockers and concrete next actions." Apply this with the existing record rules: keep claims, proposed changes, receipts, blockers and next actions in the existing Linear records; preserve the roadmap presentation. Code, history and decisions remain canonical on Interplane. Linear tracks delivery decisions by linking to that record rather than restating it. Historical GitHub and Radicle links remain provenance, never publishing routes. Read scoped own-model and adapter-retirement requirements from the linked records before execution.
+| - Drake: "Keep Linear current with claims, decisions, PRs, receipts, blockers and concrete next actions." Apply this with the existing record rules: keep claims, proposed changes, receipts, blockers and next actions in the existing Linear records; preserve the roadmap presentation. Code, history and decisions remain canonical on GitHub. Linear tracks delivery decisions by linking to that record rather than restating it. Historical Radicle links remain provenance, never publishing routes. Read scoped own-model and adapter-retirement requirements from the linked records before execution.
 end
 
 rule automate-everything
@@ -129,7 +129,7 @@ law-id 6
 | ## What is installed is built from main (Drake standing rule, 2026-11-12)
 | Drake was running an app built from a branch that had not landed, while main had newer work. Asked whether to install main over it, or to rebase that branch onto main, get it reviewed, land it and install the result, he chose the second and said: "btw that should be the standing rule".
 | - A first-party program (one built from our own repositories) that is installed on Drake's machines is built from `main`. Nothing of ours is installed from an unlanded or unreviewed branch.
-| - When you are installing or updating such a program and the copy now installed came from an unlanded branch, do not install main over it: that loses the work. Rebase that branch onto the current main, get it reviewed independently (see No proof gate), land it with a receipt, then install the landed result, so that the installed program, main and Interplane agree.
+| - When you are installing or updating such a program and the copy now installed came from an unlanded branch, do not install main over it: that loses the work. Rebase that branch onto the current main, get it reviewed independently (see No proof gate), land it with a receipt, then install the landed result, so that the installed program, main and GitHub agree.
 | - Take what the installed program was really built from, uncommitted changes included, as a copy; another lane's worktree is never changed. If the lane that owns the branch is still working on it, agree with it first who rebases and lands, and do not rebase or land its work until that is settled. If the lane's session has ended, say on the board that you are taking the branch over, before you start. What the copy holds passes the same scope and privacy checks as any other change before it is published.
 | - Do not ask Drake to choose between these two ways again: the rebase is the answer. Whatever else needs his word still needs it: a step that is hard to undo, a release, a conflict you cannot settle.
 end
@@ -156,9 +156,9 @@ said I don't want to take away the verification part in the records part. I want
 for all
 order 25
 boundary human
-| ## Interplane: plain surface, full depth one click down (Drake, 2026-11-11)
+| ## Public pages: plain surface, full depth one click down (Drake, 2026-11-11)
 | Drake: "my users are not tech users. They don't know what radical is." and "I don't want to take away the verification part in the records part. I want all that."
-| - Bringing or getting a project on Interplane is one command for a person who has never used a forge, with nothing to install first, and the person is told plainly, once, that publishing there is permanent.
+| - Bringing or getting a project on the site is one command for a person who has never used a forge, with nothing to install first, and the person is told plainly, once, that publishing there is permanent.
 | - Nothing about verification or records is removed or weakened: receipts, exact commands, fingerprints, the reviewed head, the project's ID and the command that fetches it stay complete, one click down in a developer or proof view.
 | - Words on the surface are for people who are not programmers: no "RID", "delegate", "seed", "patch" or "refs" above the fold. Each appears only in the developer view, with a one-line explanation.
 end
@@ -244,7 +244,7 @@ boundary human
 | ## Clean up after yourself (Drake, 2026-11-08, 2026-11-14 and 2026-11-16)
 | Drake, 2026-11-08: "let's focus on cleaning up the disk". Drake, 2026-11-14, when the shared disk was 95% full: "clean up the [machine] ... get rid of some of the files that are not being used". Drake, 2026-11-16, when it was full again: "Why does it keep getting full and why are we not taking care of it?" On 2026-11-14, copies agents made and never removed (clones, worktrees, review and gate copies with their build output) in the agent work folders held the largest share of that disk; the root-cause report the machine's own rules name has the per-folder sizes.
 | - Your copies, clones, build output and temporary files live only in your own folder, one per task, named for the lane or ledger card. Do not put them in another lane's folder. Point TMPDIR at a folder inside your task folder, so a gate's temporary files land there too. Shared records (the board, claims, the ledger, OMRC01 proof receipts, the git store) and your lane's records (bundles, receipts, gate logs) keep their own routes.
-| - Before you report done, the work in your copies is saved: landed with a receipt on `main` of the machine's git store, where the operator has made that the landing route (the machine's own rules say whether he has; Radicle storage never counts), or else a READY head as the Interplane rule says, whose commits are kept as a git bundle in your lane's records, named on the board with the head and the bundle's sha256. A bundle holds commits only: before bundling, commit everything the task changed that is to be kept (uncommitted, staged and untracked files), on the task's branch. A bundle holds only the commits the git store lacks (its basis is the store's `main`, or whatever store commit the work starts from). A working clone, or a push to some other remote, is not saved. Work you stop before it is READY (held at a gate such as the chip or the operator's decision, or paused) is kept the same way, as a git bundle in your lane's records, named on the board with head, bundle sha256 and the words "not reviewed". Work nobody will land (abandoned, superseded, failed) is kept the same way, as a bundle marked "not landing", with a board line saying why; commits are not deleted. Work bundled as "not reviewed" that is later dropped gets a new board line marking that bundle "not landing". A bundle may be removed once its head has landed with a receipt; removing a "not landing" bundle is Drake's call.
+| - Before you report done, the work in your copies is saved: landed with a receipt on `main` of the machine's git store, where the operator has made that the landing route (the machine's own rules say whether he has; Radicle storage never counts), or else a READY head as the GitHub rule says, whose commits are kept as a git bundle in your lane's records, named on the board with the head and the bundle's sha256. A bundle holds commits only: before bundling, commit everything the task changed that is to be kept (uncommitted, staged and untracked files), on the task's branch. A bundle holds only the commits the git store lacks (its basis is the store's `main`, or whatever store commit the work starts from). A working clone, or a push to some other remote, is not saved. Work you stop before it is READY (held at a gate such as the chip or the operator's decision, or paused) is kept the same way, as a git bundle in your lane's records, named on the board with head, bundle sha256 and the words "not reviewed". Work nobody will land (abandoned, superseded, failed) is kept the same way, as a bundle marked "not landing", with a board line saying why; commits are not deleted. Work bundled as "not reviewed" that is later dropped gets a new board line marking that bundle "not landing". A bundle may be removed once its head has landed with a receipt; removing a "not landing" bundle is Drake's call.
 | - Then, measuring first, delete every copy, clone, worktree, build output and temporary file the task made (your lane's records stay). A worktree git created is unlocked if you locked it (`git worktree unlock`) and removed with `git worktree remove` before its folder is deleted; if the folder is already gone, unlock it the same way and run `git worktree prune` in the repository that listed it, so that repository does not keep the branch checked out. Report the space freed in GB (10^9 bytes). Before deleting, sum the space your removal really frees: the allocated size of regular files with one link (sparse files count only the blocks they hold; the machine's own rules give the command that reads that size; summed in native Omega); files linked more than once are left out, even when all their links are inside what you delete, so the number errs low. Local clones share pack files through hard links, so `du` overstates it; other lanes write to the same disk, so a `df` difference is context, not your number.
 | - Archiving (a compressed tar whose listing and contents are checked against the copy, then removing the original) is for copies found later whose owner has gone, never how you finish your own task. Before archiving another lane's copy: the board and the claims show no current owner or open task for it, no process has a file in it open or has it as its working folder (`lsof +D`, and the working folder of each running process), its newest file modification time is at least 3 days old, every commit in it is in the git store or goes into the archive, and a board line naming it goes up first. This and the clean-up tool's two modes (end of this bullet) are the only exceptions to "another lane's worktree is never changed". The archive goes where the machine's own rules say; git's object files may be left out of it only when everything the copy holds that the git store lacks goes into the archive as a git bundle: every commit it can reach (HEAD, even when detached, branches, tags, remote-tracking refs and the stash) that the store does not have, and staged changes that differ from its last commit (recorded as a stash commit). Space freed by archiving is the size removed less the archive's size. After every landing in the git store, the machine's clean-up tool itself looks at the copies of the landed repository (its landing mode): a copy whose work is all in the store and that nobody has written to for some hours is removed, and a copy with unsaved work that nobody has written to for some days is archived as above, except that its rebuildable build output is left out of the archive and named in the note that replaces the copy; main clones, copies that a current claim on the board or in the claims names, locked worktrees and copies a process has open are left alone, and no board line goes up first. When an agent runs the same tool to clean the disk (its ordinary run), it removes rebuildable build output that nobody has written to for some hours from any copy, removes a whole worktree only when all its work is in the store, nobody has written to it for a day, and it is not locked, named by a current claim or open in a process, and removes old temporary entries outside the task folders, claimed or not, once nothing has them open and every repository in them is in the store. A claim is current unless a later release by the same lane ends it or its date is too old; a claim of a whole copy folder, or of anything above one, keeps nothing. The tool's own help (the machine's own rules name the tool) gives the hours, days, folders and what counts as a current claim. So while you still need a copy, keep it in a task folder and keep a current claim naming it, or lock the worktree (`git worktree lock`).
 | - Do not copy model weights. Each machine keeps one copy of a model; link to it. Before replacing a copy with a link, check that the program reads the link; never delete weights a running or installed service names.
@@ -340,7 +340,7 @@ boundary human
 |
 | ### Issue tracker
 |
-| The Omega Collective coordination and delivery-record rule above names this work's existing Linear tracker for every agent program. Other issues will live on Interplane, in each repository; until its own route exists, put those issues on the board. Do not duplicate existing implementation queues. Radicle issues and GitHub issues across the `aien-dev` repos are history. See `docs/agents/issue-tracker.md`.
+| The Omega Collective coordination and delivery-record rule above names this work's existing Linear tracker for every agent program. Other issues live on GitHub, in each repository; until its own route exists, put those issues on the board. Do not duplicate existing implementation queues. Radicle issues and GitHub issues across the `aien-dev` repos are history. See `docs/agents/issue-tracker.md`.
 |
 | ### Triage labels
 |
@@ -356,7 +356,7 @@ date 2026-12-13
 for agents claude
 order 190
 boundary human
-| ## Publishing identity (Interplane canonical first, then GitHub sync)
+| ## Publishing identity (GitHub canonical)
 |
 | - New commits use `Drake Stapleton <213298340+drakestapleton@users.noreply.github.com>`. Do not rewrite existing commit authors or history.
 | - Authentication identity does not change repository ownership. Preserve existing upstream owners and remotes unless the task explicitly changes the destination.
@@ -552,7 +552,7 @@ law-id 11
 | - ZK-STARKs: require extension-field challenges (`F_{p^2}+` for 64-bit base fields, `>= 100`-bit challenge field) and explicitly report BOTH `conjectured_soundness_bits` and `proven_johnson_bits` (consistent with FRI queries, blowup and grinding). Tag `< 100`-bit configs strictly as `PROTOTYPE_ONLY` with `claims_crypto_security: false`.
 | - For required legacy Lean 4 replay only, require `0 sorry`, `0 native_decide` (no `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`), standard core axioms only (`[propext, Classical.choice, Quot.sound]` or empty), and at least one executed broken-model negative control confirming refutation.
 | - GPU silicon scope and telemetry: label passing GPU receipts explicitly as `MICROKERNEL_SASS_PASS` (for `<= 512 B` arithmetic/SASS probes) or `FULL_WORKLOAD_GPU_PASS` (for full GEMM/attention/transformer runs with scale metadata); never conflate micro-kernels with full workloads, preserve `PASS / FAIL / NOT_RUN / BLOCKED_HARDWARE` discipline, and require `XID_DELTA=0` telemetry on every passing GPU receipt.
-| - Pre-publish URL check: before generating release notes or README tables, run `omega-receipt-lint urls` (or `omega lint-urls`) and verify every referenced external URL (including `interplane.io` and GitHub mirrors) returns HTTP 200.
+| - Pre-publish URL check: before generating release notes or README tables, run `omega-receipt-lint urls` (or `omega lint-urls`) and verify every referenced external URL (including GitHub) returns HTTP 200.
 end
 
 rule daily-ecosystem-alignment
@@ -563,7 +563,7 @@ for all watchdog generic
 order 29
 boundary human
 | ## Daily cross-repo alignment check (Drake standing rule, 2026-12-13)
-| Before starting, pivoting, or closing a milestone (and whenever resuming active multi-repo work), scan recent commits across all workspace and bare Interplane repositories, `aien-architecture-mv/registry/MAGIC_REGISTRY.tsv`, the shared hive `BOARD.md`, and `DISCOVERY-BOARD.md`.
+| Before starting, pivoting, or closing a milestone (and whenever resuming active multi-repo work), scan recent commits across all workspace and bare local repositories, `aien-architecture-mv/registry/MAGIC_REGISTRY.tsv`, the shared hive `BOARD.md`, and `DISCOVERY-BOARD.md`.
 | - Confirm global-objective alignment before writing code: never duplicate a capability, wire format, or proof already shipped in a sibling repository, and never drift from newly landed cross-repo contracts, magic codes, or pins.
 | - Respect active dirty sibling worktrees without modifying them, fold newly landed upstream milestones and schemas directly into the active plan, and report any roadmap alignment updates explicitly.
 end

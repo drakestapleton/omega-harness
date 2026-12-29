@@ -20,7 +20,7 @@ The Harness is **compiler-version-independent** (Drake standing rule, 2026-12-24
 
 1. Read live canonical release metadata from `omega-mv` `main`:
    - Local Spark: `git --git-dir="$HOME/git/omega-mv.git" show main:si/release/CURRENT.tsv` and `main:seed/out/omc.sha256`.
-   - Remote/other hosts: `si/release/CURRENT.tsv` on `https://interplane.io/drakestapleton/omega-mv` (`main`).
+   - Remote/other hosts: `si/release/CURRENT.tsv` on `https://github.com/drakestapleton/omega-mv` (`main`).
 2. Compare your active `omc` binary (`seed/out/omc` or `~/.local/bin/omc`) and `omega` MCP `compiler_sha256` against the live `CURRENT.tsv` digest (`omc_a64_sha256`, `omc_macos_sha256`, or `omc_x86_sha256`).
    - If `PREFIX/current/omega-mcp` or `~/.local/bin/omc` lags behind `CURRENT.tsv`, do not use a stale compiler or block on a frozen harness `PIN`: invoke the verified canonical `seed/out/omc` from `omega-mv` `main` directly and report the MCP/CLI lag once.
 3. Read live language additions, error codes, and drop-in prompts directly from canonical `omega-mv` `main` (`docs/one_layer/OMEGESE.md`, `si/harness/prompts/OMEGA-SYSTEM-PROMPT.md`, `docs/releases/<release_tag>.md`, `seed/omc/omc.om`).

@@ -83,7 +83,7 @@ function parseArgs(argv: string[]): ParsedArgs {
     const bin = resolveOmegaInspectorBin();
     if (!bin) {
       console.error(
-        'omega-inspector binary not found. Install via ~/.local/bin/omega-inspector or: brew tap drakestapleton/omega https://interplane.io/drakestapleton/homebrew-omega.git && brew install omega-inspector'
+        'omega-inspector binary not found. Install via ~/.local/bin/omega-inspector or: brew tap drakestapleton/omega https://github.com/drakestapleton/omega-compiler.git && brew install omega-inspector'
       );
       process.exit(2);
     }

@@ -10,7 +10,7 @@ description: "Build and run pure seeded OM-2 droids, encode and replay Helix OMG
 2. **Zero TinyStories:** Never route droids to Spark `:18097` (`hop-omega-chat`, `ollm-ck02-v4096`) or TinyStories `.ck` checkpoints (`omega-v2.ck`).
 3. **Non-English droid internals:** Droid-to-droid messages and Tier-1 local reasoning stay in Omegese (`T-002` Trinary + signed `ocb2:` 3-digit codebook, `R45` wire), native `.om` `omg` AST token streams (`ollm omg pack/decode/samp`), and binary capsules (`ORESSD01`, `OMCAPS01`, `OMTN01`, `OMBTJ01`). Translate to English only at the outer human boundary (`q36-35b` via `omega-router` `:18090`, or human UI).
 4. **`OMCG01` Write Policy:**
-   - **Docs/checksums/hygiene:** Auto-heal with reversible `OMBTJ01` undo journal; land Interplane-first.
+   - **Docs/checksums/hygiene:** Auto-heal with reversible `OMBTJ01` undo journal; land GitHub-first.
    - **`.om` code edits:** Stage an isolated `droid/*` candidate for required review. Do not open or push a routine PR or push main. Follow [native landing](../../docs/NATIVE-LANDING.md).
    - Submit finished work as codex/submit-* or droid/submit-* in the enrolled Spark workspace repository. AEGIS 5 checks the exact head locally. Keep drafts on other branches. Preserve all required verification and review. Confirm pickup in the receiver pending or verified record for that head. Mac-only commits are invisible. The omega-fleet codex/land-* and droid/land-* lane is restricted to eligible documentation.
    - **`spark-mail` (`:18092`):** Read `~/.local/share/sovereign/mail/inbox/*.json` via `fopen`/`getdnts` and write `drafts/droid-draft-*.json` with `"requires_human_send": true` only. Never write `sent/` or hit SMTP `:2525`.

@@ -32,4 +32,4 @@ Never assume a pre-installed binary or backup file represents current code. Befo
 ## 4. Packaging & Repo Gates (`benchmarks`)
 1. Place measured arm JSONs and `comparison.md` inside an immutable `artifacts/<bundle>/` directory with `SHA256SUMS` (`shasum -a 256 *.json *.md > SHA256SUMS`). Unbundled JSON files outside `records/` fail `bench_verify_records`.
 2. Ensure empty or whitespace-only `output_preview` fields are stored as `null`, not `""` or `"\n\n"`, because `src/evidence.rs` rejects empty/whitespace strings as placeholders.
-3. Update `docs/PERF_INDEX.md` via `cargo run --release --bin bench_index`, verify zero em/en dashes per `AGENTS.md`, run `tests/gates/run.sh`, and push to Interplane (`spark:git/benchmarks-mv.git`) before GitHub `origin`.
+3. Update `docs/PERF_INDEX.md` via `cargo run --release --bin bench_index`, verify zero em/en dashes per `AGENTS.md`, run `tests/gates/run.sh`, and push to the forge (`spark:git/benchmarks-mv.git`) before GitHub `origin`.

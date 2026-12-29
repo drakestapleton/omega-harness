@@ -6,8 +6,8 @@ description: "Version-independent quick guide to valid .om syntax, common mistak
 # Writing Omega programs
 
 This guide is for any agent or person writing **Omega** (`.om`), the language of intelligence, on any machine. It needs only a clone of
-omega-mv (`git clone https://interplane.io/projects/omega-mv/repo.git`; browse it at
-https://interplane.io/drakestapleton/omega-mv) and of this repository. The worked
+omega-mv (`git clone https://github.com/drakestapleton/omega-mv`; browse it at
+https://github.com/drakestapleton/omega-mv) and of this repository. The worked
 examples are rerun by [`examples/gate.sh`](../../examples/gate.sh), which accepts only the pinned
 compiler described by the release lock. For compiler internals, register rules, wire formats and the reasons behind each rule,
 read [`skills/omega-encoding/SKILL.md`](../omega-encoding/SKILL.md).
@@ -53,7 +53,7 @@ At `e5b32567`, write `while C bound N` with N at most 999999 and no `for ... bou
 ## 1. Compile and run
 
 ```sh
-git clone https://interplane.io/projects/omega-mv/repo.git omega-mv && cd omega-mv
+git clone https://github.com/drakestapleton/omega-mv omega-mv && cd omega-mv
 cat si/release/CURRENT.tsv              # live canonical release_version + omc_*_sha256
 sha256sum -c seed/out/omc.sha256        # verify seed/out/omc matches live main
 sh seed/omega-from-seed.sh              # optional: rebuild omc from the 408-byte loader

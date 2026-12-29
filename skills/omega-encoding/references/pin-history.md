@@ -141,7 +141,7 @@ with exit 105. The same `fnv1a32.om` prefixed with `target x86linux` printed `0b
 The omega MCP tools (`compile`, `run`, `explain_error`, `lookup`) report the compiler they run as
 `compiler_sha256`: read it from a trivial `compile` and compare it with this repository's `PIN` before
 trusting any MCP result. omega-mcp records its own source pin in its `PIN` file
-(`https://interplane.io/projects/omega-mcp/repo.git`); before its 2026-11-11 repin it pinned omega-mv `f4df8239`, omc
+(`https://github.com/drakestapleton`); before its 2026-11-11 repin it pinned omega-mv `f4df8239`, omc
 `3ad9f10f…3194` (omega-mcp [#6](https://github.com/aien-dev/omega-mcp/pull/6), frozen GitHub history).
 On 2026-11-11 the server at the path agent configs named still reported omc `2c82480596bb…029f`
 (omega-mv `e5b32567`). Whenever a server reports
@@ -895,7 +895,7 @@ Main has since moved to the x86 integration compiler `62775d2a...712b` and then 
 Re-check recipe (read only, in a fresh clone, never in a shared working tree another agent may be using):
 
 ```sh
-git clone https://interplane.io/projects/omega-mv/repo.git omega-src
+git clone https://github.com/drakestapleton/omega-mv omega-src
 git -C omega-src checkout f4df82394e35893dcf1354dda69a2fe028d94bc1
 git -C omega-src rev-parse HEAD
 sha256sum omega-src/seed/omc/omc.om omega-src/seed/out/omc

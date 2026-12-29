@@ -57,7 +57,7 @@ New proofs use Evidentia OMEV02. Keep native replay evidence and rejection contr
 - **Fail-closed `XID_DELTA=0` & non-tautological cross-repo gates:** Collect `XID0`/`XID1`/`dmesg_delta` via fail-closed `sudo -n dmesg` (asserting `DMESG_BASE > 0`, never swallowing `dmesg_restrict=1` errors with `|| true`). Cross-repo ABI gates must read the actual peer source file at runtime (failing closed if missing or any required constant is absent) and print `PASS` only after live hardware assertions succeed — never emit unconditional hardcoded `PASS` strings.
 
 ### Pre-Publish External URL HTTP 200 Gate
-- Before generating release notes, README evidence tables, or public announcements, run the URL verifier over every target Markdown/receipt file and verify **every** referenced external URL (including `interplane.io` and GitHub mirror links) returns **HTTP 200**. Any 404/403/5xx/timeout fails closed (exit 1).
+- Before generating release notes, README evidence tables, or public announcements, run the URL verifier over every target Markdown/receipt file and verify **every** referenced external URL (including `the forge site` and GitHub mirror links) returns **HTTP 200**. Any 404/403/5xx/timeout fails closed (exit 1).
 
 ## 3. CLI & Agent Tool Commands
 
@@ -71,7 +71,7 @@ node dist/receipt-lint-cli.js check <receipt-file-or-dir...> [--json]
 
 # Pre-publish URL HTTP 200 verification (files or explicit URLs)
 node dist/receipt-lint-cli.js urls README.md RELEASE_NOTES.md [--json]
-node dist/receipt-lint-cli.js urls https://interplane.io/drakestapleton/<repo> https://github.com/drakestapleton/<repo> --json
+node dist/receipt-lint-cli.js urls https://github.com/drakestapleton/<repo> https://github.com/drakestapleton/<repo> --json
 
 # Combined receipt + URL audit
 node dist/receipt-lint-cli.js all docs/evidence/ README.md [--json]
@@ -88,8 +88,8 @@ Exit codes: `0` pass, `1` hard-block finding or non-200 URL, `2` usage/I/O error
 
 - **Public `rules/rules.txt` lint (`tools/rules.om`):** Never include lowercase `spark`, `~/`, `$HOME`, `/home/`, `/Users/`, `/root/`, `/srv/`, `/var/`, `/etc/`, `127.0.0.1`, `omega-pearl`, `aien-crypto`, `linear.app/`, or `DRA-` in `rules/rules.txt`; verify edits with `omc < tools/rules.om` followed by `rules lint rules/rules.txt` (0 findings).
 - **Testing `omega-receipt-lint urls` against a local mock server:** Never invoke the child CLI via `spawnSync` when the `node:http` mock server lives in the same `node:test` process — `spawnSync` blocks the parent event loop until request timeout. Use async `execFile` (`node:util` `promisify(execFile)`) instead.
-- **Template URLs in Markdown:** Keep `<...>` inside URL-extraction tokens before filtering template placeholders (e.g. `https://interplane.io/projects/<repo>/repo.git`), or regexes that stop at `<` truncate them into bogus partial URLs.
+- **Template URLs in Markdown:** Keep `<...>` inside URL-extraction tokens before filtering template placeholders (e.g. `https://github.com/drakestapleton<repo>/repo.git`), or regexes that stop at `<` truncate them into bogus partial URLs.
 - **Lint explicit receipt files, not `SHA256SUMS.txt`:** Passing a directory containing `SHA256SUMS.txt` trips `GPU_VERDICT_MISSING` when a checksum line names a `*GB10*` file. Pass explicit receipt/Markdown targets instead.
 - **Multi-paper Markdown portfolios:** Put each paper under its own heading (`## Paper 1`, `## Paper 2`): when two or more headings carry GPU fields, each heading section is linted as one entry, so all of a paper's bullets are checked together. Without headings, each top-level bullet is a paper and indented sub-bullets belong to it; table rows and fenced blocks are separate entries. A paper never inherits another paper's `XID_DELTA`, `workload_kind` or `payload_bytes`; shared values come only from a heading named Defaults, Shared or Common, or a line starting `Defaults:`, `Shared:` or `Common:`.
 - **Avoid bare small byte counts beside `FULL_WORKLOAD_GPU_PASS`:** Always write explicit `payload_bytes=<N>`, `workload_kind=...`, and `gemm_shape=...` on any doc/README containing `FULL_WORKLOAD_GPU_PASS`, and write non-GPU sizes (e.g. `416-byte .wasm`) without a bare `<N> B` token in the same table so the parser does not misclassify `payload_bytes <= 512`.
-- **Interplane projection lag:** If signed admission succeeds while public main still shows the previous commit, compare signed history, the Bazinga ledger and public read-back. Check the existing sync logs and report the discrepancy once. Never push a ref to retry.
+- **Forge projection lag:** If signed admission succeeds while public main still shows the previous commit, compare signed history, the Bazinga ledger and public read-back. Check the existing sync logs and report the discrepancy once. Never push a ref to retry.

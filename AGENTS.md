@@ -6,11 +6,11 @@ Operating instructions for an agent working in this repository. Read this before
 
 Omega Harness supports local Omega and four external providers: Claude, Codex, Grok and Muse. Use this list for worker selection, setup and qualification.
 
-**Standing rules (Drake, 2026-11-11, Radicle retired 2026-11-13).** Interplane (https://interplane.io)
+**Standing rules (Drake, 2026-11-11, Radicle retired 2026-11-13).** GitHub (https://github.com/drakestapleton)
 is the only forge and the canonical source. Clone with
-`git clone https://interplane.io/projects/<repo>/repo.git`. Never push to a GitHub remote, open or update
+`git clone https://github.com/drakestapleton<repo>/repo.git`. Never push to a GitHub remote, open or update
 a GitHub PR or issue, publish with `gh`, or cite a GitHub branch as current state. New work lands on
-that repository's `main` with a receipt, finished only when interplane.io shows it (URL and HTTP status).
+that repository's `main` with a receipt, finished only when GitHub shows it (URL and HTTP status).
 No hard caps on our own software: put a test that alarms instead.
 `skills/omega-harness/SKILL.md` section 1 has both rules in full. Only Drake reverses them.
 
@@ -33,7 +33,7 @@ The skills live under `skills/<name>/SKILL.md` in the Agent Skills layout (front
 | `skills/astra-cortex/SKILL.md` | Query Astra's live Cortex store (wsp-bind-64 semantic IDs, distinguishing witnesses, Lean proof hashes, CXNEUR01 neuron bindings, and manifest integrity) strictly read-only via the Pure Seeded OM-2 astra-cortex MCP server. |
 | `skills/audit-receipt-linter/SKILL.md` | Enforce 2026-11-28 audit floors (RLWE HES, ZK-STARK, Lean 4), GPU scope labels, XID telemetry, and HTTP 200 URL checks via omega-receipt-lint. |
 | `skills/cortex/SKILL.md` | Query and store notes in Spark Cortex (Pure Seeded OM-2 on 127.0.0.1:18080 with live :18081 semantic encoder, incremental FTS, supersedes filtering, Company Brain, and Musical Score) for aien-sources, aien-lessons, and omega-conductor-score. |
-| `skills/interplane-web-deploy/SKILL.md` | Build, verify, and deploy static and dynamic forge, galaxy, and research pages for interplane.io. Use when editing or shipping interplane.io. |
+| `skills/forge-web-deploy/SKILL.md` | Build, verify, and deploy static and dynamic forge, galaxy, and research pages for the forge site. Use when editing or shipping the forge site. |
 | `skills/lean-verify/SKILL.md` | Replay an existing Lean artifact only for required historical checks or an explicit independent audit. Use Evidentia OMEV02 for new proofs. |
 | `skills/nvidia-gb10/SKILL.md` | Load before touching the Spark GB10 GPU: chip lock, spark-window timing, shared model service, memory guards, and bare-metal/VFIO safety. |
 | `skills/omega-c-to-om-migration/SKILL.md` | Migrate legacy C modules, tools, and tests in omega-mv to pure seeded OM-2 using Spark AArch64 omc, qualifying .om replacements before retiring C. |
@@ -126,7 +126,7 @@ untrue, and record what you observed with its date. Older measurements stay as d
 Re-check, read only, in a fresh clone:
 
 ```sh
-git clone https://interplane.io/projects/omega-mv/repo.git omega-src
+git clone https://github.com/drakestapleton/omega-mv omega-src
 git -C omega-src checkout "$(sed -n 's/^omega-mv //p' PIN)"
 sha256sum omega-src/seed/out/omc   # must equal the omc-sha256 line of PIN
 ```
@@ -159,17 +159,17 @@ output, the negative control, and what was not run.
 
 ## Contributing
 
-This repository is `git clone https://interplane.io/projects/omega-harness/repo.git`, shown at
-https://interplane.io/drakestapleton/omega-harness. The `aien-dev` GitHub organization is frozen
+This repository is `git clone https://github.com/drakestapleton/omega-harness`, shown at
+https://github.com/drakestapleton/omega-harness. The `aien-dev` GitHub organization is frozen
 (2026-11-07) and GitHub is not a route (2026-11-11): never push, open a PR or open an issue there, and
-treat its links as historical citations. A change lands on Interplane `main` with a receipt (receipts, not
+treat its links as historical citations. A change lands on GitHub `main` with a receipt (receipts, not
 approvals, 2026-11-11): rerun `examples/gate.sh` and `tools/check.sh` with the pinned omc and a
 wrong-compiler control in a fresh clone of the exact head, write the landing receipt (commands,
 exit codes, pins, log sha256), land it with the hive landing tools, then confirm the head on the
-interplane.io page. A non-MERGE review verdict on that head stops the landing. After the landing, the
+the forge site page. A non-MERGE review verdict on that head stops the landing. After the landing, the
 landing tools' `land-hooks.sh` `harness` hook re-installs the skills and the instruction files from the
 landed head (`tools/install.sh --omc auto --rev <head>`; see its header). To report something stale without
-changing it, use the existing Interplane issue route; if that route is unavailable, record it on the shared board.
+changing it, use the existing Forge issue route; if that route is unavailable, record it on the shared board.
 
 Keep the attribution in `README.md` and `LICENSE` intact. Contributions follow the shared AIEN agent
 rules at https://www.aienos.com/agents/RULES.md.

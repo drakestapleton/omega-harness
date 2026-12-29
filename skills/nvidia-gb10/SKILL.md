@@ -205,7 +205,7 @@ Automatic actors you will meet:
 - Still used, and say so: NVIDIA's open kernel modules 580.173.02 (nvidia, nvidia-uvm) and NVIDIA's signed GSP
   firmware. "No CUDA" does not mean "no driver". Never claim "no NVIDIA code at all".
   [cortex omp-learn-6ef9994f2b45d5ef, omp-learn-b654f9a92d110794; operator memory note `sovereignty-no-outside-deps.md`]
-- Own kernel driver work (L332 / `aien-gpu`, public on Interplane & GitHub `drakestapleton/aien-gpu` @ `8f7070c`):
+- Own kernel driver work (L332 / `aien-gpu`, public on Forge & GitHub `drakestapleton/aien-gpu` @ `8f7070c`):
   **HISTORICAL RECEIPT ONLY — `aien_gpu.ko` QUARANTINED (`chmod 000`) by `RCCA-SPARK-DMA-UAF-20261126` (Trap 23/24); DO NOT rebuild or `insmod`.** Window 1 earlier passed (2026-11-26) with zero `nvidia.ko`:
   Stage A/B/C, M16 (`0x16c0ffee` on `0xcec0`), 16 KB pure-Omega `aien-m16-om`, and full `ollm-gb10` compute
   (`456.80 TF` NVFP4, `D=2048` `gtrain4` `12,840 ms` = `1.17x` faster than `nvidia.ko`, `17/17` runs `fault_st=0x0`).

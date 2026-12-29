@@ -522,7 +522,7 @@ test('Pre-publish URL checker extracts links, falls back HEAD->GET on 405, and h
   try {
     // Template placeholders are skipped cleanly
     const extracted = extractUrlsFromText(
-      `Clone https://interplane.io/projects/<repo>/repo.git and visit [ok](${base}/ok).`,
+      `Clone https://github.com/drakestapleton<repo>/repo.git and visit [ok](${base}/ok).`,
       { skipLocalhost: false }
     );
     assert.deepEqual(extracted, [`${base}/ok`]);
@@ -530,7 +530,7 @@ test('Pre-publish URL checker extracts links, falls back HEAD->GET on 405, and h
     const goodMd = path.join(tmp, 'GOOD_RELEASE.md');
     fs.writeFileSync(
       goodMd,
-      `# Release\n- [Interplane](${base}/ok)\n- [Redirect](${base}/redirect)\n- [Git mirror](${base}/get-only)\n`
+      `# Release\n- [Forge](${base}/ok)\n- [Redirect](${base}/redirect)\n- [Git mirror](${base}/get-only)\n`
     );
     const goodRep = await lintPrePublishUrls([goodMd], { skipLocalhost: false, timeoutMs: 3000 });
     assert.equal(goodRep.ok, true, JSON.stringify(goodRep.results));

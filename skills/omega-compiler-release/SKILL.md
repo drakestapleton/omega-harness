@@ -2,7 +2,7 @@
 name: omega-compiler-release
 description: >-
   Bump the SemVer version, run full multi-platform compiler qualification, and
-  autonomously publish Interplane-first and GitHub releases whenever a
+  autonomously publish GitHub releases whenever a
   functional Omega compiler change lands on main. Use before landing changes
   that alter seed/out/omc, seed/out/omc-macos, or seed/out/omc-x86_64.
 ---
@@ -66,19 +66,19 @@ All checks below must pass on the exact release commit:
     `sh seed/omc/gate-macos-lib.sh seed/out/omc-macos`. Hold the release if
     broken; never silently skip.
 
-## 4. Publish Autonomously (Interplane First, Then GitHub)
+## 4. Publish Autonomously (Forge First, Then GitHub)
 
 Once every required gate, CI check, and negative control is green, publish
 autonomously for `PATCH`, `MINOR`, and `MAJOR` without pausing for approval:
 
-1. **Interplane first (load `interplane-git-landing`):**
-   - Land the candidate on `interplane.io/drakestapleton/omega-mv` `main` via
+1. **Forge first (load `forge-git-landing`):**
+   - Land the candidate on `https://github.com/drakestapleton/omega-mv` `main` via
      native AEGIS 5 admission with annotated tag `vX.Y.Z`.
    - Verify signed store/head match and HTTP 200 on
-     `https://interplane.io/drakestapleton/omega-mv/releases`.
+     `https://github.com/drakestapleton/omega-mv/releases`.
    - On `MINOR` and `MAJOR` releases (or whenever installer/download links
-     change), also update `interplane.io` static `/omega/downloads/` tarballs,
-     installers, and checksums via `interplane-web-deploy`.
+     change), also update `the forge site` static `/omega/downloads/` tarballs,
+     installers, and checksums via `forge-web-deploy`.
 2. **GitHub second:**
    - Push `main` and annotated tag `vX.Y.Z` to `drakestapleton/omega-mv`.
    - Create the release with notes and assets:
@@ -113,5 +113,5 @@ autonomously for `PATCH`, `MINOR`, and `MAJOR` without pausing for approval:
 Report the exact `vX.Y.Z` tag, commit SHA, all 3 compiler SHA-256 digests,
 `omc-gate-stamp` summary (including Crucible 64 MiB wall time vs baseline),
 GitLab CI job statuses, macOS status (`PASS` or unreachable note), mutant
-results, Interplane HTTP status, GitHub `omega-mv` release URL, and standalone
+results, Forge HTTP status, GitHub `omega-mv` release URL, and standalone
 `drakestapleton/omega-compiler` release URL + AEGIS 5 parity status.

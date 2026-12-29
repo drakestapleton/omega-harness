@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Mandatory pre-deploy sandbox verification gate for aienos.com & interplane.io.
+# Mandatory pre-deploy sandbox verification gate for aienos.com & forge.example.
 # Serves a built static site directory on loopback, verifies HTTP 200, zero cookies,
 # zero third-party script/origin references, and prints the sandbox URL required for
 # browser visual regression inspection BEFORE any live production push.

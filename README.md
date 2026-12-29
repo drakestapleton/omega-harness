@@ -1,4 +1,4 @@
-> **RETIRED (2026-12-25):** Canonical harness skills (40/40), rules, docs, examples, and gates have moved to **omega-mv** under `si/harness/` (`https://interplane.io/drakestapleton/omega-mv`). This standalone repository is kept read-only as a historical archive.
+> **RETIRED (2026-12-25):** Canonical harness skills (40/40), rules, docs, examples, and gates have moved to **omega-mv** under `si/harness/` (`https://github.com/drakestapleton/omega-mv`). This standalone repository is kept read-only as a historical archive.
 
 # Omega Harness
 
@@ -18,7 +18,7 @@ Skills can't make agents flawless. What these do is turn the mistakes agents kee
 | `skills/astra-cortex/SKILL.md` | Query Astra's live Cortex store (wsp-bind-64 semantic IDs, distinguishing witnesses, Lean proof hashes, CXNEUR01 neuron bindings, and manifest integrity) strictly read-only via the Pure Seeded OM-2 astra-cortex MCP server. |
 | `skills/audit-receipt-linter/SKILL.md` | Enforce 2026-11-28 audit floors (RLWE HES, ZK-STARK, Lean 4), GPU scope labels, XID telemetry, and HTTP 200 URL checks via omega-receipt-lint. |
 | `skills/cortex/SKILL.md` | Query and store notes in Spark Cortex (Pure Seeded OM-2 on 127.0.0.1:18080 with live :18081 semantic encoder, incremental FTS, supersedes filtering, Company Brain, and Musical Score) for aien-sources, aien-lessons, and omega-conductor-score. |
-| `skills/interplane-web-deploy/SKILL.md` | Build, verify, and deploy static and dynamic forge, galaxy, and research pages for interplane.io. Use when editing or shipping interplane.io. |
+| `skills/forge-web-deploy/SKILL.md` | Build, verify, and deploy static and dynamic forge, galaxy, and research pages for the forge site. Use when editing or shipping the forge site. |
 | `skills/lean-verify/SKILL.md` | Replay an existing Lean artifact only for required historical checks or an explicit independent audit. Use Evidentia OMEV02 for new proofs. |
 | `skills/nvidia-gb10/SKILL.md` | Load before touching the Spark GB10 GPU: chip lock, spark-window timing, shared model service, memory guards, and bare-metal/VFIO safety. |
 | `skills/omega-c-to-om-migration/SKILL.md` | Migrate legacy C modules, tools, and tests in omega-mv to pure seeded OM-2 using Spark AArch64 omc, qualifying .om replacements before retiring C. |
@@ -69,25 +69,25 @@ For the documented method and systems-software case study, see Gregory M. Kurtze
 
 ## Install
 
-One command installs the skills from Interplane `main` and records the head it installed in
+One command installs the skills from GitHub `main` and records the head it installed in
 `DIR/.installed-from-omega-harness`; the same command with `--check` exits 1 when `main` has moved past
 that head or an installed skill was edited:
 
 ```sh
-git clone https://interplane.io/projects/omega-harness/repo.git omega-harness
+git clone https://github.com/drakestapleton/omega-harness omega-harness
 omega-harness/tools/install.sh --skills ~/.agents/skills            # pick the directory for your agent
 omega-harness/tools/install.sh --skills ~/.agents/skills --check    # is the installed head current?
 ```
 
-`install.sh` takes `main` from that Interplane repository, so the clone only provides the script. It replaces only this repository's skills in that
+`install.sh` takes `main` from that Forge repository, so the clone only provides the script. It replaces only this repository's skills in that
 directory. On a Linux AArch64 machine with an overlay (`~/.config/omega-harness/local.rules`, never
 published), `tools/install.sh --omc OMC` also renders and installs the agents' instruction files that the
 overlay names (`omp` `RULES.md`, Claude Code `CLAUDE.md`, Codex and home `AGENTS.md`) from
 `rules/rules.txt`; after a landing on main, the landing tools' `land-hooks.sh` `harness` hook re-runs it
 from the landed head.
 
-**Interplane is the only forge (Drake, 2026-11-11).** This repository is shown at
-https://interplane.io/drakestapleton/omega-harness, and its Interplane `main` is the canonical source.
+**Forge is the only forge (Drake, 2026-11-11).** This repository is shown at
+https://github.com/drakestapleton/omega-harness, and its `main` is the canonical source.
 Never push to a GitHub remote, open or update a GitHub PR or issue, publish with `gh`, or cite a GitHub
 branch as current state. The `aien-dev` GitHub organization has been frozen since 2026-11-07; its
 `github.com/aien-dev/...` links below are historical citations of the commits they name, not live
@@ -112,7 +112,7 @@ C++ browser adapter Omega, and firmware-hosted emulation does not establish
 standalone-kernel or native Apple Silicon support. These are unmerged experiment
 branches; they do not change the compiler pin or supported language.
 
-These skills cover working in Omega itself. Conversion between Omega and other languages belongs to [`omega-bridge`](https://interplane.io/drakestapleton/omega-bridge). It converts a declared, checked subset and refuses to attempt universal conversion. You can run an MCP server in front of it if you want automated conversion, but that wrapper doesn't let it convert anything beyond that subset.
+These skills cover working in Omega itself. Conversion between Omega and other languages belongs to [`omega-bridge`](https://github.com/drakestapleton/omega-bridge). It converts a declared, checked subset and refuses to attempt universal conversion. You can run an MCP server in front of it if you want automated conversion, but that wrapper doesn't let it convert anything beyond that subset.
 
 Merged [omega-bridge #32](https://github.com/aien-dev/omega-bridge/pull/32) localizes private
 ABI1/ABI2 runtime symbols so independent generated translation units link without collisions.
@@ -183,7 +183,7 @@ the latest live PIN directly from canonical `omega-mv` `main` (`si/release/CURRE
 `seed/out/omc.sha256`), then run `examples/gate.sh` and `tools/check.sh` against that live compiler:
 
 ```sh
-git clone https://interplane.io/projects/omega-mv/repo.git omega-src
+git clone https://github.com/drakestapleton/omega-mv omega-src
 cat omega-src/si/release/CURRENT.tsv            # live canonical release_version + omc_*_sha256
 sha256sum -c omega-src/seed/out/omc.sha256      # verify live main omc
 examples/gate.sh omega-src/seed/out/omc
@@ -210,7 +210,7 @@ authority. Agents always check the latest live PIN directly from canonical `omeg
 `si/harness/prompts/OMEGA-SYSTEM-PROMPT.md`, and `seed/omc/omc.om`). The agents' standing rules live
 in one source, `rules/rules.txt`, linted and rendered deterministically by pure-Omega `tools/rules.om`
 and verified by `tools/check.sh`. When your change makes harness prose untrue, rewrite it in the same
-piece of work and land it on Interplane `main` (`https://interplane.io/drakestapleton/omega-harness`)
+piece of work and land it on GitHub `main` (`https://github.com/drakestapleton/omega-harness`)
 with verified receipts (`examples/gate.sh` and `tools/check.sh`). Contributions follow the
 [shared AIEN agent rules](https://www.aienos.com/agents/RULES.md).
 

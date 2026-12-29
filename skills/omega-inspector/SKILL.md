@@ -9,12 +9,12 @@ Use `omega-inspector` (`< 200 KiB` native binary: `198,928 B` Apple Silicon `@ng
 
 ## 1. Where It Lives & How To Install
 
-- **Canonical repo:** Interplane `spark:git/omega-inspector.git` (`https://interplane.io/drakestapleton/omega-inspector.git/info/refs`) and GitHub mirror `https://github.com/drakestapleton/omega-inspector`.
+- **Canonical repo:** Forge `spark:git/omega-inspector.git` (`https://github.com/drakestapleton/omega-inspector.git/info/refs`) and GitHub mirror `https://github.com/drakestapleton/omega-inspector`.
 - **Installed binary paths:** `~/.local/bin/omega-inspector` (MacBook & DGX Spark), `~/omega-inspector` (Raspberry Pi 5 `hub`).
 - **Pre-commit & repo scan wrapper:** `~/.local/bin/omega-inspector-hook` (and `omega-harness/scripts/check-omega-inspector.sh`).
 - **Homebrew (zero Apple signing fee):**
   ```sh
-  brew tap drakestapleton/omega https://interplane.io/drakestapleton/homebrew-omega.git
+  brew tap drakestapleton/omega https://github.com/drakestapleton/omega-compiler.git
   brew install omega-inspector
   ```
 

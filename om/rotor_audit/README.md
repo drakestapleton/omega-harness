@@ -80,5 +80,5 @@ sha256sum -c om/rotor_audit/docs/evidence/SHA256SUMS.txt
 
 ## Repositories
 
-- Canonical Interplane forge: https://interplane.io/drakestapleton/omega-harness
+- Canonical forge: https://github.com/drakestapleton/omega-harness
 - GitHub mirror: https://github.com/drakestapleton/omega-harness

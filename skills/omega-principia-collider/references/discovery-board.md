@@ -47,7 +47,7 @@ NEW --> TRIAGED --> COLLIDER_PREP --> GATE_PASS --> PUBLISHED
 3. **`COLLIDER_PREP`** needs a native witness, claim-specific OMEV02 proof, at least three broken controls and the S9 translator. A Lean-only consumer is a blocker.
 4. **`GATE_PASS`** records the actual checks run. Verify the theorem, capsule parity, controls, layout, lint and project gates separately. A pass or an active pillar alone cannot authorize a release.
    - If `docs/DIRECTION.md` marks the pillar `PAUSED` or `RETIRED`, hold cleanly at `GATE_PASS` with `hold=DIRECTION_PAUSED` until Drake issues `STEER: set <pillar> -> ACTIVE`.
-5. **`PUBLISHED` (Terminal):** Live Zenodo DOI confirmed HTTP `200`, Owl Library synced, `omega-principia` landed Interplane-first then GitHub. Payload MUST include `doi=10.5281/zenodo.<id> omp_sha256=<64-hex>`.
+5. **`PUBLISHED` (Terminal):** Live Zenodo DOI confirmed HTTP `200`, Owl Library synced, `omega-principia` landed GitHub-first. Payload MUST include `doi=10.5281/zenodo.<id> omp_sha256=<64-hex>`.
 6. **`DUPLICATE` / `REJECTED` (Terminal):** Must state exact reason (`dup_of=<DISC_ID_or_DOI>` or failing verification gate).
 
 ## 5. CLI and monitor behavior (2026-12-16)

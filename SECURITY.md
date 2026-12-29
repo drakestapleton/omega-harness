@@ -6,7 +6,7 @@ Report privately. Do not open a public issue, patch or discussion about it, on R
 else.
 
 Email drake@aienos.com with the subject `[omega-harness] security report`. GitHub security advisories
-are not a route: the project's GitHub organization has been frozen since 2026-11-07, and Interplane
+are not a route: the project's GitHub organization has been frozen since 2026-11-07, and the forge
 (Radicle) is its only forge since 2026-11-11.
 
 Include the commit or release you tested, the component (path), steps to reproduce, and what an
@@ -44,9 +44,9 @@ In scope:
 Out of scope:
 
 - The Omega compiler and runtime themselves; report those privately to the omega-mv maintainer
-  (`https://interplane.io/projects/omega-mv/repo.git`, https://interplane.io/drakestapleton/omega-mv).
+  (`https://github.com/drakestapleton/omega-mv`, https://github.com/drakestapleton/omega-mv).
 - Conversion between Omega and other languages; report that privately to the omega-bridge maintainer
-  (https://interplane.io/drakestapleton/omega-bridge).
+  (https://github.com/drakestapleton/omega-bridge).
 - The agent harnesses that load these skills (omp, Claude Code, Codex and others) and the host operating system.
 
 ## Supported versions

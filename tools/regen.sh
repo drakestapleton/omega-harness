@@ -13,7 +13,7 @@ if [ "$#" = 0 ]; then
 fi
 omc=$(readlink -f "$1") || exit 2
 mcp=${2:-}
-forge=https://interplane.io/projects/omega-mcp/repo.git
+forge=$HOME/git/omega-mcp.git
 if [ -z "$mcp" ]; then
     mcp=$forge
 fi

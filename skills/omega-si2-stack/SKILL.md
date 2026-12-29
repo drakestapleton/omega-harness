@@ -31,4 +31,4 @@ Keep frozen OM-2 `seed/omc/omc.om` untouched unless explicitly re-pinning the 4-
 ## 3. Evidence & Status Discipline
 
 - Every SI 2.0 stage change requires passing its standalone pure-OM-2 gate **plus** at least one killed runtime mutation control, recorded as a new immutable directory under `evidence/SI2-<STAGE>-<YYYYMMDD>/{RECEIPT.txt,SHA256SUMS.txt}` (never modify existing files under `evidence/`).
-- Report Spark CPU runs strictly as `HOST-VERIFIED` (`hw_writes=0`), never `GB10 QUALIFIED`. Only flip `NOT RUN` / `NOT BUILT YET` badges on `aienos.com/si-2/` and `interplane.io/si-2/` after the corresponding hardware or integration receipt lands on Interplane `main`.
+- Report Spark CPU runs strictly as `HOST-VERIFIED` (`hw_writes=0`), never `GB10 QUALIFIED`. Only flip `NOT RUN` / `NOT BUILT YET` badges on `aienos.com/si-2/` and the forge page after the corresponding hardware or integration receipt lands on GitHub `main`.

@@ -28,7 +28,7 @@ Companion skills in this package:
 ## First-party mission orchestration: omega-mission (DRA-459)
 
 Factory Droid was retired by Drake on 2026-11-07. omega-mission (Radicle
-`https://interplane.io/projects/omega-mission/repo.git`; its current head is on its interplane.io page)
+`https://github.com/drakestapleton`)
 implements plan/check/step/verify/status/resume in seeded Omega, pinned to
 omega-mv 6fbc6cbe4bfa4092608e2b5f06d2e8f537893992 and omc SHA256
 cfd96b48b0460ab5557853d6856f9c741b96ac8d0d624e06198defb4cbfa0d8a.
@@ -58,13 +58,13 @@ This wording follows the method and systems-software case study documented by Gr
 
 ## 1. Orient before acting
 
-**Interplane is the only forge (standing rule, Drake 2026-11-11: "No more GitHub? Everything goes to
-interplane.").** Interplane (https://interplane.io, which serves the Radicle repositories) is the
+**Forge is the only forge (standing rule, Drake 2026-11-11: "No more GitHub? Everything goes to
+forge.").** Forge (https://github.com/drakestapleton, which serves the Radicle repositories) is the
 canonical source. Never push to a GitHub remote, open or update a GitHub PR or issue, publish with `gh`,
 or cite a GitHub branch as current state. Radicle is retired (2026-11-13). New work lands on the
-repository's Interplane `main` with a receipt, and it is finished only when interplane.io shows it: give
-the page URL and its HTTP status (this repository: https://interplane.io/drakestapleton/omega-harness).
-Clone with `git clone https://interplane.io/projects/<repo>/repo.git`. Every
+repository's GitHub `main` with a receipt, and it is finished only when GitHub shows it: give
+the page URL and its HTTP status (this repository: https://github.com/drakestapleton/omega-harness).
+Clone with `git clone https://github.com/drakestapleton<repo>/repo.git`. Every
 `github.com/aien-dev/...` link in these skills is a dated citation of the commit, PR, issue or run it
 names, history and never a place to work or a source of current state. Only Drake reverses this rule.
 
@@ -75,7 +75,7 @@ names, history and never a place to work or a source of current state. Only Drak
 - Reserve Python exclusively for third-party upstream harnesses we do not own.
 
 **Daily cross-repo alignment check (standing rule, Drake 2026-12-13: "check for all changes to our repos today to ensure you are still aligned with global objectives" / "Can you add that to the harness somewhere? This is a general rule.").**
-- Before starting, pivoting, or closing a milestone (or resuming multi-repo work), scan recent commits across all workspace and bare Interplane repositories, `aien-architecture-mv/registry/MAGIC_REGISTRY.tsv`, the shared hive `BOARD.md`, and `DISCOVERY-BOARD.md`.
+- Before starting, pivoting, or closing a milestone (or resuming multi-repo work), scan recent commits across all workspace and bare local repositories, `aien-architecture-mv/registry/MAGIC_REGISTRY.tsv`, the shared hive `BOARD.md`, and `DISCOVERY-BOARD.md`.
 - Confirm global-objective alignment before writing code: never duplicate a capability, wire format, or proof already shipped in a sibling repository, leave dirty sibling worktrees untouched, and inherit newly landed cross-repo contracts, magic codes, and schemas into the active plan.
 
 **No hard caps on our own software (standing rule, Drake 2026-11-11).** In his words:
@@ -154,7 +154,7 @@ remain dated history.
 
 
 ```sh
-git clone https://interplane.io/projects/omega-mv/repo.git omega-src
+git clone https://github.com/drakestapleton/omega-mv omega-src
 git -C omega-src checkout f4df82394e35893dcf1354dda69a2fe028d94bc1
 cd omega-src || exit 1
 git rev-parse HEAD
@@ -183,7 +183,7 @@ fi
   row for each distinct compiler change: the qty compiler and the check/next
   compiler have separate rows, even when they arrive in the same PR. A final
   matching row does not excuse omitting an intermediate compiler change.
-- **Seed-chain bootstrap challenge (merged in [omega-mv #863](https://github.com/aien-dev/omega-mv/pull/863), merge `52eba8831aa0b8db9fa2f2e13289920be4fa85f6`).** The public command that rebuilds omc from the 408-byte seed without rewriting tracked files is `git clone https://interplane.io/projects/omega-mv/repo.git omega-mv && cd omega-mv && sh seed/challenge/run.sh` (Radicle since 2026-11-07; the frozen GitHub URL is history). The script extracts `git archive 369dbc96` (seed/rung0..4, seed/omc) into `build/seed/challenge/src`, then builds seed0 → hex1 → asm2 → om4 → omc stage1/2/3, where each rung is built by the freshly built rung below it. It checks every input and rung against `seed/challenge/expected.txt`, whose values were read from the committed files with `git show <pin>:<path> | sha256sum` (omc `2c824805…`, 325,524 bytes). Exit codes: 0 `CHALLENGE PASS`, 1 FAIL, 2 usage, 3 NOT_RUN (not AArch64 Linux, or pin missing). In a `git clone --depth 1` the pin is missing; first run `git fetch --depth 1 origin 369dbc96daa1684db2d7c2c7085bbf16b3fd77ee` (omega-mv `seed/challenge/CHALLENGE.md`, commit `d764f076`). `--tree DIR` and `--expect FILE` run negative controls. Observed 2026-10-27: a pass on the Spark from a fresh clone of merged main `52eba883` (challenge 0.53 s wall, chain 362 ms), and a pass on GitHub `ubuntu-24.04-arm` (chain 359 ms) together with three controls that fail as required (tampered hex1, wrong omc value, forged log). The public runner and result inbox are in [aien-dev/omega-seed-challenge](https://github.com/aien-dev/omega-seed-challenge): `challenge.yml`, the "I reproduced it" issue form, and `results/*.log` checked by `check-result.sh`. A pass is a fixed-output reproducibility match. It is not general self-hosting and not diverse double compilation, and a log check proves consistency, not that the run happened.
+- **Seed-chain bootstrap challenge (merged in [omega-mv #863](https://github.com/aien-dev/omega-mv/pull/863), merge `52eba8831aa0b8db9fa2f2e13289920be4fa85f6`).** The public command that rebuilds omc from the 408-byte seed without rewriting tracked files is `git clone https://github.com/drakestapleton/omega-mv omega-mv && cd omega-mv && sh seed/challenge/run.sh` (Radicle since 2026-11-07; the frozen GitHub URL is history). The script extracts `git archive 369dbc96` (seed/rung0..4, seed/omc) into `build/seed/challenge/src`, then builds seed0 → hex1 → asm2 → om4 → omc stage1/2/3, where each rung is built by the freshly built rung below it. It checks every input and rung against `seed/challenge/expected.txt`, whose values were read from the committed files with `git show <pin>:<path> | sha256sum` (omc `2c824805…`, 325,524 bytes). Exit codes: 0 `CHALLENGE PASS`, 1 FAIL, 2 usage, 3 NOT_RUN (not AArch64 Linux, or pin missing). In a `git clone --depth 1` the pin is missing; first run `git fetch --depth 1 origin 369dbc96daa1684db2d7c2c7085bbf16b3fd77ee` (omega-mv `seed/challenge/CHALLENGE.md`, commit `d764f076`). `--tree DIR` and `--expect FILE` run negative controls. Observed 2026-10-27: a pass on the Spark from a fresh clone of merged main `52eba883` (challenge 0.53 s wall, chain 362 ms), and a pass on GitHub `ubuntu-24.04-arm` (chain 359 ms) together with three controls that fail as required (tampered hex1, wrong omc value, forged log). The public runner and result inbox are in [aien-dev/omega-seed-challenge](https://github.com/aien-dev/omega-seed-challenge): `challenge.yml`, the "I reproduced it" issue form, and `results/*.log` checked by `check-result.sh`. A pass is a fixed-output reproducibility match. It is not general self-hosting and not diverse double compilation, and a log check proves consistency, not that the run happened.
 - Run the changed path and compare exact expected bytes, status and state; a successful compile proves nothing about behavior. Also exercise the failure or refusal boundary most likely to regress. If that is impractical, say exactly what was not run.
 - Run a negative control: change an expected value or feed invalid input, and confirm the check fails. A verifier that also accepts its negative control has not established anything.
 - Qualification case files (`.cases` in omega-mv) are executed by a conductor, not run directly. More than one conductor exists under `seed/qualification/`, and picking the wrong one looks like a failing gate. Read the conductor's `main` for its argument count first. Observed 2026-10-25 with compiler `734f0a39319fbfa930bcc62cb30dbf06d47d78e126372b74f5baf478e6126b61`: `seed/qualification/om2/gate.om` takes four arguments (`omc pinhash casesfile scratchdir`) and summarises as `OM2GATE PASS cases=N pass=N fail=N invalid=N not_run=N`; `seed/qualification/security673/gate669.om` accepts at most one argument and exits 90 under a four-argument call. A usage status such as 90 from a conductor is INVALID setup, never a qualified refusal.
@@ -271,7 +271,7 @@ fi
 - Hardware and live services need the operator's current authorization procedure. Host and emulator checks never qualify hardware. Machine-specific operator rules belong in that machine's local instructions, not in public guidance.
 - Use the independent-first review rule in [the standing rules](../../rules/rules.txt) for every Omega work item. Escalate hard-to-reverse changes to authority, protocols or gates, contradictory evidence, and two distinct failed fixes for additional scrutiny. A model review is not an execution receipt.
 - For the native GPU swarm, follow the [realization-record evidence boundary](../omega-communication/SKILL.md#native-gpu-realization-records-2026-10-28). A unit test calling an isolated cache or selector is not proof that the existing runtime records the selected code. Exercise the actual generated binding and consuming cache/command-list path, with stale-generation, wrong-artifact and missing-qualification controls. Keep device and whole-model tests NOT_RUN until their authorized execution; never populate production candidates from synthetic host records.
-- **2026-11-28 Audit Standards (mandatory across every `/swarm`):** Before merging receipts, README evidence tables, or release notes, run `omega-receipt-lint` (`skills/audit-receipt-linter/SKILL.md`) to enforce RLWE/BFV/FHE HES 128-bit floors (`N >= 2048`, `4096` for `Depth >= 2`, or `PROTOTYPE_ALGEBRA_ONLY`), ZK-STARK extension-field challenges (`F_{p^2}+` for 64-bit fields) + dual `conjectured_soundness_bits`/`proven_johnson_bits` (`< 100` bits tagged `PROTOTYPE_ONLY`), Lean 4 `0 sorry` / `0 native_decide` / core axioms only / broken-model negative controls, GPU `MICROKERNEL_SASS_PASS` vs `FULL_WORKLOAD_GPU_PASS` + `XID_DELTA=0`, and HTTP 200 verification on every referenced external URL (including `interplane.io` and GitHub mirrors).
+- **2026-11-28 Audit Standards (mandatory across every `/swarm`):** Before merging receipts, README evidence tables, or release notes, run `omega-receipt-lint` (`skills/audit-receipt-linter/SKILL.md`) to enforce RLWE/BFV/FHE HES 128-bit floors (`N >= 2048`, `4096` for `Depth >= 2`, or `PROTOTYPE_ALGEBRA_ONLY`), ZK-STARK extension-field challenges (`F_{p^2}+` for 64-bit fields) + dual `conjectured_soundness_bits`/`proven_johnson_bits` (`< 100` bits tagged `PROTOTYPE_ONLY`), Lean 4 `0 sorry` / `0 native_decide` / core axioms only / broken-model negative controls, GPU `MICROKERNEL_SASS_PASS` vs `FULL_WORKLOAD_GPU_PASS` + `XID_DELTA=0`, and HTTP 200 verification on every referenced external URL (including GitHub).
 - **Fix it, don't file it** (Drake, 2026-10-25). A defect you can reproduce is a defect you chase in the same piece of work, including one you found while reviewing someone else's lane: read the code, build the smallest reproduction, change it, prove it, ship it. Reporting a blocker you have not tried to fix, or handing a reproduced bug to an "owner", is unfinished work. Stop only for a real external gate (authorization, a user decision, an exhausted check) and name it after the attempt.
 
 ### NVIDIA tools and licensed inputs (provenance)
@@ -359,7 +359,7 @@ makes it untrue (Drake, 2026-11-11: nothing in the stack is maintained by hand).
 | Example counts, and the example named for each error and trap | the tracked files under `examples/` and `skills/*/examples/` | `examples`, `gateline`, `errors` and `traps` blocks |
 | The skill list and each skill's use | the frontmatter of `skills/*/SKILL.md` | `skills` blocks |
 | The agents' instruction files (the `CLAUDE.md`, `AGENTS.md` and `RULES.md` files a machine names) | `rules/rules.txt` plus the machine's unpublished overlay, same format | rendered by `tools/rules.om`, installed by `tools/install.sh` |
-| Another repository's current head | its Radicle state | never written here: read its interplane.io page or `rad inspect`; the records are generated from Radicle state by the landing tools |
+| Another repository's current head | its Radicle state | never written here: read its the forge site page or `rad inspect`; the records are generated from Radicle state by the landing tools |
 
 A block is the lines between `<!-- gen:NAME -->` and `<!-- /gen:NAME -->`. Never edit inside one.
 
@@ -409,7 +409,7 @@ Where prose lives:
 | Conversion, encoder or bridge behavior, or what it supports | the conversion note in `omega-harness` section 2, and the README |
 | Status vocabulary, receipts, report or handoff conventions, wire formats | `omega-communication` |
 | Repository purpose, ownership, names, archive state, plan authority, merge or Alpha policy, a resolved or new contradiction | `aien-repositories` |
-| Any project repository's purpose, status or links, or a new repository | that repository's row in `compiler/inventory.tsv` of the sovereign-intelligence repository (`https://interplane.io/projects/sovereign-intelligence/repo.git`; columns name, rid, description; core tier in `compiler/order.tsv`), in the same piece of work. Heads and branches in its `repos.tsv`, README and served `/si` are generated from Radicle (since SI main `ba770327`, 2026-11-11); never type one |
+| Any project repository's purpose, status or links, or a new repository | that repository's row in `compiler/inventory.tsv` of the sovereign-intelligence repository (`https://github.com/drakestapleton/sovereign-intelligence`; columns name, rid, description; core tier in `compiler/order.tsv`), in the same piece of work. Heads and branches in its `repos.tsv`, README and served `/si` are generated from Radicle (since SI main `ba770327`, 2026-11-11); never type one |
 | A new source of hardware facts, a new use of an NVIDIA SDK tool, or stored NVIDIA-tool output | that repository's `PROVENANCE.md`, and section 4 here if the rule changed |
 | A standing rule for agents | `rules/rules.txt` (public) or the machine's overlay (private or machine-specific) |
 
@@ -419,11 +419,11 @@ How to do it:
    untrue; do not just add a contradicting one.
 2. If an example or expected output changed, rerun it and record what you observed. Never copy a
    predicted result into the guide.
-3. Land on omega-harness main (`https://interplane.io/projects/omega-harness/repo.git`) with a receipt: on a fresh
+3. Land on omega-harness main (`https://github.com/drakestapleton/omega-harness`) with a receipt: on a fresh
    fresh clone of the exact head that fast-forwards from main, run `examples/gate.sh` and
    `tools/check.sh` with the pinned omc plus a wrong-compiler control, write the landing receipt
    (commands, exit codes, pins, log sha256) before the push, then confirm the new head on
-   https://interplane.io/drakestapleton/omega-harness with its HTTP status. GitHub is not a route
+   https://github.com/drakestapleton/omega-harness with its HTTP status. GitHub is not a route
    (section 1).
 4. If you cannot change the guide, file a Radicle issue on omega-harness saying exactly what is now
    stale (`rad issue open`), and say so in your report. Silence is not an option.
@@ -437,7 +437,7 @@ How to do it:
   { printf 'target a64macos\n'; cat tools/guides.om; } | ~/.local/bin/omc > /tmp/guides-mac && chmod +x /tmp/guides-mac && codesign -s - -f /tmp/guides-mac && git ls-files | /tmp/guides-mac check
   ```
   Note: `tools/rules.om` hits `error 12` under `target a64macos` and still requires Linux AArch64 `omc` (`tools/check.sh`).
-- **CLI smoke check:** Run `(cd cli && npm test)` after adding, renaming, or editing skills before landing on Interplane and syncing GitHub.
+- **CLI smoke check:** Run `(cd cli && npm test)` after adding, renaming, or editing skills before landing on the forge and syncing GitHub.
 
 ### 6b. Antigravity CLI (agy) 4x Custom-Agent Quota Guardrail (2026-11-28)
 - **Avoid the 4x custom-agent multiplier (`google-antigravity/antigravity-cli#1890`):** Starting in `agy 1.5.17`, custom agents (`agy --agent`, `agy acp --agent`, `.agents/agents/*`, plugin-bundled agents, and their subagents) draw **4x** Gemini 5-hour and weekly quota per token, while the default agent and built-in agents stay at 1x.
@@ -447,10 +447,10 @@ How to do it:
 ## Sources
 
 - Shared public rules: https://www.aienos.com/agents/RULES.md
-- Repository contract: https://interplane.io/drakestapleton/omega-mv/blob/55f9b0af47de70a3d06357985cf99ae3e45c016f/AGENTS.md
-- Seed construction: https://interplane.io/drakestapleton/omega-mv/blob/55f9b0af47de70a3d06357985cf99ae3e45c016f/seed/omega-from-seed.sh
-- Language: https://interplane.io/drakestapleton/omega-mv/blob/55f9b0af47de70a3d06357985cf99ae3e45c016f/docs/one_layer/OMEGESE.md
-- OM-2 contract (normative, on main since #801): https://interplane.io/drakestapleton/omega-mv/blob/19f014f2178ca9cd3473728fe00a475a2398c409/spec/omegese-om2.md
-- Omega 1.0 roadmap and its acceptance gates (a plan, not a status claim; tracking issues #790..#800 are frozen GitHub history): https://interplane.io/drakestapleton/omega-mv/blob/19f014f2178ca9cd3473728fe00a475a2398c409/docs/ROADMAP-1.0.md
+- Repository contract: https://github.com/drakestapleton/omega-mv/blob/55f9b0af47de70a3d06357985cf99ae3e45c016f/AGENTS.md
+- Seed construction: https://github.com/drakestapleton/omega-mv/blob/55f9b0af47de70a3d06357985cf99ae3e45c016f/seed/omega-from-seed.sh
+- Language: https://github.com/drakestapleton/omega-mv/blob/55f9b0af47de70a3d06357985cf99ae3e45c016f/docs/one_layer/OMEGESE.md
+- OM-2 contract (normative, on main since #801): https://github.com/drakestapleton/omega-mv/blob/19f014f2178ca9cd3473728fe00a475a2398c409/spec/omegese-om2.md
+- Omega 1.0 roadmap and its acceptance gates (a plan, not a status claim; tracking issues #790..#800 are frozen GitHub history): https://github.com/drakestapleton/omega-mv/blob/19f014f2178ca9cd3473728fe00a475a2398c409/docs/ROADMAP-1.0.md
 
 When the compiler changes, qualify MCP and run `tools/regen.sh` (section 6), then rerun the examples. Older measured evidence stays as dated history: correct the guidance rather than rewriting receipts.

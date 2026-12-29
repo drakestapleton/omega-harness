@@ -279,10 +279,10 @@ test('all 27 modern agent tools are registered and git/todo/memory/web helpers w
   assert.ok(TOOL_DECLARATIONS.length >= 27, `expected >= 27 tools, got ${TOOL_DECLARATIONS.length}`);
   assert.equal(stripHtmlToText('<h1>Hi</h1><script>x</script><p>World &amp; Omega</p>'), 'Hi World & Omega');
 
-  const sampleHtml = '<a class="result__a" href="https://interplane.io/drakestapleton/omega-mv">Omega MV</a><a class="result__snippet">Seeded Omega compiler</a>';
+  const sampleHtml = '<a class="result__a" href="https://github.com/drakestapleton/omega-mv">Omega MV</a><a class="result__snippet">Seeded Omega compiler</a>';
   const ddg = parseDuckDuckGoHtml(sampleHtml, 5);
   assert.equal(ddg.length, 1);
-  assert.equal(ddg[0].url, 'https://interplane.io/drakestapleton/omega-mv');
+  assert.equal(ddg[0].url, 'https://github.com/drakestapleton/omega-mv');
   assert.equal(ddg[0].snippet, 'Seeded Omega compiler');
 
   const state = new SessionState();

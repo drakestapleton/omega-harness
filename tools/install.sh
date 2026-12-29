@@ -1,5 +1,5 @@
 #!/bin/sh
-# install.sh: install omega-harness from Interplane main at a recorded head, or check an installation.
+# install.sh: install omega-harness from GitHub main at a recorded head, or check an installation.
 #
 #   tools/install.sh --skills DIR [--check] [--source URL] [--rev SHA]
 #       Copy every skills/<name>/ of main into DIR (other skills in DIR are left alone), remove a skill
@@ -10,7 +10,7 @@
 #       one install has recorded its head there.
 #   tools/install.sh --omc OMC|auto [--check] [--source URL] [--rev SHA] [--overlay FILE]
 #       On a Linux AArch64 host: build tools/rules with OMC (its sha256 must be PIN's; `auto` takes
-#       seed/out/omc at PIN's omega-mv commit from the Interplane omega-mv repository), then install
+#       seed/out/omc at PIN's omega-mv commit from the GitHub omega-mv repository), then install
 #       or check every skills directory and instruction file that FILE names (default
 #       ~/.config/omega-harness/local.rules; `skills DIR` and `target PROGRAM PATH` records).
 #       cap CHARS PATH limits a target in decoded characters. All caps are checked before installation. Each
@@ -23,7 +23,7 @@
 #       a failure inside its install loop to the overlay's `alarm` file; earlier failures (clone, PIN,
 #       omc, overlay) are alarmed by the hook. Nothing runs on a clock or inside Radicle storage.
 #
-# SOURCE is the Interplane git repository of omega-harness. --rev
+# SOURCE is the GitHub git repository of omega-harness. --rev
 # installs that commit instead of main's head (the post-landing hook passes the landed head).
 # The recorded install token still begins `rad:` plus the old repository id, so a check matches
 # copies installed before the forge move.
@@ -47,7 +47,7 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$sdir$omc" ] || { sed -n '2,30s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 if [ -z "$source" ]; then
-    source=https://interplane.io/projects/omega-harness/repo.git
+    source=https://github.com/drakestapleton/omega-harness
 fi
 unset GIT_DIR GIT_NAMESPACE GIT_WORK_TREE GIT_INDEX_FILE
 export GIT_TERMINAL_PROMPT=0
@@ -135,9 +135,9 @@ fi
 [ -f "$tmp/h/PIN" ] && [ -f "$tmp/h/tools/rules.om" ] ||
     { echo "install: $head has no PIN or tools/rules.om (install from a commit that has them)" >&2; exit 2; }
 if [ "$omc" = auto ]; then
-    # the compiler PIN names, taken from the Interplane omega-mv repository
+    # the compiler PIN names, taken from the GitHub omega-mv repository
     mvrev=$(sed -n 's/^omega-mv //p' "$tmp/h/PIN")
-    git clone -q --bare "https://interplane.io/projects/omega-mv/repo.git" "$tmp/mv" && mvs=$tmp/mv
+    git clone -q --bare "https://github.com/drakestapleton/omega-mv" "$tmp/mv" && mvs=$tmp/mv
     git --git-dir "$mvs" cat-file blob "$mvrev:seed/out/omc" > "$tmp/omc" && chmod +x "$tmp/omc" ||
         { echo "install: cannot read seed/out/omc at omega-mv $mvrev" >&2; exit 2; }
     omc=$tmp/omc

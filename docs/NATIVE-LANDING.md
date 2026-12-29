@@ -1,4 +1,4 @@
-# Routine Interplane landing
+# Routine Forge landing
 
 Keep verified work in isolated `codex/*` or `droid/*` branches. Retain required human and project review. Do not open or push a routine PR, send a staging ref, copy refs to the owner store or run paid agent polling. AEGIS 5 performs read-only Tier 0 preflight on supported Spark inputs. It reads unmerged candidate branches in local workspace repositories, open Forge patches and projected candidate branches. A Mac-only branch or detached commit is invisible. Confirm the exact head in the corresponding patrol snapshot before claiming pickup. No preflight result authorizes publication.
 
@@ -49,7 +49,7 @@ Each enrolled repository has a private route directory holding:
 - `source.git`: bare patrol snapshot observed from the enrolled Spark workspace each minute.
 - `inbox/<tip>/gates` and `inbox/<tip>/review`: exact-head gate output and review summary staged atomically for `<tip>`.
 - `pending/`: candidates awaiting acceptance or projection.
-- `acceptance`: signed `interplane-acceptance 1` verdict naming project ID digest, ref, base SHA, tip SHA, `gates` SHA-256, `review` SHA-256, and verdict (`PASS MERGE` or hold).
+- `acceptance`: signed `forge-acceptance 1` verdict naming project ID digest, ref, base SHA, tip SHA, `gates` SHA-256, `review` SHA-256, and verdict (`PASS MERGE` or hold).
 - `verified/<tip>/`: archived evidence, `intent.omin`, `proof.omrc`, `SHA256SUMS.txt`, and `status`.
 - `blocked/`: held candidates (unchanged failures stay held without requeuing).
 - `runs/<tip>/<base>/`: private autogate checkout logs, patch, and `OMRV01` static review output.
@@ -63,8 +63,8 @@ Admission requires parent-bound `OMIN01` and signed `OMRC01` bound to the exact 
 ### 4. Exact admission and projection state machine
 
 1. `pending`: patrol discovers `<tip>` in `source.git` and checks exact-head `inbox/<tip>/{gates,review}`.
-2. `PASS MERGE`: receiver writes `interplane-acceptance 1` bound to `<base>` -> `<tip>`.
-3. `ATTESTED` (`NATIVE`): scoped engine key runs `attest <proj_sha> <base> <tip> <gates_sha> <review_sha> "PASS MERGE"`, writing signed `interplane-land 2` to the owner store.
+2. `PASS MERGE`: receiver writes `forge-acceptance 1` bound to `<base>` -> `<tip>`.
+3. `ATTESTED` (`NATIVE`): scoped engine key runs `attest <proj_sha> <base> <tip> <gates_sha> <review_sha> "PASS MERGE"`, writing signed `forge-land 2` to the owner store.
 4. `TRANSFERRED`: `network` projects the signed commit to bare and public Git refs. If a push or edge sync was interrupted at `NATIVE`, rerunning `network` resumes projection cleanly without re-signing.
 5. `PUBLISHED`: `network catalog` records final publication and updates route status.
 

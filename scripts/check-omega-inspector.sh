@@ -22,7 +22,7 @@ if [ ! -x "$INSP" ]; then
   INSP="$(command -v omega-inspector 2>/dev/null || true)"
 fi
 if [ -z "$INSP" ] || [ ! -x "$INSP" ]; then
-  echo "[omega-harness] SKIP: omega-inspector binary not found (install via ~/.local/bin/omega-inspector or brew tap drakestapleton/omega https://interplane.io/drakestapleton/homebrew-omega.git)" >&2
+  echo "[omega-harness] SKIP: omega-inspector binary not found (install via ~/.local/bin/omega-inspector or brew tap drakestapleton/omega https://github.com/drakestapleton/omega-compiler.git)" >&2
   exit 0
 fi
 

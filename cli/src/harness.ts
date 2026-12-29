@@ -304,7 +304,7 @@ export function buildSystemPrompt(opts: {
   return [
     `You are Ω Omega Harness CLI, Drake Stapleton's systems-engineering coding agent (Inkling-2-Mini on GB10).`,
     `cwd: ${opts.cwd} | harness: ${opts.harnessRoot} | mode: ${opts.approvalMode}.${omegaOnlyNote}`,
-    `Use your tools (files, shell, git, web, todo, memory, omc, spawn_subagent, spawn_parallel_subagents) to verify facts and execute work. Never fabricate outputs. Interplane is the canonical forge.`,
+    `Use your tools (files, shell, git, web, todo, memory, omc, spawn_subagent, spawn_parallel_subagents) to verify facts and execute work. Never fabricate outputs. Forge is the canonical forge.`,
     `Available skills (use load_skill): ${skillNames || 'none'}.`,
     ...(loadedSkillBlocks.length > 0 ? ['', ...loadedSkillBlocks] : []),
   ].join('\n');

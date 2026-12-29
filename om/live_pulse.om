@@ -129,7 +129,7 @@ text t_leg1 "GitHub retired 2026-11-11"
 text t_leg2 "Radicle is canonical"
 text t_leg3 "CUDApp"
 text t_leg4 "Source snapshot: 2026-11-07"
-text t_leg5 "Interplane (Radicle"
+text t_leg5 "Forge (Radicle"
 
 text t_aud_clean "BELIEF_AUDIT_CLEAN "
 text t_aud_bh " belief_hash=0x"

@@ -1580,7 +1580,7 @@ export function extractUrlsFromText(
   const ordered: string[] = [];
 
   // Keep '<' and '>' inside the candidate token so template URLs like
-  // https://interplane.io/projects/<repo>/repo.git are detected and skipped
+  // https://github.com/drakestapleton<repo>/repo.git are detected and skipped
   // instead of truncating at '<' into a false partial URL.
   const matches = text.match(/https?:\/\/[^\s"'`]+/g) || [];
   for (const raw of matches) {
@@ -1610,7 +1610,7 @@ async function probeSingleUrl(
   fetchImpl: typeof fetch
 ): Promise<UrlCheckResult> {
   const started = Date.now();
-  const headers = { 'User-Agent': 'omega-receipt-lint/1.0 (+https://interplane.io/drakestapleton/omega-harness)' };
+  const headers = { 'User-Agent': 'omega-receipt-lint/1.0 (+https://github.com/drakestapleton/omega-harness)' };
 
   const attempt = async (method: 'HEAD' | 'GET') => {
     const res = await fetchImpl(url, {
@@ -1711,7 +1711,7 @@ export async function checkUrlsHttp200(
         category: 'url_prepublish',
         message: `Pre-publish URL check failed for ${r.url}: ${r.error || 'non-200 response'} (${r.method}, ${r.latencyMs} ms).`,
         remediation:
-          'Verify the Interplane page / GitHub mirror / referenced URL is published and returns HTTP 200 before generating release notes or README tables.',
+          'Verify the GitHub page / GitHub mirror / referenced URL is published and returns HTTP 200 before generating release notes or README tables.',
       });
     }
   }

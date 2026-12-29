@@ -1,26 +1,28 @@
 ---
-name: interplane-web-deploy
-description: "Build, verify, and deploy static and dynamic forge, galaxy, and research pages for interplane.io. Use when editing or shipping interplane.io."
+name: forge-web-deploy
+description: "Build, verify, and deploy static and dynamic forge, galaxy, and research pages for forge.example. Use when editing or shipping forge.example."
 ---
 
-# Deploying Changes Across All of `interplane.io`
+> The self-hosted forge site was retired on 2026-12-29 and is offline. Projects live at https://github.com/drakestapleton. This page is kept as a record of how the site was run; `forge.example` stands for its old address.
+
+# Deploying Changes Across All of `forge.example`
 
 > [!NOTE]
-> Public `https://interplane.io` is served directly from **Raspberry Pi 5 `omega-edge.target`** (`omega-sni :443` → `omega-edge-interplane :4448` + Pi-local `omega-forged :18480`, `omega-playground :18490`, `omega-strand-hub :18491`, and in-process pure-OM-2 Git Dumb-HTTP backed by `/mnt/omega-sd/interplane-git`, zero `nginx`/Apache; see `pi5-omega-edge` skill). Spark `edge-mirror.sh` is only needed while Spark runs Linux.
+> Public `https://forge.example` is served directly from **Raspberry Pi 5 `omega-edge.target`** (`omega-sni :443` → `omega-edge-forge :4448` + Pi-local `omega-forged :18480`, `omega-playground :18490`, `omega-strand-hub :18491`, and in-process pure-OM-2 Git Dumb-HTTP backed by `/mnt/omega-sd/forge-git`, zero `nginx`/Apache; see `pi5-omega-edge` skill). Spark `edge-mirror.sh` is only needed while Spark runs Linux.
 
-`https://interplane.io` is served by two repositories. Any site-wide change
+`https://forge.example` is served by two repositories. Any site-wide change
 (head meta tags, social cards, global assets) must cover **both**:
 
-1. **`interplane.io` (static site, 32 pages):** `/`, `/omega/*`, `/how-it-works/`,
+1. **`forge.example` (static site, 32 pages):** `/`, `/omega/*`, `/how-it-works/`,
    `/mission/`, `/papers/`, `/yard/`, etc.
-2. **`interplane-forge` (dynamic + generated pages):**
+2. **`omega-forge` (dynamic + generated pages):**
    - `server/pages.om` (`fhead`) -> `/explore`, `/<owner>`, `/<owner>/<repo>`,
      `/blob`, `/tree`, `/commits`, `/search`, `/stars`, `/patches`, `/login`
    - `galaxy/page.om` (+ `galaxy/live.om`) -> `/galaxy/`
    - `research/build.om`, `research/route.om`, `research/agent.om` -> `/research/`
    - `chain/chain.om` -> proof/chain page
 
-## Part 1: Static Site (`interplane.io`)
+## Part 1: Static Site (`forge.example`)
 
 1. Edit `content/_layout.html`, `content/routes.txt` (register new `/public/*.png`
    routes), and `public/` assets.
@@ -35,15 +37,15 @@ description: "Build, verify, and deploy static and dynamic forge, galaxy, and re
 - Keep dirty edits isolated. Compare with verified signed main, reconcile disjoint updates without overwriting parallel work and exclude untracked `.claude/` files. Inspect new self-hosted images and repeat `build-native.sh`, `site build/verify`, `check-claims.sh` and `check-site.sh` on the final candidate.
 3. Follow [native landing](../../docs/NATIVE-LANDING.md). Hold deployment until the signed head, ledger, public page and public origin main agree.
 4. Export the committed tree on Spark (`git archive`), build & verify, sync to
-   `hub:/var/www/interplane.io/` (`--exclude=.well-known`, preferring `rsync -rc` checksum mode over `-rt` so edited pages with matching timestamps or sizes are never skipped), and **run the Spark
-   edge mirror** (without this, live `https://interplane.io` keeps serving the
+   `hub:/var/www/forge.example/` (`--exclude=.well-known`, preferring `rsync -rc` checksum mode over `-rt` so edited pages with matching timestamps or sizes are never skipped), and **run the Spark
+   edge mirror** (without this, live `https://forge.example` keeps serving the
    stale Spark copy):
    ```sh
-   rsync -rc --delete --chmod=D755,F644 --exclude=.well-known dist/ hub:/var/www/interplane.io/
-   ~/.local/lib/interplane-forge-ops/edge-mirror.sh
+   rsync -rc --delete --chmod=D755,F644 --exclude=.well-known dist/ hub:/var/www/forge.example/
+   ~/.local/lib/omega-forge-ops/edge-mirror.sh
    ```
 
-### Static Verifier & Claims Gotchas (`interplane.io`)
+### Static Verifier & Claims Gotchas (`forge.example`)
 - **Pinned download routes:** `native/site.om` enforces an exact route count and `.sha256` pin digest for `public/omega-downloads/` (currently 9 routes across 3 checksum files: Arm64 Linux, macOS Arm64, and x86-64 Linux). Adding a release requires updating `content/routes.txt`, `native/site.om` (`od*loadsums`, `od*loadpin`, route count, `omdlcopy`), and `content/omega/index.html` (`download` links).
 - **Private-path & trademark checks:** The verifier refuses `.local` paths in page copy and any un-trademarked `Sovereign Intelligence` (use `Sovereign Intelligence&trade;` in visible text).
 - **Claims gate (`scripts/tests/check-claims.sh`):** Rejects new universal words (`every`, `everything`, `everyone`, `everybody`, `nobody`, `never`, `always`, `all`, `none`) and any drift in `class="reg"` or `class="hf"` sentences against `docs/CLAIMS.md`.
@@ -55,15 +57,15 @@ description: "Build, verify, and deploy static and dynamic forge, galaxy, and re
 ### Upstream Freshness & Zero-JS Animation Guardrails
 - **Pre-deploy visual gate & calm motion:** Before deploying visual, layout, or theme changes to `/`, run `~/workspace/omega-harness/scripts/sandbox-visual-gate.sh dist` and visually inspect desktop (`1280px`/`1106px`) and mobile (`390px`) renders. Keep experimental 3D canvases on standalone routes (e.g. `/acropolis/`), never replacing the `/` hero without Drake's explicit visual approval, and keep background animations slow, low-contrast, and subtle.
 - **Fetch upstream repos before writing showcase copy:** Always run `git fetch --all --tags` and inspect `main` and `github/main` (e.g., in `omega-helix` and `omega-mv`) before writing feature/installer copy, and verify any new GitHub receipt URLs return HTTP 200.
-- **Kinetic CSS animations on `interplane.io`:** `native/site.om` refuses SMIL `<animate*>` tags inside `<svg>`, inline `style=` / `<style>` blocks, and any raw hex/`rgb()`/`hsl()` color in `public/style.css` outside line 1 (`:root{...}`). Put all `@keyframes` and SVG motion in `public/style.css` using `:root` tokens only, wrap flying/sweeping elements in `overflow: hidden` (`overflow-x: clip`), gate motion with `@media(prefers-reduced-motion:no-preference)`, and run `check-render.sh` (`1280 390 360`) to verify zero horizontal overflow.
+- **Kinetic CSS animations on `forge.example`:** `native/site.om` refuses SMIL `<animate*>` tags inside `<svg>`, inline `style=` / `<style>` blocks, and any raw hex/`rgb()`/`hsl()` color in `public/style.css` outside line 1 (`:root{...}`). Put all `@keyframes` and SVG motion in `public/style.css` using `:root` tokens only, wrap flying/sweeping elements in `overflow: hidden` (`overflow-x: clip`), gate motion with `@media(prefers-reduced-motion:no-preference)`, and run `check-render.sh` (`1280 390 360`) to verify zero horizontal overflow.
 - **Kinetic CSS animations on `aienos.com`:** Inside `om/site/floor.om` (`ffcss`), use only CSS tokens from `fftokens` / `om/site/css.om` (zero raw hex/`rgb`/`rgba`/`hsl` colors), keep strict first-person singular voice (`I`/`me`/`my`), and never add `github.com` or `github.io` links.
-- **Git-only vs. forge-HTML links:** Before linking `https://interplane.io/drakestapleton/<repo>` in an `<a href>`, confirm HTTP 200 on Spark `http://127.0.0.1:18480/drakestapleton/<repo>` (`Host: interplane.io`). Newly mirrored git-only repos serve `git clone .../drakestapleton/<repo>.git` (`200`) while their HTML page stays `404` until owner-signed via `ipl`.
-- **Pinned `omc` fallback & clean worktree on Spark:** If `~/canon/omega-mv/seed/out/omc` has moved past `interplane.io/native/omc.sha256`, check Spark's cache (`~/.cache/interplane/omc-<sha256>`, e.g., `omc-85b84c6de85083e4d9d2368015c1ddcab3d863aada922be0e63d774dddf23134`) and pass `OMEGA_GIT=/nonexistent` to `scripts/tests/check-site.sh` if `~/git/omega-mv.git` `main` has advanced. Always check `git status --short` on `~/workspace/interplane.io` first; if unrelated WIP exists, deploy from a clean temporary worktree (`git worktree add --detach /tmp/interplane-deploy spark/main`) and remove it after verification.
+- **Git-only vs. forge-HTML links:** Before linking `https://github.com/drakestapleton/<repo>` in an `<a href>`, confirm HTTP 200 on Spark `http://127.0.0.1:18480/drakestapleton/<repo>` (`Host: forge.example`). Newly mirrored git-only repos serve `git clone .../drakestapleton/<repo>.git` (`200`) while their HTML page stays `404` until owner-signed via `ipl`.
+- **Pinned `omc` fallback & clean worktree on Spark:** If `~/canon/omega-mv/seed/out/omc` has moved past `forge.example/native/omc.sha256`, check Spark's cache (`~/.cache/forge/omc-<sha256>`, e.g., `omc-85b84c6de85083e4d9d2368015c1ddcab3d863aada922be0e63d774dddf23134`) and pass `OMEGA_GIT=/nonexistent` to `scripts/tests/check-site.sh` if `~/git/omega-mv.git` `main` has advanced. Always check `git status --short` on `~/workspace/forge.example` first; if unrelated WIP exists, deploy from a clean temporary worktree (`git worktree add --detach /tmp/forge-deploy spark/main`) and remove it after verification.
 - **Mobile `390px` overflow, `.doc-nav` flex whitespace & flat SVG bounds:** Wrap wide tables in `.table-wrap` (`overflow-x: auto`) and keep `min-width: 0` + `overflow-wrap: anywhere` on inline `<code>` hashes so full SHA-256 digests cause `0px` horizontal overflow on `390px` phones. Avoid text inside flex `.doc-nav a` links that triggers `<span translate="no">` splits (e.g., `TLS 1.3` collapsing spaces). Register new `/public/<name>.{png,svg}` assets as flat routes in `content/routes.txt` (zero SMIL `<animate*>`) and inspect desktop + mobile screenshots for right-edge SVG text clipping.
 - **Strand Exchange (`/strands/` & `/strands/clip`):** Served by pure seeded-OM-2 `omega-strand-hub.service` (`:18491` on Pi 5, backed by `/mnt/omega-sd/om-strand-hub`).
 
 ### Portrait & Wikimedia Commons Asset Verification Gate
-- **Match site visual craft on tribute/gallery walls:** When building or expanding pioneer, tribute, or showcase sections on `interplane.io`, match `/celebration/`'s standard (chronological eras with `.cel-era-nav` jump pills, balanced 3-column `.pioneer-grid` rows, self-hosted `360px`-wide PNGs in `public/`, and explicit `<p class="pioneer-credit">` attributions) rather than shipping plain text-only plaques.
+- **Match site visual craft on tribute/gallery walls:** When building or expanding pioneer, tribute, or showcase sections on `forge.example`, match `/celebration/`'s standard (chronological eras with `.cel-era-nav` jump pills, balanced 3-column `.pioneer-grid` rows, self-hosted `360px`-wide PNGs in `public/`, and explicit `<p class="pioneer-credit">` attributions) rather than shipping plain text-only plaques.
 - **Verify Wikimedia Commons provenance before downloading:** Never trust raw Commons filenames or undisambiguated Wikipedia titles. Query `commons.wikimedia.org/w/api.php` with `prop=imageinfo|categories|globalusage|revisions` (`iiprop=url|size|extmetadata`, `rvprop=content`) and verify:
   1. `ImageDescription`, `categories`, and `en.wikipedia.org` `globalusage` match the exact intended person (watch for homonyms like `Craig_Gentry` MLB player vs. cryptographer, misnamed Commons files like `FabriceBellardPortrait.jpg` depicting Simon Plouffe, or struck-out group captions).
   2. License is genuinely free (`Public domain`, `CC0`, `CC BY`, `CC BY-SA`, `Apache-2.0`, `FAL`) and photographer/license are recorded accurately in `<p class="pioneer-credit">`.
@@ -77,30 +79,30 @@ ssh spark "flock ~/handoffs/site-front/publish.lock ~/work/sitehub/deploy.sh <co
 ```
 Confirm `RESULT PASS` and `PUBLISH OK release=...` (all 9 gates including Omega verifier and Rust oracle). A trailing `SI-FRONT FAIL` on the retired Radicle `/si` repo leaves `/si` untouched after atomic site publication succeeds.
 
-## Part 2: Dynamic Forge, Galaxy, and Research (`interplane-forge`)
+## Part 2: Dynamic Forge, Galaxy, and Research (`omega-forge`)
 
-1. Work from a clean clone of `spark:~/git/interplane-forge.git` (`main`) so
+1. Work from a clean clone of `spark:~/git/omega-forge.git` (`main`) so
    local WIP branches are untouched.
 2. Edit templates (`server/pages.om`, `galaxy/page.om`, `research/build.om`,
    `research/route.om`, `research/agent.om`, `chain/chain.om`) in an isolated candidate and complete
-   [native landing](../../docs/NATIVE-LANDING.md) for `interplane-forge` before rollout.
+   [native landing](../../docs/NATIVE-LANDING.md) for `omega-forge` before rollout.
 3. Per `infra/DEPLOY.md`, always build the live `forged` binary from a clean
    committed `git archive` (never a dirty working tree) using the pinned `omc`
    in `run.sh`:
    ```sh
-   DEST="$HOME/.local/lib/interplane-forge/store-$SHORT"
+   DEST="$HOME/.local/lib/omega-forge/store-$SHORT"
    # Copy unchanged helpers (infra/, out/forged-listen, out/forged-seccomp.bpf, out/public-read)
    # from the previous store-* directory, then build out/forged:
-   FORGE_STORE="$HOME/interplane-store-owner" \
-   FORGE_CLONE_BASE="https://interplane.io/" \
+   FORGE_STORE="$HOME/omega-store-owner" \
+   FORGE_CLONE_BASE="https://forge.example/" \
    FORGED_OUT="$DEST/out/forged" \
      ./run.sh build
    ```
-4. Back up `~/.config/systemd/user/interplane-forged.service.d/build.conf`,
+4. Back up `~/.config/systemd/user/omega-forged.service.d/build.conf`,
    update `FORGED_DIR=$DEST` (keep `FORGED_PUBLIC_GIT=on`), and restart:
    ```sh
    systemctl --user daemon-reload
-   systemctl --user restart interplane-forged.service
+   systemctl --user restart omega-forged.service
    sleep 9   # forged-service.sh takes ~7-8s to start forged
    ```
 5. Rebuild and atomically replace `galaxy-live` (`cat galaxy/page.om galaxy/live.om | $OMC`),
@@ -111,19 +113,19 @@ Confirm `RESULT PASS` and `PUBLISH OK release=...` (all 9 gates including Omega 
 
 ## Part 3: Mandatory Live Verification
 
-Check **both** `127.0.0.1:18480` on Spark and live `https://interplane.io` across
+Check **both** `127.0.0.1:18480` on Spark and live `https://forge.example` across
 all route families:
 - Static: `/`, `/public/style.css`, `/omega/`, `/public/copy.js` (HTTP 200, plus `Content-Security-Policy` carrying `script-src 'self'` on static pages while `forged` keeps `script-src 'none'`). Always check **both** live `index.html` and live `public/style.css` (e.g. `:root` `--paper` and edited rules) after `hub` `rsync` + `edge-mirror.sh`, since a stalled or partial `hub` transfer can leave updated HTML paired with stale CSS.
-- Forge: `/explore`, `/drakestapleton/omega-mv`, `/drakestapleton/interplane-forge`, `/search`
+- Forge: `/explore`, `/drakestapleton/omega-mv`, `/drakestapleton/omega-forge`, `/search`
 - Generated: `/galaxy/`, `/research/`
 
 If `/drakestapleton/*` returns `404` and `/explore` shows `0 projects`, check
 `grep -a "catalog refused" ~/forge-data/logs/forged.log` — `forged` fails closed
-on any malformed line or duplicate project ID in `~/interplane-store-owner/catalog.tsv`.
+on any malformed line or duplicate project ID in `~/omega-store-owner/catalog.tsv`.
 
 ### Mandatory Live 404 Link Audit
 After deploying page or data changes, verify zero `404` links on all modified pages:
 - Unescape HTML entities (`html.unescape`) before splitting `#fragments` so `&#35;` anchors are not truncated into false `404`s.
-- Check HTML `/drakestapleton/<repo>` forge links against Spark `http://127.0.0.1:18480` (with `Host: interplane.io`) rather than hammering public HTTPS, which triggers rate limits. Note that `/drakestapleton/<repo>.git/info/refs?service=git-upload-pack` is served by Pi 5 (`omega-edge-interplane`) rather than Spark `:18480`, so verify `.git/info/refs` routes sparingly against `https://interplane.io` directly.
-- **Pi 5 `forged-pi-prod` vs. Spark `:18480` blob-link trap:** Public `https://interplane.io/drakestapleton/<repo>/blob/main/...` is served by Pi 5 `forged-pi-prod` (`/var/lib/interplane-forge/store`), which stays pinned to the last owner-signed `ipl` snapshot rather than Spark's live `FORGED_PUBLIC_GIT=on` bind mount. Never assume a Spark `:18480` `200` means a post-snapshot `/blob/main/...` link is `200` publicly — verify modified receipt/source URLs against live `https://interplane.io` directly, and link `.git/info/refs` (or browsable GitHub mirrors on `interplane.io`) for post-snapshot commits until re-signed.
+- Check HTML `/drakestapleton/<repo>` forge links against Spark `http://127.0.0.1:18480` (with `Host: forge.example`) rather than hammering public HTTPS, which triggers rate limits. Note that `/drakestapleton/<repo>.git/info/refs?service=git-upload-pack` is served by Pi 5 (`omega-edge-forge`) rather than Spark `:18480`, so verify `.git/info/refs` routes sparingly against `https://forge.example` directly.
+- **Pi 5 `forged-pi-prod` vs. Spark `:18480` blob-link trap:** Public `https://github.com/drakestapleton/<repo>/blob/main/...` is served by Pi 5 `forged-pi-prod` (`/var/lib/omega-forge/store`), which stays pinned to the last owner-signed `ipl` snapshot rather than Spark's live `FORGED_PUBLIC_GIT=on` bind mount. Never assume a Spark `:18480` `200` means a post-snapshot `/blob/main/...` link is `200` publicly — verify modified receipt/source URLs against live `https://forge.example` directly, and link `.git/info/refs` (or browsable GitHub mirrors on `forge.example`) for post-snapshot commits until re-signed.
 - **Execute every published `#verify` copy box on a clean clone:** Before publishing copy-paste `shasum -a 256 -c` commands, run each exact block against a clean clone. If a receipt's `SHA256SUMS.txt` hashes a mutable root file (e.g. `Makefile`), include `git checkout <receipt-sha>` before `shasum` (and `git checkout main` in any subsequent box).

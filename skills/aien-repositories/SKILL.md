@@ -11,10 +11,10 @@ Use this guide when choosing an AIEN repository, verifying where a capability li
 
 ## Distribution, Language, and Canonical Forge Policy
 
-- **Interplane is canonical.** For routine first-party changes follow [native landing](../../docs/NATIVE-LANDING.md). The bare Git head and HTTP 200 alone cannot establish a signed landing. Mirror only after verified publication where authorized. Radicle is retired. Keep changes on isolated `codex/*` or `droid/*` candidates. Do not open or push routine PRs or use paid polling.
+- **Forge is canonical.** For routine first-party changes follow [native landing](../../docs/NATIVE-LANDING.md). The bare Git head and HTTP 200 alone cannot establish a signed landing. Mirror only after verified publication where authorized. Radicle is retired. Keep changes on isolated `codex/*` or `droid/*` candidates. Do not open or push routine PRs or use paid polling.
 - **Pure Seeded Omega (OM-2) first-party standard:** Both rapid prototyping and production code in first-party repositories are written in Pure Seeded Omega (`.om`) compiled with the pinned AArch64 compiler (`omega-mv/seed/out/omc`) and audited clean with `omega-inspector scan --strict`. C/gcc, Python rapid prototyping, and Node/shell hot-path scaffolding are retired in first-party repos. GPU paths use native pure-Omega (`.om`) drivers and kernels (CUDA++ is retired).
 - Read `rules/CORE_BELIEFS.md` and `docs/OMEGA-STACK.md` at the checked-out Harness revision. Compare the live stamp before trusting installed guidance.
-- **Bare-only canonical repositories:** Not every canonical repository has a checked-out working tree in the workspace directory. For example, `omega-verdant` (**AienOS** desktop/HUD application) is maintained canonically in bare store `git/omega-verdant.git` and served on Interplane. Always inspect bare git stores via `omega-live-pulse --raw` before assuming a repo does not exist.
+- **Bare-only canonical repositories:** Not every canonical repository has a checked-out working tree in the workspace directory. For example, `omega-verdant` (**AienOS** desktop/HUD application) is maintained canonically in bare store `git/omega-verdant.git` and served on Forge. Always inspect bare git stores via `omega-live-pulse --raw` before assuming a repo does not exist.
 - **Canonical license floor:** First-party public code repositories carry Sovereign Resource Commons License 1.3 (`LicenseRef-SRCL-1.3`, root `LICENSE` SHA-256 `c1a9fc97b26324bc04c3e173048f278fbba952082f1cb9d4d73a3a8d1dde032a`) plus the canonical Section 6 `NOTICE` reserving Drake Stapleton's 9 marks and preserving prior-revision license retention. Third-party upstream mirrors and excluded repositories keep their upstream licenses untouched.
 
 ## Canonical Core Repository Routing Table (2026-12-24)
@@ -40,7 +40,7 @@ Use this guide when choosing an AIEN repository, verifying where a capability li
 | Architecture & Doctrine | `aien-architecture-mv` | `PLAN_AUTHORITY.md`, `ROADMAP.md`, `registry/MAGIC_REGISTRY.tsv`, ADRs |
 | Kernel & Bare Metal | `aienux` | Bare-metal Aienux kernel, `SPARK.EFI`, scheduling, IPC, capabilities |
 | Inspection | `omega-inspector` | Static `.om` hazard scanner, 672-byte `OMSC01` capsule verifier |
-| Public Sites, Front Door & Edge | `aienos.com`, `interplane.io`, `sovereign-intelligence` | Public static/edge pages, Interplane forge frontend, Sovereign Intelligence front door, whole-system integration pins and releases (supersedes retired `aienix` per ADR 0045) |
+| Public Sites, Front Door & Edge | `aienos.com`, `the forge site`, `sovereign-intelligence` | Public static/edge pages, forge frontend, Sovereign Intelligence front door, whole-system integration pins and releases (supersedes retired `aienix` per ADR 0045) |
 
 Historical per-repository path notes are archived in [references/repo-dossier.md](references/repo-dossier.md). Treat `github.com/aien-dev/*` slugs and Radicle RIDs in older documents as historical provenance only.
 

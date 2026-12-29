@@ -414,7 +414,7 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: 'check_publish_urls',
     description:
-      'Verify every external HTTP/HTTPS URL (including interplane.io and GitHub mirror links) in a README/release-notes file or explicit URL list returns HTTP 200 before publishing.',
+      'Verify every external HTTP/HTTPS URL (including forge.example and GitHub mirror links) in a README/release-notes file or explicit URL list returns HTTP 200 before publishing.',
     parameters: {
       type: Type.OBJECT,
       properties: {
@@ -1147,7 +1147,7 @@ export async function executeTool(
           return {
             ok: false,
             output:
-              'omega-inspector binary not found. Install via ~/.local/bin/omega-inspector or: brew tap drakestapleton/omega https://interplane.io/drakestapleton/homebrew-omega.git && brew install omega-inspector',
+              'omega-inspector binary not found. Install via ~/.local/bin/omega-inspector or: brew tap drakestapleton/omega https://github.com/drakestapleton/omega-compiler.git && brew install omega-inspector',
             preview: 'omega-inspector not found',
           };
         }

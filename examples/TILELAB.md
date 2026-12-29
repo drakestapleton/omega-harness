@@ -3,7 +3,7 @@
 On Linux AArch64, use a fresh checkout. The first command sequence rebuilds the compiler from the seed, checks the compiler digest and runs the tile planner and streaming row-softmax cases.
 
 ```sh
-git clone https://interplane.io/projects/omega-mv/repo.git omega-tilelab
+git clone https://github.com/drakestapleton/omega-mv omega-tilelab
 cd omega-tilelab
 git checkout --detach 3086ed3ca1061b2625a48d175cd5ac990e783655
 sh seed/omega-from-seed.sh && sh seed/tilelab/gate.sh
@@ -16,7 +16,7 @@ The host gate compares 24 cases, rejects three deliberately incorrect softmax im
 From a separate directory, obtain the measured CUDApp sources and receipts.
 
 ```sh
-git clone https://interplane.io/projects/CUDApp/repo.git tilelab-cudapp
+git clone https://github.com/drakestapleton/CUDApp tilelab-cudapp
 cd tilelab-cudapp
 git checkout --detach 21d8de285f713adf09e0d6ba6db2b37139d0674e
 cat evidence/TILELAB-20261028/README.md
